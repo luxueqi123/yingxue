@@ -12,9 +12,6 @@ import (
 
 func TestCloudAgentRainyAlleyThirdShotReachesMediaApproval(t *testing.T) {
 	service, db, _ := agentPixelImageFixture(t)
-	if err := db.AutoMigrate(&model.OfficialAsset{}); err != nil {
-		t.Fatal(err)
-	}
 	const canvasID = "agent-canvas"
 	character := seedCloudAgentCharacter(t, db, canvasID)
 	rows := make([]map[string]any, 0, 6)
@@ -25,7 +22,7 @@ func TestCloudAgentRainyAlleyThirdShotReachesMediaApproval(t *testing.T) {
 	nodes := []map[string]any{
 		character,
 		{"id": "rainy-alley", "type": "image", "title": "雨夜古巷", "metadata": map[string]any{"status": "error", "storageKey": "resource:ref-one"}},
-		{"id": "private-image", "type": "image", "title": "不可用的另一张图", "metadata": map[string]any{"status": "error", "storageKey": "resource:private"}},
+		{"id": "failed-image", "type": "image", "title": "不可用的另一张图", "metadata": map[string]any{"status": "error"}},
 		{"id": "keyframe-draft", "type": "image", "title": "空白关键帧", "metadata": map[string]any{"status": "idle"}},
 		{"id": "alley-storyboard", "type": "script", "title": "送信分镜", "metadata": map[string]any{"storyboard": map[string]any{"rows": rows}}},
 	}
@@ -132,18 +129,18 @@ func TestCloudAgentRainyAlleyThirdShotReachesMediaApproval(t *testing.T) {
 	}
 	scene := imageCandidate("雨夜古巷")
 	draft := imageCandidate("空白关键帧")
-	private := imageCandidate("不可用的另一张图")
-	if !scene.ReferenceReady || private.ReferenceReady {
-		t.Fatalf("开场资源就绪状态与实际所有权不符: %+v %+v", scene, private)
+	failed := imageCandidate("不可用的另一张图")
+	if !scene.ReferenceReady || failed.ReferenceReady {
+		t.Fatalf("开场资源就绪状态不符: %+v %+v", scene, failed)
 	}
 	references := []string{catalogFocus.Selection.FocusNodeIDs[0], scene.NodeID}
-	inspected := creationMaps(read("canvas_get_state", map[string]any{"nodeIds": []string{references[0], references[1], private.NodeID}})["nodes"])
+	inspected := creationMaps(read("canvas_get_state", map[string]any{"nodeIds": []string{references[0], references[1], failed.NodeID}})["nodes"])
 	characterView := cloudAgentNodeByID(inspected, references[0])["character"].(map[string]any)
 	if characterView["imageReference"].(map[string]any)["ready"] != true || cloudAgentNodeByID(inspected, references[1])["outputReference"].(map[string]any)["ready"] != true {
 		t.Fatalf("应可使用角色形象与已有的场景资源: %#v", inspected)
 	}
-	if unavailable := cloudAgentNodeByID(inspected, private.NodeID)["outputReference"].(map[string]any); unavailable["ready"] != false || stringValue(unavailable["issue"]) == "" {
-		t.Fatalf("他人的图片应报告不可用及原因: %#v", unavailable)
+	if unavailable := cloudAgentNodeByID(inspected, failed.NodeID)["outputReference"].(map[string]any); unavailable["ready"] != false || stringValue(unavailable["issue"]) == "" {
+		t.Fatalf("没有结果的图片应报告不可用及原因: %#v", unavailable)
 	}
 	readThird := func() (map[string]any, string) {
 		t.Helper()

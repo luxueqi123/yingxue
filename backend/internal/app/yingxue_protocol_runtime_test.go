@@ -1,12 +1,15 @@
 package app
 
 import (
+	"archive/zip"
+	"bytes"
 	"errors"
-	"infinite-canvas/backend/internal/protocol"
 	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"infinite-canvas/backend/internal/protocol"
 )
 
 func TestAutoDLPluginPackageBootstrapsAndRejectsUploadedReplacement(t *testing.T) {
@@ -26,7 +29,24 @@ func TestAutoDLPluginPackageBootstrapsAndRejectsUploadedReplacement(t *testing.T
 	if !exists || plugin.Status != "enabled" || plugin.Manifest.Version != expected.Manifest.Metadata.Version || len(plugin.Manifest.Contributes.Workflows) != len(expected.Manifest.Contributes.Workflows) || plugin.Package != protocol.PluginPackageFormat {
 		t.Fatalf("built-in AutoDL plugin: exists=%v status=%s version=%s workflows=%d", exists, plugin.Status, plugin.Manifest.Version, len(plugin.Manifest.Contributes.Workflows))
 	}
-	_, installErr := center.install(data, "autodl-comfyui.yingce-plugin")
+	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var replacement bytes.Buffer
+	writer := zip.NewWriter(&replacement)
+	if err := writer.SetComment("uploaded replacement"); err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range archive.File {
+		if err := writer.Copy(entry); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_, installErr := center.install(replacement.Bytes(), "autodl-comfyui.yingce-plugin")
 	var conflict *AppError
 	if !errors.As(installErr, &conflict) || conflict.Status != http.StatusConflict {
 		t.Fatalf("built-in replacement must report an actionable conflict, got %v", installErr)
