@@ -49,22 +49,30 @@ func (r *Repository) PublicSkillCategoryCounts() (map[string]int64, error) {
 	}
 	return counts, nil
 }
+
+func readableSkills(query *gorm.DB) *gorm.DB {
+	return query.Where("skills.status IN (?, ?)", model.SkillStatusEnabled, model.SkillStatusRetired)
+}
+
 func (r *Repository) Skills(filter SkillListFilter) ([]model.Skill, int64, error) {
-	query := r.db.Model(&model.Skill{}).Where("skills.status = ?", 1)
+	query := r.db.Model(&model.Skill{})
 	switch filter.Scope {
+	case "available":
+		query = query.Scopes(readableSkills).Joins("LEFT JOIN user_skill_states ON user_skill_states.skill_id = skills.id AND user_skill_states.user_id = ?", filter.UserID).
+			Where("skills.owner_id = ? OR (skills.is_private = ? AND (skills.status = ? OR user_skill_states.added = ?))", filter.UserID, false, model.SkillStatusEnabled, true)
 	case "mine":
-		query = query.Joins("LEFT JOIN user_skill_states ON user_skill_states.skill_id = skills.id AND user_skill_states.user_id = ?", filter.UserID).
+		query = query.Scopes(readableSkills).Joins("LEFT JOIN user_skill_states ON user_skill_states.skill_id = skills.id AND user_skill_states.user_id = ?", filter.UserID).
 			Where("skills.owner_id = ? OR (user_skill_states.added = ? AND skills.is_private = ?)", filter.UserID, true, false)
 	case "created":
-		query = query.Where("skills.owner_id = ?", filter.UserID)
+		query = query.Scopes(readableSkills).Where("skills.owner_id = ?", filter.UserID)
 		if filter.LibraryCategoryID != "" || filter.LibraryUncategorized {
 			query = query.Joins("LEFT JOIN user_skill_states ON user_skill_states.skill_id = skills.id AND user_skill_states.user_id = ?", filter.UserID)
 		}
 	case "favorites":
-		query = query.Joins("JOIN user_skill_states ON user_skill_states.skill_id = skills.id AND user_skill_states.user_id = ? AND user_skill_states.liked = ?", filter.UserID, true).
+		query = query.Scopes(readableSkills).Joins("JOIN user_skill_states ON user_skill_states.skill_id = skills.id AND user_skill_states.user_id = ? AND user_skill_states.liked = ?", filter.UserID, true).
 			Where("skills.owner_id = ? OR skills.is_private = ?", filter.UserID, false)
 	default:
-		query = query.Where("skills.is_private = ?", false)
+		query = query.Where("skills.status = ? AND skills.is_private = ?", model.SkillStatusEnabled, false)
 	}
 	if filter.Search != "" {
 		pattern := "%" + strings.ToLower(filter.Search) + "%"
@@ -101,7 +109,7 @@ func (r *Repository) Skills(filter SkillListFilter) ([]model.Skill, int64, error
 		order = "(skills.initial_added_count + (SELECT COUNT(*) FROM user_skill_states metric_states WHERE metric_states.skill_id = skills.id AND metric_states.added = true)) desc, skills.updated_at desc"
 	}
 	var skills []model.Skill
-	err := query.Select("skills.*").Order(order).Limit(filter.Limit).Offset(filter.Offset).Find(&skills).Error
+	err := query.Select("skills.*").Order(order + ", skills.id").Limit(filter.Limit).Offset(filter.Offset).Find(&skills).Error
 	return skills, total, err
 }
 
@@ -121,7 +129,7 @@ func (r *Repository) UpsertBuiltinSkills(skills []model.Skill, columns []string)
 }
 func (r *Repository) Skill(id string) (*model.Skill, error) {
 	var skill model.Skill
-	if err := r.db.First(&skill, "id = ? AND status = ?", id, 1).Error; err != nil {
+	if err := r.db.Scopes(readableSkills).First(&skill, "id = ?", id).Error; err != nil {
 		return nil, err
 	}
 	return &skill, nil
@@ -158,9 +166,11 @@ func (r *Repository) AdminSkills(filter AdminSkillListFilter) ([]model.Skill, in
 	query := r.db.Model(&model.Skill{})
 	switch filter.Status {
 	case "enabled":
-		query = query.Where("skills.status = ?", 1)
+		query = query.Where("skills.status = ?", model.SkillStatusEnabled)
 	case "disabled":
-		query = query.Where("COALESCE(skills.status, 0) <> ?", 1)
+		query = query.Where("COALESCE(skills.status, 0) = ?", model.SkillStatusDisabled)
+	case "retired":
+		query = query.Where("skills.status = ?", model.SkillStatusRetired)
 	}
 	switch filter.SourceType {
 	case "":

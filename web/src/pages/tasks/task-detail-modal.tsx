@@ -11,7 +11,7 @@ import { currentLocale, translate } from "@/i18n";
 import { generationErrorMessage } from "@/lib/generation-error";
 import { formatTaskKind, generationTaskShowsProgress, generationTaskStageLabel, generationTaskStatusLabel, mediaDeliverySummary } from "@/lib/generation-task-display";
 import { progressFillStyle } from "@/lib/progress-fill";
-import { formatTaskLog, type GenerationTask, type TaskLog } from "@/services/api/task-center";
+import { canQueryFailedVideoProviderTask, formatTaskLog, type GenerationTask, type TaskLog } from "@/services/api/task-center";
 import { isTaskActive, isTaskFailed, isTaskRetryBlocked, providerCancelStatusLabel, taskAttentionReason, TaskBilling, taskKindIcon, TaskStatusPill, taskTone } from "./task-shared";
 import { TaskResultAudio, TaskResultMedia, taskResultMedia, taskResultText, type TaskMediaResult } from "./task-result-media";
 
@@ -309,7 +309,7 @@ function TaskDetailContent({
                             {t("library.tasks.detail.exportDiagnostics")}
                         </Button>
                     ) : null}
-                    {canQueryProviderTask(task) ? (
+                    {canQueryFailedVideoProviderTask(task) ? (
                         <Button icon={<RefreshCw className="size-4" />} loading={acting} onClick={onQueryProvider}>
                             {t("library.tasks.detail.queryProvider")}
                         </Button>
@@ -359,8 +359,32 @@ function TaskResultGallery({ media, title, onPreview }: { media: TaskMediaResult
     );
 }
 
-function canQueryProviderTask(task: GenerationTask) {
-    return task.status === "failed" && !task.mediaStage && (task.type.startsWith("canvas_video") || task.type.startsWith("video_")) && Boolean(task.providerRequestId);
+function resultMediaUrls(value?: string) {
+    if (!value) return [];
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(value);
+    } catch {
+        parsed = value;
+    }
+    const urls: string[] = [];
+    const visit = (item: unknown, key = "") => {
+        if (typeof item === "string") {
+            const isInlineMedia = /^(data:image\/|data:video\/)/.test(item);
+            const isMediaPath = /\.(png|jpe?g|webp|gif|avif|mp4|webm|mov)(?:$|\?)/i.test(item);
+            const isNamedMediaUrl = /^(https?:|blob:)/.test(item) && /(url|image|video|result|output|media)/i.test(key);
+            if ((isInlineMedia || isMediaPath || isNamedMediaUrl) && !urls.includes(item)) urls.push(item);
+            return;
+        }
+        if (Array.isArray(item)) return item.forEach((value) => visit(value, key));
+        if (item && typeof item === "object") Object.entries(item).forEach(([field, value]) => visit(value, field));
+    };
+    visit(parsed);
+    return urls.slice(0, 12);
+}
+
+function isVideoResult(value: string, taskType: string) {
+    return value.startsWith("data:video/") || /\.(mp4|webm|mov)(?:$|\?)/i.test(value) || taskType.includes("video");
 }
 
 function formatDate(value?: string) {

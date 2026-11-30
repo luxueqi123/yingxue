@@ -277,5 +277,6 @@ func fastVideoPollPolicy() videoPollPolicy {
 }
 
 func runVideoTaskForTest(ctx context.Context, input canvasGenerationInput) (map[string]interface{}, error) {
-	return runVideoTaskWithPolicy(ctx, input, fastVideoPollPolicy())
+	policy := fastVideoPollPolicy()
+	return runVideoTaskWithPolicy(ctx, input, &policy)
 }

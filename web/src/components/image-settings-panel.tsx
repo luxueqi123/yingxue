@@ -277,9 +277,9 @@ function OptionPill({ selected, disabled = false, theme, onClick, children }: { 
     return (
         <button
             type="button"
-            className="h-8 cursor-pointer rounded-full px-2 text-xs transition-colors hover:brightness-110 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-1 disabled:cursor-not-allowed disabled:opacity-40"
-            style={{ background: selected ? theme.toolbar.activeBg : "transparent", color: theme.node.text, outlineColor: theme.node.muted }}
             aria-pressed={selected}
+            className="media-option-card h-8 cursor-pointer rounded-full px-2 text-xs transition-colors hover:brightness-110 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-1 disabled:cursor-not-allowed disabled:opacity-40"
+            style={{ background: `var(${selected ? "--media-option-selected" : "--media-option-bg"}, ${selected ? theme.toolbar.activeBg : "transparent"})`, color: theme.node.text, outlineColor: theme.node.muted }}
             disabled={disabled}
             onMouseDown={(event) => event.stopPropagation()}
             onClick={onClick}

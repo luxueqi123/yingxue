@@ -31,8 +31,9 @@ useUserStore.subscribe((state, previous) => {
     if (state.hydrated !== previous.hydrated || state.user?.id !== previous.user?.id || state.user?.role !== previous.user?.role || state.user?.status !== previous.user?.status) invalidateAddedSkillsCache();
 });
 
+export const SKILL_STATUS_RETIRED = 2;
 export type SkillSort = "popular" | "new" | "updated";
-export type SkillScope = "public" | "mine" | "created" | "favorites";
+export type SkillScope = "public" | "available" | "mine" | "created" | "favorites";
 export type SkillMediaType = "image" | "video";
 
 export type SkillShowcaseMedia = {
@@ -247,7 +248,7 @@ export type InstallGitHubSkillInput = {
     autoUpdate?: boolean;
 };
 
-export async function listSkills(input: ListSkillsInput = {}) {
+export async function listSkills(input: ListSkillsInput = {}, signal?: AbortSignal) {
     return withSkillLibraryAccess(async () => {
   if (input.libraryCategoryId && input.libraryUncategorized) throw new Error("技能库分类与未分类筛选不能同时使用");
   if ((input.libraryCategoryId || input.libraryUncategorized) && input.scope !== "mine" && input.scope !== "created") throw new Error("用户技能分类仅支持筛选我的技能或我创建的技能");

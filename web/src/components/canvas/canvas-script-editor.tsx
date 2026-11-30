@@ -82,6 +82,7 @@ export function CanvasScriptEditor({
     const writeDisabled = readOnly || busy;
     const activeRow = rows.find((row) => row.id === activeId) || rows[0];
     const activeIndex = activeRow ? rows.indexOf(activeRow) : -1;
+    const previousRow = rows[activeIndex - 1];
     const fallbackColumns = storyboardReadingColumns(node?.metadata?.storyboard?.visibleColumns);
     const views: StoryboardView[] = node?.metadata?.storyboardViews?.length ? node.metadata.storyboardViews : [
         { id: "default", name: "脚本视图", type: "table", visibleColumns: fallbackColumns },
@@ -194,7 +195,7 @@ export function CanvasScriptEditor({
         const next = [...rows];
         const newRow = createStoryboardRow(index + 1);
         // 复制内容时保留资产配置，但产物、预演和任务身份属于原镜头。
-        if (copy) Object.assign(newRow, copy, { id: newRow.id, imageNodeId: undefined, videoNodeId: undefined, previsSceneId: undefined, previsSnapshotUrl: undefined, status: "idle", errorDetails: undefined });
+        if (copy) Object.assign(newRow, copy, { id: newRow.id, continuityFromRowId: undefined, imageNodeId: undefined, videoNodeId: undefined, previsSceneId: undefined, previsSnapshotUrl: undefined, status: "idle", errorDetails: undefined });
         next.splice(index, 0, newRow);
         onUpdateRows(next.map((row, index) => ({ ...row, shotNumber: index + 1 })));
         selectRow(newRow, "plotDescription");
@@ -211,7 +212,7 @@ export function CanvasScriptEditor({
         if (!activeRow || writeDisabled) return;
         const next = rows.filter((row) => row.id !== activeRow.id);
         setActiveId(next[Math.min(activeIndex, next.length - 1)]?.id);
-        onUpdateRows(next.map((row, index) => ({ ...row, shotNumber: index + 1 })));
+        onUpdateRows(next.map((row, index) => ({ ...row, shotNumber: index + 1, continuityFromRowId: row.continuityFromRowId === activeRow.id ? undefined : row.continuityFromRowId })));
     };
     const discussRow = () => {
         if (!node || !activeRow || writeDisabled) return;
@@ -615,6 +616,14 @@ export function CanvasScriptEditor({
                                     ) : detailTab === "prompts" ? (
                                         <>
                                             <p className="canvas-script-editor-detail-note">修改本镜头的生成提示。已有画面可在“画面与资产”中打开，进入画布微调。</p>
+                                            <Checkbox
+                                                checked={Boolean(previousRow && activeRow.continuityFromRowId === previousRow.id)}
+                                                disabled={writeDisabled || !previousRow}
+                                                onChange={(event) => updateRow({ continuityFromRowId: event.target.checked ? previousRow.id : undefined })}
+                                            >
+                                                承接上镜{previousRow ? `（镜头 ${previousRow.shotNumber}）` : ""}
+                                            </Checkbox>
+                                            {previousRow && activeRow.continuityFromRowId === previousRow.id && <p className="canvas-script-editor-detail-note">{previousRow.continuityOut?.trim() || "上镜尚未填写连续性出口。"}</p>}
                                             {textField("videoMotionPrompt", 8)}
                                             {textField("imageGenerationPrompt", 5)}
                                             {textField("negativePrompt", 2)}

@@ -133,6 +133,81 @@ describe("channel model editor drafts", () => {
         expect(second.modelKey).toBe("");
         expect(second.tags).toEqual([]);
     });
+    test("未绑定的旧模型预选当前发行版，显式绑定不因缺失或升级被替换", () => {
+        const family = definition("autodl-comfyui", "video");
+        const previous = { pluginId: family.value, version: "2.5.0", create: family.create, sha256: "a".repeat(64), current: false };
+        const current = { ...previous, version: "2.5.1", sha256: "b".repeat(64), current: true };
+        const catalog = [{ ...family, releases: [previous, current] }];
+        const model = { modelKey: "minimax_h3_zm_u30", capability: "video", protocol: family.value, priceTiers: [] } as ChannelModel;
+        expect(initialChannelModelValues(model, catalog).protocolRelease).toBe(current.sha256);
+        for (const digest of [previous.sha256, "c".repeat(64)]) {
+            expect(initialChannelModelValues({ ...model, protocolRelease: digest }, catalog).protocolRelease).toBe(digest);
+        }
+    });
+    test("duplicate drafts clear model IDs and inherited tier IDs while preserving custom routing and configuration", () => {
+        const tier = (id: string, providerModelKey: string, unitPriceMicrocredits: number): ChannelModelPriceTier => ({
+            id,
+            channelModelId: "source-id",
+            selector: {},
+            selectorKey: "{}",
+            resolution: "*",
+            videoSeconds: 0,
+            providerModelKey,
+            billingMode: "fixed_request",
+            unitPriceMicrocredits,
+            inputTokenPriceMicrocredits: 0,
+            outputTokenPriceMicrocredits: 0,
+            cachedTokenPriceMicrocredits: 0,
+            priceConfigured: true,
+            enabled: true,
+            priceVersion: 1,
+            createdAt: "2026-08-29T00:00:00Z",
+            updatedAt: "2026-08-29T00:00:00Z",
+        });
+        const item: ChannelModel = {
+            id: "source-id",
+            channelId: "channel-id",
+            modelKey: "product-video",
+            providerModelKey: "models/vendor-video",
+            displayName: "视频模型组",
+            channelLabel: "原渠道",
+            tags: [{ text: "稳定", color: "green" }],
+            description: "视频生成配置",
+            icon: "",
+            capability: "video",
+            protocol: "video",
+            billingMode: "fixed_request",
+            unitPriceMicrocredits: 1_000_000,
+            inputTokenPriceMicrocredits: 0,
+            outputTokenPriceMicrocredits: 0,
+            cachedTokenPriceMicrocredits: 0,
+            priceConfigured: true,
+            enabled: false,
+            priceVersion: 1,
+            priceTiers: [tier("default-tier", "vendor-video", 5_000_000), tier("custom-tier", "vendor-video-hq", 8_000_000)],
+            createdAt: "2026-08-29T00:00:00Z",
+            updatedAt: "2026-08-29T00:00:00Z",
+        };
+
+        const draft = duplicateChannelModelValues(item, protocols);
+
+        expect(draft).toMatchObject({
+            modelKey: "",
+            providerModelKey: "",
+            displayName: "视频模型组",
+            channelLabel: "原渠道",
+            tags: [{ text: "稳定", color: "green" }],
+            description: "视频生成配置",
+            capability: "video",
+            protocol: "video",
+            enabled: false,
+            priceTiers: [
+                { providerModelKey: "", unitPrice: 5 },
+                { providerModelKey: "vendor-video-hq", unitPrice: 8 },
+            ],
+        });
+        expect(draft.tags).not.toBe(item.tags);
+    });
     test("missing catalogs do not invent a protocol", () => {
         expect(initialChannelModelValues(null, []).protocol).toBeUndefined();
         expect(() => validateChannelModelProtocol("text", "text", [])).toThrow("已启用");

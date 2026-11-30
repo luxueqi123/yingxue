@@ -897,6 +897,9 @@ html:not(.dark)
   overflow-x: hidden;
   overflow-y: auto;
 }
+.canvas-model-picker-return {
+    display: none;
+}
 @media (max-width: 720px) {
   .canvas-model-picker-menu:is(.is-brand-list, .is-model-list) {
     width: calc(100vw - 24px);

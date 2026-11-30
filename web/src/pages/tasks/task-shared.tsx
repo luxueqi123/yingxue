@@ -32,6 +32,14 @@ export function taskAttentionReason(task: GenerationTask, t?: InterfaceTranslate
     return task.stage || (t ? t("tasksUi.genericFailureReason") : "生成失败，打开详情查看原因");
 }
 
+export function taskDistinctFailureDetail(task: GenerationTask) {
+    const reason = taskAttentionReason(task).trim();
+    if (reason === task.status || reason === generationTaskStatusLabel(task)) return "";
+    if (task.status === "cancelled" && !task.providerCancelStatus && reason === translate("library.tasks.cancel.cancelled")) return "";
+    if (task.status === "failed" && !task.error && !task.mediaStage && reason === translate("library.tasks.shared.failedOpenDetail")) return "";
+    return reason;
+}
+
 export function providerCancelStatusLabel(task: GenerationTask, t?: InterfaceTranslate) {
     if (task.providerCancelStatus === "requested") return t ? t("tasksUi.cancelRequestedWaitingConfirmation") : "已请求上游取消，正在等待确认";
     if (task.providerCancelStatus === "confirmed") return t ? t("tasksUi.cancelConfirmedCreditsRefunded") : "上游已确认取消，积分已退回";

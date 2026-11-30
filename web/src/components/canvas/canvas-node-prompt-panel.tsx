@@ -786,6 +786,8 @@ export function CanvasNodePromptPanel({
                             searchUsage={node.metadata?.videoSearchUsage}
                             kling={node.metadata?.videoKling}
                             onKlingChange={(videoKling) => onConfigChange(node.id, { videoKling, vquality: videoKling.mode === "std" ? "720" : videoKling.mode === "pro" ? "1080" : "2160" })}
+                            placement={expanded ? "topRight" : "topLeft"}
+                            getPopupContainer={expanded ? (trigger) => trigger.closest<HTMLElement>(".ant-modal") ?? document.body : undefined}
                             buttonClassName="canvas-node-composer-settings-trigger [&>span]:min-w-0 [&_.lucide]:!size-3"
                             onConfigChange={(key, value) => onConfigChange(node.id, videoConfigPatch(key, value))}
                         />

@@ -253,7 +253,7 @@ export function ConnectedReferenceShelf({
                                 </button>
                                 <button type="button" className="canvas-node-reference-label" aria-label={t("canvasCompleteUi.insertMention", { value0: reference.label })} title={t("canvasCompleteUi.insertMention", { value0: reference.label })} onClick={() => onInsert(reference)}>
                                     <span className="opacity-55">@</span>
-                                    <span className="truncate">{reference.label}</span>
+                                    <span className="truncate">{reference.displayLabel || reference.title || reference.label}</span>
                                 </button>
                                 {onRemove ? (
                                     <button

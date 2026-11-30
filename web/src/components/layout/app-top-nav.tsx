@@ -20,7 +20,7 @@ import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 export function AppWorkspaceShell({ children }: { children: ReactNode }) {
     const { t } = useInterfaceTranslation();
     const location = useLocation();
-    const { pathname } = location;
+    const { pathname, search } = location;
     const navigate = useNavigate();
     const [mobileSidebarExpanded, setMobileSidebarExpanded] = useState(false);
     const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(readWorkspaceSidebarCollapsed);
@@ -29,7 +29,10 @@ export function AppWorkspaceShell({ children }: { children: ReactNode }) {
     useWorkspaceDocumentTitle();
 
     const pagePath = workspacePagePath(pathname);
-    const hideChrome = pathname.startsWith("/admin") || /^\/canvas\/[^/]+/.test(pagePath);
+    const dramaStudio = pagePath !== "/projects/new" && /^\/projects\/[^/]+(?:\/e\/[^/]+)?$/.test(pagePath);
+    const params = new URLSearchParams(search);
+    const episodeCut = dramaStudio && pagePath.includes("/e/") && params.get("tab") === "final" && !["cast", "inbox", "settings"].includes(params.get("view") ?? "");
+    const hideChrome = pathname.startsWith("/admin") || /^\/canvas\/[^/]+/.test(pagePath) || dramaStudio;
     const showGlobalTopBar = !hideChrome;
     const spatialWorkbench = isSpatialWorkbenchPath(pathname);
     const creationWorkspace = pagePath === "/create";
@@ -46,6 +49,9 @@ export function AppWorkspaceShell({ children }: { children: ReactNode }) {
         viewport.addEventListener("change", update);
         return () => viewport.removeEventListener("change", update);
     }, []);
+    useEffect(() => {
+        if (dramaStudio) setMobileSidebarExpanded(false);
+    }, [dramaStudio]);
 
     const toggleSidebar = () => {
         if (isMobileViewport()) {
@@ -140,7 +146,7 @@ export function AppWorkspaceShell({ children }: { children: ReactNode }) {
             <WorkspaceWalletHost />
             <WorkspaceStorageLimitNotice />
             <GenerationSuccessNotifier />
-            <ModelSetupGuide hidden={pathname === "/login" || pathname === "/register" || pathname.startsWith("/admin") || teamWorkspace || pathname === "/projects/new" || pathname.startsWith("/dramas/")} />
+            <ModelSetupGuide hidden={episodeCut || pathname === "/login" || pathname === "/register" || pathname.startsWith("/admin") || teamWorkspace || pathname === "/projects/new" || pathname.startsWith("/dramas/")} />
         </>
     );
 }

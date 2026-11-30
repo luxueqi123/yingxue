@@ -192,10 +192,7 @@ func settleMembershipLots(tx *gorm.DB, userID, orderID string, actual int64, now
 	if err := tx.First(&order, "id = ?", orderID).Error; err != nil {
 		return err
 	}
-	reserved := order.ReservedAmountMicrocredits
-	if reserved <= 0 {
-		reserved = order.AmountMicrocredits
-	}
+	reserved := orderReservedAllocation(order, 0).General
 	supplement := max(actual-reserved, int64(0))
 	return reserveMembershipLots(tx, userID, orderID, supplement, now, true)
 }

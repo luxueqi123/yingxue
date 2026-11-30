@@ -8,6 +8,8 @@ import { AdminSearchInput } from "../components/admin-search-input";
 import { ChannelHeadersEditor, validateChannelHeaders } from "@/components/channel-headers-editor";
 import { desktopLocalChannelFormState, desktopLocalChannelPayloadValue, DESKTOP_LOCAL_CHANNEL_EXAMPLE_BASE_URL } from "@/lib/desktop-local-channel";
 import { refreshSystemChannels } from "@/lib/user-session";
+import { AGENT_CHANNELS_CHANGED } from "@/lib/agent-page-context";
+import { agentCommandRef } from "@/lib/agent-page-controls";
 import { createAdminChannel, deleteAdminChannel, duplicateAdminChannel, exportAdminChannels, importAdminChannels, listAdminChannels, updateAdminChannel, type SystemChannelExport } from "@/services/api/auth";
 import { type ChannelHeader, type ModelChannel } from "@/stores/use-config-store";
 import { useUserStore } from "@/stores/use-user-store";
@@ -114,6 +116,18 @@ export default function ChannelsPage() {
     const [saving, setSaving] = useState(false);
     const [duplicatingChannelId, setDuplicatingChannelId] = useState<string | null>(null);
     const [wizardOpen, setWizardOpen] = useState(false);
+    useEffect(() => {
+        if (searchParams.get("setup") !== "new") return;
+        setWizardOpen(true);
+        setSearchParams(
+            (current) => {
+                const next = new URLSearchParams(current);
+                next.delete("setup");
+                return next;
+            },
+            { replace: true },
+        );
+    }, [searchParams, setSearchParams]);
     const [importVersion, setImportVersion] = useState(0);
     const [transferring, setTransferring] = useState(false);
     const importInputRef = useRef<HTMLInputElement>(null);
@@ -190,7 +204,13 @@ export default function ChannelsPage() {
 
     useEffect(() => {
         void reload();
+        const changed = () => {
+            void reload();
+            void syncChannels().catch((cause) => message.error(cause instanceof Error ? cause.message : "渠道状态刷新失败"));
+        };
+        window.addEventListener(AGENT_CHANNELS_CHANGED, changed);
         return () => {
+            window.removeEventListener(AGENT_CHANNELS_CHANGED, changed);
             requestSequence.current += 1;
         };
     }, []);
@@ -467,10 +487,10 @@ export default function ChannelsPage() {
                                 <h2 className="font-semibold">API 网站</h2>
                                 <span className="admin-channel-count">{visibleWebsites.length}</span>
                             </div>
-                            <Button block type="primary" icon={<Plus className="size-4" />} onClick={() => setWebsiteDialog("new")}>
+                            <Button ref={agentCommandRef("websiteForm")} block type="primary" icon={<Plus className="size-4" />} onClick={() => setWebsiteDialog("new")}>
                                 新增网站
                             </Button>
-                            <Button block onClick={() => setWizardOpen(true)}>
+                            <Button ref={agentCommandRef("channelWizard")} block onClick={() => setWizardOpen(true)}>
                                 从服务商目录接入
                             </Button>
                             <div className="flex gap-2">

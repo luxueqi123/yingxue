@@ -25,6 +25,8 @@ type CanvasVideoSettingsPopoverProps = {
     onKlingChange?: (value: NonNullable<CanvasNodeMetadata["videoKling"]>) => void;
     buttonClassName?: string;
     placement?: "topLeft" | "top" | "topRight" | "bottomLeft" | "bottom" | "bottomRight";
+    getPopupContainer?: (triggerNode: HTMLElement) => HTMLElement;
+    autoAdjustOverflow?: boolean;
 };
 
 export function CanvasVideoSettingsPopover({ config, operation, onConfigChange, webSearch, onWebSearchChange, searchUsage, kling, onKlingChange, buttonClassName, placement = "topLeft" }: CanvasVideoSettingsPopoverProps) {

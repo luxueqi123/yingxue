@@ -57,3 +57,5 @@ export async function probeMediaDurationUrlMs(url: string, kind: "video" | "audi
         el.load();
     }
 }
+
+export const probeMediaUrlDurationMs = probeMediaDurationUrlMs;

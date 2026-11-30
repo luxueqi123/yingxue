@@ -4,7 +4,7 @@ import { NODE_DEFAULT_SIZE, getNodeSpec } from "@/constant/canvas";
 import { PromptTemplateOperation } from "@/lib/prompts";
 import { STORYBOARD_HEADER_HEIGHT, STORYBOARD_ROW_HEIGHT, storyboardTableHeight } from "@/lib/canvas/canvas-storyboard-layout";
 import { normalizeStoryboardAssetBindings } from "@/lib/canvas/canvas-storyboard-assets";
-import { storyboardCharacterContext } from "@/lib/canvas/storyboard-character-context";
+import { storyboardCharacterContext, storyboardRowPrompt } from "@/lib/canvas/storyboard-character-context";
 import { bindingForConnectedNode, storyboardComposerContent, storyboardRowReferenceNodeIds } from "@/lib/canvas/canvas-storyboard-materializer";
 import type { CanvasImageAngleParams } from "@/components/canvas/canvas-node-angle-dialog";
 import type { NodeGenerationInput } from "@/components/canvas/canvas-node-generation";
@@ -122,25 +122,26 @@ export function storyboardPromptTemplateMetadata(row: StoryboardRow, kind: "imag
               promptTemplateVariables: undefined,
           };
 }
-const EMPTY_STORYBOARD_SOUND_FIELD = /^(?:[-—/]|无|暂无|无台词|无旁白|无对白|无音效|（无）|\(无\))$/;
-function cleanStoryboardSoundField(value: string | undefined) {
-    const trimmed = (value || "").trim();
-    return trimmed && !EMPTY_STORYBOARD_SOUND_FIELD.test(trimmed) ? trimmed : "";
+export function storyboardRowVideoPrompt(row: StoryboardRow) {
+    return storyboardRowPrompt(row, "video");
 }
 
-// 视频节点的最终发送文本只取输入框可见提示词（不静默追加隐藏上游文本），
-// 因此从分镜行创建或同步视频节点时需将台词/旁白与音效显式编入镜头提示词。
-export function storyboardRowVideoPrompt(row: Pick<StoryboardRow, "videoMotionPrompt" | "plotDescription" | "dialogue" | "audioEffects" | "characters">) {
-    const base = (row.videoMotionPrompt || row.plotDescription || "").trim();
-    if (!base) return "";
-    const dialogue = cleanStoryboardSoundField(row.dialogue);
-    const audioEffects = cleanStoryboardSoundField(row.audioEffects);
-    const characterContext = storyboardCharacterContext(row);
-    return [base, dialogue && !base.includes(dialogue) ? `台词/旁白：${dialogue}` : "", audioEffects && !base.includes(audioEffects) ? `音效：${audioEffects}` : "", characterContext && !base.includes(characterContext) ? characterContext : ""]
-        .filter(Boolean)
-        .join("\n");
+export function storyboardRowMediaDraft(row: StoryboardRow, rows: readonly StoryboardRow[], kind: "image" | "video") {
+    const base = storyboardRowPrompt(row, kind);
+    const previousIndex = row.continuityFromRowId ? rows.findIndex((item) => item.id === row.id) - 1 : -1;
+    const previous = rows[previousIndex];
+    const ending = base && previous && previous.id === row.continuityFromRowId ? previous.continuityOut?.trim() || "" : "";
+    const block = `承接上镜：${ending}`;
+    const prompt = ending && !`\n${base}\n`.includes(`\n${block}\n`) ? `${base}\n${block}` : base;
+    const variables = kind === "image" ? row.imagePromptTemplateVariables : row.videoPromptTemplateVariables;
+    return {
+        prompt,
+        promptTemplateOperation: variables ? (kind === "image" ? PromptTemplateOperation.StoryboardFirstFrame : PromptTemplateOperation.StoryboardVideo) : undefined,
+        promptTemplateVariables: kind === "image" && variables && ending ? { ...variables, continuityFromPreviousShot: ending } : variables,
+    };
 }
-export function syncStoryboardVideoNode(node: CanvasNodeData, metadata: CanvasNodeMetadata): CanvasNodeData {
+
+export function syncStoryboardMediaNode(node: CanvasNodeData, metadata: CanvasNodeMetadata): CanvasNodeData {
     const hasCommittedMedia = Boolean(node.metadata?.content || node.metadata?.storageKey);
     const nextMetadata: CanvasNodeMetadata =
         hasCommittedMedia && node.metadata?.prompt !== undefined
@@ -217,7 +218,8 @@ export function storyboardRowsOutputContract(requirement: string) {
         "  dialogue（本镜实际念出的台词或简短旁白，超长必须拆镜）、characters（本镜出现的角色名数组）、",
         "  narrativeIntent、viewerPOV、performanceBlocking、shotSize（景别）、emotion、lightingAndAtmosphere、",
         "  audioEffects、camera、motion、timeBeats、imageGenerationPrompt（首帧画面提示词）、",
-        "  videoMotionPrompt（运镜与结尾状态）、continuityOut、negativePrompt、",
+        "  videoMotionPrompt（运镜与结尾状态）、continuityOut（当镜落幅的人物、位置与持物）、negativePrompt、",
+        "  continueFromPrevious（布尔值。同场动作、反应或道具交接填 true，首镜、换场、跳时或独立起幅填 false）、",
         "  mustHave（数组，最多 3 项）、optionalDetails（数组）。",
         "- 镜头数量以完整覆盖剧情因果、人物关系和关键台词为准，不要为压缩数量删减关键情节。",
     ].join("\n");
@@ -243,15 +245,10 @@ export function withStoryboardOutputContract(
 // 文本任务的 result_json 外层是 {mode, reasoning, text} 包装，分镜表在 text 字段的内层 JSON 字符串里；
 // 历史模板路径可能直接落 {title, rows}。两种结构都要能解析，内层再做代码块剥离与首尾大括号截取兜底，
 // 模型偶发违反契约（包 ```json 或混入解释文字）时仍能取出分镜表。
-function parseStoryboardRowsPayload(raw: string): {
-    title?: string;
-    rows?: Array<Partial<StoryboardRow>>;
-} {
-    const parsed = JSON.parse(raw) as {
-        title?: string;
-        rows?: Array<Partial<StoryboardRow>>;
-        text?: unknown;
-    };
+type StoryboardTaskPayload = { title?: string; rows?: Array<Partial<StoryboardRow> & { continueFromPrevious?: boolean }>; text?: unknown };
+
+function parseStoryboardRowsPayload(raw: string): StoryboardTaskPayload {
+    const parsed = JSON.parse(raw) as StoryboardTaskPayload;
     if (Array.isArray(parsed.rows)) return parsed;
     if (typeof parsed.text === "string" && parsed.text.trim()) {
         const inner = parsed.text
@@ -262,10 +259,7 @@ function parseStoryboardRowsPayload(raw: string): {
         const end = inner.lastIndexOf("}");
         if (start >= 0 && end > start) {
             try {
-                const innerParsed = JSON.parse(inner.slice(start, end + 1)) as {
-                    title?: string;
-                    rows?: Array<Partial<StoryboardRow>>;
-                };
+                const innerParsed = JSON.parse(inner.slice(start, end + 1)) as StoryboardTaskPayload;
                 if (Array.isArray(innerParsed.rows)) return innerParsed;
             } catch {
                 // 内层不是合法 JSON 时落到外层结构，由调用方的缺行校验统一报错。
@@ -319,24 +313,28 @@ function normalizeStoryboardRow(row: Partial<StoryboardRow>): Partial<Storyboard
 export function storyboardRowsFromTask(task: GenerationTask) {
     const result = parseStoryboardRowsPayload(task.resultJson || "{}");
     if (!Array.isArray(result.rows) || !result.rows.length) throw new Error("分镜任务没有返回镜头行");
-    return {
-        // 旧任务和部分模型会把 title 返回成对象/数组；恢复路径必须只接受字符串，
-        // 否则可选链只能防 undefined，仍会在对象上调用 trim 使整页恢复失败。
-        title: typeof result.title === "string" ? result.title.trim() : undefined,
-        rows: result.rows.map((row, index) => {
-            const source = row && typeof row === "object" ? row : {};
-            const next = createStoryboardRow(index + 1, {
+    const rows: StoryboardRow[] = [];
+    for (const [index, row] of result.rows.entries()) {
+        const { continueFromPrevious, ...source } = row && typeof row === "object" ? row : {};
+        rows.push(
+            createStoryboardRow(index + 1, {
                 ...normalizeStoryboardRow(source),
                 id: `shot-${Date.now()}-${index + 1}-${Math.random().toString(36).slice(2, 6)}`,
                 shotNumber: index + 1,
                 status: "idle",
+                continuityFromRowId: continueFromPrevious === true && index > 0 ? rows[index - 1].id : undefined,
                 assetBindings: normalizeStoryboardAssetBindings(Array.isArray(source.assetBindings) ? source.assetBindings : undefined),
-            });
-            next.characters = Array.isArray(source.characters) ? source.characters : [];
-            next.mustHave = Array.isArray(source.mustHave) ? source.mustHave : [];
-            next.optionalDetails = Array.isArray(source.optionalDetails) ? source.optionalDetails : [];
-            return next;
-        }),
+                characters: Array.isArray(source.characters) ? source.characters : [],
+                mustHave: Array.isArray(source.mustHave) ? source.mustHave : [],
+                optionalDetails: Array.isArray(source.optionalDetails) ? source.optionalDetails : [],
+            }),
+        );
+    }
+    return {
+        // 旧任务和部分模型会把 title 返回成对象/数组；恢复路径必须只接受字符串，
+        // 否则可选链只能防 undefined，仍会在对象上调用 trim 使整页恢复失败。
+        title: typeof result.title === "string" ? result.title.trim() : undefined,
+        rows,
     };
 }
 
@@ -512,16 +510,17 @@ export function attachNodeToStoryboardRow(nodes: CanvasNodeData[], connection: P
     const linkedNode = nodes.find((node) => node.id === linkedNodeId);
     const scriptNode = nodes.find((node) => node.id === scriptNodeId && node.type === CanvasNodeType.Script);
     if (!scriptNodeId || !linkedNode || !scriptNode) return nodes;
-    const row = rowId ? scriptNode.metadata?.storyboard?.rows.find((item) => item.id === rowId) : undefined;
-    const videoPrompt = row ? storyboardRowVideoPrompt(row) : "";
-    const videoComposerContent = row ? storyboardComposerContent(videoPrompt, storyboardRowReferenceNodeIds(scriptNode, row, nodes, [], false, undefined, "video"), nodes) : "";
+    const rows = scriptNode.metadata?.storyboard?.rows || [];
+    const row = rowId ? rows.find((item) => item.id === rowId) : undefined;
+    const videoDraft = row ? storyboardRowMediaDraft(row, rows, "video") : undefined;
+    const videoComposerContent = row && videoDraft ? storyboardComposerContent(videoDraft.prompt, storyboardRowReferenceNodeIds(scriptNode, row, nodes, [], false, undefined, "video"), nodes) : "";
+
     return nodes.map((node) => {
-        if (row && node.id === linkedNode.id && scriptNodeId === connection.fromNodeId && node.type === CanvasNodeType.Video) {
-            const synced = syncStoryboardVideoNode(node, {
+        if (row && videoDraft && node.id === linkedNode.id && scriptNodeId === connection.fromNodeId && node.type === CanvasNodeType.Video) {
+            const synced = syncStoryboardMediaNode(node, {
                 ...node.metadata,
-                prompt: videoPrompt,
+                ...videoDraft,
                 composerContent: videoComposerContent,
-                ...storyboardPromptTemplateMetadata(row, "video"),
                 workflowKind: "shot" as const,
                 workflowTitle: `镜头 ${row.shotNumber} 视频`,
                 shotIndex: row.shotNumber,

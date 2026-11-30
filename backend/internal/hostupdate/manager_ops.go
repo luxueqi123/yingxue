@@ -36,43 +36,78 @@ type githubRelease struct {
 }
 
 func (m *Manager) latestRelease(ctx context.Context, sources Sources) (*Release, error) {
-	url := "https://api.github.com/repos/" + m.config.Repository + "/releases?per_page=30"
-	var releases []githubRelease
-	if err := m.readReleaseJSON(ctx, url, sources, &releases); err != nil {
-		return nil, fmt.Errorf("请求 GitHub Release：%w", err)
-	}
-	sort.SliceStable(releases, func(i, j int) bool { return CompareVersions(releases[i].TagName, releases[j].TagName) > 0 })
-	for _, candidate := range releases {
-		if candidate.Draft || !strings.HasPrefix(candidate.TagName, "v") || strings.ContainsAny(candidate.TagName, "/\\") || !IsReleaseVersion(candidate.TagName) {
-			continue
+	baseURL := "https://api.github.com/repos/" + m.config.Repository + "/releases?per_page=30"
+	pageURL := baseURL
+	for page := 1; ; page++ {
+		releases, hasNext, err := m.githubReleasePage(ctx, pageURL, sources)
+		if err != nil {
+			return nil, err
 		}
-		release := &Release{Version: candidate.TagName, Name: candidate.Name, Body: candidate.Body, URL: candidate.HTMLURL, PublishedAt: candidate.PublishedAt, Prerelease: candidate.Prerelease}
-		if m.config.UpstreamRepository == "" {
-			return release, nil
-		}
-		if candidate.Prerelease {
-			continue
-		}
-		for _, asset := range candidate.Assets {
-			if asset.Name != releaseManifestAsset || asset.State != "uploaded" {
+		sort.SliceStable(releases, func(i, j int) bool { return CompareVersions(releases[i].TagName, releases[j].TagName) > 0 })
+		for _, candidate := range releases {
+			if candidate.Draft || !strings.HasPrefix(candidate.TagName, "v") || strings.ContainsAny(candidate.TagName, "/\\") || !IsReleaseVersion(candidate.TagName) {
 				continue
 			}
-			url := fmt.Sprintf("https://github.com/%s/releases/download/%s/%s", m.config.Repository, candidate.TagName, releaseManifestAsset)
-			var manifest releaseManifest
-			if err := m.readReleaseJSON(ctx, url, sources, &manifest); err != nil {
-				return nil, fmt.Errorf("读取映雪验收清单：%w", err)
+			release := &Release{Version: candidate.TagName, Name: candidate.Name, Body: candidate.Body, URL: candidate.HTMLURL, PublishedAt: candidate.PublishedAt, Prerelease: candidate.Prerelease}
+			if m.config.UpstreamRepository == "" {
+				return release, nil
 			}
-			if !manifest.validFor(candidate.TagName) {
-				return nil, errors.New("映雪发布清单内容和版本不匹配")
+			if candidate.Prerelease {
+				continue
 			}
-			release.Manifest = &manifest
-			return release, nil
+			for _, asset := range candidate.Assets {
+				if asset.Name != releaseManifestAsset || asset.State != "uploaded" {
+					continue
+				}
+				url := fmt.Sprintf("https://github.com/%s/releases/download/%s/%s", m.config.Repository, candidate.TagName, releaseManifestAsset)
+				var manifest releaseManifest
+				if err := m.readReleaseJSON(ctx, url, sources, &manifest); err != nil {
+					return nil, fmt.Errorf("读取映雪验收清单：%w", err)
+				}
+				if !manifest.validFor(candidate.TagName) {
+					return nil, errors.New("映雪发布清单内容和版本不匹配")
+				}
+				release.Manifest = &manifest
+				return release, nil
+			}
 		}
+		if !hasNext {
+			break
+		}
+		pageURL = fmt.Sprintf("%s&page=%d", baseURL, page+1)
 	}
 	if m.config.UpstreamRepository != "" {
 		return nil, nil
 	}
 	return nil, errors.New("GitHub 尚未发布可用 Release")
+}
+
+func (m *Manager) githubReleasePage(ctx context.Context, pageURL string, sources Sources) ([]githubRelease, bool, error) {
+	response, err := m.githubGet(ctx, pageURL, sources, "application/vnd.github+json")
+	if err != nil {
+		return nil, false, fmt.Errorf("请求 GitHub Release：%w", err)
+	}
+	defer response.Body.Close()
+	var releases []githubRelease
+	decoder := json.NewDecoder(io.LimitReader(response.Body, maxReleaseResponseBytes))
+	if err := decoder.Decode(&releases); err != nil {
+		return nil, false, fmt.Errorf("解析 GitHub Release：%w", err)
+	}
+	return releases, hasNextGitHubPage(response.Header.Values("Link")), nil
+}
+
+func hasNextGitHubPage(linkHeaders []string) bool {
+	for _, header := range linkHeaders {
+		for _, link := range strings.Split(header, ",") {
+			_, parameters, _ := strings.Cut(link, ">")
+			for _, parameter := range strings.Split(parameters, ";") {
+				if strings.TrimSpace(parameter) == `rel="next"` {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 func (m *Manager) currentVersion() (string, error) {
@@ -595,11 +630,14 @@ func (m *Manager) restoreDatabase(backup Backup) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), m.config.StepTimeout)
 	defer cancel()
-	args := []string{"compose", "--env-file", m.envPath(), "-f", m.composePath(), "exec", "-T", "postgres", "pg_restore", "-U", postgresUser, "-d", postgresDB, "--no-owner", "--no-privileges"}
+	args := []string{"compose", "--project-name", composeProjectName(m.config.InstallDir), "--env-file", m.envPath(), "-f", m.composePath(), "exec", "-T", "postgres", "pg_restore", "-U", postgresUser, "-d", postgresDB, "--no-owner", "--no-privileges"}
 	var stderr bytes.Buffer
 	command := execCommandWithInput{runner: m.runner, input: reader}
 	if err := command.Run(ctx, "docker", args, []string{"CANVAS_IMAGE_TAG=" + strings.TrimPrefix(backup.Version, "v")}, io.Discard, &stderr); err != nil {
-		return fmt.Errorf("恢复 PostgreSQL：%s", strings.TrimSpace(stderr.String()))
+		if detail := strings.TrimSpace(stderr.String()); detail != "" {
+			return fmt.Errorf("恢复 PostgreSQL：%s：%w", detail, err)
+		}
+		return fmt.Errorf("恢复 PostgreSQL：%w", err)
 	}
 	return nil
 }

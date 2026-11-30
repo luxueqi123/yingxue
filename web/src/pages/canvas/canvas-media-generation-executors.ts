@@ -18,6 +18,7 @@ import { omniHumanTaskMetadata } from "@/lib/canvas/ltv-omnihuman";
 import { topazVideoTaskMetadata } from "@/lib/canvas/ltv-topaz-video";
 import { wanxVideoTaskMetadata } from "@/lib/canvas/ltv-wanx-options";
 import { happyHorseReferenceTaskMetadata, happyHorseFirstFrameTaskMetadata } from "@/lib/canvas/ltv-happyhorse-options";
+import { getGenerationResourceNodes } from "@/lib/canvas/canvas-resource-references";
 import { mediaVersionFieldsBeforeReplace } from "@/lib/canvas/canvas-media-versions";
 import { resetGenerationTaskMetadata } from "@/lib/canvas/canvas-task-state";
 import { producedModelCandidateForGeneration } from "@/lib/canvas/produced-model";
@@ -178,6 +179,7 @@ export async function executeAudioGeneration({
     nodeId,
     sourceNode,
     canvasNodes,
+    canvasConnections,
     prompt,
     effectivePrompt,
     generationConfig,
@@ -240,10 +242,8 @@ export async function executeAudioGeneration({
                 nodeId: audioId,
                 ...retryContext,
                 mode: "audio",
-                prompt: doubaoAudioPrompt(generationConfig, effectivePrompt, generationContext.referenceAudios.length, generationContext.referenceImages.length),
+                ...canvasAudioTaskInput(generationConfig, effectivePrompt, generationContext),
                 config: generationConfig,
-                referenceImages: generationContext.referenceImages,
-                referenceAudios: generationContext.referenceAudios,
                 signal: controller.signal,
                 metadata: {
                     assetTitle: audioNode.title,
@@ -263,6 +263,10 @@ export async function executeAudioGeneration({
     } finally {
         finishGenerationRequest(audioId, controller);
     }
+}
+
+export function canvasAudioTaskInput(config: CanvasGenerationExecution["generationConfig"], prompt: string, { referenceAudios, referenceImages }: Pick<CanvasGenerationExecution["generationContext"], "referenceAudios" | "referenceImages">) {
+    return { referenceImages, referenceAudios, prompt: doubaoAudioPrompt(config, prompt, referenceAudios.length, referenceImages.length) };
 }
 
 function doubaoAudioPrompt(config: CanvasGenerationExecution["generationConfig"], prompt: string, audioCount: number, imageCount: number) {

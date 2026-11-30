@@ -7,20 +7,31 @@ release_dir=${CANVAS_WEB_RELEASE_DIR:-/opt/canvas-release}
 html_dir=${CANVAS_WEB_HTML_DIR:-/usr/share/nginx/html}
 release_dir=${release_dir%/}
 html_dir=${html_dir%/}
+content_dir=${CANVAS_INSPIRATION_BUNDLE_DIR:-/opt/canvas-inspiration-content}
+slot=${CANVAS_WEB_ROLLOUT_SLOT:-}
+shared_dir=$html_dir
+slot_parent="$shared_dir/.canvas-slots"
+case "$slot" in
+    '') ;;
+    blue|green) html_dir="$slot_parent/$slot";;
+    *) echo 'Invalid web rollout slot' >&2; exit 1;;
+esac
+case "${1:-}" in
+    install-inspirations) test "$#" -eq 2 || { echo 'Expected install-inspirations <sha256> and ZIP on stdin' >&2; exit 1; }; exec canvas-inspiration-store install "$html_dir" "$2";;
+    rollback-inspirations) test "$#" -eq 1 || { echo 'Expected rollback-inspirations' >&2; exit 1; }; exec canvas-inspiration-store rollback "$html_dir";;
+    update-inspirations) test "$#" -eq 1 || { echo 'Expected update-inspirations' >&2; exit 1; }; exec canvas-inspiration-store update "$html_dir" "$(cat /opt/canvas-inspiration-repository)";;
+    '') ;;
+    *) echo "Unknown web command: $1" >&2; exit 1;;
+esac
 retention_days=${CANVAS_WEB_ASSET_RETENTION_DAYS:-7}
 case "$retention_days" in ''|*[!0-9]*|0) echo 'Invalid asset retention days' >&2; exit 1;; esac
 test -s "$release_dir/index.html"
 
-if test -n "${CANVAS_WEB_ROLLOUT_SLOT:-}"; then
-    slot=$CANVAS_WEB_ROLLOUT_SLOT
+if test -n "$slot"; then
     previous=${CANVAS_WEB_ROLLOUT_PREVIOUS:-legacy}
     revision=${CANVAS_WEB_ROLLOUT_REVISION:?missing rollout revision}
-    case "$slot" in blue|green) ;; *) echo 'Invalid web rollout slot' >&2; exit 1;; esac
     case "$previous" in legacy|blue|green) ;; *) echo 'Invalid previous web rollout slot' >&2; exit 1;; esac
     test "$slot" != "$previous"
-    shared_dir=$html_dir
-    slot_parent="$shared_dir/.canvas-slots"
-    html_dir="$slot_parent/$slot"
     seed_dir=$shared_dir
     if test "$previous" != legacy; then seed_dir="$slot_parent/$previous"; fi
     if ! test -f "$html_dir/.canvas-slot-revision" || ! grep -Fxq "$revision" "$html_dir/.canvas-slot-revision"; then
@@ -36,6 +47,9 @@ if test -n "${CANVAS_WEB_ROLLOUT_SLOT:-}"; then
         for manifest in .canvas-assets-current .canvas-assets-previous; do
             if test -f "$seed_dir/$manifest"; then cp "$seed_dir/$manifest" "$seed/$manifest"; fi
         done
+        if test -d "$seed_dir/.canvas-inspirations"; then
+            cp -al "$seed_dir/.canvas-inspirations" "$seed/"
+        fi
         printf '%s\n' "$revision" > "$seed/.canvas-slot-revision"
         chmod 755 "$slot_parent" "$seed"
         if test -e "$html_dir"; then
@@ -45,11 +59,15 @@ if test -n "${CANVAS_WEB_ROLLOUT_SLOT:-}"; then
         mv "$seed" "$html_dir"
         trap - EXIT
     fi
-    sed -i "s@^    root /usr/share/nginx/html;\$@    root /usr/share/nginx/html/.canvas-slots/$slot;@" /etc/nginx/conf.d/default.conf
+    sed -i -e "s@^    root /usr/share/nginx/html;\$@    root /usr/share/nginx/html/.canvas-slots/$slot;@" \
+        -e "s@root /usr/share/nginx/html/.canvas-inspirations/@root /usr/share/nginx/html/.canvas-slots/$slot/.canvas-inspirations/@" \
+        /etc/nginx/conf.d/default.conf
     grep -Fxq "    root /usr/share/nginx/html/.canvas-slots/$slot;" /etc/nginx/conf.d/default.conf
 fi
 
 mkdir -p "$html_dir"
+read -r content_digest _ < "$content_dir/SHA256SUMS"
+canvas-inspiration-store baseline "$html_dir" "$content_digest" "$content_dir/inspiration-content-v1.zip"
 # One writer per volume; do not serve a partial publication after a copy error.
 lock="$html_dir/.canvas-publish-lock"
 mkdir "$lock" || { echo 'Another publication is active; inspect the publication lock' >&2; exit 1; }

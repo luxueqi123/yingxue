@@ -1,7 +1,7 @@
 import { workspacePath, workspaceTeamId } from "@/lib/workspace-routes";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { Clapperboard, CloudUpload, Gauge, History, FolderTree, CloudDownload, CopyPlus, Focus, FolderKanban, Home, LayoutGrid, Workflow, LoaderCircle, Menu, PanelsLeftBottom, Pencil, Plus, Redo2, Save, Search, Share2, Trash2, Undo2, Upload } from "lucide-react";
+import { Clapperboard, CloudUpload, Gauge, History, FolderTree, CloudDownload, CopyPlus, Focus, FolderKanban, Home, ImagePlus, LayoutGrid, Workflow, LoaderCircle, Menu, PanelsLeftBottom, Pencil, Plus, Redo2, Save, Search, Share2, Trash2, Undo2, Upload } from "lucide-react";
 import { Button, Dropdown } from "antd";
 import { AntTooltip as Tooltip } from "@/components/ui/base/tooltip/ant-tooltip";
 import { workspaceBackTarget } from "@/lib/workspace-navigation";
@@ -56,6 +56,7 @@ type CanvasTopBarProps = Pick<CanvasProjectHeadingProps, "view" | "onViewChange"
     onMediaPerformanceModeChange: (mode: CanvasMediaPerformanceMode) => void;
     onImportLibTV: () => void;
     onImportTapNow: () => void;
+    onImportJimeng: () => void;
     onShare?: () => void;
     shortcutRequestNonce: number;
     onEnterFocusMode: () => void;
@@ -199,7 +200,7 @@ export function CanvasProjectHeading({
     );
 }
 
-export function CanvasTopBar({ projectHeading, versionsOpen, onToggleVersions, mediaPerformanceMode, onMediaPerformanceModeChange, view, onViewChange, onOpenSearch, onImportLibTV, onImportTapNow, onShare, shortcutRequestNonce, onEnterFocusMode, shortDramaGuide }: CanvasTopBarProps) {
+export function CanvasTopBar({ projectHeading, versionsOpen, onToggleVersions, mediaPerformanceMode, onMediaPerformanceModeChange, view, onViewChange, onOpenSearch, onImportLibTV, onImportTapNow, onImportJimeng, onShare, shortcutRequestNonce, onEnterFocusMode, shortDramaGuide }: CanvasTopBarProps) {
     const { locale, t } = useInterfaceTranslation();
     const theme = canvasThemes[useCanvasThemeStore((state) => state.theme)];
     const dockStyle = canvasDockStyle(theme, theme.node.text);
@@ -240,6 +241,7 @@ export function CanvasTopBar({ projectHeading, versionsOpen, onToggleVersions, m
                                 items: [
                                     { key: "libtv", icon: <CopyPlus className="size-4" />, label: t("canvasImportTitle", { source: "LibTV" }), onClick: onImportLibTV },
                                     { key: "tapnow", icon: <CloudDownload className="size-4" />, label: t("canvasImportTitle", { source: "TapNow" }), onClick: onImportTapNow },
+                                    { key: "jimeng", icon: <ImagePlus className="size-4" />, label: "导入即梦画布", onClick: onImportJimeng },
                                 ],
                             }}
                         >

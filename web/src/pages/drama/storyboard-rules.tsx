@@ -17,7 +17,6 @@ import {
     normalizeStoryboard,
     parseEpisodeSeconds,
     segmentLimits,
-    segmentTargetSeconds,
     shotTarget,
     TRANSITION_LABEL,
     type SegmentLimits,
@@ -152,7 +151,7 @@ export function StoryboardRules({
     const rules = normalizeStoryboard(value);
     const set = (patch: Partial<DramaStoryboardSettings>) => onChange(normalizeStoryboard({ ...rules, ...patch }));
     const limits = segmentLimits(rules, maxVideoSeconds);
-    const target = segmentTargetSeconds(limits);
+    const target = limits.targetSeconds;
     const modelName = videoModelLabel || t("coverageUi.296");
     // 用户填的秒数超过模型单次上限时按上限执行，明确告诉用户而不是静默改值。
     const requested = rules.segmentMode === "fixed" ? rules.segmentSeconds : rules.segmentMode === "range" ? rules.segmentMaxSeconds : 0;

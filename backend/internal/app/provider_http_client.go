@@ -187,6 +187,25 @@ func sameProviderOrigin(baseURL string, rawURL string) bool {
 	}
 	return strings.EqualFold(base.Scheme, target.Scheme) && strings.EqualFold(base.Host, target.Host)
 }
+
+func providerRequestClient(timeout time.Duration, proxyURL, requestKind string) *http.Client {
+	client := OutboundHTTPClientWithProxy(timeout, proxyURL)
+	validateRedirect := client.CheckRedirect
+	if requestKind == "download" && validateRedirect != nil {
+		client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
+			if next.URL.Scheme != "https" {
+				return errors.New("结果下载仅允许 HTTPS 重定向")
+			}
+			if !sameProviderOrigin(via[0].URL.String(), next.URL.String()) {
+				next.Header = make(http.Header)
+				ApplyDefaultOutboundHeaders(next)
+			}
+			return validateRedirect(next, via)
+		}
+	}
+	return client
+}
+
 func doJSON(req *http.Request, target interface{}) error {
 	data, mimeType, err := doBinary(req)
 	if err != nil {
@@ -318,7 +337,7 @@ func doBinaryWithConsumer(req *http.Request, onChunk func(string, []byte)) ([]by
 		return nil, "", err
 	}
 	ApplyDefaultOutboundHeaders(req)
-	client := OutboundHTTPClientWithProxy(requestTimeout, channelProxyURL)
+	client := providerRequestClient(requestTimeout, channelProxyURL, requestKind)
 	if loopback {
 		client = outboundHTTPClientWithPolicy(requestTimeout, policy)
 	}
@@ -338,6 +357,9 @@ func doBinaryWithConsumer(req *http.Request, onChunk func(string, []byte)) ([]by
 		return nil, "", err
 	}
 	defer resp.Body.Close()
+	if delay, ok := req.Context().Value(providerRetryAfterKey{}).(*time.Duration); ok {
+		*delay = parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
+	}
 	if resp.ContentLength > responseLimit {
 		err = fmt.Errorf("上游响应超过 %s 限制", formatStorageLimit(responseLimit))
 		recordProviderRequest(req, startedAt, resp.StatusCode, nil, err)
@@ -389,6 +411,13 @@ func doBinaryWithConsumer(req *http.Request, onChunk func(string, []byte)) ([]by
 	}
 	return data, mimeType, nil
 }
+
+type providerRetryAfterKey struct{}
+
+func withProviderRetryAfter(ctx context.Context, delay *time.Duration) context.Context {
+	return context.WithValue(ctx, providerRetryAfterKey{}, delay)
+}
+
 func providerRequestKindFromContext(ctx context.Context) string {
 	metadata, _ := ctx.Value(providerAnalyticsKey{}).(providerAnalyticsContext)
 	return strings.TrimSpace(metadata.RequestKind)
@@ -446,7 +475,8 @@ func recordProviderRequest(req *http.Request, startedAt time.Time, statusCode in
 		apiFormat = "gemini"
 	}
 	callLog := model.ApiCallLog{
-		UserID: metadata.UserID, TraceID: metadata.TraceID, RequestID: metadata.RequestID, ChannelID: metadata.ChannelID, TaskID: metadata.TaskID, BillingOrderID: metadata.BillingOrderID,
+		APICallProtocol: metadata.Protocol,
+		UserID:          metadata.UserID, TraceID: metadata.TraceID, RequestID: metadata.RequestID, ChannelID: metadata.ChannelID, TaskID: metadata.TaskID, BillingOrderID: metadata.BillingOrderID,
 		Source: "backend-task", Capability: metadata.Capability, Operation: metadata.Operation,
 		RequestKind: requestKind, Billable: providerRequestIsBillable(req.Method, requestKind),
 		APIFormat: apiFormat, Method: req.Method, Path: req.URL.Path, Model: metadata.Model,

@@ -10,6 +10,7 @@ import { canvasRouteChunks, workspaceStartupChunks } from "./vite-plugins/worksp
 
 import { startupChunks } from "./build/startup-chunks";
 import { resilientPreload } from "./build/resilient-preload";
+import { inspirationContent } from "./build/inspiration-content";
 
 const webDir = dirname(fileURLToPath(import.meta.url));
 const appVersion = process.env.CANVAS_BUILD_VERSION?.trim() || readFileSync(resolve(webDir, "../VERSION"), "utf8").trim();
@@ -26,7 +27,14 @@ const antdRequire = createRequire(createRequire(import.meta.url).resolve("antd/p
 const rcUtilDir = dirname(antdRequire.resolve("@rc-component/util/package.json"));
 
 export default defineConfig({
-    plugins: [react(), resilientPreload(), startupChunks(), caseSupportDataPlugin(webDir), ltvCaseLibraryPlugin(resolve(webDir, "../.local/ltv-case-library"))],
+    plugins: [
+        react(),
+        resilientPreload(),
+        startupChunks(),
+        inspirationContent(webDir),
+        caseSupportDataPlugin(webDir),
+        ltvCaseLibraryPlugin(resolve(webDir, "../.local/ltv-case-library")),
+    ],
     define: {
         __APP_VERSION__: JSON.stringify(appVersion),
         __APP_CHANGELOG__: JSON.stringify(appChangelog),

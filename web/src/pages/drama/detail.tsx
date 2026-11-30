@@ -125,7 +125,7 @@ export default function DramaStudioPage() {
         onError: (error) => errorMessage(error, "操作失败"),
     });
     const generateSegments = useMutation({
-        mutationFn: ({ segments, videoModel }: { segments: number[]; videoModel?: DramaModelChoice }) => generateDramaSegments(projectId, episodeId, segments, videoModel),
+        mutationFn: ({ segments, videoModel }: { segments: number[]; videoModel?: DramaModelChoice }) => generateDramaSegments(projectId, episodeId, { segments, videoModel }),
         onSuccess: (result, { segments }) => {
             invalidate(episodeId);
             const label = segments.length > 1 ? `${segments.length} 段` : `第 ${segments[0] + 1} 段`;
@@ -145,7 +145,7 @@ export default function DramaStudioPage() {
         onError: (error) => { invalidate(episodeId); errorMessage(error, "操作失败"); },
     });
     const retry = useMutation({
-        mutationFn: () => retryFailedDrama(projectId),
+        mutationFn: () => retryFailedDrama(projectId, "all"),
         onSuccess: (result) => { invalidate(episodeId); message.success(t("coverageUi.007", { value0: result.segments + result.casts })); },
         onError: (error) => errorMessage(error, "重试失败"),
     });
@@ -155,7 +155,7 @@ export default function DramaStudioPage() {
         mutationFn: async ({ items }: { key: string; items: DramaInboxItem[] }) => {
             const castIds = items.filter((item) => item.kind === "cast_failed" && item.castId).map((item) => item.castId!);
             await Promise.all(castIds.map((id) => regenerateDramaCast(projectId, id, false)));
-            if(items.some(item=>item.kind==="segment_failed")) await retryFailedDrama(projectId);
+            if(items.some(item=>item.kind==="segment_failed")) await retryFailedDrama(projectId, "videos");
             return items.length;
         },
         onMutate: ({ key }) => setRetryingGroup(key),

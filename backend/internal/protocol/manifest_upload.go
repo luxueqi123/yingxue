@@ -9,7 +9,7 @@ import (
 func validateManifestUpload(provider ManifestProvider) error {
 	u := provider.Upload
 	if !signedManifestUpload(u) {
-		if err := validateManifestOperation(u.ManifestOperation); err != nil {
+		if err := validateManifestOperation(u.ManifestOperation, false); err != nil {
 			return fmt.Errorf("provider %q upload operation: %w", provider.ID, err)
 		}
 		if u.ID == nil || len(u.Kinds) == 0 {

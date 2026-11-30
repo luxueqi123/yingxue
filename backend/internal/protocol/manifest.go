@@ -12,6 +12,7 @@ import (
 type ManifestOperation struct {
 	Method              string               `json:"method"`
 	Path                string               `json:"path"`
+	IntervalSeconds     *int                 `json:"intervalSeconds,omitempty"`
 	PathTemplate        any                  `json:"pathTemplate,omitempty"`
 	OriginPath          bool                 `json:"originPath,omitempty"`
 	ContentType         string               `json:"contentType,omitempty"`
@@ -25,6 +26,19 @@ type ManifestOperation struct {
 	// Response is used only for a JSON result lookup, not the binary result path.
 	Response *ManifestResponse `json:"response,omitempty"`
 }
+
+type ManifestReceipt struct {
+	ManifestOperation
+	ReceiptPolicy
+	TaskID any `json:"taskId"`
+	State  any `json:"state"`
+}
+
+type ReceiptPolicy struct {
+	PendingConflictCode string `json:"pendingConflictCode,omitempty"`
+	RetryAfterNotFound  bool   `json:"retryAfterNotFound,omitempty"`
+}
+
 type ManifestFilePart struct {
 	Name     string `json:"name"`
 	Source   any    `json:"source"`
@@ -369,11 +383,19 @@ func ValidateManifest(manifest Manifest) error {
 				return fmt.Errorf("unsupported protocol scope %q", scope)
 			}
 		}
-		if err := validateManifestOperation(provider.Create); err != nil {
+		if err := validateManifestOperation(provider.Create, false); err != nil {
 			return fmt.Errorf("provider %q create operation: %w", provider.ID, err)
 		}
+		if receipt := provider.Receipt; receipt != nil {
+			if !provider.IdempotentCreate || provider.Poll == nil || !strings.EqualFold(receipt.Method, http.MethodGet) || receipt.TaskID == nil || receipt.State == nil {
+				return fmt.Errorf("provider %q receipt requires idempotentCreate, poll, GET, taskId and state mappings", provider.ID)
+			}
+			if err := validateManifestOperation(receipt.ManifestOperation, false); err != nil {
+				return fmt.Errorf("provider %q receipt operation: %w", provider.ID, err)
+			}
+		}
 		if provider.Agent != nil {
-			if err := validateManifestOperation(*provider.Agent); err != nil {
+			if err := validateManifestOperation(*provider.Agent, false); err != nil {
 				return fmt.Errorf("provider %q agent operation: %w", provider.ID, err)
 			}
 			if provider.AgentResponse == nil {
@@ -381,12 +403,14 @@ func ValidateManifest(manifest Manifest) error {
 			}
 		}
 		if provider.Poll != nil {
-			if err := validateManifestOperation(*provider.Poll); err != nil {
+			backend := strings.TrimSpace(manifest.Runtime.Backend)
+			allowInterval := (backend == "" || backend == "declarative") && !provider.DetachedPolling && hasCapability(provider.Capabilities, CapabilityVideo)
+			if err := validateManifestOperation(*provider.Poll, allowInterval); err != nil {
 				return fmt.Errorf("provider %q poll operation: %w", provider.ID, err)
 			}
 		}
 		if provider.Cancel != nil {
-			if err := validateManifestOperation(*provider.Cancel); err != nil {
+			if err := validateManifestOperation(*provider.Cancel, false); err != nil {
 				return fmt.Errorf("provider %q cancel operation: %w", provider.ID, err)
 			}
 		}
@@ -394,7 +418,7 @@ func ValidateManifest(manifest Manifest) error {
 			return fmt.Errorf("provider %q detachedPolling requires a poll operation", provider.ID)
 		}
 		if provider.Result != nil {
-			if err := validateManifestOperation(*provider.Result); err != nil {
+			if err := validateManifestOperation(*provider.Result, false); err != nil {
 				return fmt.Errorf("provider %q result operation: %w", provider.ID, err)
 			}
 		}
@@ -491,7 +515,7 @@ func validatePaymentProviderContributions(manifest Manifest) error {
 			return fmt.Errorf("workflow %q capability is not provided by %q", workflow.ID, workflow.ProviderID)
 		}
 		if workflow.Create != nil {
-			if err := validateManifestOperation(*workflow.Create); err != nil {
+			if err := validateManifestOperation(*workflow.Create, false); err != nil {
 				return fmt.Errorf("workflow %q create operation: %w", workflow.ID, err)
 			}
 		}
@@ -547,6 +571,7 @@ func normalizeManifestForProvider(manifest *Manifest, index int) error {
 		return fmt.Errorf("plugin provider contribution is missing")
 	}
 	provider := manifest.Contributes.Providers[index]
+	manifest.Metadata.PluginID = manifest.Metadata.ID
 	manifest.Metadata.ID = provider.ID
 	manifest.Metadata.Categories = provider.Capabilities
 	manifest.Metadata.Scopes = provider.Scopes
@@ -558,6 +583,10 @@ func normalizeManifestForProvider(manifest *Manifest, index int) error {
 	manifest.Metadata.Create = operationSummary(provider.Create)
 	manifest.Metadata.Agent = operationSummaryPtr(provider.Agent)
 	manifest.Metadata.Poll = operationSummaryPtr(provider.Poll)
+	manifest.Metadata.PollIntervalSeconds = 0
+	if provider.Poll != nil && provider.Poll.IntervalSeconds != nil {
+		manifest.Metadata.PollIntervalSeconds = *provider.Poll.IntervalSeconds
+	}
 	manifest.Metadata.Cancel = operationSummaryPtr(provider.Cancel)
 	manifest.Metadata.ContentType = provider.Create.ContentType
 	manifest.Metadata.TextWire, manifest.Metadata.AgentWire = "", ""
@@ -575,6 +604,7 @@ func normalizeManifestForProvider(manifest *Manifest, index int) error {
 	manifest.Metadata.Kind = provider.Kind
 	manifest.Metadata.Execution = manifest.Runtime.Backend
 	manifest.Create = provider.Create
+	manifest.Receipt = provider.Receipt
 	manifest.Agent = provider.Agent
 	manifest.Poll = provider.Poll
 	manifest.Cancel = provider.Cancel
@@ -627,7 +657,16 @@ func operationSummaryPtr(operation *ManifestOperation) string {
 	}
 	return operationSummary(*operation)
 }
-func validateManifestOperation(operation ManifestOperation) error {
+
+func validateManifestOperation(operation ManifestOperation, allowPollInterval bool) error {
+	if seconds := operation.IntervalSeconds; seconds != nil {
+		if !allowPollInterval {
+			return fmt.Errorf("intervalSeconds is only supported on a non-detached declarative video poll operation")
+		}
+		if *seconds < 5 || *seconds > 300 {
+			return fmt.Errorf("intervalSeconds must be between 5 and 300")
+		}
+	}
 	for index, rule := range operation.Validations {
 		if rule.Assert == nil || strings.TrimSpace(rule.Message) == "" {
 			return fmt.Errorf("operation validation %d requires assert and message", index)

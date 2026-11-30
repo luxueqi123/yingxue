@@ -9,6 +9,7 @@ import {
 } from "@/services/local-dreamina-generation";
 import { isLocalDreaminaTaskId, projectLocalDreaminaDiagnosticLog, projectLocalDreaminaTask, stripLocalDreaminaTaskPrefix } from "@/services/local-dreamina-task-projection";
 import { generationErrorMessage } from "@/lib/generation-error";
+import { isMissingVideoResult } from "@/lib/creation-message-recovery";
 import { workspaceApiPath, workspaceTeamId } from "@/lib/workspace-routes";
 import { createClientUUID } from "@/lib/client-id";
 import { http, apiBaseURL, type BackendEnvelope } from "@/services/api/request";
@@ -498,8 +499,22 @@ export function cancelGenerationTask(id: string) {
         return task;
     });
 }
-export function queryFailedVideoProviderTask(id: string) {
-    return http.post<ProviderTaskQueryResult>(`/tasks/${encodeURIComponent(id)}/query-provider`);
+
+export function canQueryFailedVideoProviderTask(task: GenerationTask) {
+    return task.status === "failed" && !task.mediaStage && !task.canRecoverMedia && (task.type.startsWith("canvas_video") || task.type.startsWith("video_")) && Boolean(task.providerRequestId);
+}
+
+export async function queryFailedVideoProviderTask(id: string, options?: { signal?: AbortSignal }) {
+    const result = await http.post<ProviderTaskQueryResult>(`/tasks/${encodeURIComponent(id)}/query-provider`, undefined, { signal: options?.signal, timeout: 120_000 });
+    if (result.recovered) {
+        observedTask(result.task);
+        window.dispatchEvent(new CustomEvent("wallet:updated"));
+    }
+    return result;
+}
+
+export async function recoverMissingVideoResult(task: GenerationTask, signal: AbortSignal) {
+    if (canQueryFailedVideoProviderTask(task) && isMissingVideoResult(task.error)) return queryFailedVideoProviderTask(task.id, { signal });
 }
 export function refreshGenerationTaskStatus(
     id: string,

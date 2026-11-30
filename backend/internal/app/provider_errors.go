@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"infinite-canvas/backend/internal/model"
+	"infinite-canvas/backend/internal/protocol"
 	"net/http"
 	"strconv"
 	"strings"
@@ -70,6 +71,7 @@ func (e providerStatePendingError) Unwrap() error { return e.Cause }
 
 type providerAnalyticsKey struct{}
 type providerAnalyticsContext struct {
+	Protocol              model.APICallProtocol
 	Service               *Service
 	Billing               taskBillingLifecycle
 	UserID                string
@@ -90,6 +92,15 @@ type providerAnalyticsContext struct {
 	LeaseOwner            string
 	ConcurrencyLimit      int
 	GenerationContentJSON string
+}
+
+func withProviderProtocol(ctx context.Context, metadata protocol.Metadata) context.Context {
+	analytics, ok := ctx.Value(providerAnalyticsKey{}).(providerAnalyticsContext)
+	if !ok {
+		return ctx
+	}
+	analytics.Protocol = apiCallProtocol(metadata)
+	return context.WithValue(ctx, providerAnalyticsKey{}, analytics)
 }
 
 func withProviderAnalytics(ctx context.Context, service *Service, task model.Task) context.Context {
@@ -128,10 +139,7 @@ func resumedProviderRequestID(ctx context.Context) string {
 	return strings.TrimSpace(metadata.ProviderRequestID)
 }
 func withProviderRequestKind(ctx context.Context, requestKind string) context.Context {
-	metadata, ok := ctx.Value(providerAnalyticsKey{}).(providerAnalyticsContext)
-	if !ok {
-		return ctx
-	}
+	metadata, _ := ctx.Value(providerAnalyticsKey{}).(providerAnalyticsContext)
 	metadata.RequestKind = requestKind
 	return context.WithValue(ctx, providerAnalyticsKey{}, metadata)
 }

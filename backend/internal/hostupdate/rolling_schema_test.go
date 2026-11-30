@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -42,8 +43,47 @@ func TestRollingSchemaAllowsOnlyRehearsedCandidate(t *testing.T) {
 				selected.backend = "ghcr.io/luxueqi123/open-ai-canvas-backend:test"
 			}
 			migrate, err := manager.checkRollingSchema(manager.composePath(), release, selected)
-			if migrate != c.wantMigrate || (err == nil) != c.wantMigrate || !reflect.DeepEqual(commands, c.wantCommands) {
+			if (migrate == rollingSchemaArchive) != c.wantMigrate || (err == nil) != c.wantMigrate || !reflect.DeepEqual(commands, c.wantCommands) {
 				t.Fatalf("migration=%v error=%v commands=%v", migrate, err, commands)
+			}
+		})
+	}
+}
+
+func TestRollingSchemaV190RequiresTheRehearsedArtifact(t *testing.T) {
+	digest := "sha256:" + strings.Repeat("c", 64)
+	release := Release{Version: "v2026.11.30-yingxue.940", Manifest: &releaseManifest{
+		Version: "v2026.11.30-yingxue.940", UpstreamVersion: "v1.9.0",
+		Revision: strings.Repeat("a", 40), BackendDigest: digest, WebDigest: digest, AgentDigest: digest, RollingProtocol: 1,
+	}}
+	images := deploymentImages{backend: "ghcr.io/luxueqi123/open-ai-canvas-backend@" + digest}
+	for _, tc := range []struct {
+		name, approval, status string
+		want                   rollingSchemaChange
+	}{
+		{"exact image and ledger", digest, `{"current":119,"expected":128,"yingceCurrent":4,"yingceExpected":4}`, rollingSchemaV190},
+		{"missing rehearsal", "", "", rollingSchemaUnchanged},
+		{"different candidate", "sha256:" + strings.Repeat("b", 64), "", rollingSchemaUnchanged},
+		{"different ledger", digest, `{"current":119,"expected":129,"yingceCurrent":4,"yingceExpected":4}`, rollingSchemaUnchanged},
+		{"different Yingce ledger", digest, `{"current":119,"expected":128,"yingceCurrent":3,"yingceExpected":4}`, rollingSchemaUnchanged},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			manager := sourceManager(t)
+			manager.config.Repository, manager.config.UpstreamRepository = "luxueqi123/yingxue", "ddcat-ai/open-ai-canvas"
+			manager.config.RehearsedV190Digest = tc.approval
+			manager.runner = sourceRunner(func(_ context.Context, _ string, args, _ []string, output, _ io.Writer) error {
+				if args[len(args)-1] == "verify" {
+					return errors.New("schema mismatch")
+				}
+				if tc.status == "" {
+					t.Fatal("unrehearsed candidate reached schema status")
+				}
+				_, err := io.WriteString(output, tc.status)
+				return err
+			})
+			change, err := manager.checkRollingSchema(manager.composePath(), release, images)
+			if change != tc.want || (err == nil) != (tc.want == rollingSchemaV190) {
+				t.Fatalf("migration=%v error=%v", change, err)
 			}
 		})
 	}

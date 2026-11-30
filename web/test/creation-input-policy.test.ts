@@ -4,7 +4,7 @@ import { defaultModelCapabilityConfig } from "../src/lib/model-capabilities";
 
 const defaults = defaultModelCapabilityConfig();
 const image = defaults.image!;
-const video = { ...defaults.video!, references: { ...defaults.video!.references, maxImages: 2, maxVideos: 1, maxAudios: 1, maxVideoDurationSeconds: 15 } };
+const video = { ...defaults.video!, references: { ...defaults.video!.references, maxImages: 2, maxVideos: 1, maxAudios: 1, maxTotalVideoDurationSeconds: 15 } };
 const caps = { version: 1, image, video };
 const asset = (type: string, name: string, extra = {}) => ({ type, name, bytes: 1024, ...extra });
 
@@ -29,6 +29,8 @@ describe("creation input compatibility", () => {
     });
     test("视频时长和体积按真实模型限制检查", () => {
         expect(creationInputIssues("video", [asset("video/mp4", "长镜头", { durationMs: 16_000 })], caps).join(" ")).toContain("15 秒");
+        const twoClips = { ...caps, video: { ...video, references: { ...video.references, maxVideos: 2 } } };
+        expect(creationInputIssues("video", [asset("video/mp4", "镜头一", { durationMs: 9_000 }), asset("video/mp4", "镜头二", { durationMs: 8_000 })], twoClips)).toEqual(["视频总时长不能超过 15 秒。"]);
         const limited = { ...caps, video: { ...video, references: { ...video.references, maxVideoBytes: 2048 } } };
         expect(creationInputIssues("video", [asset("video/mp4", "大文件", { bytes: 2049 })], limited).join(" ")).toContain("大文件");
     });

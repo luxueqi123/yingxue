@@ -164,11 +164,12 @@ func (m *Manager) runRollingUpdate(fromVersion string, release Release, nextComp
 	}
 
 	m.setPhase(PhasePreflight, "核对线上数据库和新版迁移账本")
-	migrate, err := m.checkRollingSchema(nextCompose, release, images)
+	schemaChange, err := m.checkRollingSchema(nextCompose, release, images)
 	if err != nil {
 		m.failWithoutRollback(PhaseFailed, fmt.Errorf("新版未通过在线数据库校验，保留现有版本：%w", err))
 		return
 	}
+	migrate := schemaChange != rollingSchemaUnchanged
 	if err := m.prepareSlot(nextCompose, images, release, active, slot); err != nil {
 		m.failWithoutRollback(PhaseFailed, err)
 		return
@@ -190,7 +191,7 @@ func (m *Manager) runRollingUpdate(fromVersion string, release Release, nextComp
 		stopErr := m.stopSlot(slot)
 		if migrate {
 			m.setPhase(PhaseRollingBack, "恢复升级前的数据库迁移记录")
-			restoreErr := m.restoreArchiveSchema(active.Version)
+			restoreErr := m.restoreRollingSchema(active.Version, schemaChange)
 			if restoreErr == nil {
 				restoreErr = m.checkHealthOnce(m.healthURL(), active.Version)
 			}
@@ -205,7 +206,7 @@ func (m *Manager) runRollingUpdate(fromVersion string, release Release, nextComp
 		_ = m.saveStateLocked()
 		m.mu.Unlock()
 
-		m.setPhase(PhaseMigrating, "执行已演练的 Agent 历史归档结构迁移")
+		m.setPhase(PhaseMigrating, "执行已演练的数据库结构迁移")
 		err := m.migrateForRollout(nextCompose, release.Version, images, "up", nil)
 		if err == nil {
 			err = m.migrateForRollout(nextCompose, release.Version, images, "verify", nil)
@@ -224,10 +225,24 @@ func (m *Manager) runRollingUpdate(fromVersion string, release Release, nextComp
 		abortStartup(err)
 		return
 	}
-	if err := m.promoteSlot(active, slot); err != nil {
-		if migrate {
+	if routed, err := m.promoteSlot(active, slot); err != nil {
+		if schemaChange == rollingSchemaV190 {
+			// Once reloaded, the new API can accept writes the old code cannot process.
+			// A readiness or drain failure is then recoverable on the new schema only.
+			if routed {
+				m.recordRollingRollback(active.Version, err, errors.New("新版已接收流量，保留新版进程与数据库；需检查切换状态"))
+				return
+			}
+			if routeErr := m.routeTo(active); routeErr != nil {
+				m.recordRollingRollback(active.Version, err, routeErr)
+				return
+			}
+			abortStartup(err)
+			return
+		}
+		if schemaChange == rollingSchemaArchive {
 			m.setPhase(PhaseRollingBack, "检查能否恢复升级前的数据库迁移记录")
-			if restoreErr := m.restoreArchiveSchema(active.Version); restoreErr != nil {
+			if restoreErr := m.restoreRollingSchema(active.Version, schemaChange); restoreErr != nil {
 				m.recordRollingRollback(active.Version, err, restoreErr)
 				return
 			}
@@ -245,8 +260,10 @@ func (m *Manager) runRollingUpdate(fromVersion string, release Release, nextComp
 	if migrate {
 		// The previous backend cannot restart once the ledger advances.
 		m.state.RollbackSlot, m.state.RollbackVersion = nil, ""
-		// This candidate's bundled updater predates the rolling migration and slot backup fixes.
-		updaterBinary = ""
+		if schemaChange == rollingSchemaArchive {
+			// The archive candidate's updater predates the rolling migration and slot backup fixes.
+			updaterBinary = ""
+		}
 	} else {
 		m.state.RollbackSlot, m.state.RollbackVersion = &active, active.Version
 	}
@@ -255,23 +272,23 @@ func (m *Manager) runRollingUpdate(fromVersion string, release Release, nextComp
 	m.finishUpdate(release.Version, updaterBinary)
 }
 
-func (m *Manager) promoteSlot(active, slot appSlot) error {
+func (m *Manager) promoteSlot(active, slot appSlot) (bool, error) {
 	m.setPhase(PhaseSwitching, "新版已通过检查，切换 Nginx 流量")
 	if err := m.routeTo(slot); err != nil {
-		return err
+		return false, err
 	}
 	m.setPhase(PhaseVerifying, "经网站入口核对新版本")
 	if err := m.verifyHealthy(slot.Version); err != nil {
-		return err
+		return true, err
 	}
 	m.setPhase(PhaseDraining, "新版已对外服务，等待旧连接和任务退出")
 	if err := m.waitForConnections(active); err != nil {
-		return err
+		return true, err
 	}
 	if err := m.stopSlot(active); err != nil {
-		return err
+		return true, err
 	}
-	return m.activateSlot(slot)
+	return true, m.activateSlot(slot)
 }
 
 func (m *Manager) revertRollingSwitch(active, slot appSlot, cause error) {
@@ -340,7 +357,7 @@ func (m *Manager) runRollingRollback(previous appSlot) {
 		m.revertRollingSwitch(active, previous, err)
 		return
 	}
-	if err := m.promoteSlot(active, previous); err != nil {
+	if _, err := m.promoteSlot(active, previous); err != nil {
 		m.revertRollingSwitch(active, previous, err)
 		return
 	}

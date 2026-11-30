@@ -43,6 +43,7 @@ import { SkillDetailModal } from "@/pages/skills/skill-detail-drawer";
 import { SkillEditorDrawer } from "@/pages/skills/skill-editor-drawer";
 import { SkillInstallModal } from "@/pages/skills/skill-install-modal";
 import { SkillRecommendationsModal } from "@/components/skills/skill-recommendations-modal";
+import { SkillShowcaseCover } from "@/pages/skills/skill-showcase-cover";
 import {
     addSkill,
     createSkillLibraryCategory,
@@ -892,7 +893,8 @@ export function SkillCard({
                 </div>
             </div>
 
-            {skill.description ? <p className="skill-tile-description">{skill.description}</p> : null}
+                                    <SkillShowcaseCover media={skill.showcaseMedia} variant="card" />
+                                    {skill.description ? <p className="skill-tile-description">{skill.description}</p> : null}
 
             <div className="skill-tile-footer">
                 <Tooltip title={likeLabel}>

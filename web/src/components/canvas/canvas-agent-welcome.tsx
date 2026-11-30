@@ -3,9 +3,14 @@ import { agentCopy, localizeCanvasAgentAppearance, type CanvasAppearance } from 
 import { type InterfaceMessageKey } from "@/lib/interface-locale";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import { useSkillLibraryAccess } from "@/lib/skill-access";
+import { dramaAgentShortcuts } from "@/lib/agent-page-context";
+
+const RECOMMEND_SKILLS_BELOW = 3;
 
 type AgentWelcomeProps = {
     appearance: CanvasAppearance;
+    dramaPageLabel?: string;
+    workspacePageLabel?: string;
     /** null 表示当前不在画布中。 */
     nodeCount: number | null;
     installedSkillCount?: number | null;
@@ -14,11 +19,42 @@ type AgentWelcomeProps = {
     onDraftPrompt: (prompt: string) => void;
 };
 
-export function AgentWelcome({ appearance, nodeCount, installedSkillCount = null, onChooseSkill, onOpenSkillRecommendations, onDraftPrompt }: AgentWelcomeProps) {
+export function AgentWelcome({ appearance, dramaPageLabel, workspacePageLabel, nodeCount, installedSkillCount = null, onChooseSkill, onOpenSkillRecommendations, onDraftPrompt }: AgentWelcomeProps) {
     const { t } = useInterfaceTranslation();
     const localizedAppearance = localizeCanvasAgentAppearance(appearance, t);
     const canUseSkills = useSkillLibraryAccess();
-    const suggestRecommendations = Boolean(onOpenSkillRecommendations) && installedSkillCount !== null && installedSkillCount < 3;
+    const suggestRecommendations = canUseSkills && Boolean(onOpenSkillRecommendations) && installedSkillCount !== null && installedSkillCount < RECOMMEND_SKILLS_BELOW;
+    if (dramaPageLabel || workspacePageLabel) {
+        const shortcuts = dramaPageLabel
+            ? dramaAgentShortcuts
+            : [
+                  { label: "这个页面怎么用？", hint: workspacePageLabel || "", prompt: `我在${workspacePageLabel}。请解释这个页面能做什么，我的账号可以从这里继续做什么？` },
+                  ...(workspacePageLabel === "模型渠道"
+                      ? [{ label: "配置模型渠道", hint: "查看渠道并发和启停状态", prompt: "查一下当前的系统渠道和并发设置，我想调整一个分组。" }]
+                      : workspacePageLabel === "存储设置"
+                        ? [{ label: "检查素材访问地址", hint: "区分配置和公网可达性", prompt: "帮我排查参考素材的访问地址配置。" }]
+                        : [{ label: "创建并进入画布", hint: "使用个人工作区", prompt: "帮我创建一个新的个人画布并进入，先和我确认名称。" }]),
+              ];
+        return (
+            <section className="agent-welcome" aria-label={dramaPageLabel ? "短剧制作助手" : "页面助手"}>
+                <div className="agent-welcome-intro">
+                    <h2>{dramaPageLabel || workspacePageLabel}</h2>
+                    {dramaPageLabel && <p>可以直接说「打开第 2 集剧本」或「把同时生成数改成 2」。</p>}
+                </div>
+                <div className="agent-welcome-actions">
+                    {shortcuts.map((shortcut) => (
+                        <button type="button" key={shortcut.label} onClick={() => onDraftPrompt(shortcut.prompt)}>
+                            <span>
+                                <strong>{shortcut.label}</strong>
+                                <small>{shortcut.hint}</small>
+                            </span>
+                            <ArrowUpRight className="agent-welcome-arrow" aria-hidden="true" />
+                        </button>
+                    ))}
+                </div>
+            </section>
+        );
+    }
     return (
         <section className="agent-welcome" aria-label={t("agentUiStartCreatingWithAgent" as InterfaceMessageKey)}>
             <div className="agent-welcome-intro">

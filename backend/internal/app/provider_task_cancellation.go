@@ -232,8 +232,7 @@ func declarativeCancellationAdapter(ctx context.Context, config providerConfig) 
 		return ctx, nil, false
 	}
 	metadata := adapter.Metadata()
-	// Topaz 的 DELETE 已按该接口真实取消语义核验。
-	return ctx, adapter, (metadata.DetachedPolling || supportsProviderCancellation(config.InterfaceType) || strings.TrimSpace(config.InterfaceType) == "topaz-image-enhance") && metadata.Cancel != "" && metadata.Poll != ""
+	return withProviderProtocol(ctx, metadata), adapter, (metadata.DetachedPolling || supportsProviderCancellation(config.InterfaceType) || strings.TrimSpace(config.InterfaceType) == "topaz-image-enhance") && metadata.Cancel != "" && metadata.Poll != ""
 }
 
 func (s *Service) cancelProviderTask(ctx context.Context, input canvasGenerationInput, providerRequestID string) error {

@@ -41,11 +41,15 @@ export type LocalUser = {
   updatedAt: string;
 };
 export type AdminUser = LocalUser & {
-  availableMicrocredits: number;
-  reservedMicrocredits: number;
-  /** 仅用户列表返回：累计充值到账积分与累计已结算消耗。 */
-  rechargedMicrocredits?: number;
-  consumedMicrocredits?: number;
+    availableMicrocredits: number;
+    reservedMicrocredits: number;
+    imageAvailableMicrocredits?: number;
+    imageReservedMicrocredits?: number;
+    videoAvailableMicrocredits?: number;
+    videoReservedMicrocredits?: number;
+    /** 仅用户列表返回：累计充值到账积分与累计已结算消耗。 */
+    rechargedMicrocredits?: number;
+    consumedMicrocredits?: number;
 };
 export type AuthSessionPayload = {
   user: LocalUser | null;
@@ -122,8 +126,14 @@ export type ApiCallLog = {
   mediaCount: number;
   mediaPreviewUrl?: string;
   mediaPreviewKind?: "image" | "video";
+  mediaWidth?: number;
+  mediaHeight?: number;
   videoSeconds: number;
   providerRequestId?: string;
+  protocolPluginId?: string;
+  protocolPluginName?: string;
+  protocolPluginVersion?: string;
+  protocolProviderId?: string;
   estimatedCostMicros: number;
   creditCostConfigured?: boolean;
   creditCostMicrocredits?: number;

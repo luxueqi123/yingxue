@@ -22,8 +22,8 @@ export function creationInputLimits(intent: CreationIntent, capabilities: ModelC
         const refs = capabilities.video?.references;
         return {
             image: { count: refs?.maxImages ?? 0, bytes: refs?.maxImageBytes },
-            video: { count: refs?.maxVideos ?? 0, bytes: refs?.maxVideoBytes, seconds: refs?.maxVideoDurationSeconds },
-            audio: { count: refs?.maxAudios ?? 0, bytes: refs?.maxAudioBytes, seconds: refs?.maxAudioDurationSeconds },
+            video: { count: refs?.maxVideos ?? 0, bytes: refs?.maxVideoBytes, seconds: refs?.maxTotalVideoDurationSeconds },
+            audio: { count: refs?.maxAudios ?? 0, bytes: refs?.maxAudioBytes, seconds: refs?.maxTotalAudioDurationSeconds },
             file: none,
         };
     }
@@ -40,8 +40,8 @@ export function creationInputIssues(intent: CreationIntent, inputs: InputMedia[]
         if (items.length > limit.count) issues.push(limit.count === 0 ? `当前模式或模型不支持${labels[kind]}参考，请更换模型、模式或移除对应附件。` : `${labels[kind]}最多支持 ${limit.count} 项，当前 ${items.length} 项。`);
         for (const item of items) {
             if (limit.bytes && item.bytes && item.bytes > limit.bytes) issues.push(`${item.name} 超过当前${labels[kind]} ${Number((limit.bytes / MB).toFixed(2))} MB 的上限。`);
-            if (limit.seconds && item.durationMs && item.durationMs > limit.seconds * 1000) issues.push(`${item.name} 超过当前${labels[kind]} ${limit.seconds} 秒的上限。`);
         }
+        if (limit.seconds && items.reduce((sum, item) => sum + (item.durationMs || 0), 0) > limit.seconds * 1000) issues.push(`${labels[kind]}总时长不能超过 ${limit.seconds} 秒。`);
     }
     return issues;
 }

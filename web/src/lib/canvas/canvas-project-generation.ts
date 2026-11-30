@@ -50,6 +50,7 @@ import { NODE_DEFAULT_SIZE } from "@/constant/canvas";
 import { normalizeVideoDuration, normalizeVideoResolution } from "@/lib/video-generation-options";
 import {
     modelCapabilityConfigFor,
+    referenceMediaLimitError,
     workflowFieldCurrentValue,
     workflowFieldHasStoredValue,
     workflowFieldKey,
@@ -888,10 +889,13 @@ export function assertCanvasGenerationRequirements(config: AiConfig, node: Canva
             if (!cap.resolutions.some((value) => normalizeVideoResolution(value) === normalizeVideoResolution(config.vquality))) throw new Error("当前模型未登记支持此视频分辨率，已停止生成。");
             if (!videoDurationAllowed(cap, Number(config.videoSeconds))) throw new Error("当前模型未登记支持此视频时长，已停止生成。");
             if (config.videoGenerateAudio === "true" && !cap.generateAudio.supported) throw new Error("当前模型未登记支持同步生成声音，已停止生成。");
-            for (const ref of plan.references) {
-                if (ref.kind === "image" || ref.deferred) continue;
-                const maximum = ref.kind === "video" ? cap.references.maxVideoDurationSeconds : cap.references.maxAudioDurationSeconds;
-                if (!Number.isFinite(ref.durationSec) || Number(ref.durationSec) <= 0 || !Number.isFinite(maximum) || Number(ref.durationSec) > maximum) throw new Error("参考素材时长未确认或超出当前模型限制，已停止生成。");
+            for (const kind of ["video", "audio"] as const) {
+                const refs = plan.references.filter((ref) => ref.kind === kind && !ref.deferred);
+                if (!refs.length) continue;
+                const maximum = kind === "video" ? cap.references.maxTotalVideoDurationSeconds : cap.references.maxTotalAudioDurationSeconds;
+                if (!maximum || refs.some((ref) => !Number.isFinite(ref.durationSec) || Number(ref.durationSec) <= 0)) throw new Error("参考素材时长或模型限制未确认，已停止生成。");
+                const durationError = referenceMediaLimitError(kind, cap.references, refs.map((ref) => Number(ref.durationSec) * 1000));
+                if (durationError) throw new Error(durationError);
             }
         }
     }

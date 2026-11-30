@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { getWallet, type WalletSummary } from "@/services/api/wallet";
+import { getWallet, totalAvailableMicrocredits, type CreditAccount, type WalletSummary } from "@/services/api/wallet";
 import { getTeamWallet } from "@/services/api/teams";
 import { workspaceTeamId } from "@/lib/workspace-routes";
 
@@ -13,6 +13,7 @@ const walletBalanceQueryKey = (userId: string) => (workspaceTeamId ? (["wallet-b
 export type WalletSnapshot = {
     availableMicrocredits: number;
     reservedMicrocredits: number;
+    account: CreditAccount | null;
     policy: WalletSummary["policy"] | null;
 };
 
@@ -26,11 +27,17 @@ export function useWalletBalance(userId?: string, enabled = true) {
         queryFn: async ({ signal }): Promise<WalletSnapshot> => {
             if (workspaceTeamId) {
                 const { myAccount } = await getTeamWallet(workspaceTeamId, signal);
-                return { availableMicrocredits: myAccount.availableMicrocredits, reservedMicrocredits: myAccount.reservedMicrocredits, policy: null };
+                return { availableMicrocredits: myAccount.availableMicrocredits, reservedMicrocredits: myAccount.reservedMicrocredits, account: null, policy: null };
             }
             const wallet = await getWallet(1, 1, "all", signal);
             if (wallet.account.userId !== activeUserId) throw new Error("积分账户与当前用户不一致");
-            return { availableMicrocredits: wallet.account.availableMicrocredits, reservedMicrocredits: wallet.account.reservedMicrocredits, policy: wallet.policy };
+            const { account } = wallet;
+            return {
+                availableMicrocredits: totalAvailableMicrocredits(account),
+                reservedMicrocredits: account.reservedMicrocredits + (account.imageReservedMicrocredits || 0) + (account.videoReservedMicrocredits || 0),
+                account,
+                policy: wallet.policy,
+            };
         },
         staleTime: WALLET_STALE_TIME_MS,
         refetchOnWindowFocus: false,
@@ -52,6 +59,7 @@ export function useWalletBalance(userId?: string, enabled = true) {
     return {
         availableMicrocredits: query.data?.availableMicrocredits ?? null,
         reservedMicrocredits: query.data?.reservedMicrocredits ?? null,
+        account: query.data?.account ?? null,
         policy: query.data?.policy ?? null,
         refreshing: query.isFetching,
         refresh: query.refetch,

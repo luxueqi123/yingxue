@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { App, Button, Descriptions, Progress, Skeleton, Tabs } from "antd";
 import { AdminDrawer } from "@/pages/admin/ui/overlays";
+import { AdminFieldTag, AdminRecordFacts, AdminRecordTime } from "../ui/record";
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 
 import { formatCredits } from "@/constant/credits";
@@ -112,11 +113,10 @@ export function AdminUserDetailDrawer({ userId, onClose, previousUserId, nextUse
 
     return (
         <AdminDrawer
+            detail
             title={detail ? `${detail.user.displayName || detail.user.username} · 用户详情` : "用户详情"}
             open={Boolean(userId)}
             onClose={onClose}
-            size="min(920px, 100vw)"
-            rootClassName="admin-drawer"
             extra={
                 onNavigate ? (
                     <div className="flex items-center gap-1">
@@ -159,24 +159,37 @@ export function AdminUserDetailDrawer({ userId, onClose, previousUserId, nextUse
                                             </div>
                                         ))}
                                     </div>
-                                    <div>
-                                        <div className="mb-3 text-sm font-medium">资源与配额占用</div>
-                                        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-                                            {quotaUsageItems(detail).map((item) => (
-                                                <div key={item.label}>
-                                                    <div className="mb-1 flex items-center justify-between gap-3 text-xs">
-                                                        <span className="text-foreground/60">{item.label}</span>
-                                                        <span className="shrink-0 tabular-nums text-foreground/75">{item.display}</span>
+                                    <div className="space-y-6">
+                                        <section className="admin-record-section">
+                                            <h2>账号活动</h2>
+                                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                                {Object.entries({ 积分流水: detail.counts.ledgerEntries, 生成任务: detail.counts.tasks, 上游请求: detail.counts.apiCalls, 管理操作: detail.counts.auditEvents }).map(([label, value]) => (
+                                                    <div key={label} className="rounded-md border border-border p-3">
+                                                        <div className="text-xs text-foreground/50">{label}</div>
+                                                        <div className="mt-1 text-xl font-semibold tabular-nums">{value}</div>
                                                     </div>
-                                                    <Progress percent={Math.min(100, item.limit > 0 ? Math.round((item.value / item.limit) * 100) : 0)} size="small" showInfo={false} status={item.value >= item.limit ? "exception" : "normal"} />
-                                                    {item.agentHistory && item.value > 0 ? (
-                                                        <Button danger size="small" icon={<Trash2 size={14} />} onClick={() => confirmClearHistory(detail)}>
-                                                            清理 Agent 历史
-                                                        </Button>
-                                                    ) : null}
-                                                </div>
-                                            ))}
-                                        </div>
+                                                ))}
+                                            </div>
+                                        </section>
+                                        <section className="admin-record-section">
+                                            <h2>资源与配额占用</h2>
+                                            <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                                                {quotaUsageItems(detail).map((item) => (
+                                                    <div key={item.label}>
+                                                        <div className="mb-1 flex items-center justify-between gap-3 text-xs">
+                                                            <span className="text-foreground/60">{item.label}</span>
+                                                            <span className="shrink-0 tabular-nums text-foreground/75">{item.display}</span>
+                                                        </div>
+                                                        <Progress percent={Math.min(100, item.limit > 0 ? Math.round((item.value / item.limit) * 100) : 0)} size="small" showInfo={false} status={item.value >= item.limit ? "exception" : "normal"} />
+                                                        {item.agentHistory && item.value > 0 ? (
+                                                            <Button danger size="small" icon={<Trash2 size={14} />} onClick={() => confirmClearHistory(detail)}>
+                                                                清理 Agent 历史
+                                                            </Button>
+                                                        ) : null}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </section>
                                     </div>
                                 </div>
                             ),
@@ -197,8 +210,8 @@ export function AdminUserDetailDrawer({ userId, onClose, previousUserId, nextUse
                                         dataSource: ledger,
                                         pagination: false,
                                         columns: [
-                                            { title: "时间", dataIndex: "createdAt", width: 170, render: formatTime },
-                                            { title: "类型", dataIndex: "type", width: 130 },
+                                            { title: "时间", dataIndex: "createdAt", width: 130, render: (value: string) => <AdminRecordTime value={value} /> },
+                                            { title: "类型", dataIndex: "type", width: 130, render: (value: string) => <AdminFieldTag>{value}</AdminFieldTag> },
                                             { title: "变化", dataIndex: "amountMicrocredits", width: 120, align: "right", render: (value) => formatCredits(value) },
                                             { title: "说明", dataIndex: "note", ellipsis: true },
                                         ],
@@ -220,8 +233,8 @@ export function AdminUserDetailDrawer({ userId, onClose, previousUserId, nextUse
                                         dataSource: tasks,
                                         pagination: false,
                                         columns: [
-                                            { title: "时间", dataIndex: "createdAt", width: 170, render: formatTime },
-                                            { title: "类型", dataIndex: "type", width: 180 },
+                                            { title: "时间", dataIndex: "createdAt", width: 130, render: (value: string) => <AdminRecordTime value={value} /> },
+                                            { title: "类型", dataIndex: "type", width: 150, render: (value: string) => <AdminFieldTag>{value}</AdminFieldTag> },
                                             { title: "模型", dataIndex: "model", width: 180, ellipsis: true },
                                             { title: "状态", dataIndex: "status", width: 100, render: (value) => <AdminStatusBadge label={value || "未知"} tone={taskStatusTone(value)} /> },
                                             { title: "阶段", dataIndex: "stage", ellipsis: true },
@@ -244,9 +257,9 @@ export function AdminUserDetailDrawer({ userId, onClose, previousUserId, nextUse
                                         dataSource: events,
                                         pagination: false,
                                         columns: [
-                                            { title: "时间", dataIndex: "createdAt", width: 170, render: formatTime },
+                                            { title: "时间", dataIndex: "createdAt", width: 130, render: (value: string) => <AdminRecordTime value={value} /> },
                                             { title: "管理员", dataIndex: "actorUserId", width: 160, ellipsis: true },
-                                            { title: "动作", dataIndex: "action", width: 160 },
+                                            { title: "动作", dataIndex: "action", width: 160, render: (value: string) => <AdminFieldTag>{value}</AdminFieldTag> },
                                             { title: "摘要", dataIndex: "summary", ellipsis: true },
                                         ],
                                         scroll: { x: 720 },

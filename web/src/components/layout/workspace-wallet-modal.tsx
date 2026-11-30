@@ -209,8 +209,10 @@ export function WorkspaceWalletModal({
     };
 
     const title = t(creditsEnabled ? "account.wallet.shop.title" : "account.wallet.titleStorage");
-    const available = balance.availableMicrocredits ?? wallet?.account.availableMicrocredits;
-    const reserved = balance.reservedMicrocredits ?? wallet?.account.reservedMicrocredits;
+    const account = balance.account ?? wallet?.account;
+    const available = account ? account.availableMicrocredits + (account.imageAvailableMicrocredits || 0) + (account.videoAvailableMicrocredits || 0) : 0;
+    const reserved = account ? account.reservedMicrocredits + (account.imageReservedMicrocredits || 0) + (account.videoReservedMicrocredits || 0) : 0;
+    const hasRestrictedCredits = Boolean(account && ((account.imageAvailableMicrocredits || 0) > 0 || (account.videoAvailableMicrocredits || 0) > 0));
     const totalPages = Math.max(1, Math.ceil((historyWallet?.total || 0) / 20));
 
     return (
@@ -237,8 +239,18 @@ export function WorkspaceWalletModal({
                             {creditsEnabled && !preview ? (
                                 <div className="workspace-wallet-balance">
                                     <span>{t("shell.account.availableCredits")}</span>
-                                    <strong>{available === undefined ? "--" : formatCredits(available, 6)}</strong>
-                                    <small>{t("account.wallet.reserved", { amount: reserved === undefined ? "--" : formatCredits(reserved, 6) })}</small>
+                                    <strong>{account ? formatCredits(available, 6) : "--"}</strong>
+                                    <small>
+                                        {hasRestrictedCredits && account
+                                            ? [
+                                                  `通用 ${formatCredits(account.availableMicrocredits, 6)}`,
+                                                  (account.imageAvailableMicrocredits || 0) > 0 ? `仅图片 ${formatCredits(account.imageAvailableMicrocredits || 0, 6)}` : null,
+                                                  (account.videoAvailableMicrocredits || 0) > 0 ? `仅视频 ${formatCredits(account.videoAvailableMicrocredits || 0, 6)}` : null,
+                                              ]
+                                                  .filter(Boolean)
+                                                  .join(" · ")
+                                            : t("account.wallet.reserved", { amount: account ? formatCredits(reserved, 6) : "--" })}
+                                    </small>
                                 </div>
                             ) : null}
                             <button type="button" className="workspace-wallet-balance is-storage" aria-label={t("account.wallet.viewStorage")} aria-pressed={activeTab === "storage"} onClick={() => setTab("storage")}>

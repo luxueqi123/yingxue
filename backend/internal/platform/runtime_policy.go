@@ -381,9 +381,11 @@ func (s *Service) readRuntimePolicy() (*model.SystemSetting, RuntimePolicySettin
 		return nil, value, validateRuntimePolicy(value)
 	}
 	value := DefaultRuntimePolicy()
+	value.Resource.AgentHistoryGlobalMB = 0
 	if strings.TrimSpace(setting.ValueJSON) == "" || json.Unmarshal([]byte(setting.ValueJSON), &value) != nil {
 		return nil, RuntimePolicySetting{}, errors.New("资源与请求策略配置格式无效")
 	}
+	value.Resource.AgentHistoryGlobalMB = value.Resource.EffectiveGlobalMB()
 	if err := validateRuntimePolicy(value); err != nil {
 		return nil, RuntimePolicySetting{}, err
 	}
@@ -439,8 +441,8 @@ func validateRuntimePolicy(value RuntimePolicySetting) error {
 	if storage.TransferTimeoutSeconds < 10 || storage.TransferTimeoutSeconds > 3_600 {
 		return kernel.BadAuthRequest("对象存储传输超时必须是 10-3600 秒的整数")
 	}
-	if storage.AccessURLTTLSeconds < 60 || storage.AccessURLTTLSeconds > 86_400 {
-		return kernel.BadAuthRequest("对象存储访问地址有效期必须是 60-86400 秒的整数")
+	if storage.AccessURLTTLSeconds < 60 || storage.AccessURLTTLSeconds > 2_592_000 {
+		return kernel.BadAuthRequest("对象存储访问地址有效期必须是 60-2592000 秒的整数")
 	}
 	if storage.ProviderAccessURLTTLSeconds < 300 || storage.ProviderAccessURLTTLSeconds > 86_400 {
 		return kernel.BadAuthRequest("模型输入资源地址有效期必须是 300-86400 秒的整数")

@@ -41,6 +41,7 @@ import { SkillQuickOpen } from "@/pages/skills/workbench/skill-quick-open";
 import { SkillWorkbenchExplorer, fileIconFor, type ExplorerInput } from "@/pages/skills/workbench/skill-workbench-explorer";
 import { ApiError } from "@/services/api/request";
 import {
+    SKILL_STATUS_RETIRED,
     SKILL_VERSION_CONFLICT_REASON,
     addSkill,
     getSkill,

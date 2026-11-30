@@ -2,20 +2,10 @@ package app
 
 import (
 	"encoding/json"
-
-	// 时间线渲染：把前端 TimelineProject 快照（tracks/clips 平铺，见
-	// web/src/types/timeline.ts TimelineProject v2）展开为可执行的 ffmpeg 步骤。
-	// 与前端 timeline-to-ffmpeg.ts 保持同一数据流：trim（按 sourceStartMs 裁切）
-	// → 空隙补黑场静音 → concat。字幕不烧录（依赖 libass），单独产出 SRT。
-	//
-	// 输入布局统一为「每个片段两个输入：视频源 + 音频源」，空隙展开为独立
-	// 黑场片段，因此第 i 个片段的视频输入为 2i、音频输入为 2i+1。
-	"strconv"
-)
-import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -93,8 +83,6 @@ type renderPlan struct {
 	AudioSegments []renderSegment
 	SubtitleSRT   string
 	HasMedia      bool
-
-	AudioOverlays []renderSegment
 
 	Fit string
 
@@ -282,62 +270,52 @@ const (
 )
 
 // buildRenderFFmpegArgs 依据渲染计划生成 ffmpeg 参数（工作目录内相对路径）。
-// 每段固定两个输入：视频源与音频源，末尾 concat 为单路输出。
+// 视频源只读取一次；有音轨的片段复用同一输入，否则按需增加静音输入。
+// 末尾 concat 为单路输出，音频轨片段作为额外输入在拼接后按起点延迟混入。
 func buildRenderFFmpegArgs(plan renderPlan, target string) []string {
 	if len(plan.Segments) == 0 {
 		return nil
 	}
 	width, height := plan.dimensions()
-	// 多段时间线会同时打开所有输入，默认解码线程数会随 CPU 核数倍增。
-	args := []string{"-nostdin", "-y", "-filter_complex_threads", "2"}
-	for _, seg := range plan.Segments {
+	black := fmt.Sprintf("color=c=black:s=%dx%d:r=%d", width, height, renderFPS)
+	silence := fmt.Sprintf("anullsrc=r=%d:cl=stereo", renderSampleRate)
+	args := []string{"-nostdin", "-y", "-filter_complex_threads", "1"}
+	videoInputs := make([]int, len(plan.Segments))
+	audioInputs := make([]int, len(plan.Segments))
+	nextInput := 0
+	for i, seg := range plan.Segments {
 		seconds := fmt.Sprintf("%.3f", float64(seg.DurationMs)/1000)
-		switch seg.Kind {
-		case "gap":
-			args = append(args,
-				"-f", "lavfi", "-t", seconds,
-				"-threads", "1", "-i", fmt.Sprintf("color=c=black:s=%dx%d:r=%d", width, height, renderFPS),
-				"-f", "lavfi", "-t", seconds,
-				"-threads", "1", "-i", fmt.Sprintf("anullsrc=r=%d:cl=stereo", renderSampleRate),
-			)
-		case "image":
-			if seg.Source == nil {
-				args = append(args,
-					"-f", "lavfi", "-t", seconds,
-					"-threads", "1", "-i", fmt.Sprintf("color=c=black:s=%dx%d:r=%d", width, height, renderFPS),
-					"-f", "lavfi", "-t", seconds,
-					"-threads", "1", "-i", fmt.Sprintf("anullsrc=r=%d:cl=stereo", renderSampleRate),
-				)
-				continue
-			}
-			args = append(args,
-				"-loop", "1", "-t", seconds, "-threads", "1", "-i", seg.Source.Path,
-				"-f", "lavfi", "-t", seconds,
-				"-threads", "1", "-i", fmt.Sprintf("anullsrc=r=%d:cl=stereo", renderSampleRate),
-			)
+		switch {
+		case seg.Kind == "gap" || seg.Source == nil:
+			videoInputs[i] = nextInput
+			args = append(args, "-f", "lavfi", "-t", seconds, "-i", black)
+			nextInput++
+			audioInputs[i] = nextInput
+			args = append(args, "-f", "lavfi", "-t", seconds, "-i", silence)
+			nextInput++
+		case seg.Kind == "image":
+			videoInputs[i] = nextInput
+			args = append(args, "-loop", "1", "-t", seconds, "-threads", "1", "-i", seg.Source.Path)
+			nextInput++
+			audioInputs[i] = nextInput
+			args = append(args, "-f", "lavfi", "-t", seconds, "-i", silence)
+			nextInput++
 		default:
-			if seg.Source == nil {
-				args = append(args,
-					"-f", "lavfi", "-t", seconds,
-					"-threads", "1", "-i", fmt.Sprintf("color=c=black:s=%dx%d:r=%d", width, height, renderFPS),
-					"-f", "lavfi", "-t", seconds,
-					"-threads", "1", "-i", fmt.Sprintf("anullsrc=r=%d:cl=stereo", renderSampleRate),
-				)
-				continue
-			}
+			videoInputs[i] = nextInput
 			if seg.Clip.SourceStartMs > 0 {
 				args = append(args, "-ss", fmt.Sprintf("%.3f", float64(seg.Clip.SourceStartMs)/1000))
 			}
 			args = append(args, "-t", seconds, "-threads", "1", "-i", seg.Source.Path)
-			// 音频输入复用同一媒体文件；无音轨时 ffmpeg 会因 map 失败，
-			// 由调用方探测后回退为静音源（见 renderAudioFallback）。
-			if seg.Clip.SourceStartMs > 0 {
-				args = append(args, "-ss", fmt.Sprintf("%.3f", float64(seg.Clip.SourceStartMs)/1000))
+			nextInput++
+			if seg.Source.HasAudio && (seg.Clip.Volume == nil || *seg.Clip.Volume > 0) {
+				audioInputs[i] = videoInputs[i]
+				break
 			}
-			args = append(args, "-t", seconds, "-threads", "1", "-i", seg.Source.Path)
+			audioInputs[i] = nextInput
+			args = append(args, "-f", "lavfi", "-t", seconds, "-i", silence)
+			nextInput++
 		}
 	}
-
 	for _, seg := range plan.AudioSegments {
 		if seg.Source == nil || !seg.Source.HasAudio {
 			return nil
@@ -348,30 +326,17 @@ func buildRenderFFmpegArgs(plan renderPlan, target string) []string {
 	filters := make([]string, 0, len(plan.Segments)*2+1)
 	labels := make([]string, 0, len(plan.Segments)*2)
 	for i, seg := range plan.Segments {
-		videoIn := 2 * i
-		audioIn := 2*i + 1
-		videoLabel := fmt.Sprintf("v%d", i)
-		audioLabel := fmt.Sprintf("a%d", i)
+		videoIn, audioIn := videoInputs[i], audioInputs[i]
+		videoLabel, audioLabel := fmt.Sprintf("v%d", i), fmt.Sprintf("a%d", i)
 		duration := float64(seg.DurationMs) / 1000
 		scale := renderFitFilter(renderSegmentFit(plan.Fit, seg.Source, width, height), width, height)
-		filters = append(filters, fmt.Sprintf("[%d:v]fps=%d,%s,setsar=1,tpad=stop_mode=clone:stop_duration=%.3f,trim=duration=%.3f,setpts=PTS-STARTPTS%s[%s]", videoIn, renderFPS, scale, duration, duration, renderFadeFilters(seg.Clip, duration), videoLabel))
-		if seg.Source != nil && seg.Kind != "image" && !seg.Source.HasAudio {
-			// 无音轨媒体：改用静音源，避免 map 失败。
-			audioIn = videoIn
-			silentLabel := fmt.Sprintf("silent%d", i)
-			filters = append(filters,
-				fmt.Sprintf("anullsrc=r=%d:cl=stereo[%s]", renderSampleRate, silentLabel))
-			filters = append(filters,
-				fmt.Sprintf("[%s]atrim=0:%.3f,asetpts=N/SR/TB[%s]", silentLabel, float64(seg.DurationMs)/1000, audioLabel))
-		} else {
-			volume := 1.0
-			if seg.Clip.Volume != nil {
-				volume = *seg.Clip.Volume
-			}
-			filters = append(filters,
-				fmt.Sprintf("[%d:a]aformat=sample_fmts=fltp:sample_rates=%d:channel_layouts=stereo,volume=%.3f,apad,atrim=duration=%.3f,asetpts=N/SR/TB[%s]",
-					audioIn, renderSampleRate, volume, float64(seg.DurationMs)/1000, audioLabel))
+		filters = append(filters, fmt.Sprintf("[%d:v]fps=%d,%s,setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=%.3f,trim=duration=%.3f,setpts=PTS-STARTPTS%s[%s]", videoIn, renderFPS, scale, duration, duration, renderFadeFilters(seg.Clip, duration), videoLabel))
+		volume := 1.0
+		if seg.Clip.Volume != nil {
+			volume = *seg.Clip.Volume
 		}
+		filters = append(filters, fmt.Sprintf("[%d:a]aformat=sample_fmts=fltp:sample_rates=%d:channel_layouts=stereo,volume=%.3f,apad,atrim=0:%.3f,asetpts=N/SR/TB[%s]",
+			audioIn, renderSampleRate, volume, duration, audioLabel))
 		labels = append(labels, videoLabel, audioLabel)
 	}
 	var concatInputs strings.Builder
@@ -388,7 +353,7 @@ func buildRenderFFmpegArgs(plan renderPlan, target string) []string {
 				volume = *seg.Clip.Volume
 			}
 			chain := fmt.Sprintf("[%d:a]aformat=sample_fmts=fltp:sample_rates=%d:channel_layouts=stereo,atrim=duration=%.3f,asetpts=N/SR/TB,volume=%.3f",
-				2*len(plan.Segments)+i, renderSampleRate, float64(seg.DurationMs)/1000, volume)
+				nextInput+i, renderSampleRate, float64(seg.DurationMs)/1000, volume)
 			if fade := min(seg.Clip.FadeInMs, seg.DurationMs); fade > 0 {
 				chain += fmt.Sprintf(",afade=t=in:st=0:d=%.3f", float64(fade)/1000)
 			}
@@ -425,12 +390,6 @@ func planTotalSeconds(plan renderPlan) float64 {
 		total += seg.DurationMs
 	}
 	return float64(total) / 1000
-}
-func (plan renderPlan) size() (int, int) {
-	if plan.Width > 0 && plan.Height > 0 {
-		return plan.Width, plan.Height
-	}
-	return renderWidth, renderHeight
 }
 
 const (
@@ -486,8 +445,8 @@ type renderSourceRecord struct {
 }
 
 func renderSourceRecords(plan renderPlan) []renderSourceRecord {
-	width, height := plan.size()
-	records := make([]renderSourceRecord, 0, len(plan.Segments)+len(plan.AudioOverlays))
+	width, height := plan.dimensions()
+	records := make([]renderSourceRecord, 0, len(plan.Segments)+len(plan.AudioSegments))
 	for _, seg := range plan.Segments {
 		if seg.Source == nil {
 			continue
@@ -498,7 +457,7 @@ func renderSourceRecords(plan renderPlan) []renderSourceRecord {
 			Fit: renderSegmentFit(plan.Fit, seg.Source, width, height), AIGC: seg.Source.AIGC,
 		})
 	}
-	for _, overlay := range append(append([]renderSegment(nil), plan.AudioSegments...), plan.AudioOverlays...) {
+	for _, overlay := range plan.AudioSegments {
 		if overlay.Source == nil {
 			continue
 		}
@@ -529,11 +488,11 @@ const (
 
 func renderAIGCLabel(plan renderPlan) aigcImplicitLabel {
 	label := aigcImplicitLabel{ContentPropagator: AIGCPlatformPropagator, PropagateID: plan.PropagateID}
-	sources := make([]*renderSource, 0, len(plan.Segments)+len(plan.AudioOverlays))
+	sources := make([]*renderSource, 0, len(plan.Segments)+len(plan.AudioSegments))
 	for _, seg := range plan.Segments {
 		sources = append(sources, seg.Source)
 	}
-	for _, overlay := range append(append([]renderSegment(nil), plan.AudioSegments...), plan.AudioOverlays...) {
+	for _, overlay := range plan.AudioSegments {
 		sources = append(sources, overlay.Source)
 	}
 	for _, source := range sources {

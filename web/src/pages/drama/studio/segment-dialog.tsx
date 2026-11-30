@@ -26,6 +26,7 @@ const PROMPT_NOTICE: Record<DramaSegment["promptStatus"], string> = {
     conflict: "镜头已更新，请核对本段视频提示词",
     review: "请核对新稿并确认采用",
     failed: "撰写失败",
+    skipped: "已跳过",
 };
 
 type Props = {

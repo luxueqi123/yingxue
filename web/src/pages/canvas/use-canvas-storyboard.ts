@@ -4,7 +4,7 @@ import { nanoid } from "nanoid";
 
 import { NODE_DEFAULT_SIZE } from "@/constant/canvas";
 import { backendProviderConfig, buildGenerationConfig, generationTaskMetadata, resetGenerationTaskMetadata, logicalModelIDForConfig, assertCanvasGenerationRequirements } from "@/lib/canvas/canvas-project-generation";
-import { cinematicStoryboardColumns, createCanvasNode, createStoryboardRow, expandStoryboardTextMentions, storyboardRowVideoPrompt, storyboardRowsFromTask, storyboardPromptTemplateMetadata, stripProjectStyleExecutionBlocks, syncStoryboardVideoNode, withStoryboardOutputContract } from "@/lib/canvas/canvas-project-domain";
+import { cinematicStoryboardColumns, createCanvasNode, createStoryboardRow, expandStoryboardTextMentions, storyboardRowVideoPrompt, storyboardRowsFromTask, storyboardPromptTemplateMetadata, stripProjectStyleExecutionBlocks, syncStoryboardMediaNode, withStoryboardOutputContract } from "@/lib/canvas/canvas-project-domain";
 import { buildNodeGenerationContext } from "@/components/canvas/canvas-node-generation";
 import { buildNodeMentionReferences } from "@/lib/canvas/canvas-resource-references";
 import { buildStoryboardAssetCatalog } from "@/lib/canvas/canvas-storyboard-assets";
@@ -550,7 +550,7 @@ export function useCanvasStoryboard({ projectId, addedSkills, nodesRef, connecti
                     if (existingIndex >= 0) {
                         const existing = nextNodes[existingIndex];
                         const existingMetadata = existing.metadata?.content ? existing.metadata : resetGenerationTaskMetadata(existing.metadata);
-                        nextNodes[existingIndex] = syncStoryboardVideoNode(existing, {
+                        nextNodes[existingIndex] = syncStoryboardMediaNode(existing, {
                                 ...existingMetadata,
                                 ...synchronizeStoryboardReferencePlan(existingMetadata, prompt, referenceIds, nextNodes),
                                 prompt,
@@ -656,7 +656,7 @@ export function useCanvasStoryboard({ projectId, addedSkills, nodesRef, connecti
             const nextNodes = nodesRef.current.map((node) => {
                 const target = targetById.get(node.id);
                 return target
-                    ? syncStoryboardVideoNode(node, {
+                    ? syncStoryboardMediaNode(node, {
                           ...node.metadata,
                           prompt: target.prompt,
                           composerContent: target.videoNode.metadata?.composerContent || target.prompt,
@@ -799,7 +799,7 @@ export function useCanvasStoryboard({ projectId, addedSkills, nodesRef, connecti
                     // order and add the chosen frame to the executable reference plan as well as the UI.
                     const referencePatch = synchronizeStoryboardReferencePlan(existingMetadata, prompt, referenceIds, nextNodes);
                     const videoNode = existing
-                        ? syncStoryboardVideoNode(existing, {
+                        ? syncStoryboardMediaNode(existing, {
                                   ...existingMetadata,
                                   ...referencePatch,
                                   prompt,

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { RegisteredPlugin } from "@/lib/plugins/plugin-types";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
+import { ProtocolUpstreamTag } from "@/components/protocol-upstream-tag";
 
 import pluginDevelopmentGuideMarkdown from "./plugin-development-guide.md?raw";
 import { getPluginDocumentation } from "./plugin-documentation";
@@ -214,6 +215,7 @@ export function PluginDetailsModal({ plugin, restoreFocus, onClose }: PluginDeta
                     <div className="plugin-details-title">
                         <FileText className="size-4" />
                         <span>{plugin.manifest.name}</span>
+                        {Boolean(plugin.manifest.contributes?.providers?.length) && <ProtocolUpstreamTag kind={plugin.manifest.upstreamKind} />}
                         <span className="plugin-version">v{plugin.manifest.version}</span>
                     </div>
                 ) : null
