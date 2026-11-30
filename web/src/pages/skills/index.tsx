@@ -825,7 +825,9 @@ export function SkillCard({
     onDelete: () => void;
     onSetLibraryCategory: (categoryId: string) => void;
 }) {
-    const cover = publishedSkills[skill.skillId]?.cover || skill.showcaseMedia.find((media) => media.type === "image")?.showcaseUrl;
+    const publishedCover = publishedSkills[skill.skillId]?.cover;
+    const showcaseCover = skill.showcaseMedia.find((media) => media.type === "image" && media.showcaseUrl)?.showcaseUrl;
+    const cover = publishedCover !== showcaseCover ? publishedCover : undefined;
     const currentLibraryCategory = libraryCategories.find((category) => category.id === skill.libraryCategoryId);
     const libraryCategoryLabel = currentLibraryCategory?.name || (skill.libraryCategoryId ? t("skillsUi.categorized") : t("skillsUi.uncategorized"));
     const categoryLabel = showCategory ? rootLabel || skillCategoryLabel(skill.tag, categories, t) : undefined;
@@ -893,8 +895,8 @@ export function SkillCard({
                 </div>
             </div>
 
-                                    <SkillShowcaseCover media={skill.showcaseMedia} variant="card" />
-                                    {skill.description ? <p className="skill-tile-description">{skill.description}</p> : null}
+            <SkillShowcaseCover media={skill.showcaseMedia} variant="card" />
+            {skill.description ? <p className="skill-tile-description">{skill.description}</p> : null}
 
             <div className="skill-tile-footer">
                 <Tooltip title={likeLabel}>

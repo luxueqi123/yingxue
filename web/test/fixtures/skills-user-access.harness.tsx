@@ -379,6 +379,7 @@ test("技能卡片和详情显示首张图片，封面加载失败时仍可打�
         ),
     );
     const card = host.querySelector(".skill-tile")!;
+    expect(card.querySelectorAll("img")).toHaveLength(1);
     const cardImage = card.querySelector("img")!;
     expect(cardImage.getAttribute("src")).toBe(cover.showcaseUrl);
     expect(cardImage.getAttribute("loading")).toBe("lazy");
