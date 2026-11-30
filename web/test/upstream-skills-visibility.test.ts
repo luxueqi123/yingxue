@@ -5,12 +5,14 @@ import { useUserStore } from "../src/stores/use-user-store";
 import { readdirSync, readFileSync } from "node:fs";
 
 const builtinRoot = new URL("../../backend/builtin/", import.meta.url);
-const seeds = readdirSync(builtinRoot, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => {
+const bundled = readdirSync(builtinRoot, { withFileTypes: true }).filter(entry => entry.isDirectory() && entry.name !== "curated").map(entry => {
     const markdown = readFileSync(new URL(`${entry.name}/SKILL.md`, builtinRoot), "utf8");
     const skillId = markdown.match(/^  skillId: "([^"]+)"/m)?.[1];
     if (!skillId) throw new Error(`Missing stable skill ID: ${entry.name}`);
     return { skill_id: skillId, skill_name: entry.name, description: "builtin" };
 });
+const curated: Array<{ key: string; name: string; description: string }> = JSON.parse(readFileSync(new URL("curated/manifest.json", builtinRoot), "utf8"));
+const seeds = [...bundled, ...curated.map(entry => ({ skill_id: entry.key, skill_name: entry.name, description: entry.description }))];
 
 test("upstream skills remain visible without a LTV publishing record, while unsupported imports remain hidden", async () => {
     const { user, hydrated } = useUserStore.getState();
