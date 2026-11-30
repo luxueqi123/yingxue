@@ -50,6 +50,13 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           git fetch --no-tags https://github.com/ddcat-ai/open-ai-canvas.git "refs/tags/$tag"
           echo "commit=$(git rev-parse 'FETCH_HEAD^{commit}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.9
 
       - name: Merge upstream into Yingxue
         id: merge
@@ -60,6 +67,7 @@ jobs:
         shell: bash
         run: |
           if [[ -n "$BASELINE_COMMIT" ]] && git merge-base --is-ancestor "$UPSTREAM_COMMIT" "$BASELINE_COMMIT" &&
+             git merge-base --is-ancestor HEAD "$BASELINE_COMMIT" &&
              [[ "$(git show "$BASELINE_COMMIT:VERSION" | tr -d '\r\n')" == "$UPSTREAM_TAG" ]]; then
             echo "up_to_date=true" >> "$GITHUB_OUTPUT"
             echo "影策 $UPSTREAM_TAG 对应的映雪安装包已发布。" >> "$GITHUB_STEP_SUMMARY"
@@ -72,14 +80,30 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+          resolver="$RUNNER_TEMP/yingxue-merge-resolver"
+          mkdir -p "$resolver"
+          cp .github/scripts/resolve-yingxue-conflicts.py .github/scripts/merge-yingxue-migrations.go "$resolver/"
+
           merge_or_report() {
-            if ! git merge "$@"; then
-              git diff --name-only --diff-filter=U > "$RUNNER_TEMP/merge-conflicts.txt"
-              if git rev-parse --quiet --verify MERGE_HEAD >/dev/null; then git merge --abort; fi
+            local kind="$1"; shift
+            local report="$RUNNER_TEMP/merge-conflicts.txt"
+            local resolver_args=(--report "$report")
+            if [[ "$kind" == upstream ]]; then
+              resolver_args+=(--upstream "$UPSTREAM_COMMIT")
+              if [[ -n "$BASELINE_COMMIT" ]]; then resolver_args+=(--baseline "$BASELINE_COMMIT"); fi
+            fi
+            if ! git -c rerere.enabled=false merge --no-commit "$@"; then
+              git rev-parse --quiet --verify MERGE_HEAD >/dev/null || return 1
+            fi
+            if ! git rev-parse --quiet --verify MERGE_HEAD >/dev/null; then return 0; fi
+            if ! python3 "$resolver/resolve-yingxue-conflicts.py" "${resolver_args[@]}"; then
+              if [[ ! -s "$report" ]]; then echo "自动合并结果未通过校验，详情见合并日志。" > "$report"; fi
+              git merge --abort
               echo "conflict=true" >> "$GITHUB_OUTPUT"
-              printf '影策 %s 与映雪合并失败，现网继续使用已发布版本。\n' "$UPSTREAM_TAG" >> "$GITHUB_STEP_SUMMARY"
+              printf '影策 %s 与映雪存在尚未安全合并的改动，保留现网版本。\n' "$UPSTREAM_TAG" >> "$GITHUB_STEP_SUMMARY"
               return 1
             fi
+            git commit --no-edit
           }
 
           if git show-ref --verify --quiet "refs/remotes/origin/$candidate"; then
@@ -90,10 +114,10 @@ jobs:
             exit 0
           fi
           if [[ -n "$BASELINE_COMMIT" ]]; then
-            merge_or_report --ff -m "chore(sync): 更新基线 - 合入最近发布的映雪版本" "$BASELINE_COMMIT"
+            merge_or_report baseline --ff -m "chore(sync): 更新基线 - 合入最近发布的映雪版本" "$BASELINE_COMMIT"
           fi
           if ! git merge-base --is-ancestor "$UPSTREAM_COMMIT" HEAD; then
-            merge_or_report --no-ff -m "feat(sync): 上游更新 - 合并影策 $UPSTREAM_TAG" "$UPSTREAM_COMMIT"
+            merge_or_report upstream --no-ff -m "feat(sync): 上游更新 - 合并影策 $UPSTREAM_TAG" "$UPSTREAM_COMMIT"
           fi
 
       - uses: actions/upload-artifact@v4

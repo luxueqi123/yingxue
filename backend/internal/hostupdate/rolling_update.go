@@ -170,6 +170,14 @@ func (m *Manager) runRollingUpdate(fromVersion string, release Release, nextComp
 		return
 	}
 	migrate := schemaChange != rollingSchemaUnchanged
+	var schemaPlan string
+	if schemaChange == rollingSchemaAutomatic {
+		schemaPlan, err = m.rollingSchemaArgument(nextCompose, release, images)
+		if err != nil {
+			m.failWithoutRollback(PhaseFailed, fmt.Errorf("新版未提供适用于现网的迁移计划：%w", err))
+			return
+		}
+	}
 	if err := m.prepareSlot(nextCompose, images, release, active, slot); err != nil {
 		m.failWithoutRollback(PhaseFailed, err)
 		return
@@ -187,11 +195,23 @@ func (m *Manager) runRollingUpdate(fromVersion string, release Release, nextComp
 		m.failWithoutRollback(PhaseFailed, err)
 		return
 	}
+	if schemaChange == rollingSchemaAutomatic {
+		m.setPhase(PhasePreflight, "使用正式镜像在隔离数据库演练迁移和回退")
+		if err := m.rehearseRollingMigration(active, images.backend, backup, schemaPlan); err != nil {
+			m.failWithoutRollback(PhaseFailed, fmt.Errorf("生产备份的隔离迁移演练未通过：%w", err))
+			return
+		}
+	}
 	abortStartup := func(cause error) {
 		stopErr := m.stopSlot(slot)
 		if migrate {
 			m.setPhase(PhaseRollingBack, "恢复升级前的数据库迁移记录")
-			restoreErr := m.restoreRollingSchema(active.Version, schemaChange)
+			var restoreErr error
+			if schemaChange == rollingSchemaAutomatic {
+				restoreErr = m.migrateForRollout(nextCompose, release.Version, images, "rolling-revert", nil, schemaPlan)
+			} else {
+				restoreErr = m.restoreRollingSchema(active.Version, schemaChange)
+			}
 			if restoreErr == nil {
 				restoreErr = m.checkHealthOnce(m.healthURL(), active.Version)
 			}
@@ -207,7 +227,12 @@ func (m *Manager) runRollingUpdate(fromVersion string, release Release, nextComp
 		m.mu.Unlock()
 
 		m.setPhase(PhaseMigrating, "执行已演练的数据库结构迁移")
-		err := m.migrateForRollout(nextCompose, release.Version, images, "up", nil)
+		var err error
+		if schemaChange == rollingSchemaAutomatic {
+			err = m.migrateForRollout(nextCompose, release.Version, images, "rolling-up", nil, schemaPlan)
+		} else {
+			err = m.migrateForRollout(nextCompose, release.Version, images, "up", nil)
+		}
 		if err == nil {
 			err = m.migrateForRollout(nextCompose, release.Version, images, "verify", nil)
 		}
@@ -226,7 +251,7 @@ func (m *Manager) runRollingUpdate(fromVersion string, release Release, nextComp
 		return
 	}
 	if routed, err := m.promoteSlot(active, slot); err != nil {
-		if schemaChange == rollingSchemaV190 {
+		if schemaChange == rollingSchemaV190 || schemaChange == rollingSchemaAutomatic {
 			// Once reloaded, the new API can accept writes the old code cannot process.
 			// A readiness or drain failure is then recoverable on the new schema only.
 			if routed {

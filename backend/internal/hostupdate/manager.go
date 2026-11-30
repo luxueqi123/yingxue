@@ -344,7 +344,8 @@ func (m *Manager) runUpdate(fromVersion string, release Release, sources Sources
 	}
 
 	m.setPhase(PhasePulling, "拉取目标版本镜像："+sources.description())
-	if err := m.composeWithImages(nextCompose, targetVersion, targetImages, m.config.StepTimeout, nil, "pull", "backend", "web", "yingce-agent"); err != nil {
+	targetImages, err = m.pullReleaseImages(nextCompose, release, sources, targetImages)
+	if err != nil {
 		m.failWithoutRollback(PhaseFailed, err)
 		return
 	}

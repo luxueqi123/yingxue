@@ -168,6 +168,8 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - name: Verify automatic conflict resolution
+        run: python3 .github/scripts/test-yingxue-conflicts.py
       - name: Restore and upgrade a PostgreSQL copy
         env:
           GH_TOKEN: ${{ github.token }}
@@ -275,7 +277,7 @@ jobs:
           }
           jq -n --arg version "$GITHUB_REF_NAME" --arg upstreamVersion "$UPSTREAM_VERSION" --arg revision "$(git rev-parse HEAD)" \
             --arg backendDigest "$(digest_of backend)" --arg webDigest "$(digest_of web)" --arg agentDigest "$(digest_of yingce-agent)" \
-            '{version: $version, upstreamVersion: $upstreamVersion, revision: $revision, backendDigest: $backendDigest, webDigest: $webDigest, agentDigest: $agentDigest, rollingProtocol: 1}' \
+            '{version: $version, upstreamVersion: $upstreamVersion, revision: $revision, backendDigest: $backendDigest, webDigest: $webDigest, agentDigest: $agentDigest, rollingProtocol: 1, rollingMigrationProtocol: 1}' \
             > dist/yingxue-update.json
           jq -e 'all(.backendDigest, .webDigest, .agentDigest; test("^sha256:[a-f0-9]{64}$"))' dist/yingxue-update.json >/dev/null
       - name: Create GitHub Release

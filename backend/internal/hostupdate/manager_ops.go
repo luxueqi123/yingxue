@@ -316,6 +316,30 @@ func (m *Manager) compose(composePath, imageTag string, timeout time.Duration, s
 	return m.composeWithImages(composePath, imageTag, deploymentImages{}, timeout, stdout, arguments...)
 }
 
+func (m *Manager) pullReleaseImages(composePath string, release Release, sources Sources, images deploymentImages) (deploymentImages, error) {
+	pull := func(target deploymentImages) error {
+		return m.composeWithImages(composePath, release.Version, target, m.config.StepTimeout, nil, "pull", "backend", "web", "yingce-agent")
+	}
+	err := pull(images)
+	if err == nil {
+		return images, nil
+	}
+	if sources.ImageSource != "nju" || !release.Manifest.validFor(release.Version) {
+		return deploymentImages{}, err
+	}
+	message := strings.ToLower(err.Error())
+	if !strings.Contains(message, "unexpected eof") && !strings.Contains(message, "expected http 206") {
+		return deploymentImages{}, err
+	}
+	m.setPhase(PhasePulling, "镜像站传输中断，从官方仓库拉取相同摘要")
+	sources.ImageSource = "ghcr"
+	direct := sources.releaseImages(m.config.Repository, release)
+	if directErr := pull(direct); directErr != nil {
+		return deploymentImages{}, errors.Join(err, directErr)
+	}
+	return direct, nil
+}
+
 func (m *Manager) composeWithImages(composePath, imageTag string, images deploymentImages, timeout time.Duration, stdout io.Writer, arguments ...string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()

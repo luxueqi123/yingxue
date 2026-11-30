@@ -9,12 +9,19 @@ import (
 
 	"infinite-canvas/backend/internal/canvas"
 	"infinite-canvas/backend/internal/database"
+	"infinite-canvas/backend/internal/rolloutschema"
 )
 
 func main() {
 	command := "up"
 	if len(os.Args) > 1 {
 		command = strings.ToLower(strings.TrimSpace(os.Args[1]))
+	}
+	var rolloutPlan rolloutschema.Plan
+	if command == "rolling-up" || command == "rolling-revert" {
+		if len(os.Args) != 3 || json.Unmarshal([]byte(os.Args[2]), &rolloutPlan) != nil || rolloutPlan.Validate() != nil {
+			log.Fatalf("用法：migrate-schema %s <在线迁移计划 JSON>", command)
+		}
 	}
 	apply := false
 	if command == "repair-asset-bytes" || command == "repair-canvas-resources" {
@@ -80,13 +87,30 @@ func main() {
 		if err := database.MigrateSchema(db); err != nil {
 			log.Fatal(err)
 		}
+	case "rolling-plan":
+		plan, err := database.PlanRollingMigration(db)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := json.NewEncoder(os.Stdout).Encode(plan); err != nil {
+			log.Fatal(err)
+		}
+		return
+	case "rolling-up":
+		if err := database.ApplyRollingMigration(db, rolloutPlan); err != nil {
+			log.Fatal(err)
+		}
+	case "rolling-revert":
+		if err := database.RevertRollingMigration(db, rolloutPlan); err != nil {
+			log.Fatal(err)
+		}
 	case "status":
 	case "verify":
 		if err := database.RequireSchemaVersion(db); err != nil {
 			log.Fatal(err)
 		}
 	default:
-		log.Fatalf("未知命令 %q；可用命令：up、status、verify、repair-asset-bytes、repair-canvas-resources", command)
+		log.Fatalf("未知命令 %q；可用命令：up、status、verify、rolling-plan、rolling-up、rolling-revert、repair-asset-bytes、repair-canvas-resources", command)
 	}
 	status, err := database.ReadSchemaStatus(db)
 	if err != nil {

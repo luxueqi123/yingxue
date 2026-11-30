@@ -20,7 +20,8 @@ trap 'git worktree remove "$rehearsal/previous"' EXIT
 export CANVAS_DATABASE_DRIVER=postgres
 export DATABASE_URL='postgres://postgres:canvas_test@127.0.0.1:5432/canvas_previous?sslmode=disable'
 export CANVAS_BACKEND_DATA_DIR="$rehearsal/previous-data"
-(cd "$rehearsal/previous/backend" && go run ./cmd/migrate-schema up)
+(cd "$rehearsal/previous/backend" && go build -o "$rehearsal/previous-migrate-schema" ./cmd/migrate-schema)
+"$rehearsal/previous-migrate-schema" up
 
 docker exec "$POSTGRES_CONTAINER" psql -X -U postgres -d canvas_previous -v ON_ERROR_STOP=1 -c \
     "CREATE TABLE release_rehearsal_fixture (id text PRIMARY KEY); INSERT INTO release_rehearsal_fixture VALUES ('pre-upgrade');"
@@ -31,6 +32,15 @@ docker exec -i "$POSTGRES_CONTAINER" pg_restore -U postgres -d canvas_candidate 
 export DATABASE_URL='postgres://postgres:canvas_test@127.0.0.1:5432/canvas_candidate?sslmode=disable'
 export CANVAS_BACKEND_DATA_DIR="$rehearsal/candidate-data"
 (cd backend && go build -o "$rehearsal/migrate-schema" ./cmd/migrate-schema)
-"$rehearsal/migrate-schema" up
+"$rehearsal/previous-migrate-schema" verify
+status="$("$rehearsal/migrate-schema" status)"
+if jq -e '.current != .expected or .yingceCurrent != .yingceExpected' <<< "$status" >/dev/null; then
+    plan="$("$rehearsal/migrate-schema" rolling-plan)"
+    "$rehearsal/migrate-schema" rolling-up "$plan"
+    "$rehearsal/migrate-schema" verify
+    "$rehearsal/migrate-schema" rolling-revert "$plan"
+    "$rehearsal/previous-migrate-schema" verify
+    "$rehearsal/migrate-schema" rolling-up "$plan"
+fi
 "$rehearsal/migrate-schema" verify
 [[ "$(docker exec "$POSTGRES_CONTAINER" psql -XAt -U postgres -d canvas_candidate -c 'SELECT id FROM release_rehearsal_fixture')" == pre-upgrade ]]

@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"infinite-canvas/backend/internal/rolloutschema"
 )
 
-func (m *Manager) migrateForRollout(composePath, version string, images deploymentImages, command string, output io.Writer) error {
+func (m *Manager) migrateForRollout(composePath, version string, images deploymentImages, command string, output io.Writer, args ...string) error {
 	return m.composeWithImages(composePath, version, images, m.config.StepTimeout, output,
-		"run", "--rm", "--no-deps", "-T", "migrate", command)
+		append([]string{"run", "--rm", "--no-deps", "-T", "migrate", command}, args...)...)
 }
 
 type rollingSchemaChange uint8
@@ -20,6 +22,7 @@ const (
 	rollingSchemaUnchanged rollingSchemaChange = iota
 	rollingSchemaArchive
 	rollingSchemaV190
+	rollingSchemaAutomatic
 )
 
 func (m *Manager) checkRollingSchema(composePath string, release Release, images deploymentImages) (rollingSchemaChange, error) {
@@ -34,6 +37,9 @@ func (m *Manager) checkRollingSchema(composePath string, release Release, images
 	switch {
 	case manifest == nil || !strings.HasSuffix(images.backend, "@"+manifest.BackendDigest):
 		return rollingSchemaUnchanged, verifyErr
+	case m.config.Repository == "luxueqi123/yingxue" && m.config.UpstreamRepository == "ddcat-ai/open-ai-canvas" &&
+		!release.Prerelease && manifest.validFor(release.Version) && manifest.RollingProtocol == 1 && manifest.RollingMigrationProtocol == rolloutschema.Protocol:
+		return rollingSchemaAutomatic, nil
 	case release.Version == "v2026.11.25-yingxue.278" && manifest.Revision == "674acdf7fb44b2f559fc25f2ba478eab615f5e3a" && manifest.BackendDigest == archiveDigest:
 		change, from, target = rollingSchemaArchive, 118, 119
 	case m.config.Repository == "luxueqi123/yingxue" && m.config.UpstreamRepository == "ddcat-ai/open-ai-canvas" &&
@@ -61,6 +67,18 @@ func (m *Manager) checkRollingSchema(composePath string, release Release, images
 		return rollingSchemaUnchanged, verifyErr
 	}
 	return change, nil
+}
+
+func (m *Manager) rollingSchemaArgument(composePath string, release Release, images deploymentImages) (string, error) {
+	var output bytes.Buffer
+	if err := m.migrateForRollout(composePath, release.Version, images, "rolling-plan", &output); err != nil {
+		return "", err
+	}
+	var plan rolloutschema.Plan
+	if err := json.Unmarshal(output.Bytes(), &plan); err != nil {
+		return "", fmt.Errorf("读取新版镜像的迁移计划：%w", err)
+	}
+	return plan.Argument()
 }
 
 // Keep the additive DDL and concurrent application writes when recovering the old slot.

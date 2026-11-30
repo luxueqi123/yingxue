@@ -88,3 +88,81 @@ func TestRollingSchemaV190RequiresTheRehearsedArtifact(t *testing.T) {
 		})
 	}
 }
+
+func TestAutomaticRollingSchemaUsesExactPublishedImagePlan(t *testing.T) {
+	const version = "v2026.12.1-yingxue.910"
+	digest := "sha256:" + strings.Repeat("c", 64)
+	manager := sourceManager(t)
+	manager.config.Repository, manager.config.UpstreamRepository = "luxueqi123/yingxue", "ddcat-ai/open-ai-canvas"
+	release := Release{Version: version, Manifest: &releaseManifest{
+		Version: version, UpstreamVersion: "v1.9.1", Revision: strings.Repeat("a", 40),
+		BackendDigest: digest, WebDigest: digest, AgentDigest: digest, RollingProtocol: 1, RollingMigrationProtocol: 1,
+	}}
+	images := (Sources{ImageSource: "nju"}).releaseImages(manager.config.Repository, release)
+	var planCalls int
+	manager.runner = sourceRunner(func(_ context.Context, _ string, args, _ []string, output, _ io.Writer) error {
+		switch args[len(args)-1] {
+		case "verify":
+			return errors.New("schema upgrade needed")
+		case "rolling-plan":
+			planCalls++
+			_, err := io.WriteString(output, `{"from":{"main":128,"yingce":4},"to":{"main":129,"yingce":4},"main":[{"version":129,"name":"next_additive_change","checksum":"sha256:fixture"}],"yingce":[]}`)
+			return err
+		default:
+			t.Fatalf("unexpected command: %v", args)
+			return nil
+		}
+	})
+	change, err := manager.checkRollingSchema(manager.composePath(), release, images)
+	if change != rollingSchemaAutomatic || err != nil {
+		t.Fatalf("automatic schema selection = %v, %v", change, err)
+	}
+	plan, err := manager.rollingSchemaArgument(manager.composePath(), release, images)
+	if err != nil || !strings.Contains(plan, `"version":129`) || planCalls != 1 {
+		t.Fatalf("automatic schema argument = %q, %v, %d", plan, err, planCalls)
+	}
+	images.backend = strings.Replace(images.backend, digest, "sha256:"+strings.Repeat("b", 64), 1)
+	if _, err := manager.checkRollingSchema(manager.composePath(), release, images); err == nil {
+		t.Fatal("accepted database migration from a different backend image")
+	}
+}
+
+func TestReleasePullRecoversMirrorTransferFailureWithIdenticalDigests(t *testing.T) {
+	const version = "v2026.12.1-yingxue.910"
+	digest := "sha256:" + strings.Repeat("d", 64)
+	manager := sourceManager(t)
+	manager.config.Repository = "luxueqi123/yingxue"
+	release := Release{Version: version, Manifest: &releaseManifest{
+		Version: version, UpstreamVersion: "v1.9.1", Revision: strings.Repeat("a", 40), BackendDigest: digest,
+		WebDigest: digest, AgentDigest: digest, RollingProtocol: 1, RollingMigrationProtocol: 1,
+	}}
+	selected := Sources{GitHubSource: "gh_proxy", ImageSource: "nju"}
+	manager.state.Sources = selected
+	for _, test := range []struct {
+		message string
+		recover bool
+	}{{"Download failed: expected HTTP 206 from byte range request", true}, {"manifest unknown", false}} {
+		var overrides []string
+		manager.runner = sourceRunner(func(_ context.Context, _ string, _ []string, env []string, _, stderr io.Writer) error {
+			overrides = append(overrides, strings.Join(env, "\n"))
+			if len(overrides) == 1 {
+				_, _ = io.WriteString(stderr, test.message)
+				return errors.New("pull failed")
+			}
+			return nil
+		})
+		images, err := manager.pullReleaseImages(manager.composePath(), release, selected, selected.releaseImages(manager.config.Repository, release))
+		if (err == nil) != test.recover {
+			t.Fatalf("%s retry outcome = %v", test.message, err)
+		}
+		if test.recover && (len(overrides) != 2 || !strings.Contains(overrides[1], "ghcr.io/luxueqi123/") || !strings.Contains(images.web, digest)) {
+			t.Fatalf("bad mirror recovery: %v %+v", overrides, images)
+		}
+		if !test.recover && len(overrides) != 1 {
+			t.Fatalf("retried an unrelated failure: %v", overrides)
+		}
+		if manager.state.Sources != selected {
+			t.Fatalf("saved mirror preferences changed: %+v", manager.state.Sources)
+		}
+	}
+}

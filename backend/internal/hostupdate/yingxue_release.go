@@ -8,23 +8,27 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"infinite-canvas/backend/internal/rolloutschema"
 )
 
 const releaseManifestAsset = "yingxue-update.json"
 
 type releaseManifest struct {
-	Version         string `json:"version"`
-	UpstreamVersion string `json:"upstreamVersion"`
-	Revision        string `json:"revision"`
-	BackendDigest   string `json:"backendDigest"`
-	WebDigest       string `json:"webDigest"`
-	AgentDigest     string `json:"agentDigest"`
-	RollingProtocol int    `json:"rollingProtocol,omitempty"`
+	Version                  string `json:"version"`
+	UpstreamVersion          string `json:"upstreamVersion"`
+	Revision                 string `json:"revision"`
+	BackendDigest            string `json:"backendDigest"`
+	WebDigest                string `json:"webDigest"`
+	AgentDigest              string `json:"agentDigest"`
+	RollingProtocol          int    `json:"rollingProtocol,omitempty"`
+	RollingMigrationProtocol int    `json:"rollingMigrationProtocol,omitempty"`
 }
 
 func (manifest *releaseManifest) validFor(version string) bool {
 	return manifest != nil &&
 		manifest.Version == version &&
+		(manifest.RollingMigrationProtocol == 0 || manifest.RollingMigrationProtocol == rolloutschema.Protocol) &&
 		IsReleaseVersion(manifest.UpstreamVersion) &&
 		validHex(manifest.Revision, 20) &&
 		validDigest(manifest.BackendDigest) &&
