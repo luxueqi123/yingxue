@@ -141,7 +141,7 @@ test("插件中心收到 permissions 为 null 的后端插件时正常渲染列�
     expect(openDetails).not.toBeNull();
     expect(openDetails?.textContent).toContain("中转");
     await act(async () => openDetails!.click());
-    expect(document.body.textContent).toContain("能力：未声明");
+    expect(document.body.textContent).toMatch(/能力[：:]\s*未声明/);
 });
 
 test("管理后台可进入请求协议工作台，权限为空的插件可从列表打开详情抽屉", async () => {

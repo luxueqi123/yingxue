@@ -14,7 +14,8 @@ mock.module('@/stores/use-config-store',()=>({...Config,useEffectiveConfig:()=>c
 const skill=await import('../src/services/skill-runtime');
 mock.module('@/services/skill-runtime',()=>({...skill,skillRuntime:{...skill.skillRuntime,prepare:async({prompt}:any)=>{skillCalls++;return {prompt,metadata:{}};}}}));
 mock.module('../src/pages/canvas/canvas-image-generation-executor',()=>({executeImageGeneration:async()=>{executions++;}}));
-mock.module('../src/pages/canvas/canvas-media-generation-executors',()=>({executeAudioGeneration:async()=>{executions++;},executeVideoGeneration:async()=>{executions++;}}));
+const mediaExecutors = await import('../src/pages/canvas/canvas-media-generation-executors');
+mock.module('../src/pages/canvas/canvas-media-generation-executors',()=>({...mediaExecutors,executeAudioGeneration:async()=>{executions++;},executeVideoGeneration:async()=>{executions++;}}));
 const {useCanvasGenerationExecutor}=await import('../src/pages/canvas/use-canvas-generation-executor');
 const {useCanvasGenerationRetry}=await import('../src/pages/canvas/use-canvas-generation-retry');
 

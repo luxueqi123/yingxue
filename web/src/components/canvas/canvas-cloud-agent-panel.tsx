@@ -547,7 +547,7 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
     const conversationReferences = useMemo(() => [...references.filter((reference) => canUseSkills || reference.kind !== "skill"), ...buildSkillMentionReferences(installedSkills)], [references, installedSkills, canUseSkills]);
     const installedSkillIds = useMemo(() => new Set(installedSkills.map((skill) => skill.skillId)), [installedSkills]);
 
-    const createdSkillsQuery = useAgentCreatedSkills(userId, open);
+    const createdSkillsQuery = useAgentCreatedSkills(userId, choosingSceneSkill);
     const [installedSkillsError, setInstalledSkillsError] = useState<unknown>();
     const [installedSkillsRefreshing, setInstalledSkillsRefreshing] = useState(false);
     const [skillsLoadAttempt, setSkillsLoadAttempt] = useState(0);

@@ -923,15 +923,15 @@ func (c *pluginRuntime) installLocked(data []byte, fileName string, checks ...fu
 	c.mu.RLock()
 	existing, exists := c.plugins[manifest.Metadata.ID]
 	c.mu.RUnlock()
-	if exists && isBuiltInPluginSource(existing.Source) && !isPaymentPluginManifest(manifest) {
-		return pluginInstallResult{}, NewAppError(http.StatusConflict, fmt.Sprintf("内置插件 %q 随应用版本更新，请通过应用升级安装新版本", manifest.Metadata.ID))
-	}
 	hash := pluginHash(data)
 	if exists && len(manifest.Contributes.Providers) != 0 && existing.Metadata.Version == manifest.Metadata.Version {
 		if existing.PackageSHA256 != hash {
 			return pluginInstallResult{}, NewAppError(CodeConflict, "该版本的请求插件已安装，但包摘要不同。请发布新版本。")
 		}
 		return pluginInstallResult{PluginView: existing.view()}, nil
+	}
+	if exists && isBuiltInPluginSource(existing.Source) && !isPaymentPluginManifest(manifest) {
+		return pluginInstallResult{}, NewAppError(http.StatusConflict, fmt.Sprintf("内置插件 %q 随应用版本更新，请通过应用升级安装新版本", manifest.Metadata.ID))
 	}
 	if exists {
 		if err := checkBuiltInPluginReplacement(existing.Source, existing.Raw, manifest); err != nil {

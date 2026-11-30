@@ -28,6 +28,7 @@ for (const [key, value] of Object.entries({
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
+const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
 const { CreationComposer } = await import("../../src/pages/create/creation-workspace");
 const { CreationMessageView } = await import("../../src/pages/create/creation-workspace-messages");
 const { defaultConfig } = await import("../../src/stores/use-config-store");
@@ -78,6 +79,7 @@ test("文件与生成图片拖到编辑区均追加；标签替换只消费一�
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const drops: unknown[] = [],
         replacements: unknown[] = [];
     const noop = () => {};
@@ -152,7 +154,7 @@ test("文件与生成图片拖到编辑区均追加；标签替换只消费一�
     const file = new File(["png"], "reference.png", { type: "image/png" });
     const transfer = { types: ["Files"], files: [file], items: [{ kind: "file", type: "image/png", getAsFile: () => file }], getData: () => "", dropEffect: "none" };
     try {
-        await act(async () => root.render(<CreationComposer {...props} />));
+        await act(async () => root.render(<QueryClientProvider client={client}><CreationComposer {...props} /></QueryClientProvider>));
         const editor = host.querySelector("textarea, [contenteditable]")!;
         expect(await fire(editor, "dragover", transfer)).toBe(true);
         expect(host.textContent).toContain("松开添加参考图");
@@ -162,17 +164,18 @@ test("文件与生成图片拖到编辑区均追加；标签替换只消费一�
         expect(drops[1]).toEqual({ kind: "result", image: { messageId: "done", resultKey: "resource:image" } });
         const attachment = { id: "image", name: "old.png", type: "image/png", dataUrl: "/old.png", previewUrl: "/old.png" };
         const references = buildCreationMentionReferences([], [attachment]);
-        await act(async () => root.render(<CreationComposer {...props} attachments={[attachment]} references={references} prompt={canvasResourceMentionToken(references[0])} />));
+        await act(async () => root.render(<QueryClientProvider client={client}><CreationComposer {...props} attachments={[attachment]} references={references} prompt={canvasResourceMentionToken(references[0])} /></QueryClientProvider>));
         const chip = host.querySelector("[data-mention-reference-id]")!;
         expect(chip).not.toBeNull();
         await fire(chip, "drop", transfer);
         expect(replacements).toHaveLength(1);
         expect(drops).toHaveLength(2);
-        await act(async () => root.render(<CreationComposer {...props} referenceDropBusy />));
+        await act(async () => root.render(<QueryClientProvider client={client}><CreationComposer {...props} referenceDropBusy /></QueryClientProvider>));
         await fire(host.querySelector(".creation-chat-composer")!, "drop", transfer);
         expect(drops).toHaveLength(2);
     } finally {
         await act(async () => root.unmount());
+        client.clear();
         host.remove();
     }
 });

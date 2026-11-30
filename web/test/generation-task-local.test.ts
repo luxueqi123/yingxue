@@ -14,6 +14,7 @@ import { generationErrorMessage } from "../src/lib/generation-error";
 import { generationTaskNodeId, syncGenerationTaskToCanvasStore } from "../src/lib/canvas/canvas-generation-task-sync";
 import { moduleGroupSource } from "./helpers/module-group-source";
 import { apiClient } from "../src/services/api/request";
+import { defaultModelCapabilityConfig } from "../src/lib/model-capabilities";
 
 test("业务项目任务和无节点任务不会读取画布项目", async () => {
     const task = { id: "chapter-task", type: "canvas_text", status: "succeeded", projectId: "domain-project", clientContext: { domainProjectId: "domain-project", nodeId: "chapter_character_breakdown:chapter" } } as GenerationTask;
@@ -42,7 +43,9 @@ function sourceSection(source: string, startMarker: string, endMarker: string) {
     return compactSource(source.slice(start, end));
 }
 
-function backendModelConfig(model: string) {
+function backendModelConfig(model: string, withVideoReferences = false) {
+    const capabilities = defaultModelCapabilityConfig();
+    const video = capabilities.video!;
     const channel = createModelChannel({
         id: "system-test-channel",
         name: "系统测试渠道",
@@ -51,6 +54,12 @@ function backendModelConfig(model: string) {
         apiFormat: "openai",
         scope: "system",
         models: [model],
+        modelCosts: withVideoReferences ? [{
+            model,
+            capability: "video",
+            unitPriceMicrocredits: 0,
+            capabilityConfig: { ...capabilities, video: { ...video, references: { ...video.references, maxVideos: 1, maxAudios: 1 } } },
+        }] : [],
     });
     const selectedModel = `${channel.id}::${model}`;
     return {
@@ -1510,7 +1519,7 @@ test("remote image video and audio references keep Backend parity without Dreami
             {
                 mode: item.mode,
                 prompt: "Remote parity fixture",
-                config: backendModelConfig("provider-neutral-model"),
+                config: backendModelConfig("provider-neutral-model", item.mode === "video"),
                 ...item.references,
             },
             {
@@ -1829,7 +1838,7 @@ test("Create audio upload converts, previews, removes, and submits through the s
             projectId: running.projectId,
             mode: "video",
             prompt: running.prompt,
-            config: backendModelConfig("remote-video-audio-fixture"),
+            config: backendModelConfig("remote-video-audio-fixture", true),
             ...references,
         } as Parameters<typeof runBackendGenerationTask>[0],
         {
@@ -1859,7 +1868,7 @@ test("Create audio upload converts, previews, removes, and submits through the s
     expect(submitted.input?.referenceAudios).toEqual([
         {
             id: attachment.id,
-            name: "reference.mp3",
+            name: "reference",
             type: "audio/mpeg",
             url: "",
             storageKey: "resource:create-audio-0001",

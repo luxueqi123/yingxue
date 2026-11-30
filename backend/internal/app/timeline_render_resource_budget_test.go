@@ -41,7 +41,8 @@ func TestRenderFFmpegThreadLimitsRespectInputScopes(t *testing.T) {
 			i++
 		}
 	}
-	if inputs != 9 || scopedThreads == 0 || filterThreads == 0 {
+	// Four visual clips, with the first reusing its own audio stream, plus one audio overlay.
+	if inputs != 8 || scopedThreads == 0 || filterThreads == 0 {
 		t.Fatalf("missing input, output or filter graph budget: inputs=%d output=%d filters=%d", inputs, scopedThreads, filterThreads)
 	}
 }

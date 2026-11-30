@@ -21,7 +21,7 @@ export function pluginPermissionLabel(permission: string) {
 export function getPluginDocumentation(manifest: PluginManifest, t: InterfaceTranslate = interfaceTranslator(currentLocale())) {
     if (manifest.documentation?.trim()) return manifest.documentation.trim();
 
-    const capabilities = manifest.permissions.map((permission) => (permissionLabels[permission] ? t(permissionLabels[permission]) : permission));
+    const capabilities = (manifest.permissions ?? []).map((permission) => (permissionLabels[permission] ? t(permissionLabels[permission]) : permission));
     const notDeclared = t("pluginUi.notDeclared");
     return [
         `# ${manifest.name}`,
@@ -34,6 +34,6 @@ export function getPluginDocumentation(manifest: PluginManifest, t: InterfaceTra
         `- ${t("pluginUi.docVersion")}: ${manifest.version}`,
         `- ${t("pluginUi.docCapabilities")}: ${capabilities.join(", ") || notDeclared}`,
         "",
-        manifest.contributes.providers?.length ? `> ${t("pluginUi.docNoApiDocs")}` : `> ${t("pluginUi.docNoUsageDocs")}`,
+        manifest.contributes?.providers?.length ? `> ${t("pluginUi.docNoApiDocs")}` : `> ${t("pluginUi.docNoUsageDocs")}`,
     ].join("\n");
 }

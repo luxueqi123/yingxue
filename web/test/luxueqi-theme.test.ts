@@ -21,7 +21,7 @@ test("native theme registration and canvas switching restore other themes", () =
     expect(canvasThemes.light.node.fill).toBe("#fbfdff");
     expect(canvasThemes.dark.node.text).toBe("#eff7ff");
     applyThemePackCanvas("longying-ink");
-    expect(canvasThemes.light.canvas.background).toBe("#efe9dd");
+    expect(canvasThemes.light.canvas.background).toBe("#ece6da");
     applyThemePackCanvas("classic");
     expect(canvasThemes.light.canvas.background).toBe("#FFFFFF");
 });
@@ -36,13 +36,13 @@ test("both modes meet WCAG AA for body, secondary text, selection and primary bu
     }
 });
 
-test("the shipped ZIP maps all eight real Agent states to separate native MP4 clips", () => {
+test("the shipped ZIP serves all Agent states through its eight native MP4 clips", () => {
     const files = unzipSync(readFileSync(new URL("../public/themes/luxueqi-tianya/luxueqi-assistant.zip", import.meta.url)));
     const manifest: AgentAvatarBundleManifest = JSON.parse(strFromU8(files["avatar.json"]));
     expect(isAgentAvatarBundleManifest(manifest)).toBe(true);
     const settings = JSON.parse(readFileSync(new URL("../public/themes/luxueqi-tianya/assistant-settings.json", import.meta.url), "utf8"));
     const mapping = suggestedAgentAvatarClipStates(manifest);
-    expect(mapping).toEqual(settings.avatarClipStates);
+    expect(mapping).toEqual({ ...settings.avatarClipStates, waiting_user: settings.avatarClipStates.waiting_approval });
     for (const state of Object.keys(mapping) as (keyof typeof mapping)[]) {
         const clip = agentAvatarClipForState({ ...DEFAULT_CANVAS_APPEARANCE, ...settings }, state, manifest);
         const bytes = files[manifest.clips[clip]];

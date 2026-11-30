@@ -12,6 +12,9 @@ import (
 
 func TestCloudAgentRainyAlleyThirdShotReachesMediaApproval(t *testing.T) {
 	service, db, _ := agentPixelImageFixture(t)
+	if err := db.AutoMigrate(&model.OfficialAsset{}); err != nil {
+		t.Fatal(err)
+	}
 	const canvasID = "agent-canvas"
 	character := seedCloudAgentCharacter(t, db, canvasID)
 	rows := make([]map[string]any, 0, 6)
@@ -29,7 +32,7 @@ func TestCloudAgentRainyAlleyThirdShotReachesMediaApproval(t *testing.T) {
 	for number := 1; number <= 7; number++ {
 		nodes = append(nodes, map[string]any{"id": fmt.Sprintf("note-%d", number), "type": "text", "title": fmt.Sprintf("场记 %d", number)})
 	}
-	payload, err := json.Marshal(map[string]any{"nodes": nodes, "connections": []any{}})
+	payload, err := json.Marshal(map[string]any{"nodes": nodes, "connections": []any{}, "chatSessions": []any{}})
 	if err != nil {
 		t.Fatal(err)
 	}

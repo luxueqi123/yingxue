@@ -171,6 +171,7 @@ mock.module("@/services/api/skills", () => ({
     },
 }));
 mock.module("@/services/user-data-sync", () => ({
+    saveRemoteUserDataNow: async () => {},
     prepareCanvasForCloudAction: async () => {
         cloudCalls.push("prepare");
         canvasPrepared = true;

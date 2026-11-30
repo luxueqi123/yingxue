@@ -28,7 +28,7 @@ func TestProductionSkillsSeedAndUserState(t *testing.T) {
 	}
 	connection.SetMaxOpenConns(1)
 	t.Cleanup(func() { _ = connection.Close() })
-	if err = db.AutoMigrate(&model.User{}, &model.UserIdentity{}, &model.Skill{}, &model.UserSkillState{}, &model.SkillVersion{}, &model.SkillFile{}, &model.BuiltinSkillTombstone{}); err != nil {
+	if err = db.AutoMigrate(&model.User{}, &model.UserIdentity{}, &model.Skill{}, &model.UserSkillState{}, &model.SkillVersion{}, &model.SkillFile{}, &model.BuiltinSkillTombstone{}, &model.SystemSetting{}); err != nil {
 		t.Fatal(err)
 	}
 	createSkillTestUser(t, db, "viewer", model.UserRoleUser, model.UserStatusActive)
@@ -166,7 +166,7 @@ func TestCommunitySkillsPersistThroughReseed(t *testing.T) {
 	}
 	connection.SetMaxOpenConns(1)
 	t.Cleanup(func() { _ = connection.Close() })
-	if err = db.AutoMigrate(&model.User{}, &model.UserIdentity{}, &model.Skill{}, &model.UserSkillState{}, &model.SkillVersion{}, &model.SkillFile{}, &model.BuiltinSkillTombstone{}); err != nil {
+	if err = db.AutoMigrate(&model.User{}, &model.UserIdentity{}, &model.Skill{}, &model.UserSkillState{}, &model.SkillVersion{}, &model.SkillFile{}, &model.BuiltinSkillTombstone{}, &model.SystemSetting{}); err != nil {
 		t.Fatal(err)
 	}
 	createSkillTestUser(t, db, "community-viewer", model.UserRoleUser, model.UserStatusActive)

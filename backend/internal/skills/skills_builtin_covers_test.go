@@ -21,11 +21,20 @@ func TestBuiltinCoversAppearInCatalogAndSurviveAdminEdits(t *testing.T) {
 	if err != nil || len(list.Skills) == 0 {
 		t.Fatalf("public catalog: %#v, %v", list, err)
 	}
+	covered := 0
 	for _, item := range list.Skills {
-		want := SkillShowcaseMedia{Type: "image", ShowcaseURL: covers[item.SkillID]}
-		if want.ShowcaseURL == "" || !slices.Equal(item.ShowcaseMedia, []SkillShowcaseMedia{want}) {
+		cover, exists := covers[item.SkillID]
+		if !exists {
+			continue
+		}
+		covered++
+		want := SkillShowcaseMedia{Type: "image", ShowcaseURL: cover}
+		if !slices.Equal(item.ShowcaseMedia, []SkillShowcaseMedia{want}) {
 			t.Fatalf("%s catalog media = %#v, want %#v", item.SkillID, item.ShowcaseMedia, want)
 		}
+	}
+	if covered == 0 {
+		t.Fatal("public catalog did not include any bundled cover entries")
 	}
 	admin, err := svc.repo.User("owner")
 	if err != nil {

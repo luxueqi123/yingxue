@@ -183,7 +183,7 @@ test("模型菜单仅在打开时计算目录，键盘重新打开定位到新�
     await click("分组B");
     await click("线路B");
     expect(changes).toEqual(["picker-test::image-b"]);
-    expect(document.querySelector(".canvas-model-picker-menu")).toBeNull();
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
 
     await act(async () => trigger.dispatchEvent(new dom.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }) as unknown as KeyboardEvent));
     expect(button("线路B").getAttribute("aria-selected")).toBe("true");

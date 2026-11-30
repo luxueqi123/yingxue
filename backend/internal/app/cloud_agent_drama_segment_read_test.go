@@ -177,7 +177,7 @@ func TestCloudAgentDramaReadsCanvasReferenceOrderAndFirstFrame(t *testing.T) {
 	}
 	nodes = append(nodes, imageNode("z-first", firstPhoto), imageNode("tail", tail))
 	encodeCanvas := func() string {
-		raw, err := json.Marshal(map[string]any{"id": "input-canvas", "projectId": project, "title": "精修画布", "nodes": nodes, "connections": []any{}})
+		raw, err := json.Marshal(map[string]any{"id": "input-canvas", "projectId": project, "title": "精修画布", "nodes": nodes, "connections": []any{}, "chatSessions": []any{}})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -480,7 +480,7 @@ func applyAgentCanvasCreate(repo *repository.Repository, userID string, _ *Cloud
 	if err != nil {
 		return nil, err
 	}
-	raw, err := json.Marshal(map[string]any{"id": newID(), "title": args.Title, "revision": 0, "nodes": []any{}, "connections": []any{}})
+	raw, err := json.Marshal(map[string]any{"id": newID(), "title": args.Title, "revision": 0, "nodes": []any{}, "connections": []any{}, "chatSessions": []any{}})
 	if err != nil {
 		return nil, err
 	}

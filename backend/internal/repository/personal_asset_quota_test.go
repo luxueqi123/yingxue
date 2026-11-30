@@ -8,7 +8,7 @@ import (
 
 func TestPersonalAssetQuotaExcludesCaseReferencesAndKeepsTheirStorage(t *testing.T) {
 	repo, db := newAssetLibraryTestRepository(t)
-	if err := db.AutoMigrate(&model.AgentStorageUsage{}, &model.MCPStorageUsage{}); err != nil {
+	if err := db.AutoMigrate(&model.AgentStorageUsage{}, &model.MCPStorageUsage{}, &model.ApiCallLog{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Create(&model.AgentStorageUsage{UserID: "owner"}).Error; err != nil {
@@ -24,7 +24,6 @@ func TestPersonalAssetQuotaExcludesCaseReferencesAndKeepsTheirStorage(t *testing
 		`CREATE TABLE task_logs (user_id TEXT, message TEXT, payload TEXT)`,
 		`CREATE TABLE results (user_id TEXT, url TEXT, payload TEXT)`,
 		`CREATE TABLE task_text_delta (user_id TEXT, byte_count INTEGER)`,
-		`CREATE TABLE api_call_logs (user_id TEXT, path TEXT, model TEXT, provider_request_id TEXT, error_code TEXT, error TEXT, upstream_url TEXT, request_body TEXT, response_body TEXT, generation_content_json TEXT)`,
 	} {
 		if err := db.Exec(sql).Error; err != nil {
 			t.Fatal(err)

@@ -154,7 +154,7 @@ describe("skill usage and administration access", () => {
             await installSkillRecommendations("drama");
             await createSkillLibraryCategory({ name: "我的分类" });
             expect(calls).toEqual([
-                "get /skills?",
+                "get /skills?scope=public&pageSize=80&page=1",
                 "get /skills/added",
                 "get /skills/presets",
                 "get /skills/public",

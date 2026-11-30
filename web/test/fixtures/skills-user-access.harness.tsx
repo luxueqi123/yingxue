@@ -99,10 +99,10 @@ beforeEach(() => {
         let data: unknown;
         if (config.url?.startsWith("/skills?")) {
             const params = new URLSearchParams(config.url.split("?")[1]);
-            const firstPage = params.get("scope") === "available" ? Array.from({ length: 20 }, (_, index) => ({ ...skill, skillId: `other-${index}`, skillName: `库内技能${index}` })) : [];
+            const pageSize = Number(params.get("pageSize") || 20);
+            const firstPage = params.get("scope") === "available" ? Array.from({ length: pageSize }, (_, index) => ({ ...skill, skillId: `other-${index}`, skillName: `库内技能${index}` })) : [];
             const rows = [...firstPage, catalogSkill].filter((item) => item.skillName.includes(params.get("search") || ""));
             const page = Number(params.get("page") || 1);
-            const pageSize = Number(params.get("pageSize") || 20);
             const hasMore = page * pageSize < rows.length;
             data = { skills: rows.slice((page - 1) * pageSize, page * pageSize), totalCount: rows.length, hasMore, nextOffset: hasMore ? page * pageSize : 0, page, pageSize, categories: [] };
         } else if (config.url === "/dramas/settings-presets/recommended") data = { id: "dialogue-driven", name: "自然叙事 · 智能分段", settings: Object.fromEntries(Object.entries(presetMethods).map(([step, method]) => [`${step}Skill`, method])) };
@@ -147,7 +147,7 @@ test("普通用户能在真实技能页浏览正文，旧技能所有者也没�
         ),
     );
     expect(host.textContent).toContain("已有技能");
-    expect(host.textContent).toContain("按行业推荐");
+    expect(host.textContent).toContain("加入推荐技能");
     expect(host.textContent).not.toContain("安装技能");
     expect(host.querySelector(".skill-tile-edit")).toBeNull();
     expect(host.querySelector(".skill-tile img")).toBeNull();
@@ -163,7 +163,8 @@ test("普通用户能在真实技能页浏览正文，旧技能所有者也没�
     await act(async () => useUserStore.setState({ user: { ...useUserStore.getState().user!, role: "admin" } }));
     expect(host.textContent).toContain("安装技能");
     expect(host.querySelector(".skill-tile-edit")).not.toBeNull();
-    for (const label of ["同步", "技能信息", "作者工作台"]) expect(detail.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
+    const actions = [...detail.querySelectorAll(".skill-package-actions button")];
+    for (const label of ["同步", "技能信息", "作者工作台"]) expect(actions.some((button) => button.textContent?.trim() === label || button.getAttribute("aria-label") === label)).toBe(true);
 });
 
 test("普通用户可更换短剧写作技能，编辑工作台只向管理员展示", async () => {
@@ -385,7 +386,7 @@ test("技能卡片和详情显示首张图片，封面加载失败时仍可打�
     await act(async () => {
         cardImage.dispatchEvent(new Event("error"));
     });
-    expect(card.querySelector("img")).toBeNull();
+    expect(card.contains(cardImage)).toBe(false);
     expect(card.textContent).toContain(skill.description);
     await act(async () => card.querySelector<HTMLButtonElement>(".skill-tile-open")!.click());
     const detail = document.querySelector(".skill-package-shell")!;

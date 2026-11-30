@@ -120,9 +120,9 @@ func TestBuildRenderFFmpegArgsLayout(t *testing.T) {
 			t.Fatalf("args missing %q: %s", want, joined)
 		}
 	}
-	// 有音轨的视频只读取一次；三段后的音频叠加输入从索引 3 开始。
+	// 有音轨的视频只读取一次，最后一段的画面与音轨来自索引 3。
 	if !strings.Contains(joined, "[3:a]") {
-		t.Fatalf("args missing first overlay audio input label [3:a]: %s", joined)
+		t.Fatalf("args missing the last clip's audio input [3:a]: %s", joined)
 	}
 	if strings.Count(joined, "-i src-0.mp4") != 1 || strings.Count(joined, "-i src-1.mp4") != 1 {
 		t.Fatalf("video inputs must be decoded once per segment: %s", joined)

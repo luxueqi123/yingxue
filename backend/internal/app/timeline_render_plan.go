@@ -288,17 +288,17 @@ func buildRenderFFmpegArgs(plan renderPlan, target string) []string {
 		switch {
 		case seg.Kind == "gap" || seg.Source == nil:
 			videoInputs[i] = nextInput
-			args = append(args, "-f", "lavfi", "-t", seconds, "-i", black)
+			args = append(args, "-f", "lavfi", "-t", seconds, "-threads", "1", "-i", black)
 			nextInput++
 			audioInputs[i] = nextInput
-			args = append(args, "-f", "lavfi", "-t", seconds, "-i", silence)
+			args = append(args, "-f", "lavfi", "-t", seconds, "-threads", "1", "-i", silence)
 			nextInput++
 		case seg.Kind == "image":
 			videoInputs[i] = nextInput
 			args = append(args, "-loop", "1", "-t", seconds, "-threads", "1", "-i", seg.Source.Path)
 			nextInput++
 			audioInputs[i] = nextInput
-			args = append(args, "-f", "lavfi", "-t", seconds, "-i", silence)
+			args = append(args, "-f", "lavfi", "-t", seconds, "-threads", "1", "-i", silence)
 			nextInput++
 		default:
 			videoInputs[i] = nextInput
@@ -312,7 +312,7 @@ func buildRenderFFmpegArgs(plan renderPlan, target string) []string {
 				break
 			}
 			audioInputs[i] = nextInput
-			args = append(args, "-f", "lavfi", "-t", seconds, "-i", silence)
+			args = append(args, "-f", "lavfi", "-t", seconds, "-threads", "1", "-i", silence)
 			nextInput++
 		}
 	}

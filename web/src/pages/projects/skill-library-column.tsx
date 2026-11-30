@@ -4,7 +4,7 @@ import { Button, Input } from "antd";
 import { Search } from "lucide-react";
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { listSkills, type Skill } from "@/services/api/skills";
+import { listSkillPickerPage, type Skill } from "@/services/api/skills";
 import { useUserStore } from "@/stores/use-user-store";
 
 export type SkillChoice = Pick<Skill, "skillId" | "skillName">;
@@ -15,7 +15,7 @@ export function SkillLibraryColumn({ open, selectedId, onSelect }: { open: boole
     const search = useDebouncedValue(keyword.trim(), 250);
     const catalog = useInfiniteQuery({
         queryKey: ["skills", "available", userId, search],
-        queryFn: ({ pageParam, signal }) => listSkills({ scope: "available", search, page: pageParam, pageSize: 20 }, signal),
+        queryFn: ({ pageParam, signal }) => listSkillPickerPage({ scope: "available", search, page: pageParam }, signal),
         initialPageParam: 1,
         getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
         enabled: open,

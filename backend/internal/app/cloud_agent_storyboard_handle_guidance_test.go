@@ -15,6 +15,7 @@ func storyboardHandleGuidanceDocument(t *testing.T) map[string]any {
 	if err != nil {
 		t.Fatal(err)
 	}
+	doc["chatSessions"] = []any{}
 	return doc
 }
 
