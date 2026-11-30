@@ -21,10 +21,17 @@ test("upstream skills remain visible without a LTV publishing record, while unsu
     const unsupported = { ...upstream[0], skillId: "pl-unadapted-fixture" };
     const owned = { ...unsupported, skillId: "pl-owned-fixture", isOwner: true };
     const skills = [...upstream, unsupported, owned];
-    const request = spyOn(http, "get").mockResolvedValue({ skills, totalCount: skills.length, categories: [], hasMore: false });
+    const request = spyOn(http, "get").mockImplementation(async (url) => {
+        if (url === "/skills/added") return { skills };
+        const params = new URLSearchParams(url.split("?")[1]);
+        const size = Number(params.get("pageSize"));
+        const offset = (Number(params.get("page")) - 1) * size;
+        return { skills: skills.slice(offset, offset + size), totalCount: skills.length, categories: [], hasMore: offset + size < skills.length };
+    });
     try {
         const publicList = await listSkills({ pageSize: 80 });
-        expect(publicList.skills.map(skill => skill.skillId).sort()).toEqual(upstream.map(skill => skill.skillId).sort());
+        const next = publicList.hasMore ? (await listSkills({ page: 2, pageSize: 80 })).skills : [];
+        expect([...publicList.skills, ...next].map(skill => skill.skillId).sort()).toEqual(upstream.map(skill => skill.skillId).sort());
         expect(publicList.totalCount).toBe(seeds.length);
         const added = await listAddedSkills();
         expect(added.skills.map(skill => skill.skillId).sort()).toEqual([...upstream, owned].map(skill => skill.skillId).sort());
