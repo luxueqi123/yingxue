@@ -71,6 +71,11 @@ func TestCreatePaymentOrderAllowsMoreThanFiveUnpaidOrders(t *testing.T) {
 		}
 	}
 	actor := &model.User{ID: "user"}
+	view, _, err := svc.paymentProviderView(descriptor)
+	expiry, found := paymentExpiryPolicy(manifest, descriptor.ID)
+	if err != nil || !found || view.MinCloseAfterMinutes != expiry.MinMinutes || view.MaxCloseAfterMinutes != expiry.MaxMinutes || view.CloseAfterMinutes != config.CloseAfterMinutes {
+		t.Fatalf("checkout expiry policy was not preserved in the provider view: %+v, %v", view, err)
+	}
 	for i := 0; i < 5; i++ {
 		order := model.PaymentOrder{ID: fmt.Sprintf("existing-%d", i), UserID: actor.ID, IdempotencyKey: fmt.Sprintf("existing-%d", i), MerchantOrderNo: fmt.Sprintf("merchant-%d", i), Status: model.PaymentOrderPending, ExpiresAt: time.Now().Add(time.Hour)}
 		if err := db.Create(&order).Error; err != nil {
