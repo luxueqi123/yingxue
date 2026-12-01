@@ -25,16 +25,18 @@ const (
 )
 
 type PaymentProviderView struct {
-	PaymentMethods    []string `json:"paymentMethods,omitempty"`
-	ID                string   `json:"id"`
-	PluginID          string   `json:"pluginId"`
-	Name              string   `json:"name"`
-	Icon              string   `json:"icon"`
-	CheckoutMode      string   `json:"checkoutMode"`
-	Enabled           bool     `json:"enabled"`
-	PluginEnabled     bool     `json:"pluginEnabled"`
-	Configured        bool     `json:"configured"`
-	CloseAfterMinutes int      `json:"closeAfterMinutes"`
+	MinCloseAfterMinutes int      `json:"minCloseAfterMinutes,omitempty"`
+	MaxCloseAfterMinutes int      `json:"maxCloseAfterMinutes,omitempty"`
+	PaymentMethods       []string `json:"paymentMethods,omitempty"`
+	ID                   string   `json:"id"`
+	PluginID             string   `json:"pluginId"`
+	Name                 string   `json:"name"`
+	Icon                 string   `json:"icon"`
+	CheckoutMode         string   `json:"checkoutMode"`
+	Enabled              bool     `json:"enabled"`
+	PluginEnabled        bool     `json:"pluginEnabled"`
+	Configured           bool     `json:"configured"`
+	CloseAfterMinutes    int      `json:"closeAfterMinutes"`
 	// SettlementCurrency 和 Methods 只在用户端渠道列表中返回。
 	SettlementCurrency string              `json:"settlementCurrency,omitempty"`
 	Methods            []PaymentMethodView `json:"methods,omitempty"`
@@ -277,12 +279,23 @@ func (s *Service) CreatePaymentOrder(ctx context.Context, actor *model.User, req
 		view := paymentOrderView(*order)
 		return &view, nil
 	}
+	if order.ProviderID == "paypal-checkout" {
+		current, release, err := s.lockHostedPayment(ctx, order.ID)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+		if current.Status != model.PaymentOrderCreated {
+			view := paymentOrderView(*current)
+			return &view, nil
+		}
+	}
 	checkout, err := provider.CreateOrder(ctx, values, paymentCreateRequest(order, product.Name, values, config.ID, request.ClientIP))
 	if err != nil {
 		_ = s.repo.SetPaymentOrderCreateFailure(order.ID, safePaymentError(err))
 		return nil, WrapAppError(http.StatusBadGateway, "支付渠道下单失败，请稍后重试", err)
 	}
-	if err := s.repo.SetPaymentOrderCheckout(order.ID, checkout.Mode, checkout.Value, checkout.ExpiresAt); err != nil {
+	if err := s.repo.SetPaymentOrderCheckout(order.ID, checkout.Mode, checkout.Value, checkout.ExpiresAt, checkout.ProviderOrderID); err != nil {
 		_ = s.repo.SetPaymentOrderCreateFailure(order.ID, safePaymentError(err))
 		return nil, err
 	}
@@ -375,8 +388,8 @@ func (s *Service) PaymentCheckout(actor *model.User, id string) (string, error) 
 }
 
 // RefreshPaymentCheckout reuses the original merchant order number and order
-// snapshot. It always queries the provider before rebuilding a checkout so an
-// ambiguous create response cannot turn into a duplicate payment attempt.
+// snapshot. Bound sessions are reused. PayPal names unbound create retries
+// with one upstream idempotency key, including after a lost create response.
 func (s *Service) RefreshPaymentCheckout(ctx context.Context, actor *model.User, id string, clientIP ...string) (*PaymentOrderView, error) {
 	if actor == nil {
 		return nil, Unauthorized("请先登录")
@@ -385,35 +398,52 @@ func (s *Service) RefreshPaymentCheckout(ctx context.Context, actor *model.User,
 	if err != nil {
 		return nil, err
 	}
-	if (order.CheckoutMode != "qr_code" && order.CheckoutMode != "redirect") || (order.Status != model.PaymentOrderPending && order.Status != model.PaymentOrderCreateFailed) || !order.ExpiresAt.After(time.Now()) {
+	if order.ProviderOrderID != "" || order.ProviderID == "paypal-checkout" {
+		current, release, err := s.lockHostedPayment(ctx, order.ID)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+		order = current
+	}
+	replay := order.ProviderID == "paypal-checkout" && order.ProviderOrderID == "" && (order.Status == model.PaymentOrderCreated || order.Status == model.PaymentOrderCreateFailed)
+	if (order.CheckoutMode != "qr_code" && order.CheckoutMode != "redirect") || (!replay && order.Status != model.PaymentOrderPending && order.Status != model.PaymentOrderCreateFailed) || !order.ExpiresAt.After(time.Now()) {
 		return nil, BadAuthRequest("支付订单当前不能刷新收银台")
+	}
+	if order.ProviderOrderID != "" {
+		if err := s.queryCurrentPaymentOrder(ctx, order); err != nil {
+			return nil, err
+		}
+		return s.PaymentOrder(actor, order.ID)
 	}
 	provider, config, values, err := s.paymentRuntimeForOrder(order)
 	if err != nil {
 		return nil, err
 	}
-	providerResult, queryErr := provider.QueryOrder(ctx, values, payment.QueryRequest{MerchantOrderNo: order.MerchantOrderNo})
-	if queryErr == nil {
-		if strings.TrimSpace(providerResult.MerchantOrderNo) != order.MerchantOrderNo {
-			return nil, repository.ErrPaymentEvidenceMismatch
+	if !replay {
+		providerResult, queryErr := provider.QueryOrder(ctx, values, orderQueryRequest(order))
+		if queryErr == nil {
+			if strings.TrimSpace(providerResult.MerchantOrderNo) != order.MerchantOrderNo {
+				return nil, repository.ErrPaymentEvidenceMismatch
+			}
+			_ = s.repo.RecordPaymentQuery(order.ID, providerResult.ProviderStatus)
+			updated, applyErr := s.applyPaymentResult(order.ProviderID, providerResult)
+			if applyErr != nil {
+				return nil, applyErr
+			}
+			if providerResult.Paid || providerResult.Closed {
+				view := paymentOrderView(*updated)
+				return &view, nil
+			}
+		} else if !errors.Is(queryErr, payment.ErrOrderNotFound) {
+			return nil, WrapAppError(http.StatusBadGateway, "刷新支付收银台前查单失败，请稍后重试", queryErr)
 		}
-		_ = s.repo.RecordPaymentQuery(order.ID, providerResult.ProviderStatus)
-		updated, applyErr := s.applyPaymentResult(order.ProviderID, providerResult)
-		if applyErr != nil {
-			return nil, applyErr
-		}
-		if providerResult.Paid || providerResult.Closed {
-			view := paymentOrderView(*updated)
-			return &view, nil
-		}
-	} else if !errors.Is(queryErr, payment.ErrOrderNotFound) {
-		return nil, WrapAppError(http.StatusBadGateway, "刷新支付收银台前查单失败，请稍后重试", queryErr)
 	}
 	checkout, err := provider.CreateOrder(ctx, values, paymentCreateRequest(order, order.ProductName, values, config.ID, clientIP...))
 	if err != nil {
 		return nil, WrapAppError(http.StatusBadGateway, "刷新支付收银台失败，请稍后重试", err)
 	}
-	if err := s.repo.SetPaymentOrderCheckout(order.ID, checkout.Mode, checkout.Value, checkout.ExpiresAt); err != nil {
+	if err := s.repo.SetPaymentOrderCheckout(order.ID, checkout.Mode, checkout.Value, checkout.ExpiresAt, checkout.ProviderOrderID); err != nil {
 		return nil, err
 	}
 	order, err = s.repo.PaymentOrder(order.ID)
@@ -479,7 +509,13 @@ func (s *Service) AcceptPaymentNotification(ctx context.Context, providerID, con
 	if !ok {
 		return BadAuthRequest("未知支付通知渠道")
 	}
-	config, err := s.repo.PaymentProviderConfig(configID)
+	var config *model.PaymentProviderConfig
+	var err error
+	if configID == "" && providerID == "paypal-checkout" {
+		config, err = s.paypalNotificationConfig(rawBody)
+	} else {
+		config, err = s.repo.PaymentProviderConfig(configID)
+	}
 	if err != nil || config.ProviderID != providerID {
 		return BadAuthRequest("支付通知配置版本不存在")
 	}
@@ -491,11 +527,23 @@ func (s *Service) AcceptPaymentNotification(ctx context.Context, providerID, con
 	if err != nil {
 		return BadAuthRequest("支付通知验签失败")
 	}
+	if notification.Ignored && notification.EventID != "" && !notification.Paid && !notification.RequiresQuery {
+		return nil
+	}
 	order, err := s.repo.PaymentOrderByMerchant(providerID, notification.MerchantOrderNo)
 	if err != nil || order.ProviderConfigID != config.ID {
 		return BadAuthRequest("支付通知订单不存在或配置版本不匹配")
 	}
-	normalized, err := json.Marshal(notification.Result)
+	if notification.RequiresQuery && (notification.EventID == "" || notification.ProviderOrderID == "") {
+		return BadAuthRequest("支付通知缺少渠道订单标识")
+	}
+	if notification.RequiresQuery && (notification.AmountFen != order.ChargeAmountFen || notification.Currency != order.ChargeCurrency) {
+		return BadAuthRequest("支付通知实收金额或币种不匹配")
+	}
+	if order.ProviderOrderID != "" && order.ProviderOrderID != notification.ProviderOrderID {
+		return BadAuthRequest("支付通知渠道订单不匹配")
+	}
+	normalized, err := json.Marshal(notification)
 	if err != nil {
 		return err
 	}
@@ -523,34 +571,70 @@ func (s *Service) AcceptPaymentNotification(ctx context.Context, providerID, con
 }
 
 func (s *Service) processPaymentNotification(notification *model.PaymentNotification) error {
-	var result payment.Result
+	var result payment.Notification
 	if err := json.Unmarshal([]byte(notification.NormalizedJSON), &result); err != nil {
 		return err
 	}
-	if !result.Paid {
+	if result.RequiresQuery {
+		order, err := s.repo.PaymentOrder(notification.PaymentOrderID)
+		if err != nil {
+			return err
+		}
+		if order.MerchantOrderNo != result.MerchantOrderNo || order.ProviderConfigID != notification.ProviderConfigID || order.ProviderOrderID != result.ProviderOrderID {
+			return repository.ErrPaymentEvidenceMismatch
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		defer cancel()
+		if err := s.queryPaymentOrder(ctx, order); err != nil {
+			return err
+		}
+	} else if !result.Paid {
 		return errors.New("支付通知不是成功状态")
-	}
-	if _, err := s.applyPaymentResult(notification.ProviderID, result); err != nil {
+	} else if _, err := s.applyPaymentResult(notification.ProviderID, result.Result); err != nil {
 		return err
 	}
 	return s.repo.CompletePaymentNotification(notification.ID)
 }
 
+func orderQueryRequest(order *model.PaymentOrder) payment.QueryRequest {
+	req := payment.QueryRequest{MerchantOrderNo: order.MerchantOrderNo, ProviderOrderID: order.ProviderOrderID}
+	if req.ProviderOrderID != "" {
+		req.AmountFen, req.Currency = order.ChargeAmountFen, order.ChargeCurrency
+	}
+	return req
+}
+
 func (s *Service) queryPaymentOrder(ctx context.Context, order *model.PaymentOrder) error {
-	provider, config, values, err := s.paymentRuntimeForOrder(order)
+	if order.ProviderOrderID != "" {
+		current, release, err := s.lockHostedPayment(ctx, order.ID)
+		if err != nil {
+			return err
+		}
+		defer release()
+		order = current
+	}
+	return s.queryCurrentPaymentOrder(ctx, order)
+}
+
+func (s *Service) queryCurrentPaymentOrder(ctx context.Context, order *model.PaymentOrder) error {
+	provider, _, values, err := s.paymentRuntimeForOrder(order)
 	if err != nil {
 		return err
 	}
-	_ = config
-	result, err := provider.QueryOrder(ctx, values, payment.QueryRequest{MerchantOrderNo: order.MerchantOrderNo})
+	request := orderQueryRequest(order)
+	request.CaptureApproved = request.ProviderOrderID != "" && order.Status == model.PaymentOrderPending && time.Now().Before(order.ExpiresAt)
+	result, err := provider.QueryOrder(ctx, values, request)
 	if errors.Is(err, payment.ErrOrderNotFound) {
 		_ = s.repo.RecordPaymentQuery(order.ID, "NOT_FOUND")
+		if order.ProviderOrderID != "" {
+			return WrapAppError(http.StatusBadGateway, "支付渠道未找到已绑定的订单", err)
+		}
 		return nil
 	}
 	if err != nil {
 		return WrapAppError(http.StatusBadGateway, "支付渠道查单失败，请稍后重试", err)
 	}
-	if strings.TrimSpace(result.MerchantOrderNo) != order.MerchantOrderNo {
+	if strings.TrimSpace(result.MerchantOrderNo) != order.MerchantOrderNo || result.ProviderOrderID != order.ProviderOrderID {
 		return repository.ErrPaymentEvidenceMismatch
 	}
 	_ = s.repo.RecordPaymentQuery(order.ID, result.ProviderStatus)
@@ -559,14 +643,28 @@ func (s *Service) queryPaymentOrder(ctx context.Context, order *model.PaymentOrd
 }
 
 func (s *Service) closePaymentOrder(ctx context.Context, order *model.PaymentOrder) error {
+	if order.ProviderOrderID != "" || order.ProviderID == "paypal-checkout" {
+		current, release, err := s.lockHostedPayment(ctx, order.ID)
+		if err != nil {
+			return err
+		}
+		defer release()
+		order = current
+		if order.Status == model.PaymentOrderCredited || order.Status == model.PaymentOrderClosed {
+			return nil
+		}
+		if err := s.repo.BeginHostedPaymentClose(order.ID); err != nil {
+			return err
+		}
+	}
 	provider, _, values, err := s.paymentRuntimeForOrder(order)
 	if err != nil {
 		return err
 	}
 	queryNotFound := false
-	result, queryErr := provider.QueryOrder(ctx, values, payment.QueryRequest{MerchantOrderNo: order.MerchantOrderNo})
+	result, queryErr := provider.QueryOrder(ctx, values, orderQueryRequest(order))
 	if queryErr == nil {
-		if strings.TrimSpace(result.MerchantOrderNo) != order.MerchantOrderNo {
+		if strings.TrimSpace(result.MerchantOrderNo) != order.MerchantOrderNo || result.ProviderOrderID != order.ProviderOrderID {
 			return repository.ErrPaymentEvidenceMismatch
 		}
 		_ = s.repo.RecordPaymentQuery(order.ID, result.ProviderStatus)
@@ -581,17 +679,20 @@ func (s *Service) closePaymentOrder(ctx context.Context, order *model.PaymentOrd
 	} else {
 		return WrapAppError(http.StatusBadGateway, "关单前查单失败，请稍后重试", queryErr)
 	}
-	closed, err := provider.CloseOrder(ctx, values, payment.CloseRequest{MerchantOrderNo: order.MerchantOrderNo})
+	closed, err := provider.CloseOrder(ctx, values, payment.CloseRequest{MerchantOrderNo: order.MerchantOrderNo, ProviderOrderID: order.ProviderOrderID})
 	if err == nil {
 		if closed.MerchantOrderNo == "" {
 			closed.MerchantOrderNo = order.MerchantOrderNo
 		}
-		if strings.TrimSpace(closed.MerchantOrderNo) != order.MerchantOrderNo {
+		if strings.TrimSpace(closed.MerchantOrderNo) != order.MerchantOrderNo || closed.ProviderOrderID != order.ProviderOrderID {
 			return repository.ErrPaymentEvidenceMismatch
 		}
 		if closed.Paid || closed.Closed {
 			_, applyErr := s.applyPaymentResult(order.ProviderID, closed)
 			return applyErr
+		}
+		if order.ProviderOrderID != "" {
+			return NewAppError(http.StatusConflict, "支付渠道尚未确认关单")
 		}
 		return s.repo.MarkPaymentOrderClosed(order.ID, closed.ProviderStatus)
 	}
@@ -599,9 +700,9 @@ func (s *Service) closePaymentOrder(ctx context.Context, order *model.PaymentOrd
 	// A payment can complete after the first query and immediately before the
 	// close request. Query once more on every close failure so a successful
 	// payment is credited instead of being left in a closing retry loop.
-	recheck, recheckErr := provider.QueryOrder(ctx, values, payment.QueryRequest{MerchantOrderNo: order.MerchantOrderNo})
+	recheck, recheckErr := provider.QueryOrder(ctx, values, orderQueryRequest(order))
 	if recheckErr == nil {
-		if strings.TrimSpace(recheck.MerchantOrderNo) != order.MerchantOrderNo {
+		if strings.TrimSpace(recheck.MerchantOrderNo) != order.MerchantOrderNo || recheck.ProviderOrderID != order.ProviderOrderID {
 			return repository.ErrPaymentEvidenceMismatch
 		}
 		_ = s.repo.RecordPaymentQuery(order.ID, recheck.ProviderStatus)
@@ -612,7 +713,7 @@ func (s *Service) closePaymentOrder(ctx context.Context, order *model.PaymentOrd
 			return nil
 		}
 	}
-	if queryNotFound && errors.Is(err, payment.ErrOrderNotFound) && errors.Is(recheckErr, payment.ErrOrderNotFound) {
+	if order.ProviderOrderID == "" && queryNotFound && errors.Is(err, payment.ErrOrderNotFound) && errors.Is(recheckErr, payment.ErrOrderNotFound) {
 		return s.repo.MarkPaymentOrderClosed(order.ID, "NOT_FOUND")
 	}
 	return WrapAppError(http.StatusBadGateway, "支付渠道关单失败，请稍后重试", err)
@@ -622,6 +723,9 @@ func (s *Service) applyPaymentResult(providerID string, result payment.Result) (
 	order, err := s.repo.PaymentOrderByMerchant(providerID, result.MerchantOrderNo)
 	if err != nil {
 		return nil, err
+	}
+	if order.ProviderOrderID != result.ProviderOrderID {
+		return nil, repository.ErrPaymentEvidenceMismatch
 	}
 	if result.Paid {
 		if result.AmountFen != order.ChargeAmountFen || result.Currency != order.ChargeCurrency {

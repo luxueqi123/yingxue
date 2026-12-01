@@ -13,7 +13,7 @@ import (
 	"gorm.io/gorm"
 )
 
-const CurrentSchemaVersion int64 = 131
+const CurrentSchemaVersion int64 = 132
 
 const baselineSchemaChecksum = "sha256:open-ai-canvas-schema-v1-20260830"
 const schemaMigrationAppliedAtIndexChecksum = "sha256:schema-migrations-applied-at-index-v2-20260830"
@@ -485,6 +485,17 @@ var schemaMigrations = []migration{
 			}
 		}
 		return tx.AutoMigrate(&model.CreatorProductionOperation{})
+	}},
+	{version: 132, name: "payment_provider_order_id", checksum: "sha256:payment-provider-order-id-v1", apply: func(tx *gorm.DB) error {
+		if !tx.Migrator().HasColumn(&model.PaymentOrder{}, "ProviderOrderID") {
+			if err := tx.Migrator().AddColumn(&model.PaymentOrder{}, "ProviderOrderID"); err != nil {
+				return err
+			}
+		}
+		if !tx.Migrator().HasIndex(&model.PaymentOrder{}, "ProviderOrderID") {
+			return tx.Migrator().CreateIndex(&model.PaymentOrder{}, "ProviderOrderID")
+		}
+		return nil
 	}},
 }
 

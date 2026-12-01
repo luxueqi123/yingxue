@@ -9,6 +9,13 @@ export const ZHIFUFM_LOGO_SRC =
  */
 export function PaymentBrandIcon({ providerId, icon, compact = false }: { providerId: string; icon?: string; compact?: boolean }) {
     const size = compact ? "size-6" : "size-10";
+    if (icon === "brand:paypal" || providerId === "paypal-checkout" || providerId === "yingxue-payment-paypal") {
+        return (
+            <span className={`grid ${size} shrink-0 place-items-center rounded-lg bg-white ring-1 ring-inset ring-black/10`} aria-hidden>
+                <img src="/pay/paypal-mark-color.svg" alt="" className={compact ? "size-4 object-contain" : "size-6 object-contain"} />
+            </span>
+        );
+    }
     if (icon === "brand:qq-pay") {
         return (
             <span className={`grid ${size} shrink-0 place-items-center rounded-lg bg-[#12b7f5]/10 text-[#12b7f5]`}>

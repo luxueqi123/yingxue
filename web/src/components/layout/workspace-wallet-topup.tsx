@@ -156,6 +156,7 @@ export function WalletTopupPanel({
     products,
     paymentOptions,
     usdCnyRate,
+    rateLoading,
     previewDescription,
     selectedProduct,
     onSelectProduct,
@@ -177,6 +178,7 @@ export function WalletTopupPanel({
     paymentOptions: PaymentOption[];
     /** 1 USD 兑换的 CNY，用于预估跨币种渠道的实付金额。 */
     usdCnyRate?: string;
+    rateLoading?: boolean;
     previewDescription?: string;
     selectedProduct?: TopupProduct;
     onSelectProduct: (id: string) => void;
@@ -270,11 +272,14 @@ export function WalletTopupPanel({
                                         aria-checked={selectedOptionKey === option.key}
                                         className={`payment-method-choice is-${option.method || option.providerId}${selectedOptionKey === option.key ? " is-selected" : ""}`}
                                         disabled={unavailable}
-                                        title={unavailable ? t("account.wallet.topup.currencyUnsupported", { settlement: option.settlementCurrency, currency: selectedProduct?.currency }) : option.name}
+                                        title={unavailable && !rateLoading ? t("creator.exchangeUnavailable", { from: selectedProduct?.currency, to: option.settlementCurrency }) : option.name}
                                         onClick={() => onSelectOption(option.key)}
                                     >
                                         <PaymentBrandIcon providerId={option.providerId} icon={option.icon} compact />
-                                        {option.name}
+                                        <span>
+                                            {option.name}
+                                            {unavailable && !rateLoading && <small className="block">{t("creator.exchangeUnavailable", { from: selectedProduct?.currency, to: option.settlementCurrency })}</small>}
+                                        </span>
                                     </button>
                                 );
                             })}

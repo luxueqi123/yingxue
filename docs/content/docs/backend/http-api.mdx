@@ -1487,6 +1487,8 @@ HappyHorse首帧Provider为`dashscope-happyhorse-first-frame-video`，只接收`
 
 易支付渠道同样公布 `alipay`、`wxpay` 两种支付方式。充值窗口展示支付宝、微信支付选择；请求中的 `paymentMethod` 保存进订单快照，并由支付插件优先采用。省略时保留商户默认 `payType`，未知显式方式在创建订单前拒绝。微信 `wxp://` 收款载荷只用于 `qr_code` 展示，不作为浏览器跳转地址；切换支付方式会更新幂等标识。
 
+PayPal 渠道 `paypal-checkout` 使用相同的插件订单接口，以美元结算。人民币商品按后台配置的 USD/CNY 汇率折算，订单保存下单时的实付金额和币种。PayPal 的固定通知地址为 `POST /api/payments/notify/paypal-checkout`。宿主按订单的配置版本验签，核对 PayPal 订单、商户和金额后发起扣款。收到已完成的扣款后才发放积分、会员、团队席位或提交对应的视频任务。买家批准订单和返回网站均不会单独触发权益发放。
+
 `canClose` 表示提供方是否支持关闭，云猫未提供已验证的关单能力时为 `false`；不能将本地关闭界面当成供应商订单已关闭。无配置快照的旧终态订单只用于历史展示，不重新查单或发放积分。
 
 旧 `/api/payments/orders` 仅处理未迁移的易支付订单；已迁入新表的同 ID 影子记录从旧列表及旧入账路径排除，避免两套流水幂等键重复处理同一订单。旧无签名直接到账入口 `/api/payments/direct/notify` 返回 HTTP 410，不再具有到账能力；正常支付通知必须走验签流程。

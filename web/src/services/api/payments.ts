@@ -11,6 +11,8 @@ export type PaymentProvider = {
     pluginEnabled: boolean;
     configured: boolean;
     closeAfterMinutes: number;
+    minCloseAfterMinutes?: number;
+    maxCloseAfterMinutes?: number;
     paymentMethods?: string[];
     /** 渠道实际收款货币；商品货币不同时后端按汇率换算实收金额。仅用户端列表返回。 */
     settlementCurrency?: PaymentCurrency;
@@ -129,10 +131,18 @@ export async function listPaymentProviders(signal?: AbortSignal) {
     const result = await http.get<{ providers: Array<Omit<PaymentProvider, "paymentMethods"> & { paymentMethods?: PaymentProvider["paymentMethods"] | null }> }>("/payments/providers", { signal });
     // 原生单一方式渠道未返回扩展列表；在 API 边界补齐，调用方始终接收数组。
     return {
-        providers: result.providers.map((provider): PaymentProvider => ({
-            ...provider,
-            paymentMethods: provider.paymentMethods ?? (provider.id === "alipay-page-pay" ? ["alipay"] : provider.id === "wechat-native" ? ["wxpay"] : []),
-        })),
+        providers: result.providers.map((provider): PaymentProvider => {
+            const ids = provider.paymentMethods ?? (provider.id === "alipay-page-pay" ? ["alipay"] : provider.id === "wechat-native" ? ["wxpay"] : []);
+            // 旧版仅提供方式 ID，新版清单提供名称与品牌图标。单渠道无方式时不向订单填充默认值。
+            const methods =
+                provider.methods ??
+                ids.map((id) => {
+                    if (id === "alipay") return { id, name: id, icon: "brand:alipay" };
+                    if (id === "wxpay") return { id, name: id, icon: "brand:wechat-pay" };
+                    return { id, name: id };
+                });
+            return { ...provider, paymentMethods: ids, methods };
+        }),
     };
 }
 

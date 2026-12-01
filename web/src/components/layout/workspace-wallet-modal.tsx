@@ -9,14 +9,15 @@ import { WalletTopupPanel } from "@/components/layout/workspace-wallet-topup";
 import { WalletHistoryRow } from "@/components/layout/workspace-wallet-history-row";
 import { WalletMembershipPanel } from "@/components/layout/workspace-wallet-membership";
 import { usePaymentOrderFlow } from "@/components/payment/use-payment-order-flow";
+import { useCheckoutChannels } from "@/components/payment/purchase-method-picker";
 import { PaymentOrdersPanel, paymentOrdersQueryKey } from "@/components/payment/payment-orders-panel";
 import { AppModal } from "@/components/ui/product/app-modal";
 import { formatCredits } from "@/constant/credits";
 import { useAccountFileStorageUsage } from "@/hooks/use-account-file-storage-usage";
 import { useWalletBalance } from "@/hooks/use-wallet-balance";
 import { accountFileStorageUsageQueryKey, accountStorageMeter } from "@/lib/account-storage-usage";
-import { estimatePaymentCharge, paymentOptionsFromProviders, type PaymentOption } from "@/lib/payment-options";
-import { getPaymentSettings, listPaymentProviders, listTopupProducts, type PaymentOrder, type TopupProduct } from "@/services/api/payments";
+import { estimatePaymentCharge, type PaymentOption } from "@/lib/payment-options";
+import { listTopupProducts, type PaymentOrder, type TopupProduct } from "@/services/api/payments";
 import { listMyStorageGrants } from "@/services/api/storage-grants";
 import { getWallet, redeemCredits, type CreditLedgerEntry, type WalletHistoryType, type WalletSummary } from "@/services/api/wallet";
 import { cn } from "@/lib/utils";
@@ -29,7 +30,6 @@ const shopSections = ["membership", "unlimited", "topup"] as const;
 
 const storageGrantsQueryKey = ["account-storage-grants"] as const;
 const emptyProducts: TopupProduct[] = [];
-const emptyPaymentOptions: PaymentOption[] = [];
 
 export function WorkspaceWalletModal({
     open,
@@ -81,17 +81,7 @@ export function WorkspaceWalletModal({
     const categoryProducts = useMemo(() => catalog.filter((item) => item.enabled && item.kind === productKind), [catalog, productKind]);
     const selectedProduct = categoryProducts.find((item) => item.id === selectedProductId) ?? categoryProducts.find((item) => item.canPurchase);
     const checkoutEnabled = productsView && (!productQuery.data || categoryProducts.some((item) => item.canPurchase));
-    const checkout = useQuery({
-        queryKey: ["wallet-shop-checkout", userId],
-        enabled: checkoutEnabled,
-        queryFn: async ({ signal }) => {
-            const [providers, settings] = await Promise.all([listPaymentProviders(signal), getPaymentSettings(signal)]);
-            const usable = providers.providers.filter((item) => item.enabled && item.pluginEnabled && item.configured);
-            return { options: paymentOptionsFromProviders(usable), usdCnyRate: settings.settings.usdCnyRate };
-        },
-    });
-    const paymentOptions = checkout.data?.options ?? emptyPaymentOptions;
-    const usdCnyRate = checkout.data?.usdCnyRate ?? "";
+    const { query: checkout, options: paymentOptions, rates, usdCnyRate } = useCheckoutChannels(checkoutEnabled, selectedProduct?.currency);
     const selectedOption = useMemo(() => paymentOptions.find((item) => item.key === selectedOptionKey), [paymentOptions, selectedOptionKey]);
     const historyType = activeTab === "income" ? "income" : "expenses";
     const wallet = walletResult?.data;
@@ -203,6 +193,10 @@ export function WorkspaceWalletModal({
         }
         if (!selectedProduct.canPurchase) {
             message.error(t("account.wallet.productUnavailable"));
+            return;
+        }
+        if (!estimatePaymentCharge(selectedProduct.amountFen, selectedProduct.currency, selectedOption.settlementCurrency, usdCnyRate)) {
+            message.error(t("creator.exchangeUnavailable", { from: selectedProduct.currency, to: selectedOption.settlementCurrency }));
             return;
         }
         await payment.start(selectedProduct.id, selectedOption.providerId, selectedOption.method);
@@ -336,6 +330,7 @@ export function WorkspaceWalletModal({
                                 products={categoryProducts}
                                 paymentOptions={paymentOptions}
                                 usdCnyRate={usdCnyRate}
+                                rateLoading={rates.isFetching}
                                 previewDescription={preview && t("account.wallet.shop.previewTopup", { credits: preview.creditsPerYuan })}
                                 selectedProduct={selectedProduct}
                                 onSelectProduct={setSelectedProductId}

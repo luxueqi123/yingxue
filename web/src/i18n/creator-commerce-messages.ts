@@ -281,6 +281,18 @@ const labels = {
     reserved: ["冻结", "凍結", "保留", "Reserved", "確保済み", "예약됨", "Reservado", "Reservado", "Réservé", "Reserviert"],
     expiry: ["到期", "到期", "到期", "Expires", "期限", "만료", "Vence", "Expira", "Échéance", "Ablauf"],
     method: ["支付方式", "付款方式", "付款方式", "Payment method", "お支払い方法", "결제 수단", "Forma de pago", "Forma de pagamento", "Moyen de paiement", "Zahlungsart"],
+    exchangeUnavailable: [
+        "{{from}} 暂无法换算为 {{to}}，请选择其他支付方式。",
+        "{{from}} 暫時無法換算為 {{to}}，請選擇其他付款方式。",
+        "{{from}} 暫時無法換算為 {{to}}，請選擇其他付款方式。",
+        "A {{from}} to {{to}} quote is unavailable. Choose another payment method.",
+        "{{from}} から {{to}} への換算ができません。他の支払い方法を選んでください。",
+        "{{from}}에서 {{to}}로 환산할 수 없습니다. 다른 결제 수단을 선택하세요.",
+        "No se puede convertir de {{from}} a {{to}}. Elige otro método de pago.",
+        "Não é possível converter de {{from}} para {{to}}. Escolha outra forma de pagamento.",
+        "La conversion de {{from}} en {{to}} est indisponible. Choisissez un autre moyen de paiement.",
+        "Die Umrechnung von {{from}} in {{to}} ist nicht verfügbar. Wähle eine andere Zahlungsmethode.",
+    ],
     noMethod: [
         "暂无可用支付方式",
         "暫無可用付款方式",

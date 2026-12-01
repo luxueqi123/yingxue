@@ -5,6 +5,10 @@ description: 影策后端核心持久化表与状态边界
 
 # 后端数据库
 
+## 托管收银台订单标识（Schema 132）
+
+`payment_topup_orders.provider_order_id` 保存支付渠道创建的收银台订单标识，供后端查单、关单和对账使用。支付成功的交易流水号仍记入 `provider_trade_no`。同一站内订单绑定一次渠道订单标识，刷新待付订单时继续使用原收银台。历史订单和按商户单号查询的渠道允许此列为空。
+
 ## 外部制片与成员月预算（Schema 131）
 
 `creator_access_keys.produce` 保存独立的制片授权。`creator_production_operations` 按密钥、操作类型和幂等键绑定请求摘要与项目或渲染任务。委派给 Agent 的计费任务使用已有创作密钥消费记录与任务账单。`team_memberships.monthly_budget_microcredits` 为可空的成员月预算。空值表示不限额，零表示本月不能新增付费任务。预算按北京时间和订单创建月份统计，计入冻结额度与实际结算额，全额退款后释放。

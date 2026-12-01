@@ -5,6 +5,7 @@ import { App, Button, Grid, Input, Modal, QRCode, Skeleton, Table, Tag } from "a
 import { SegmentedControl } from "@/components/ui/base/segmented-control";
 import type { ColumnsType } from "antd/es/table";
 import { motion, useReducedMotion } from "motion/react";
+import { useTranslation } from "react-i18next";
 import { ArrowDownLeft, ArrowUpRight, CalendarCheck, Coins, CreditCard, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, TicketCheck } from "lucide-react";
 
 import { formatCredits } from "@/constant/credits";
@@ -16,7 +17,10 @@ import { WorkspaceState } from "@/components/layout/workspace-state";
 import { aceternityMotion } from "@/lib/aceternity-motion";
 import { checkinCredits, getWallet, redeemCredits, type CreditLedgerEntry, type WalletCreditEntry, type WalletHistoryEntry, type WalletSummary } from "@/services/api/wallet";
 import { WalletHistoryRow } from "@/components/layout/workspace-wallet-history-row";
-import { closePaymentOrder, createPaymentOrder, getPaymentOrder, listPaymentOrders, listPaymentProviders, listTopupProducts, queryPaymentOrder, refreshPaymentCheckout, type PaymentOrder, type PaymentProvider, type TopupProduct } from "@/services/api/payments";
+import { useCheckoutChannels } from "@/components/payment/purchase-method-picker";
+import { PaymentBrandIcon as ChannelBrandIcon } from "@/components/payment-brand-icons";
+import { estimatePaymentCharge } from "@/lib/payment-options";
+import { closePaymentOrder, createPaymentOrder, formatPaymentAmount, getPaymentOrder, listPaymentOrders, listTopupProducts, queryPaymentOrder, refreshPaymentCheckout, type PaymentOrder, type TopupProduct } from "@/services/api/payments";
 import { modelDisplayName, useEffectiveConfig, type AiConfig } from "@/stores/use-config-store";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import "@/components/payment/payment-method-colors.css";
@@ -25,6 +29,7 @@ type LedgerFilter = "all" | "income" | "consume" | "refund";
 
 export default function WalletPage() {
     const { locale, t } = useInterfaceTranslation();
+    const { t: paymentText } = useTranslation();
     const { message } = App.useApp();
     const queryClient = useQueryClient();
     const screens = Grid.useBreakpoint();
@@ -39,12 +44,10 @@ export default function WalletPage() {
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(20);
     const [paymentProducts, setPaymentProducts] = useState<TopupProduct[]>([]);
-    const [paymentProviders, setPaymentProviders] = useState<PaymentProvider[]>([]);
     const [paymentOrders, setPaymentOrders] = useState<PaymentOrder[]>([]);
     const [paymentsLoading, setPaymentsLoading] = useState(true);
     const [selectedProductId, setSelectedProductId] = useState("");
-    const [selectedProviderId, setSelectedProviderId] = useState("");
-    const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<"alipay" | "wxpay">("alipay");
+    const [selectedOptionKey, setSelectedOptionKey] = useState("");
     const [paymentCreating, setPaymentCreating] = useState(false);
     const [paymentOrder, setPaymentOrder] = useState<PaymentOrder | null>(null);
     const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -78,14 +81,12 @@ export default function WalletPage() {
     useEffect(() => {
         let active = true;
         setPaymentsLoading(true);
-        Promise.all([listTopupProducts(), listPaymentProviders(), listPaymentOrders({ page: 1, pageSize: 10 })])
-            .then(([productsResult, providersResult, ordersResult]) => {
+        Promise.all([listTopupProducts(), listPaymentOrders({ page: 1, pageSize: 10 })])
+            .then(([productsResult, ordersResult]) => {
                 if (!active) return;
                 setPaymentProducts(productsResult.products);
-                setPaymentProviders(providersResult.providers);
                 setPaymentOrders(ordersResult.items);
-                setSelectedProductId((current) => current || productsResult.products[0]?.id || "");
-                setSelectedProviderId((current) => current || providersResult.providers[0]?.id || "");
+                setSelectedProductId((current) => current || productsResult.products.find((product) => product.canPurchase)?.id || "");
             })
             .catch((error) => {
                 if (active) message.error(error instanceof Error ? error.message : t("storageUi.topupConfigLoadFailed"));
@@ -148,16 +149,14 @@ export default function WalletPage() {
     }, [paymentModalOpen, paymentOrder?.id, paymentOrder?.status]);
 
     const selectedProduct = useMemo(() => paymentProducts.find((item) => item.id === selectedProductId), [paymentProducts, selectedProductId]);
-    const selectedProvider = useMemo(() => paymentProviders.find((item) => item.id === selectedProviderId), [paymentProviders, selectedProviderId]);
-    const availablePaymentMethods = useMemo(() => paymentMethodsForProvider(selectedProvider), [selectedProvider]);
-
-    useEffect(() => {
-        if (!availablePaymentMethods.includes(selectedPaymentMethod)) setSelectedPaymentMethod(availablePaymentMethods[0] || "alipay");
-    }, [availablePaymentMethods, selectedPaymentMethod]);
+    const { query: channels, options, rates, usdCnyRate } = useCheckoutChannels(true, selectedProduct?.currency);
+    const selectedOption = options.find((option) => option.key === selectedOptionKey)
+        ?? options.find((option) => option.settlementCurrency === selectedProduct?.currency) ?? options[0];
+    const charge = selectedProduct && selectedOption && estimatePaymentCharge(selectedProduct.amountFen, selectedProduct.currency, selectedOption.settlementCurrency, usdCnyRate);
 
     useEffect(() => {
         paymentIdempotencyKey.current = "";
-    }, [selectedProductId, selectedProviderId, selectedPaymentMethod]);
+    }, [selectedProductId, selectedOption?.key]);
 
     function trackPaymentOrder(order: PaymentOrder) {
         setPaymentOrder(order);
@@ -210,14 +209,14 @@ export default function WalletPage() {
     };
 
     const startPayment = async () => {
-        if (!selectedProduct || !selectedProvider) {
+        if (!selectedProduct?.canPurchase || !selectedOption || !charge) {
             message.error(t("storageUi.selectTopupProductAndPaymentMethod"));
             return;
         }
         setPaymentCreating(true);
         try {
             if (!paymentIdempotencyKey.current) paymentIdempotencyKey.current = crypto.randomUUID();
-            const result = await createPaymentOrder({ productId: selectedProduct.id, providerId: selectedProvider.id, paymentMethod: selectedPaymentMethod, idempotencyKey: paymentIdempotencyKey.current });
+            const result = await createPaymentOrder({ productId: selectedProduct.id, providerId: selectedOption.providerId, method: selectedOption.method, idempotencyKey: paymentIdempotencyKey.current });
             paymentIdempotencyKey.current = "";
             trackPaymentOrder(result.order);
             nextPaymentRefreshAt.current = 0;
@@ -458,13 +457,16 @@ export default function WalletPage() {
                         {selectedProduct ? (
                             <div className="text-right">
                                 <div className="text-xs text-foreground/45">{t("storageUi.payableAmount")}</div>
-                                <div className="mt-1 text-2xl font-semibold tabular-nums">¥ {(selectedProduct.amountFen / 100).toFixed(2)}</div>
+                                <div className="mt-1 text-2xl font-semibold tabular-nums">{formatPaymentAmount(selectedProduct.amountFen, selectedProduct.currency)}</div>
+                                {charge && charge.currency !== selectedProduct.currency && <small>{t("account.wallet.topup.convertedAmount", { amount: formatPaymentAmount(charge.amountFen, charge.currency) })}</small>}
                             </div>
                         ) : null}
                     </div>
-                    {paymentsLoading ? (
+                    {paymentsLoading || channels.isPending ? (
                         <Skeleton className="mt-6" active paragraph={{ rows: 2 }} />
-                    ) : paymentProducts.length && paymentProviders.length ? (
+                    ) : channels.isError ? (
+                        <div role="alert">{channels.error.message} <Button onClick={() => void channels.refetch()}>{t("common.retry")}</Button></div>
+                    ) : paymentProducts.length && options.length ? (
                         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                             <div>
                                 <div className="mb-2 text-xs font-medium text-foreground/65">{t("storageUi.selectTopupProduct")}</div>
@@ -479,7 +481,7 @@ export default function WalletPage() {
                                         >
                                             <div className="font-medium">{product.name}</div>
                                             <div className="mt-1 text-xs text-foreground/48">
-                                                {product.kind === "storage" ? t("storageUi.paymentStorageGrantLabel", { capacity: formatStorageCapacity(product.storageBytes), duration: formatStorageDuration(product.storageDurationDays, t) }) : t("storageUi.paymentCreditsGrantLabel", { value: formatCredits(product.creditsMicrocredits, 6), unit: t("credits") })} · ¥ {(product.amountFen / 100).toFixed(2)}
+                                                {product.kind === "storage" ? t("storageUi.paymentStorageGrantLabel", { capacity: formatStorageCapacity(product.storageBytes), duration: formatStorageDuration(product.storageDurationDays, t) }) : t("storageUi.paymentCreditsGrantLabel", { value: formatCredits(product.creditsMicrocredits, 6), unit: t("credits") })} · {formatPaymentAmount(product.amountFen, product.currency)}
                                             </div>
                                         </button>
                                     ))}
@@ -488,37 +490,26 @@ export default function WalletPage() {
                             <div>
                                 <div className="mb-2 text-xs font-medium text-foreground/65">{t("storageUi.selectPaymentMethod")}</div>
                                 <div className="grid grid-cols-2 gap-2">
-                                    {paymentProviders.map((provider) => (
+                                    {options.map((option) => (
                                         <button
-                                            key={provider.id}
+                                            key={option.key}
                                             type="button"
-                                            className={`flex items-center gap-2 rounded-lg border px-3 py-3 text-left transition-colors ${selectedProviderId === provider.id ? "border-primary bg-primary/5" : "border-border/70 bg-background/35 hover:border-foreground/25"}`}
-                                            onClick={() => setSelectedProviderId(provider.id)}
+                                            className={`payment-method-choice is-${option.method || option.providerId}${selectedOption?.key === option.key ? " is-selected" : ""} flex items-center gap-2 rounded-lg border px-3 py-3 text-left`}
+                                            disabled={paymentCreating}
+                                            aria-pressed={selectedOption?.key === option.key}
+                                            onClick={() => setSelectedOptionKey(option.key)}
                                         >
-                                            <PaymentBrandIcon providerId={provider.id} t={t} />
-                                            <span className="min-w-0 truncate text-sm font-medium">{provider.name}</span>
+                                            <ChannelBrandIcon providerId={option.providerId} icon={option.icon} compact />
+                                            <span className="min-w-0 truncate text-sm font-medium">{option.name}</span>
                                         </button>
                                     ))}
                                 </div>
-                                {availablePaymentMethods.length > 1 ? (
-                                    <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label={t("storageUi.paymentChannel")}>
-                                        {availablePaymentMethods.map((method) => (
-                                            <button
-                                                key={method}
-                                                type="button"
-                                                className={`payment-method-choice is-${method} flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors`}
-                                                disabled={paymentCreating}
-                                                onClick={() => setSelectedPaymentMethod(method)}
-                                                aria-pressed={selectedPaymentMethod === method}
-                                            >
-                                                <PaymentBrandIcon providerId={selectedProvider?.id || ""} paymentMethod={method} t={t} />
-                                                {paymentMethodLabel(method, t)}
-                                            </button>
-                                        ))}
-                                    </div>
-                                ) : null}
-                                <Button className="mt-3" type="primary" size="large" block loading={paymentCreating} disabled={!selectedProduct || !selectedProvider} onClick={() => void startPayment()}>
-                                    {selectedProvider?.checkoutMode === "qr_code" ? t("storageUi.generatePaymentQrCode") : t("storageUi.goToPaymentProvider", { name: selectedProvider?.name || t("storageUi.payment") })}
+                                {selectedProduct && selectedOption && !charge && !rates.isFetching &&
+                                    <div role="status">{paymentText("creator.exchangeUnavailable", { from: selectedProduct.currency, to: selectedOption.settlementCurrency })}
+                                        {rates.isError && <Button size="small" onClick={() => void rates.refetch()}>{t("common.retry")}</Button>}
+                                    </div>}
+                                <Button className="mt-3" type="primary" size="large" block loading={paymentCreating} disabled={!selectedProduct?.canPurchase || !charge} onClick={() => void startPayment()}>
+                                    {t("account.wallet.topup.payNow")}
                                 </Button>
                             </div>
                         </div>
@@ -536,7 +527,7 @@ export default function WalletPage() {
                                             <PaymentBrandIcon providerId={order.providerId} paymentMethod={order.paymentMethod} t={t} />
                                             <div className="min-w-0 flex-1">
                                                 <div className="truncate text-sm font-medium">{order.productName || t("storageUi.creditTopupProduct")}</div>
-                                                <div className="mt-0.5 text-xs text-foreground/48">¥ {(order.amountFen / 100).toFixed(2)} · {formatTime(order.createdAt, locale)}</div>
+                                                <div className="mt-0.5 text-xs text-foreground/48">{formatPaymentAmount(order.chargeAmountFen ?? order.amountFen, order.chargeCurrency || order.currency)} · {formatTime(order.createdAt, locale)}</div>
                                             </div>
                                             <Tag variant="filled" color={paymentOrderStatusMeta(order.status, t).color}>{paymentOrderStatusMeta(order.status, t).label}</Tag>
                                             {actionable ? <Button size="small" onClick={() => continuePayment(order)}>{t("storageUi.continuePayment")}</Button> : <Button size="small" type="text" onClick={() => continuePayment(order)}>{t("storageUi.viewOrder")}</Button>}
@@ -629,13 +620,15 @@ export default function WalletPage() {
                         <div className="mx-auto grid size-12 place-items-center rounded-xl bg-foreground/5">
                             <PaymentBrandIcon providerId={paymentOrder.providerId} paymentMethod={paymentOrder.paymentMethod} size="large" t={t} />
                         </div>
-                        <div className="mt-3 text-lg font-semibold">¥ {(paymentOrder.amountFen / 100).toFixed(2)}</div>
+                        <div className="mt-3 text-lg font-semibold">{formatPaymentAmount(paymentOrder.amountFen, paymentOrder.currency)}</div>
+                        {paymentOrder.chargeCurrency && paymentOrder.chargeCurrency !== paymentOrder.currency &&
+                            <small>{t("account.payment.charge", { amount: formatPaymentAmount(paymentOrder.chargeAmountFen, paymentOrder.chargeCurrency) })}</small>}
                         <div className="mt-1 text-xs text-foreground/48">
                             {paymentOrder.productName} · {paymentOrder.productKind === "storage"
                                 ? t("storageUi.paymentStorageGrantLabel", { capacity: formatStorageCapacity(paymentOrder.storageBytes || 0), duration: formatStorageDuration(paymentOrder.storageDurationDays || 0, t) })
                                 : t("storageUi.paymentCreditsGrantLabel", { value: formatCredits(paymentOrder.creditsMicrocredits, 6), unit: t("credits") })}
                         </div>
-                        {paymentOrder.productKind !== "storage" && wallet ? <TopupCreditsBreakdown product={{ amountFen: paymentOrder.amountFen, creditsMicrocredits: paymentOrder.creditsMicrocredits }} creditPerYuan={wallet.policy.creditPerYuan} t={t} /> : null}
+                        {paymentOrder.productKind === "credits" && paymentOrder.currency === "CNY" && wallet ? <TopupCreditsBreakdown product={paymentOrder} creditPerYuan={wallet.policy.creditPerYuan} t={t} /> : null}
                         {paymentOrder.status === "pending" && paymentOrder.checkout.mode === "qr_code" && paymentOrder.checkout.value ? (
                             <div className="mt-5 flex flex-col items-center">
                                 <QRCode value={paymentOrder.checkout.value} size={208} bordered={false} />
@@ -738,17 +731,6 @@ function PaymentBrandIcon({ providerId, paymentMethod, size = "normal", t }: { p
     if (paymentMethod === "wxpay" || providerId === "wechat-native") return <WechatFilled className={`${className} text-[#07C160]`} aria-label={t("storageUi.wechatPay")} />;
     if (paymentMethod === "alipay" || providerId.includes("alipay") || providerId === "cloudcat-epay") return <AlipayCircleFilled className={`${className} text-[#1677ff]`} aria-label={t("storageUi.alipay")} />;
     return <CreditCard className={`${className} text-foreground/60`} aria-label={t("storageUi.payment")} />;
-}
-
-function paymentMethodsForProvider(provider?: PaymentProvider): Array<"alipay" | "wxpay"> {
-    const configured = provider?.paymentMethods?.filter((value): value is "alipay" | "wxpay" => value === "alipay" || value === "wxpay") || [];
-    if (configured.length) return configured;
-    if (provider?.id.includes("alipay")) return ["alipay"];
-    return ["wxpay"];
-}
-
-function paymentMethodLabel(method: "alipay" | "wxpay", t: InterfaceTranslate) {
-    return method === "alipay" ? t("storageUi.alipay") : t("storageUi.wechatPay");
 }
 
 function paymentOrderStatusMeta(status: PaymentOrder["status"], t: InterfaceTranslate): { label: string; color: "default" | "success" | "warning" | "error" } {

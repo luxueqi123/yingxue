@@ -1,25 +1,64 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Select } from "antd";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { listPaymentProviders } from "@/services/api/payments";
+import { estimatePaymentCharge, paymentOptionsFromProviders } from "@/lib/payment-options";
+import { formatPaymentAmount, getPaymentSettings, listPaymentProviders } from "@/services/api/payments";
 import { useUserStore } from "@/stores/use-user-store";
+import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 
-export function usePurchaseMethod(enabled: boolean) {
-    const { t } = useTranslation();
+export function useCheckoutChannels(enabled: boolean, currency = "CNY") {
     const userId = useUserStore((s) => s.user?.id);
+    const { t } = useInterfaceTranslation();
     const query = useQuery({ queryKey: ["purchase-methods", userId], queryFn: ({ signal }) => listPaymentProviders(signal), enabled: Boolean(userId && enabled) });
+    const options = useMemo(() => {
+        const providers = (query.data?.providers ?? []).filter((provider) => provider.enabled && provider.pluginEnabled && provider.configured);
+        return paymentOptionsFromProviders(providers).map((option) => {
+            if (option.name === option.method && (option.method === "alipay" || option.method === "wxpay")) {
+                return { ...option, name: t(option.method === "alipay" ? "storageUi.alipay" : "storageUi.wechatPay") };
+            }
+            return option;
+        });
+    }, [query.data, t]);
+    const rates = useQuery({
+        queryKey: ["purchase-exchange-rate", userId],
+        queryFn: ({ signal }) => getPaymentSettings(signal),
+        enabled: Boolean(userId && enabled && options.some((option) => option.settlementCurrency !== currency)),
+        retry: false,
+    });
+    return { query, options, rates, usdCnyRate: rates.isError ? "" : (rates.data?.settings.usdCnyRate ?? "") };
+}
+
+export function usePurchaseMethod(enabled: boolean, currency = "CNY") {
+    const { t } = useTranslation();
+    const { query, options, rates, usdCnyRate } = useCheckoutChannels(enabled, currency);
     const [selected, setSelected] = useState("");
-    const options = (query.data?.providers ?? [])
-        .filter((p) => p.enabled && p.configured && p.pluginEnabled)
-        .flatMap<{ value: string; label: string; provider: string; method?: string }>((p) =>
-            p.methods?.length ? p.methods.map((m) => ({ value: `${p.id}:${m.id}`, label: m.name, provider: p.id, method: m.id })) : [{ value: p.id, label: p.name, provider: p.id }],
-        );
-    const method = options.find((item) => item.value === selected) ?? options[0];
+    const method = options.find((item) => item.key === selected) ?? options.find((item) => item.settlementCurrency === currency) ?? options[0];
+    const quote = (amount: number) => (!query.isError && method ? estimatePaymentCharge(amount, currency, method.settlementCurrency, usdCnyRate) : null);
+    const quoteHint = (amount: number) => {
+        if (query.isError || !method || method.settlementCurrency === currency || rates.isFetching) return null;
+        const charge = quote(amount);
+        return charge ? t("account.wallet.topup.convertedAmount", { amount: formatPaymentAmount(charge.amountFen, charge.currency) }) : t("creator.exchangeUnavailable", { from: currency, to: method.settlementCurrency });
+    };
     const picker = query.isError ? (
         <Alert type="error" title={query.error.message} action={<Button onClick={() => void query.refetch()}>{t("common.retry")}</Button>} />
     ) : (
-        <Select aria-label={t("creator.method")} className="min-w-40" loading={query.isFetching} placeholder={t(query.isSuccess && !options.length ? "creator.noMethod" : "creator.method")} value={method?.value} options={options} onChange={setSelected} />
+        <div className="flex flex-wrap items-center gap-2">
+            <Select
+                aria-label={t("creator.method")}
+                className="min-w-40"
+                loading={query.isFetching || (method?.settlementCurrency !== currency && rates.isFetching)}
+                placeholder={t(query.isSuccess && !options.length ? "creator.noMethod" : "creator.method")}
+                value={method?.key}
+                options={options.map((option) => ({ value: option.key, label: option.name }))}
+                onChange={setSelected}
+            />
+            {method && method.settlementCurrency !== currency && rates.isError && (
+                <Button size="small" onClick={() => void rates.refetch()}>
+                    {t("common.retry")}
+                </Button>
+            )}
+        </div>
     );
-    return { method, picker };
+    return { method, picker, quote, quoteHint };
 }

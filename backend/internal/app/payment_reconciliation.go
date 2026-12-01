@@ -173,7 +173,7 @@ func (s *Service) comparePaymentReconciliation(ctx context.Context, provider pay
 		// authorization. This is especially important for Alipay bill URLs that
 		// may use the provider-documented HTTP download host. Confirm every
 		// recovery through the signed API response before granting credits.
-		confirmed, confirmErr := provider.QueryOrder(ctx, values, payment.QueryRequest{MerchantOrderNo: merchantOrderNo})
+		confirmed, confirmErr := provider.QueryOrder(ctx, values, orderQueryRequest(order))
 		if confirmErr != nil {
 			item.Result = model.PaymentReconciliationCreditFailed
 			item.Detail = "渠道账单显示已支付，但签名查单确认失败：" + safePaymentReconciliationError(confirmErr)
@@ -181,7 +181,7 @@ func (s *Service) comparePaymentReconciliation(ctx context.Context, provider pay
 			failed++
 			continue
 		}
-		if strings.TrimSpace(confirmed.MerchantOrderNo) != merchantOrderNo || !confirmed.Paid {
+		if strings.TrimSpace(confirmed.MerchantOrderNo) != merchantOrderNo || confirmed.ProviderOrderID != order.ProviderOrderID || !confirmed.Paid {
 			item.Result = model.PaymentReconciliationCreditFailed
 			item.Detail = "渠道账单显示已支付，但签名查单未确认该订单已支付"
 			items = append(items, item)

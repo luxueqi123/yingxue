@@ -267,6 +267,9 @@ export default function AdminPaymentsPage() {
     const openProvider = (provider: AdminPaymentProvider) => {
         providerForm.resetFields();
         const configValues = { ...(provider.values || {}) };
+        if (provider.id === "paypal-checkout" && !configValues.publicBaseUrl && window.location.protocol === "https:") {
+            configValues.publicBaseUrl = window.location.origin;
+        }
         for (const field of provider.configFields) {
             if (!configValues[field.name] && field.default !== undefined && field.default !== null) configValues[field.name] = String(field.default);
         }
@@ -1010,8 +1013,23 @@ export default function AdminPaymentsPage() {
                         <Form.Item name="enabled" label="渠道配置启用" valuePropName="checked">
                             <Switch />
                         </Form.Item>
-                        <Form.Item name="closeAfterMinutes" label="未支付订单自动关闭时间（分钟）" rules={[{ required: true }, { type: "number", min: 5, max: 1440 }]}>
-                            <InputNumber min={5} max={1440} precision={0} className="w-full" />
+                        {providerDrawer.id === "paypal-checkout" && (
+                            <Form.Item noStyle shouldUpdate={(previous, next) => previous.values?.publicBaseUrl !== next.values?.publicBaseUrl}>
+                                {({ getFieldValue }) => {
+                                    const baseUrl = String(getFieldValue(["values", "publicBaseUrl"]) || "")
+                                        .trim()
+                                        .replace(/\/+$/, "");
+                                    if (!/^https:\/\/[^/?#@\s]+$/i.test(baseUrl)) return null;
+                                    return (
+                                        <Form.Item label="PayPal Webhook URL">
+                                            <Typography.Text copyable>{`${baseUrl}/api/payments/notify/paypal-checkout`}</Typography.Text>
+                                        </Form.Item>
+                                    );
+                                }}
+                            </Form.Item>
+                        )}
+                        <Form.Item name="closeAfterMinutes" label="未支付订单自动关闭时间（分钟）" rules={[{ required: true }, { type: "number", min: providerDrawer.minCloseAfterMinutes, max: providerDrawer.maxCloseAfterMinutes }]}>
+                            <InputNumber min={providerDrawer.minCloseAfterMinutes} max={providerDrawer.maxCloseAfterMinutes} precision={0} className="w-full" />
                         </Form.Item>
                         {providerDrawer.configFields.map((field) => {
                             const secretReady = Boolean(providerDrawer.secretConfigured[field.name]);

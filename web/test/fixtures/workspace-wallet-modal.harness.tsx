@@ -26,6 +26,7 @@ const { MemoryRouter } = await import("react-router");
 const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
 const { WorkspaceWalletModal } = await import("../../src/components/layout/workspace-wallet-modal");
 const { apiClient } = await import("../../src/services/api/request");
+const { useUserStore } = await import("../../src/stores/use-user-store");
 
 afterAll(() => dom.happyDOM.abort());
 
@@ -55,7 +56,9 @@ const income: WalletHistoryEntry = {
     createdAt,
 };
 
-async function renderWallet(initialTab: "income" | "history" | "membership" = "history", productResponseGate?: Promise<void>) {
+const signedInUser = { id: "wallet-user", username: "wallet", displayName: "wallet", status: "active", role: "user", createdAt, updatedAt: createdAt } as const;
+
+async function renderWallet(initialTab: "income" | "history" | "membership" | "topup" = "history", productResponseGate?: Promise<void>, checkout?: { usdCnyRate: string | null }) {
     const requests: WalletRequest[] = [];
     const reads: string[] = [];
     apiClient.defaults.adapter = async (request) => {
@@ -86,11 +89,19 @@ async function renderWallet(initialTab: "income" | "history" | "membership" = "h
                 return response({ plans: [], active: null, subscriptions: [], lots: [] });
             case "/payments/products":
                 await productResponseGate;
-                return response({ products: [] });
+                return response({ products: checkout ? [{ id: "credits", name: "积分充值", kind: "credits", currency: "CNY", amountFen: 1000, creditsMicrocredits: 1000000000, enabled: true, canPurchase: true }] : [] });
             case "/payments/providers":
-                return response({ providers: [] });
+                return response({
+                    providers: checkout
+                        ? [
+                              { id: "epay", name: "支付", paymentMethods: ["alipay", "wxpay"], enabled: true, configured: true, pluginEnabled: true },
+                              { id: "paypal-checkout", name: "PayPal", methods: [], settlementCurrency: "USD", enabled: true, configured: true, pluginEnabled: true },
+                          ]
+                        : [],
+                });
             case "/payments/settings":
-                return response({ settings: { defaultCurrency: "CNY", usdCnyRate: "" } });
+                if (checkout?.usdCnyRate === null) throw new Error("exchange settings unavailable");
+                return response({ settings: { defaultCurrency: "CNY", usdCnyRate: checkout?.usdCnyRate ?? "" } });
             case "/resources/storage-grants":
                 return response({ grants: [] });
             case "/resources/storage-usage":
@@ -132,20 +143,48 @@ async function clickButton(label: string) {
     await act(async () => button!.click());
 }
 
-test("shop loads products and payment settings together only on the recharge tab", async () => {
+test("shop requests payment options on the recharge tab and skips exchange settings without foreign options", async () => {
+    useUserStore.setState({ user: signedInUser });
     const products = Promise.withResolvers<void>();
     const modal = await renderWallet("membership", products.promise);
     try {
-        expect(modal.reads).toEqual(["/membership"]);
+        expect(modal.reads.filter((url) => url.startsWith("/payments/"))).toEqual([]);
         await clickButton("无限卡限时套餐");
-        expect(modal.reads).toEqual(["/membership"]);
+        expect(modal.reads.filter((url) => url.startsWith("/payments/"))).toEqual([]);
         await clickButton("积分充值");
-        expect(modal.reads).toHaveLength(4);
-        expect(modal.reads).toEqual(expect.arrayContaining(["/membership", "/payments/products", "/payments/providers", "/payments/settings"]));
-        expect(modal.requests).toHaveLength(0);
+        expect(modal.reads.filter((url) => url.startsWith("/payments/")).sort()).toEqual(["/payments/products", "/payments/providers"]);
+        expect(modal.reads).not.toContain("/payments/settings");
     } finally {
         await act(async () => products.resolve());
         await modal.close();
+        useUserStore.setState({ user: null });
+    }
+});
+
+test.each([
+    ["7.2", true],
+    [null, false],
+] as const)("foreign checkout uses the settlement quote, while domestic methods remain available (rate %s)", async (usdCnyRate, convertible) => {
+    useUserStore.setState({ user: signedInUser });
+    const modal = await renderWallet("topup", undefined, { usdCnyRate });
+    try {
+        const find = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("button[role=radio]")].find((button) => button.textContent?.includes(name));
+        for (let i = 0; i < 35 && (!find("PayPal") || !modal.reads.includes("/payments/settings") || (convertible && find("PayPal")?.disabled)); i++) {
+            await act(async () => {
+                await new Promise((resolve) => setTimeout(resolve, 10));
+            });
+        }
+        expect(find("支付宝")?.disabled).toBe(false);
+        expect(find("微信支付")?.disabled).toBe(false);
+        expect(find("PayPal")?.disabled).toBe(!convertible);
+        if (convertible) {
+            await act(async () => find("PayPal")!.click());
+            expect(document.body.textContent).toContain("$1.39");
+        }
+        expect(modal.reads).not.toContain("/payments/topup-orders");
+    } finally {
+        await modal.close();
+        useUserStore.setState({ user: null });
     }
 });
 

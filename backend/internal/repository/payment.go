@@ -227,11 +227,18 @@ func (r *Repository) ReservePurchase(order *model.PaymentOrder, template *Templa
 	return order, true, nil
 }
 
-func (r *Repository) SetPaymentOrderCheckout(id string, checkoutMode, checkoutValue string, checkoutExpiresAt time.Time) error {
+func (r *Repository) SetPaymentOrderCheckout(id, checkoutMode, checkoutValue string, checkoutExpiresAt time.Time, providerOrderID string) error {
+	if len(providerOrderID) > 255 || strings.TrimSpace(providerOrderID) != providerOrderID {
+		return errors.New("渠道订单标识无效")
+	}
+	// Bind a provider checkout once. A delayed create response must never replace
+	// a payable session with another one, or clear its ID on a legacy response.
 	updated := r.db.Model(&model.PaymentOrder{}).
 		Where("id = ? AND status IN ?", id, []model.PaymentOrderStatus{model.PaymentOrderCreated, model.PaymentOrderCreateFailed, model.PaymentOrderPending}).
+		Where("(provider_order_id IS NULL OR provider_order_id = '' OR provider_order_id = ?)", providerOrderID).
 		Updates(map[string]any{
 			"status": model.PaymentOrderPending, "checkout_mode": checkoutMode, "checkout_value": checkoutValue,
+			"provider_order_id":   providerOrderID,
 			"checkout_expires_at": &checkoutExpiresAt, "last_error": "", "updated_at": time.Now(),
 		})
 	if updated.Error != nil {
@@ -267,6 +274,20 @@ func (r *Repository) PaymentOrder(id string) (*model.PaymentOrder, error) {
 func (r *Repository) PaymentOrderByMerchant(providerID, merchantOrderNo string) (*model.PaymentOrder, error) {
 	var order model.PaymentOrder
 	return &order, r.db.First(&order, "provider_id = ? AND merchant_order_no = ?", providerID, merchantOrderNo).Error
+}
+
+func (r *Repository) PaymentOrderByProviderOrderID(providerID, orderID string) (*model.PaymentOrder, error) {
+	var orders []model.PaymentOrder
+	if err := r.db.Where("provider_id = ? AND provider_order_id = ?", providerID, orderID).Limit(2).Find(&orders).Error; err != nil {
+		return nil, err
+	}
+	if len(orders) == 0 {
+		return nil, gorm.ErrRecordNotFound
+	}
+	if len(orders) != 1 {
+		return nil, ErrPaymentEvidenceMismatch
+	}
+	return &orders[0], nil
 }
 
 func (r *Repository) ActivePaymentOrderCount(userID string) (int64, error) {
@@ -512,8 +533,14 @@ func (r *Repository) MarkPaymentOrderClosed(id, providerStatus string) error {
 
 func (r *Repository) RestoreClosingPaymentOrder(id, message string) error {
 	return r.db.Model(&model.PaymentOrder{}).Where("id = ? AND status = ?", id, model.PaymentOrderClosing).Updates(map[string]any{
-		"status": model.PaymentOrderPending, "last_error": message, "updated_at": time.Now(),
+		"status":     gorm.Expr("CASE WHEN coalesce(provider_order_id, '') = '' THEN ? ELSE ? END", model.PaymentOrderPending, model.PaymentOrderClosing),
+		"last_error": message, "updated_at": time.Now(),
 	}).Error
+}
+
+func (r *Repository) BeginHostedPaymentClose(id string) error {
+	return r.db.Model(&model.PaymentOrder{}).Where("id = ? AND status = ?", id, model.PaymentOrderPending).
+		Updates(map[string]any{"status": model.PaymentOrderClosing, "updated_at": time.Now()}).Error
 }
 
 func (r *Repository) ClaimExpiredPaymentOrders(limit int) ([]model.PaymentOrder, error) {

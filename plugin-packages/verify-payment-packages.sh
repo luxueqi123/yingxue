@@ -136,7 +136,7 @@ if [ "${PAYMENT_PLUGIN_SMOKE_TEST:-0}" = 1 ]; then
   smoke_artifact=$(payment_artifact_name "$smoke_goos" "$smoke_goarch")
 fi
 
-for package_id in official-payment-wechat-native official-payment-alipay-page official-payment-xunhupay official-payment-zhifufm official-payment-epay; do
+for package_id in official-payment-wechat-native official-payment-alipay-page official-payment-xunhupay official-payment-zhifufm official-payment-epay yingxue-payment-paypal; do
   package_file="$root_dir/$package_id.yingce-plugin"
   extracted="$temporary_dir/$package_id"
   mkdir -p "$extracted"

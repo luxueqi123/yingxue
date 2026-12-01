@@ -3,7 +3,7 @@ set -eu
 
 root_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 repo_dir=$(CDPATH= cd -- "$root_dir/.." && pwd)
-payment_plugins="official-payment-wechat-native official-payment-alipay-page official-payment-xunhupay official-payment-zhifufm official-payment-epay"
+payment_plugins="official-payment-wechat-native official-payment-alipay-page official-payment-xunhupay official-payment-zhifufm official-payment-epay yingxue-payment-paypal"
 payments_only=false
 default_payment_targets="linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64"
 
@@ -30,7 +30,7 @@ package_plugin() {
 }
 
 if [ "${1:-}" = "--protocol" ] && [ "$#" -eq 2 ]; then
-  case "$2" in ''|*[!a-z0-9-]*|official-payment-*) exit 2 ;; esac
+  case "$2" in ''|*[!a-z0-9-]*|official-payment-*|yingxue-payment-*) exit 2 ;; esac
   [ -f "$root_dir/$2/manifest.json" ]
   node "$root_dir/embed-documentation.mjs" "$2"
   package_plugin "$2"
@@ -150,6 +150,7 @@ for target in $payment_targets; do
   build_payment_provider official-payment-xunhupay ./cmd/payment-xunhupay "$target_goos" "$target_goarch"
   build_payment_provider official-payment-zhifufm ./cmd/payment-zhifufm "$target_goos" "$target_goarch"
   build_payment_provider official-payment-epay ./cmd/payment-epay "$target_goos" "$target_goarch"
+  build_payment_provider yingxue-payment-paypal ./cmd/payment-paypal "$target_goos" "$target_goarch"
 done
 
 if [ "$payments_only" = true ]; then

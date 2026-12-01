@@ -343,6 +343,7 @@ func (s *Service) paymentProviderView(descriptor payment.Descriptor) (PaymentPro
 	if manifest, ok := s.paymentManifestForProvider(descriptor.ID); ok {
 		if policy, found := paymentExpiryPolicy(manifest, descriptor.ID); found {
 			view.CloseAfterMinutes = policy.DefaultMinutes
+			view.MinCloseAfterMinutes, view.MaxCloseAfterMinutes = policy.MinMinutes, policy.MaxMinutes
 		}
 	}
 	state, err := s.pluginStateForUser(nil, descriptor.PluginID, s.Plugins())

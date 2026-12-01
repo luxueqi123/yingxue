@@ -56,7 +56,7 @@ export default function MembershipPage() {
     const selectedGrant = seats.data?.grants.find((g) => g.orderId === renewId);
     const min = !selectedGrant && !seats.data?.capacity ? Math.max(2, seats.data?.used ?? 0) : 1;
     const count = teamMode ? Math.max(min, quantity ?? selectedGrant?.seats ?? min) : 1;
-    const { method, picker } = usePurchaseMethod(Boolean(userId));
+    const { method, picker, quote, quoteHint } = usePurchaseMethod(Boolean(userId));
     const payment = usePaymentOrderFlow({
         onGranted: async () => {
             await Promise.all([client.invalidateQueries({ queryKey: ["membership", userId] }), client.invalidateQueries({ queryKey: ["team-seats", userId] }), client.invalidateQueries({ queryKey: ["wallet"] })]);
@@ -81,8 +81,8 @@ export default function MembershipPage() {
             navigate(`/login?next=${encodeURIComponent("/membership?" + params.toString())}`);
             return;
         }
-        if (!method || (teamMode && !company)) return;
-        void payment.start(p.id, method.provider, method.method, { expectedAmountFen: p.price * count, ...(teamMode && company ? { teamId: company.id, seatCount: count, seatRenewalId: selectedGrant?.orderId } : {}) });
+        if (!method || !quote(p.price * count) || (teamMode && (!company || !seats.data || !teamsEnabled))) return;
+        void payment.start(p.id, method.providerId, method.method, { expectedAmountFen: p.price * count, ...(teamMode && company ? { teamId: company.id, seatCount: count, seatRenewalId: selectedGrant?.orderId } : {}) });
     };
     const active = member.data?.subscriptions.find((s) => Date.parse(s.startsAt) <= Date.now() && Date.parse(s.endsAt) > Date.now());
     return (
@@ -171,6 +171,7 @@ export default function MembershipPage() {
                                     <h2 className="text-xl font-semibold">{plan.name}</h2>
                                     {plan.description && <p>{plan.description}</p>}
                                     <strong className="text-3xl">{formatPaymentAmount(price * count)}</strong>
+                                    {quoteHint(price * count)}
                                     {teamMode && <span>{t("creator.perSeat", { price: formatPaymentAmount(price), count })}</span>}
                                     <span>
                                         {plan.creditsAtPurchase
@@ -183,7 +184,7 @@ export default function MembershipPage() {
                                             {formatStorageCapacity(plan.storageBytes)} {t("creator.storage")}
                                         </span>
                                     )}
-                                    <Button className="mt-auto" type="primary" loading={payment.creating} disabled={Boolean(userId && (!method || (teamMode && (!seats.data || !teamsEnabled))))} onClick={() => buy(plan)}>
+                                    <Button className="mt-auto" type="primary" loading={payment.creating} disabled={Boolean(userId && (!quote(price * count) || (teamMode && (!seats.data || !teamsEnabled))))} onClick={() => buy(plan)}>
                                         {t(!userId ? "creator.login" : teamMode ? (selectedGrant ? "creator.renew" : "creator.buySeats") : "creator.buy")}
                                     </Button>
                                 </article>

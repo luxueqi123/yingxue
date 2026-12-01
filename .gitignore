@@ -114,6 +114,7 @@ backend/cmd/server/server
 /plugin-packages/official-payment-*/backend/provider-linux-*
 /plugin-packages/official-payment-*/backend/provider-darwin-*
 /plugin-packages/official-payment-*/backend/provider-windows-*.exe
+/plugin-packages/yingxue-payment-paypal/backend/
 # One-off local probe scripts and their compiled output.
 backend/tmp_*
 # Keep the runtime in source control; its optional debug map is not deployed.

@@ -192,6 +192,7 @@ func RegisterPaymentRoutes(r *gin.RouterGroup, svc *service.Service) {
 	}
 	r.GET("/payments/notify/:providerId/:configId", paymentNotificationHandler)
 	r.POST("/payments/notify/:providerId/:configId", paymentNotificationHandler)
+	r.POST("/payments/notify/:providerId", paymentNotificationHandler)
 	r.GET("/payments/return/:providerId", func(c *gin.Context) {
 		orderID := strings.ToLower(strings.TrimSpace(c.Query("orderId")))
 		if !paymentOrderIDPattern.MatchString(orderID) {

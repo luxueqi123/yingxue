@@ -147,6 +147,7 @@ type PaymentOrder struct {
 	ProviderStatus      string             `json:"providerStatus,omitempty" gorm:"size:40;index"`
 	CheckoutMode        string             `json:"checkoutMode,omitempty" gorm:"size:24"`
 	CheckoutValue       string             `json:"-" gorm:"type:text"`
+	ProviderOrderID     string             `json:"-" gorm:"size:255;index"`
 	CheckoutExpiresAt   *time.Time         `json:"checkoutExpiresAt,omitempty"`
 	ExpiresAt           time.Time          `json:"expiresAt" gorm:"index:idx_payment_topup_status_expiry,priority:2"`
 	ProviderPaidAt      *time.Time         `json:"providerPaidAt,omitempty" gorm:"index"`

@@ -1833,13 +1833,14 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
                         </p>
                         <p>{t("creator.videoSettlement")}</p>
                         {checkout.picker}
+                        {checkout.quoteHint(purchase.amountFen)}
                         <Button
                             type="primary"
-                            disabled={!checkout.method}
+                            disabled={!checkout.quote(purchase.amountFen)}
                             loading={payment.creating}
                             onClick={async () => {
-                                if (purchase.input.toolId && checkout.method) {
-                                    const created = await payment.start(purchase.input.toolId, checkout.method.provider, checkout.method.method, { template: purchase.input, expectedAmountFen: purchase.amountFen });
+                                if (purchase.input.toolId && checkout.method && checkout.quote(purchase.amountFen)) {
+                                    const created = await payment.start(purchase.input.toolId, checkout.method.providerId, checkout.method.method, { template: purchase.input, expectedAmountFen: purchase.amountFen });
                                     if (created) setPurchase(null);
                                 }
                             }}

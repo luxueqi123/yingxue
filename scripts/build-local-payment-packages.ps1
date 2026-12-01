@@ -1,4 +1,4 @@
-param([string[]]$PluginIds = @('official-payment-wechat-native', 'official-payment-alipay-page', 'official-payment-xunhupay', 'official-payment-zhifufm', 'official-payment-epay', 'yingxue-payment-cloudcat-epay'))
+param([string[]]$PluginIds = @('official-payment-wechat-native', 'official-payment-alipay-page', 'official-payment-xunhupay', 'official-payment-zhifufm', 'official-payment-epay', 'yingxue-payment-cloudcat-epay', 'yingxue-payment-paypal'))
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $catalog = Join-Path $root 'plugin-packages'
@@ -10,6 +10,7 @@ $commands = @{
     'official-payment-xunhupay' = './cmd/payment-xunhupay'
     'official-payment-zhifufm' = './cmd/payment-zhifufm'
     'official-payment-epay' = './cmd/payment-epay'
+    'yingxue-payment-paypal' = './cmd/payment-paypal'
     'yingxue-payment-cloudcat-epay' = './cmd/payment-cloudcat'
 }
 foreach ($id in $PluginIds) { if (-not $commands.ContainsKey($id)) { throw "Unknown payment plugin: $id" } }

@@ -60,12 +60,24 @@ type Checkout struct {
 	Mode      string
 	Value     string
 	ExpiresAt time.Time
+	// ProviderOrderID identifies a hosted checkout before it has a settled trade number.
+	ProviderOrderID string `json:",omitempty"`
 }
 
-type QueryRequest struct{ MerchantOrderNo string }
-type CloseRequest struct{ MerchantOrderNo string }
+type QueryRequest struct {
+	MerchantOrderNo string
+	ProviderOrderID string `json:",omitempty"`
+	AmountFen       int64  `json:",omitempty"`
+	Currency        string `json:",omitempty"`
+	CaptureApproved bool   `json:",omitempty"`
+}
+type CloseRequest struct {
+	MerchantOrderNo string
+	ProviderOrderID string `json:",omitempty"`
+}
 
 type Result struct {
+	ProviderOrderID string    `json:"providerOrderId,omitempty"`
 	PaymentMethod   string    `json:"paymentMethod,omitempty"`
 	MerchantOrderNo string    `json:"merchantOrderNo"`
 	ProviderTradeNo string    `json:"providerTradeNo,omitempty"`
@@ -78,7 +90,9 @@ type Result struct {
 }
 
 type Notification struct {
-	EventID string `json:"eventId"`
+	EventID       string `json:"eventId"`
+	RequiresQuery bool   `json:"requiresQuery,omitempty"`
+	Ignored       bool   `json:"ignored,omitempty"`
 	Result
 }
 
