@@ -1,5 +1,5 @@
 import { YingxueBrandLockup } from "@/components/brand/yingxue-brand-lockup";
-import { BriefcaseBusiness, Clapperboard, CodeXml, KeyRound, Tickets } from "lucide-react";
+import { BookOpen, BriefcaseBusiness, Clapperboard, CodeXml, KeyRound, SlidersHorizontal, Tickets } from "lucide-react";
 import { Popover } from "antd";
 import { ChevronRight, ChevronsUpDown, CircleUserRound, History as HistoryIcon, Image as ImageIcon, PanelLeftClose, PanelLeftOpen, ShoppingBag, Users, Video, Wallet, FileText } from "lucide-react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
@@ -20,6 +20,7 @@ import { preloadWorkspaceRoute } from "@/lib/workspace-route-modules";
 import { useUserStore, type FeatureAvailability } from "@/stores/use-user-store";
 import { useSkillLibraryAccess } from "@/lib/skill-access";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
+import { useAppearancePreferencesStore } from "@/stores/use-appearance-preferences-store";
 import { WorkspaceAccountCard } from "./workspace-account-card";
 import { WorkspaceSidebarCheckin } from "./workspace-sidebar-checkin";
 import { WorkspaceSidebarStorageMeter } from "./workspace-sidebar-storage-meter";
@@ -86,6 +87,7 @@ function buildNav(features: FeatureAvailability, t: TFunction, canUseSkills: boo
                 ...(features.videoWorkbenchEnabled ? [{ id: "toolbox-video", title: t("nav.sidebar.toolboxVideo"), icon: Video, to: "/toolbox/video" }] : []),
                 ...(canUseSkills ? [{ ...toolItem("skills", "/skills", t), title: t("nav.sidebar.skills") }] : []),
                 ...(features.taskCenterEnabled ? [{ id: "tasks", title: t("nav.sidebar.history"), icon: HistoryIcon, to: "/tasks" }] : []),
+                { id: "blog", title: t("creator.journal"), icon: BookOpen, to: "/blog" },
             ],
         },
     ];
@@ -348,6 +350,7 @@ export function workspaceNavActiveId(pathname: string, section?: string | null) 
     if (segments[0] === "toolbox" && segments[1]) return `toolbox-${segments[1]}`;
     const slug = segments[0] || "home";
     if (slug === "create") return "home";
+    if (slug === "help" || slug === "about") return "blog";
     return slug === "settings" && section ? `settings:${section}` : slug;
 }
 
@@ -360,6 +363,9 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
     const { t, i18n } = useTranslation();
     const canUseSkills = useSkillLibraryAccess();
     const personalNav = useMemo(() => buildNav(features, t, canUseSkills), [features, t, i18n.language, canUseSkills]);
+    const preferenceOwner = user?.id || "guest";
+    const hiddenNav = useAppearancePreferencesStore((state) => state.byUser[preferenceOwner]?.hiddenNavItems);
+    const savePreferences = useAppearancePreferencesStore((state) => state.update);
     const teamId = features.teamsEnabled ? teamIdFromPath(pathname) : undefined;
     const base = teamId ? `/teams/${encodeURIComponent(teamId)}` : "";
     const { groups, footer } = teamId
@@ -377,7 +383,7 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
               ],
               footer: [],
           }
-        : personalNav;
+        : { ...personalNav, groups: personalNav.groups.map((group) => ({ ...group, items: group.items.filter((item) => !hiddenNav?.includes(item.id)) })).filter((group) => group.items.length) };
     const section = pathname.slice(base.length).split("/")[1];
     const activeId = teamId && (section === "members" || section === "wallet") ? `team-${section}` : pathname === "/teams" ? "teams" : workspaceNavActiveId(pathname.slice(base.length) || "/canvas", searchParams.get("section"));
 
@@ -438,6 +444,26 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
             </LayoutGroup>
 
             <div className="app-workspace-sidebar-footer shrink-0 px-3 py-3">
+                {!teamId && (
+                    <Popover trigger="click" placement="rightBottom" title={t("creator.navigation")} content={
+                        <div className="grid max-h-72 gap-2 overflow-auto pr-2">
+                            {personalNav.groups.flatMap((group) => group.items).filter((item) => item.id !== "home").map((item) => (
+                                <label key={item.id} className="flex cursor-pointer items-center gap-2">
+                                    <input type="checkbox" checked={!hiddenNav?.includes(item.id)} onChange={(event) => {
+                                        const next = (hiddenNav || []).filter((id) => id !== item.id);
+                                        if (!event.target.checked) next.push(item.id);
+                                        savePreferences(preferenceOwner, { hiddenNavItems: next });
+                                    }} />
+                                    {item.title}
+                                </label>
+                            ))}
+                        </div>
+                    }>
+                        <button type="button" aria-label={t("creator.navigation")} title={t("creator.navigation")} className="mb-2 inline-flex w-full items-center justify-center gap-2 rounded-md p-2 text-sm text-foreground/75 hover:bg-muted hover:text-foreground">
+                            <SlidersHorizontal className="size-4" />{!collapsed && t("creator.navigation")}
+                        </button>
+                    </Popover>
+                )}
                 <WorkspaceSidebarProfile collapsed={collapsed} user={user} />
                 {footer.length ? (
                     <div className="mt-2 flex flex-col gap-0.5">

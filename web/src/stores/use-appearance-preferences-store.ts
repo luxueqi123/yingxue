@@ -14,7 +14,7 @@ export type PersonalAssistantAvatar = {
     entry?: string;
     clipStates?: Partial<Record<AgentAvatarState, string>>;
 };
-export type PersonalAppearancePreferences = { skinId: string; avatar: "site" | "classic" | "orb" | "custom"; customAvatar?: PersonalAssistantAvatar };
+export type PersonalAppearancePreferences = { skinId: string; avatar: "site" | "classic" | "orb" | "custom"; customAvatar?: PersonalAssistantAvatar; hiddenNavItems?: string[] };
 const DEFAULT_PREFERENCES: PersonalAppearancePreferences = { skinId: "", avatar: "site" };
 
 type AppearancePreferencesStore = {
@@ -48,6 +48,7 @@ function normalizePreferences(value: unknown): PersonalAppearancePreferences {
         skinId: typeof candidate.skinId === "string" && candidate.skinId.length <= 128 ? candidate.skinId : "",
         avatar: candidate.avatar === "custom" && customAvatar ? "custom" : candidate.avatar === "classic" || candidate.avatar === "orb" ? candidate.avatar : "site",
         ...(customAvatar ? { customAvatar } : {}),
+        ...(Array.isArray(candidate.hiddenNavItems) ? { hiddenNavItems: [...new Set(candidate.hiddenNavItems.filter((id) => typeof id === "string" && id !== "home"))] } : {}),
     };
 }
 

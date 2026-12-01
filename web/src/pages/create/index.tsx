@@ -202,7 +202,9 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
     const [historySync, setHistorySync] = useState<HistorySyncStatus>({ phase: "local" });
     const inspirationSourcesVisible = useUserStore((state) => state.features.inspirationSourcesVisible);
     const [conversationScope, setConversationScope] = useState<string | null>(() => (initialConversationSnapshot ? activeConversationScope : null));
-    const [mode, setMode] = useState<CreationMode>(() => initialComposerPreferences.mode || (workspaceTeamId ? "text" : defaultCreationMode));
+    const [mode, setMode] = useState<CreationMode>(() =>
+        workspaceTeamId ? initialComposerPreferences.mode || "text" : initialComposerPreferences.mode || defaultCreationMode,
+    );
     const teamTextReferences = Boolean(workspaceTeamId) && mode === "text";
     const [prompt, setPrompt] = useState("");
     const [attachments, setAttachments] = useState<CreationAttachment[]>([]);
@@ -378,7 +380,7 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
     useEffect(() => {
         if (!composerPreferencesHydrated || composerPreferencesInitialized) return;
         const saved = useCreationPreferencesStore.getState().preferences;
-        const nextMode = saved.mode || (workspaceTeamId ? "text" : defaultCreationMode);
+        const nextMode = workspaceTeamId ? saved.mode || "text" : saved.mode || defaultCreationMode;
         setMode(nextMode);
         if (nextMode === "image" && saved.image) {
             if (saved.image.ratio) setRatio(saved.image.ratio);

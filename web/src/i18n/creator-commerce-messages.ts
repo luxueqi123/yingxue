@@ -3,6 +3,8 @@ import { interfaceLocales } from "@/lib/interface-locale-ids";
 // Column order follows the site's locale picker. Each UI label has one value per supported locale.
 type Translations<T extends readonly string[] = typeof interfaceLocales> = { readonly [I in keyof T]: string };
 const labels = {
+    journal: ["创作手记", "創作手記", "創作手記", "Creator journal", "制作ノート", "제작 노트", "Cuaderno de creación", "Caderno de criação", "Carnet de création", "Werkstattjournal"],
+    navigation: ["导航显示", "導覽顯示", "導覽顯示", "Customize navigation", "ナビの表示設定", "탐색 메뉴 설정", "Personalizar navegación", "Personalizar navegação", "Personnaliser la navigation", "Navigation anpassen"],
     production: [
         "项目、成片与 Agent 委派",
         "專案、成片與 Agent 委派",

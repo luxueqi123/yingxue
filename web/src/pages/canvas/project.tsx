@@ -372,7 +372,7 @@ function InfiniteCanvasPage() {
     const [previsNodeId, setPrevisNodeId] = useState<string | null>(null);
     const [versionCompareRootId, setVersionCompareRootId] = useState<string | null>(null);
     const [mediaVersionNodeId, setMediaVersionNodeId] = useState<string | null>(null);
-    const [dramaPrevisEntry, setDramaPrevisEntry] = useState<{ nodeId: string; mode: "layout" | "animate" } | null>(null);
+    const [dramaPrevisEntry, setDramaPrevisEntry] = useState<{ nodeId: string; mode: "layout" | "animate"; inspector?: "world" | "shot" } | null>(null);
     const [libTVImportOpen, setLibTVImportOpen] = useState(false);
     const [titleEditing, setTitleEditing] = useState(false);
     const [titleDraft, setTitleDraft] = useState("");
@@ -3401,7 +3401,8 @@ function InfiniteCanvasPage() {
                                 onSelect={(templateId) => {
                                     const nodeId = createPrevisShot(templateId, previsTemplateRequest?.position);
                                     if (previsTemplateRequest?.mode) {
-                                        setDramaPrevisEntry({ nodeId, mode: previsTemplateRequest.mode });
+                                        const mode = previsTemplateRequest.mode;
+                                        setDramaPrevisEntry({ nodeId, mode, inspector: mode === "animate" ? "world" : "shot" });
                                         setPrevisNodeId(nodeId);
                                     }
                                 }}
@@ -4167,6 +4168,7 @@ function InfiniteCanvasPage() {
                                         scene={activePrevisScene}
                                         imageNodes={nodes.filter((node) => node.type === CanvasNodeType.Image && Boolean(node.metadata?.content || node.metadata?.storageKey))}
                                         initialMode={dramaPrevisEntry?.nodeId === previsNodeId ? dramaPrevisEntry.mode : undefined}
+                                        initialInspector={dramaPrevisEntry?.nodeId === previsNodeId ? dramaPrevisEntry.inspector : undefined}
                                         onClose={() => {
                                             setPrevisNodeId(null);
                                             setDramaPrevisEntry(null);

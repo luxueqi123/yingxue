@@ -126,6 +126,7 @@ export function CanvasPrevisWorkbench({
     imageNodes,
     onboardingScope,
     initialMode,
+    initialInspector,
     onClose,
     onChange,
     onApply,
@@ -139,6 +140,7 @@ export function CanvasPrevisWorkbench({
     imageNodes: CanvasNodeData[];
     onboardingScope: string;
     initialMode?: PrevisMode;
+    initialInspector?: "world" | "shot";
     onClose: () => void;
     onChange: (scene: PrevisScene) => void;
     onApply: (output: PrevisSceneOutput) => Promise<void>;
@@ -351,7 +353,12 @@ export function CanvasPrevisWorkbench({
         setFuture([]);
         resetWorkbench();
         if (initialMode) setMode(initialMode);
-    }, [initialMode, open, resetWorkbench, scene, setMode, writeDraft]);
+        if (initialInspector) {
+            setSceneTab(initialInspector);
+            setInspectorDocked(true);
+            setInspectorOpen(true);
+        }
+    }, [initialInspector, initialMode, open, resetWorkbench, scene, setMode, writeDraft]);
 
     // 打开会话时检查合法本地恢复候选
     // 父级项目收到 Agent 的世界引擎语义补丁后，scene.id 不变但 updatedAt 会变化；
