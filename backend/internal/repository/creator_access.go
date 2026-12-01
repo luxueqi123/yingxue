@@ -61,13 +61,33 @@ func (r *Repository) CreatorJob(keyID, requestID string) (*model.CreatorAccessJo
 }
 
 func (r *Repository) RunCreatorJob(keyID, userID string, job model.CreatorAccessJob, persist func(*Repository) error) (string, error) {
+	return r.runCreatorJob(keyID, userID, job, false, persist)
+}
+
+func (r *Repository) RunCreatorAgentJob(keyID, userID string, task *model.Task, order *model.BillingOrder, persist func(*Repository) error) error {
+	// '$' lies outside the public idempotency-key alphabet. A client cannot claim a child task's receipt.
+	job := model.CreatorAccessJob{RequestID: "$agent/" + task.ID, Fingerprint: task.ID, TaskID: task.ID, BillingOrderID: order.ID, QuotedMicrocredits: order.AmountMicrocredits}
+	_, err := r.runCreatorJob(keyID, userID, job, true, persist)
+	return err
+}
+
+func (r *Repository) lockCreatorKey(keyID, userID string) (*model.CreatorAccessKey, error) {
+	var key model.CreatorAccessKey
+	err := r.db.Clauses(clause.Locking{Strength: "UPDATE"}).First(&key, "id = ? AND user_id = ?", keyID, userID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && key.RevokedAt != nil) {
+		return nil, ErrCreatorKeyUnavailable
+	}
+	return &key, err
+}
+
+func (r *Repository) runCreatorJob(keyID, userID string, job model.CreatorAccessJob, agent bool, persist func(*Repository) error) (string, error) {
 	var taskID string
 	err := r.Transaction(func(tx *Repository) error {
-		var key model.CreatorAccessKey
-		if err := tx.db.Clauses(clause.Locking{Strength: "UPDATE"}).First(&key, "id = ? AND user_id = ?", keyID, userID).Error; err != nil {
+		key, err := tx.lockCreatorKey(keyID, userID)
+		if err != nil {
 			return err
 		}
-		if key.RevokedAt != nil || !key.Generate {
+		if !key.Generate || (agent && (!key.Produce || !key.EditCanvas)) {
 			return ErrCreatorKeyUnavailable
 		}
 		existing, err := tx.CreatorJob(keyID, job.RequestID)
@@ -98,4 +118,42 @@ func (r *Repository) RunCreatorJob(keyID, userID string, job model.CreatorAccess
 		return tx.db.Create(&job).Error
 	})
 	return taskID, err
+}
+
+func (r *Repository) WithCreatorProductionKey(keyID, userID string, agent bool, persist func(*Repository) error) error {
+	return r.Transaction(func(tx *Repository) error {
+		key, err := tx.lockCreatorKey(keyID, userID)
+		if err != nil {
+			return err
+		}
+		if !key.Produce || (agent && (!key.Generate || !key.EditCanvas)) {
+			return ErrCreatorKeyUnavailable
+		}
+		return persist(tx)
+	})
+}
+
+func (r *Repository) CreatorProduction(key *model.CreatorAccessKey, op model.CreatorProductionOperation, persist func(*Repository) (string, error)) (string, error) {
+	var id string
+	err := r.WithCreatorProductionKey(key.ID, key.UserID, false, func(tx *Repository) error {
+		var previous model.CreatorProductionOperation
+		err := tx.db.First(&previous, "key_id = ? AND request_id = ?", key.ID, op.RequestID).Error
+		if err == nil {
+			if previous.Kind != op.Kind || previous.Fingerprint != op.Fingerprint {
+				return ErrPurchaseIdentity
+			}
+			id = previous.ResourceID
+			return nil
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		id, err = persist(tx)
+		if err != nil {
+			return err
+		}
+		op.KeyID, op.ResourceID = key.ID, id
+		return tx.db.Create(&op).Error
+	})
+	return id, err
 }

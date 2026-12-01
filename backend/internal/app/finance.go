@@ -119,9 +119,10 @@ type ResolveBillingBatchResult struct {
 }
 
 type tokenBillingEstimate struct {
-	InputTokens  int64
-	OutputTokens int64
-	Video        *VideoTokenEstimate
+	resourceOwner string
+	InputTokens   int64
+	OutputTokens  int64
+	Video         *VideoTokenEstimate
 	// ReferenceVideos 与计费方式无关地描述参考视频，按秒和 Token 都据此决定是否计入参考视频。
 	ReferenceVideos referenceVideoUsage
 	Err             error
@@ -522,7 +523,7 @@ func (s *Service) taskBillingOrder(userID string, task *model.Task, input map[st
 	scene := firstNonEmpty(strings.TrimSpace(task.Operation), task.Type)
 	intent := ModelRequestIntentFromTaskInput(input, task.Type, task.Operation)
 	priceTierID, _ := config["priceTierId"].(string)
-	return s.newBillingOrderWithPriceTier(userID, task.ID, "task:"+task.ID+":"+newID(), channelID, modelKey, capability, scene, requestedBillingQuantity(capability, config), s.estimateTaskBilling(userID, input, capability), strings.TrimSpace(priceTierID), intent)
+	return s.newBillingOrderWithPriceTier(userID, task.ID, "task:"+task.ID+":"+newID(), channelID, modelKey, capability, scene, requestedBillingQuantity(capability, config), s.estimateTaskBilling(firstNonEmpty(task.UserID, userID), input, capability), strings.TrimSpace(priceTierID), intent)
 }
 
 func (s *Service) newLogicalModelBillingOrder(userID string, task *model.Task, input map[string]any) (*model.BillingOrder, error) {
@@ -546,7 +547,7 @@ func (s *Service) newLogicalModelBillingOrder(userID string, task *model.Task, i
 	if logicalModel.PricePolicy == "channel" {
 		intent := ModelRequestIntentFromTaskInput(input, task.Type, task.Operation)
 		priceTierID, _ := config["priceTierId"].(string)
-		order, priceErr := s.newBillingOrderWithPriceTier(userID, task.ID, "task:"+task.ID+":"+newID(), channelModel.ChannelID, channelModel.ModelKey, capability, firstNonEmpty(strings.TrimSpace(task.Operation), task.Type), requestedBillingQuantity(capability, config), s.estimateTaskBilling(userID, input, capability), strings.TrimSpace(priceTierID), intent)
+		order, priceErr := s.newBillingOrderWithPriceTier(userID, task.ID, "task:"+task.ID+":"+newID(), channelModel.ChannelID, channelModel.ModelKey, capability, firstNonEmpty(strings.TrimSpace(task.Operation), task.Type), requestedBillingQuantity(capability, config), s.estimateTaskBilling(firstNonEmpty(task.UserID, userID), input, capability), strings.TrimSpace(priceTierID), intent)
 		if priceErr != nil {
 			return nil, priceErr
 		}
@@ -800,7 +801,7 @@ func (s *Service) newBillingOrderWithPriceTierAt(pricedAt time.Time, userID stri
 				return nil, BadAuthRequest("参考视频需要通过映雪任务上传并核验时长")
 			}
 			verified := *intent
-			verified.ReferenceVideoDurationsMs, err = s.verifiedWan968Durations(userID, intent.referenceVideoMedia)
+			verified.ReferenceVideoDurationsMs, err = s.verifiedWan968Durations(firstNonEmpty(tokenEstimate.resourceOwner, userID), intent.referenceVideoMedia)
 			if err != nil {
 				return nil, err
 			}

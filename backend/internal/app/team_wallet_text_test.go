@@ -61,6 +61,99 @@ func newTeamTextTestService(t *testing.T) (*Service, *gorm.DB) {
 	return svc, db
 }
 
+func TestTeamWorkspaceMediaUsesTeamResourcesAndWallet(t *testing.T) {
+	s, db := newTeamTextTestService(t)
+	imageBody := strings.TrimPrefix(testGeminiReferenceImageDataURL, "data:image/png;base64,")
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": []any{map[string]any{"b64_json": imageBody}}})
+	}))
+	defer upstream.Close()
+	key, err := s.encryptSettingSecret("isolated-test-channel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&model.ModelChannel{}).Where("id = ?", "channel").Updates(map[string]any{"base_url": upstream.URL, "api_key": key}).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range []struct {
+		name, mode string
+		protocol   model.ChannelInterfaceType
+	}{{"image-test", "image", model.ChannelInterfaceOpenAIImage}, {"MiniMax-H3", "video", model.ChannelInterfaceMiniMaxVideo}} {
+		profile := DefaultModelCapabilityConfigForModel(string(entry.protocol), entry.name)
+		if entry.mode == "image" {
+			profile.Image.Size = ImageSizeConfig{Parameter: "size", Values: []string{"1024x1024"}, Default: "1024x1024", DefaultTier: "1k", Presets: []ImageSizePreset{{Tier: "1k", Ratio: "1:1", Size: "1024x1024", Width: 1024, Height: 1024}}}
+		}
+		if entry.mode == "video" {
+			profile.Video.Operations = []string{"text_to_video", "image_to_video"}
+			profile.Video.References.MaxImages = 2
+		}
+		for _, row := range []any{
+			&model.ChannelModel{ID: entry.mode, ChannelID: "channel", ModelKey: entry.name, Capability: entry.mode, Protocol: entry.protocol, Enabled: true, CapabilityConfigJSON: mustEncodeModelCapabilityConfig(t, profile)},
+			&model.ChannelModelPriceTier{ID: entry.mode + "-price", ChannelModelID: entry.mode, SelectorKey: "{}", SelectorJSON: "{}", BillingMode: "fixed_request", UnitPriceMicrocredits: 200, PriceConfigured: true, Enabled: true},
+		} {
+			if err := db.Create(row).Error; err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	quoteAndSubmit := func(req CreateTaskRequest) *model.Task {
+		t.Helper()
+		quote, err := s.TeamWorkspaceTask("worker", "team", req, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cap := quote.(map[string]int64)["maxChargeMicrocredits"]
+		if cap != 100 {
+			t.Fatalf("team member price %d", cap)
+		}
+		req.MaxChargeMicrocredits = &cap
+		out, err := s.TeamWorkspaceTask("worker", "team", req, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		task := out.(*model.Task)
+		bill, err := s.repo.BillingOrder(task.BillingOrderID)
+		if err != nil || bill.BillingAccountID != model.TeamMemberCreditAccountID("worker-member") || bill.Scene != "team_"+bill.Capability {
+			t.Fatal("unexpected billing account or scene", err)
+		}
+		return task
+	}
+	image := CreateTaskRequest{Type: "canvas_image", Operation: "image", Prompt: "湖畔", IdempotencyKey: "team-image", Input: map[string]any{"mode": "image", "config": map[string]any{"channelId": "channel", "model": "image-test", "size": "1024x1024", "count": "1"}}}
+	imageTask := quoteAndSubmit(image)
+	claimed, err := s.repo.ClaimNextTask("image-worker", time.Minute)
+	if err != nil || claimed == nil || claimed.ID != imageTask.ID {
+		t.Fatal("image task not queued", err)
+	}
+	if err := s.taskWorker().processClaimedTask(claimed, nil); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := s.repo.TaskForUser(model.TeamContentKey("team"), imageTask.ID)
+	if err != nil || saved.Status != model.TaskStatusSucceeded {
+		t.Fatalf("team image outcome %+v %v", saved, err)
+	}
+	var resource model.Resource
+	if err := db.First(&resource, "user_id = ? AND kind = ? AND status = ?", model.TeamContentKey("team"), "image", model.ResourceStatusReady).Error; err != nil {
+		t.Fatal(err)
+	}
+	video := CreateTaskRequest{Type: "canvas_video", Operation: "image_to_video", Prompt: "湖面泛起涟漪", IdempotencyKey: "team-video", Input: map[string]any{"mode": "video", "config": map[string]any{"channelId": "channel", "model": "MiniMax-H3", "videoSeconds": "6"}, "referenceImages": []any{map[string]any{"storageKey": "resource:" + resource.ID}}}}
+	task := quoteAndSubmit(video)
+	if task.UserID != model.TeamContentKey("team") {
+		t.Fatal("video outside workspace")
+	}
+	if err := db.Create(&model.Resource{ID: "personal-image", UserID: "worker", Kind: "image", Status: model.ResourceStatusReady}).Error; err != nil {
+		t.Fatal(err)
+	}
+	video.Input["referenceImages"] = []any{map[string]any{"storageKey": "resource:personal-image"}}
+	if _, err := s.TeamWorkspaceTask("worker", "team", video, true); err == nil {
+		t.Fatal("personal resource accepted as a team reference")
+	}
+	personal, err := s.repo.CreditAccount("worker")
+	if err != nil || personal.AvailableMicrocredits != 1234 || personal.ReservedMicrocredits != 0 {
+		t.Fatal("personal wallet changed", err)
+	}
+}
+
 func TestTeamWorkspaceTaskQuoteExecutionAndReplay(t *testing.T) {
 	svc, db := newTeamTextTestService(t)
 	var calls atomic.Int32

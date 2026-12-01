@@ -19,6 +19,21 @@ type CreditAccount struct {
 	CreatedAt                  time.Time `json:"createdAt"`
 	UpdatedAt                  time.Time `json:"updatedAt"`
 }
+
+// Team orders must have a bounded reservation that can settle from the team wallet.
+func TeamSupportsGenerationPrice(capability, mode string) bool {
+	switch capability {
+	case "text":
+		return mode == "fixed_request" || mode == "token"
+	case "image":
+		return mode == "fixed_request" || mode == "image_usage"
+	case "video":
+		return mode == "fixed_request" || mode == "per_second" || mode == "token"
+	default:
+		return false
+	}
+}
+
 type CreditLedgerEntry struct {
 	ID                         string           `json:"id" gorm:"primaryKey;size:36"`
 	AccountID                  string           `json:"accountId" gorm:"size:80;index"`

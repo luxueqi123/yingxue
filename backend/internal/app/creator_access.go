@@ -21,6 +21,7 @@ type CreatorKeyInput struct {
 	Name              string `json:"name"`
 	EditCanvas        bool   `json:"editCanvas"`
 	Generate          bool   `json:"generate"`
+	Produce           bool   `json:"produce"`
 	LimitMicrocredits *int64 `json:"limitMicrocredits"`
 }
 
@@ -54,7 +55,7 @@ func (s *Service) CreateCreatorKey(userID string, req CreatorKeyInput) (*model.C
 		return nil, "", err
 	}
 	secret := "yxk_" + base64.RawURLEncoding.EncodeToString(raw[:])
-	key := &model.CreatorAccessKey{ID: newID(), UserID: userID, TokenHash: creatorKeyHash(secret), Name: strings.TrimSpace(req.Name), Generate: req.Generate, EditCanvas: req.EditCanvas, LimitMicrocredits: req.LimitMicrocredits}
+	key := &model.CreatorAccessKey{ID: newID(), UserID: userID, TokenHash: creatorKeyHash(secret), Name: strings.TrimSpace(req.Name), Generate: req.Generate, Produce: req.Produce, EditCanvas: req.EditCanvas, LimitMicrocredits: req.LimitMicrocredits}
 	if err := s.repo.InsertCreatorKey(key); err != nil {
 		return nil, "", err
 	}
@@ -67,7 +68,7 @@ func (s *Service) ChangeCreatorKey(userID, id string, req *CreatorKeyInput) erro
 		if err := validateCreatorKeyInput(*req); err != nil {
 			return err
 		}
-		changes = map[string]any{"name": strings.TrimSpace(req.Name), "generate": req.Generate, "edit_canvas": req.EditCanvas, "limit_microcredits": req.LimitMicrocredits}
+		changes = map[string]any{"name": strings.TrimSpace(req.Name), "generate": req.Generate, "produce": req.Produce, "edit_canvas": req.EditCanvas, "limit_microcredits": req.LimitMicrocredits}
 	}
 	err := s.repo.ChangeCreatorKey(userID, id, changes)
 	if errors.Is(err, gorm.ErrRecordNotFound) {

@@ -178,11 +178,7 @@ func renderTestProject(storageKey string) renderProject {
 			DurationMs:    2000,
 			SourceStartMs: 0,
 			Volume:        &volume,
-			DirectMedia: &struct {
-				ID         string `json:"id"`
-				Kind       string `json:"kind"`
-				StorageKey string `json:"storageKey"`
-			}{ID: "asset-v1", Kind: "video", StorageKey: storageKey},
+			DirectMedia:   &renderMedia{ID: "asset-v1", Kind: "video", StorageKey: storageKey},
 		}},
 	}
 }
@@ -387,11 +383,7 @@ func TestTimelineRenderConcatsMixedVideoSources(t *testing.T) {
 	for index, source := range sources {
 		project.Clips = append(project.Clips, renderClip{
 			ID: fmt.Sprintf("clip-v%d", index), Kind: "video", TrackID: "track-v1", StartMs: int64(index) * 1000, DurationMs: 1000, Volume: ptr(1.0),
-			DirectMedia: &struct {
-				ID         string `json:"id"`
-				Kind       string `json:"kind"`
-				StorageKey string `json:"storageKey"`
-			}{ID: source.ID, Kind: "video", StorageKey: "resource:" + source.ID},
+			DirectMedia: &renderMedia{ID: source.ID, Kind: "video", StorageKey: "resource:" + source.ID},
 		})
 	}
 	task := seedRunningRenderTask(t, db, renderInputJSON(t, project))

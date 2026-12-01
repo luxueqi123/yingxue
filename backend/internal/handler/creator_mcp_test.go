@@ -62,6 +62,26 @@ func TestCreatorMCPHTTPIdentityCanvasAndRevocation(t *testing.T) {
 	if !strings.Contains(call("get_canvas", gin.H{"id": "mcp-story"}, false), "分镜") {
 		t.Fatal("canvas not saved")
 	}
+	project := gin.H{"idempotencyKey": "source-import-01", "title": "MCP 分集", "sourceFormat": "script", "sourceText": "第1集\n她打开门。\n第2集\n春天来了。"}
+	call("create_project", project, true)
+	communityHTTPData(t, f.request(t, "PATCH", "/api/creator/access-keys/"+created.Key.ID, gin.H{"name": "production", "produce": true}, "author", nil), 200, nil)
+	var imported struct{ ProjectID string }
+	text := call("create_project", project, false)
+	if err := json.Unmarshal([]byte(text), &imported); err != nil || imported.ProjectID == "" || call("create_project", project, false) != text {
+		t.Fatalf("project receipt %s: %v", text, err)
+	}
+	project["title"] = "changed"
+	call("create_project", project, true)
+	timeline := gin.H{"version": 1, "durationMs": 1000, "tracks": []gin.H{{"id": "visual", "kind": "video"}}, "clips": []gin.H{{"id": "c", "kind": "video", "trackId": "visual", "startMs": 0, "durationMs": 1000, "directMedia": gin.H{"storageKey": "resource:fixture-video", "kind": "video"}}}}
+	render := gin.H{"idempotencyKey": "render-project-01", "projectId": imported.ProjectID, "timeline": timeline}
+	receipt := call("render_timeline", render, false)
+	if !strings.Contains(receipt, "taskId") || call("render_timeline", render, false) != receipt {
+		t.Fatal(receipt)
+	}
+	render["projectId"] = "unknown-project"
+	render["idempotencyKey"] = "render-foreign-01"
+	call("render_timeline", render, true)
+	call("agent_start", gin.H{"canvasId": "mcp-story", "prompt": "整理分镜", "maxMicrocredits": 1000000, "idempotencyKey": "agent-start-01"}, true)
 	communityHTTPData(t, f.request(t, "PATCH", "/api/creator/access-keys/"+created.Key.ID, gin.H{"name": "read only"}, "author", nil), 200, nil)
 	call("apply_canvas_operations", args, true)
 	communityHTTPData(t, f.request(t, "DELETE", "/api/creator/access-keys/"+created.Key.ID, nil, "author", nil), 200, nil)

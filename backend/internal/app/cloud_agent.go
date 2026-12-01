@@ -26,6 +26,8 @@ const cloudAgentOperation = "cloud_agent"
 // turns reference the previous run, not a mutable in-memory conversation. This
 // reuses transactional billing, worker leases, cancellation and text replay.
 type CloudAgentRequest struct {
+	// Recomputed at admission and persisted in the run so every model step uses the delegating key's budget.
+	CreatorKeyID string `json:"creatorKeyId,omitempty"`
 	// PageContext 是当前页面冻结的业务对象身份；镜头工具只允许在这份上下文内读写。
 	PageContext     *CloudAgentPageContext `json:"pageContext,omitempty"`
 	ReasoningMode   string                 `json:"reasoningMode,omitempty"`
@@ -520,6 +522,11 @@ func (s *Service) CloudAgentRunIfChanged(userID, id string, revision int64, opti
 // is deterministic per user/key. Competing requests may race, but task creation
 // and credit reservation share a transaction: only one can commit.
 func (s *Service) CreateCloudAgentRun(userID string, req CloudAgentRequest, parentID string) (*CloudAgentRun, error) {
+	return s.createCloudAgentRun(userID, req, parentID, "")
+}
+
+func (s *Service) createCloudAgentRun(userID string, req CloudAgentRequest, parentID, creatorKeyID string) (*CloudAgentRun, error) {
+	req.CreatorKeyID = creatorKeyID
 	if err := s.RequireSkillAccess(userID); err != nil {
 		return nil, err
 	}
@@ -686,6 +693,9 @@ func (s *Service) CreateCloudAgentRun(userID string, req CloudAgentRequest, pare
 	if err != nil {
 		return nil, err
 	}
+	if creatorKeyID != "" {
+		req.WorkspaceAdmin = false
+	}
 	req.SkillsEnabled = len(skillPool.Versions) > 0
 	req.MemoryMode = memory.Mode
 	canvasSummary := ""
@@ -752,7 +762,7 @@ func (s *Service) CreateCloudAgentRun(userID string, req CloudAgentRequest, pare
 		}
 	}
 	task, err := s.CreateTask(userID, CreateTaskRequest{ProjectID: req.CanvasID, Type: "canvas_text", Operation: cloudAgentOperation, Prompt: req.Prompt, Model: req.Model, LogicalModelID: req.LogicalModelID, Input: input,
-		admission: &taskAdmission{ID: id, MaxCharge: int64(math.Floor(req.Budget.MaxCredits * float64(CreditScale))), NonBillable: true}})
+		admission: &taskAdmission{ID: id, MaxCharge: int64(math.Floor(req.Budget.MaxCredits * float64(CreditScale))), NonBillable: true, CreatorKeyID: creatorKeyID}})
 	if err != nil {
 		// A concurrent identical request may have won the transaction. Never
 		// replace its result or reserve credits a second time.

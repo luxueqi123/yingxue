@@ -18,6 +18,7 @@ var (
 	ErrTeamWalletForbidden = errors.New("无权操作团队积分")
 	ErrTeamWalletConflict  = errors.New("幂等键已用于不同的积分操作")
 	ErrTeamWalletAmount    = errors.New("划拨金额无效或超过账户上限")
+	ErrTeamMonthlyBudget   = errors.New("本次生成超过该成员本月的团队积分预算")
 )
 
 type TeamCreditTransferResult struct {
@@ -301,7 +302,7 @@ func billingAccountQuery(tx *gorm.DB, order model.BillingOrder) *gorm.DB {
 }
 
 func validateTeamBillingReservation(tx *gorm.DB, order *model.BillingOrder) error {
-	if order.Capability != "text" || (order.BillingMode != "fixed_request" && order.BillingMode != "token") || order.Scene != "team_text" || !order.ChargeLimitSet || order.ChargeLimitMicrocredits != order.AmountMicrocredits || order.BillingAccountID != model.TeamMemberCreditAccountID(order.MembershipID) {
+	if !model.TeamSupportsGenerationPrice(order.Capability, order.BillingMode) || order.Scene != "team_"+order.Capability || !order.ChargeLimitSet || order.ChargeLimitMicrocredits != order.AmountMicrocredits || order.BillingAccountID != model.TeamMemberCreditAccountID(order.MembershipID) {
 		return ErrTeamWalletForbidden
 	}
 	repo := New(tx)
@@ -314,6 +315,23 @@ func validateTeamBillingReservation(tx *gorm.DB, order *model.BillingOrder) erro
 	}
 	if member.ID != order.MembershipID {
 		return ErrTeamWalletForbidden
+	}
+	if member.MonthlyBudgetMicrocredits != nil {
+		// Use the same timestamp for the reservation and its billing month.
+		order.CreatedAt = tx.NowFunc().UTC()
+		local := order.CreatedAt.In(time.FixedZone("CST", 8*3600))
+		start := time.Date(local.Year(), local.Month(), 1, 0, 0, 0, 0, local.Location())
+		var used int64
+		err := tx.Model(&model.BillingOrder{}).
+			Select("COALESCE(SUM(CASE WHEN status = ? THEN actual_amount_microcredits WHEN charge_limit_set THEN charge_limit_microcredits ELSE reserved_amount_microcredits END), 0)", model.BillingStatusSettled).
+			Where("team_id = ? AND membership_id = ? AND created_at >= ? AND created_at < ? AND status IN ?", order.TeamID, member.ID, start.UTC(), start.AddDate(0, 1, 0).UTC(), []model.BillingStatus{model.BillingStatusReserved, model.BillingStatusRunning, model.BillingStatusUncertain, model.BillingStatusSettled}).
+			Scan(&used).Error
+		if err != nil {
+			return err
+		}
+		if order.AmountMicrocredits > *member.MonthlyBudgetMicrocredits-used {
+			return ErrTeamMonthlyBudget
+		}
 	}
 	return nil
 }

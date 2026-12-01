@@ -1,6 +1,6 @@
 import { http } from "./request";
 
-export type CreatorKeyPermissions = { name: string; editCanvas: boolean; generate: boolean; limitMicrocredits: number | null };
+export type CreatorKeyPermissions = { name: string; editCanvas: boolean; generate: boolean; produce: boolean; limitMicrocredits: number | null };
 export type CreatorKey = CreatorKeyPermissions & { id: string; createdAt: string; spentMicrocredits: number };
 const keys = "/creator/access-keys";
 export const listCreatorKeys = (signal?: AbortSignal) => http.get<{ items: CreatorKey[] }>(keys, { signal });

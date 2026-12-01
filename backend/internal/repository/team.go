@@ -142,6 +142,14 @@ func (r *Repository) ListTeamMembers(teamID string) ([]TeamMemberView, error) {
 	return rows, err
 }
 
+func (r *Repository) SetTeamMemberBudget(teamID, membershipID string, limit *int64) error {
+	result := r.db.Model(&model.TeamMembership{}).Where("team_id = ? AND id = ? AND status = ?", teamID, membershipID, model.TeamActive).Update("monthly_budget_microcredits", limit)
+	if result.Error == nil && result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return result.Error
+}
+
 func (r *Repository) TeamCandidates(teamID, actorID, query string, now time.Time) ([]TeamInviteCandidate, error) {
 	rows := []TeamInviteCandidate{}
 	pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(strings.ToLower(query)) + "%"
@@ -149,7 +157,7 @@ func (r *Repository) TeamCandidates(teamID, actorID, query string, now time.Time
 		Joins("LEFT JOIN team_memberships AS m ON m.team_id = ? AND m.user_id = u.id AND m.status = ?", teamID, model.TeamActive).
 		Joins("LEFT JOIN team_invitations AS i ON i.team_id = ? AND i.invitee_user_id = u.id AND i.status = ? AND i.expires_at > ?", teamID, model.InvitationPending, now).
 		Where(teamInviteEligibility, teamID).
-		Where("u.status = ? AND u.id <> ? AND (LOWER(u.username) = ? OR LOWER(u.display_name) LIKE ? ESCAPE '!')", model.UserStatusActive, actorID, strings.ToLower(query), pattern).
+		Where("u.status = ? AND u.id <> ? AND (LOWER(u.username) = ? OR LOWER(u.display_name) LIKE ? ESCAPE '!' OR (u.email_verified_at IS NOT NULL AND LOWER(u.email) = ?))", model.UserStatusActive, actorID, strings.ToLower(query), pattern, strings.ToLower(query)).
 		Clauses(clause.OrderBy{Expression: clause.Expr{SQL: "CASE WHEN LOWER(u.username) = ? THEN 0 ELSE 1 END, u.username, u.id", Vars: []any{strings.ToLower(query)}}}).Limit(20).Scan(&rows).Error
 	return rows, err
 }

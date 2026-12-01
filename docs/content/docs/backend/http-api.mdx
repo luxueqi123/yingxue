@@ -11,6 +11,10 @@ description: 信封、错误码与 OpenAPI
 
 登录会话通过 `GET/POST /api/creator/access-keys` 列出或创建密钥，通过 `PATCH/DELETE /api/creator/access-keys/:id` 调整权限、额度或撤销。密钥明文只随创建响应返回。
 
+勾选「制片」后，`create_project` 可从剧本、小说或分镜源稿建立可编辑短剧，`render_timeline` 可在本人项目排队导出时间线，媒体片段引用本人已保存的资源。两者接受幂等键。`agent_start` 还要求画布编辑与生成授权，并指定本次积分上限。委派沿用站内审批，生成费计入该密钥的限额。`agent_status` 只返回当前密钥发起的委派。
+
+团队所有者可用完整的已验证邮箱查找平台成员并发出站内邀请。通过 `PATCH /api/teams/:teamId/members/:membershipId/budget` 更新 `monthlyBudgetMicrocredits`（非负整数，传 `null` 取消限额）。月预算按北京时间自然月计算。
+
 ## 创作套餐与单条视频
 
 以下路径均相对于 `/api`。访客通过 `GET /public/membership-plans` 和 `GET /public/creator-tools` 读取已上架的套餐、工作台预设和示例。登录后，`GET /teams/:teamId/seats` 返回当前公司的席位使用情况。团队所有者向 `POST /payments/topup-orders` 提供会员商品、团队 ID、席位数、预期总价及幂等键，可选已有席位订单用于续订。
@@ -41,7 +45,7 @@ description: 信封、错误码与 OpenAPI
 | 跨空间发布 | `POST /teams/:teamId/asset-publications` 接受 `assetIds`（每批最多 20 项）和 `idempotencyKey`。逐项读取 `data.results`，整批 HTTP 200 不代表全部发布成功。 |
 | 素材和媒体 | 在 `/teams/:teamId/workspace` 下使用现有 `/assets`、`/asset-folders`、`/resources` 和分片上传接口。`GET/HEAD /resources/:id/file` 逐请求鉴权，支持 `Range`。贡献者和所有者可归档；只有所有者能清理已归档且未被使用的素材。 |
 | 自由画布 | 在同一前缀下使用 `/canvas-projects`、`/:id/operations`、`/:id/sync-status`、`/:id/edit-lease` 和 `/:id/realtime`。创建和更新均使用自由画布的 operations 合同，不另设整张画布锁。 |
-| 创作和任务 | 在同一前缀下使用 `/creation-conversations`、`/tasks` 和 `GET /tasks/:id/text-events`。先 `POST /tasks/quote` 计算 `maxChargeMicrocredits`，再 `POST /tasks` 提交原参数、确认上限和 `idempotencyKey`。仅接受系统文本模型；超过确认上限返回 409，不创建订单。产物属于当前团队，订单支付方是发起成员的团队额度。 |
+| 创作和任务 | 在同一前缀下使用 `/creation-conversations`、`/tasks` 和 `GET /tasks/:id/text-events`。先 `POST /tasks/quote` 计算 `maxChargeMicrocredits`，再 `POST /tasks` 提交原参数、确认上限和 `idempotencyKey`。可选有站内报价的系统文本、图片和视频模型。超过确认上限或成员月预算返回 409。参考素材和生成结果属于当前团队，费用由发起成员的团队额度支付。 |
 
 权限、资金及引用冲突应读信封 `reason`，例如 `team_owner_required`、`team_invitation_expired`、`team_credits_insufficient` 和 `team_asset_referenced`。请求规范见 `GET /api/openapi.yaml`。
 

@@ -886,6 +886,7 @@ func (s *Service) submitCloudAgentMediaBatchItem(run *model.CloudAgentExecution,
 	req.admission = &taskAdmission{
 		ID:        cloudAgentID(run.UserID, fmt.Sprintf("%s:batch:%s:%d:%d", run.ID, batch.ID, index, item.Attempts)),
 		MaxCharge: maxCharge, AgentRunID: run.ID, GenerationID: newID(), ApprovalID: batch.ID,
+		CreatorKeyID: state.Request.CreatorKeyID,
 	}
 	task, err := s.CreateTask(run.UserID, req)
 	if err != nil {

@@ -33,13 +33,14 @@ type Team struct {
 }
 
 type TeamMembership struct {
-	ID        string     `json:"id" gorm:"primaryKey;size:36"`
-	TeamID    string     `json:"teamId" gorm:"size:36;not null;uniqueIndex:idx_team_active_member,where:status = 'active'"`
-	UserID    string     `json:"userId" gorm:"size:36;not null;index;uniqueIndex:idx_team_active_member"`
-	Role      string     `json:"role" gorm:"size:16;not null"`
-	Status    string     `json:"status" gorm:"size:16;not null"`
-	CreatedAt time.Time  `json:"joinedAt"`
-	EndedAt   *time.Time `json:"endedAt,omitempty"`
+	MonthlyBudgetMicrocredits *int64     `json:"monthlyBudgetMicrocredits,omitempty"`
+	ID                        string     `json:"id" gorm:"primaryKey;size:36"`
+	TeamID                    string     `json:"teamId" gorm:"size:36;not null;uniqueIndex:idx_team_active_member,where:status = 'active'"`
+	UserID                    string     `json:"userId" gorm:"size:36;not null;index;uniqueIndex:idx_team_active_member"`
+	Role                      string     `json:"role" gorm:"size:16;not null"`
+	Status                    string     `json:"status" gorm:"size:16;not null"`
+	CreatedAt                 time.Time  `json:"joinedAt"`
+	EndedAt                   *time.Time `json:"endedAt,omitempty"`
 }
 
 // One paid order grants additional seats in the company, shared by all its groups.

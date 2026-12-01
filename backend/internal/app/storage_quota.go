@@ -96,6 +96,16 @@ func createTaskWithStorageQuotaRepository(repo *repository.Repository, task *mod
 	if err := checkTaskStorage(repo, task, policy.Resource); err != nil {
 		return err
 	}
+	if task.CreatorKeyID != "" {
+		if billingOrder != nil {
+			return repo.RunCreatorAgentJob(task.CreatorKeyID, task.UserID, task, billingOrder, func(tx *repository.Repository) error {
+				return tx.CreateTaskWithCreditReservation(task, billingOrder, policy.Task.ActiveTaskLimit, policy.Task.AgentMaxRunsPerUser)
+			})
+		}
+		return repo.WithCreatorProductionKey(task.CreatorKeyID, task.UserID, true, func(tx *repository.Repository) error {
+			return tx.CreateTaskWithActiveLimit(task, policy.Task.ActiveTaskLimit, policy.Task.AgentMaxRunsPerUser)
+		})
+	}
 	if billingOrder != nil {
 		return repo.CreateTaskWithCreditReservation(task, billingOrder, policy.Task.ActiveTaskLimit, policy.Task.AgentMaxRunsPerUser)
 	}

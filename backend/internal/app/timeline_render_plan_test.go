@@ -16,11 +16,7 @@ func renderClipFixture(id string, kind string, trackID string, startMs int64, du
 	volume := 1.0
 	clip := renderClip{ID: id, Kind: kind, TrackID: trackID, StartMs: startMs, DurationMs: durationMs, Volume: &volume}
 	if storageKey != "" {
-		clip.DirectMedia = &struct {
-			ID         string `json:"id"`
-			Kind       string `json:"kind"`
-			StorageKey string `json:"storageKey"`
-		}{ID: "media-" + id, Kind: kind, StorageKey: storageKey}
+		clip.DirectMedia = &renderMedia{ID: "media-" + id, Kind: kind, StorageKey: storageKey}
 	}
 	return clip
 }

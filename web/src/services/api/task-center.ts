@@ -152,7 +152,6 @@ export type CreateTaskInput = {
 };
 export async function createGenerationTask(input: CreateTaskInput) {
     if (workspaceTeamId) {
-        if (input.type !== "canvas_text" || input.operation !== "text") throw new Error("当前空间仅开放系统模型的文本生成");
         const session = captureUserSession();
         const quote = await http.post<{ maxChargeMicrocredits: number }>("/tasks/quote", input);
         assertCurrentUserSession(session);

@@ -68,6 +68,7 @@ func (u referenceVideoUsage) perSecondMillis() (int64, bool, error) {
 // estimateTaskBilling 在任务计费路径上补充参考视频实测能力；报价路径直接使用 estimateTaskBillingTokens。
 func (s *Service) estimateTaskBilling(userID string, input map[string]any, capability string) tokenBillingEstimate {
 	estimate := estimateTaskBillingTokens(input, capability)
+	estimate.resourceOwner = userID
 	if capability == "video" && estimate.ReferenceVideos.Count > 0 {
 		references := input["referenceVideos"]
 		estimate.ReferenceVideos.Measure = func() (int64, error) {

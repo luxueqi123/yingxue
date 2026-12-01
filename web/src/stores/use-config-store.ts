@@ -623,7 +623,21 @@ export function useEffectiveConfig() {
             .filter((channel) => channel.scope === "system")
             .map((channel) => ({
                 ...channel,
-                models: channel.models.filter((name) => channel.modelCosts?.some((cost) => cost.model === name && cost.available !== false && cost.capability === "text" && (cost.billingMode === "fixed_request" || cost.billingMode === "token"))),
+                models: channel.models.filter((name) =>
+                    channel.modelCosts?.some((cost) => {
+                        if (cost.model !== name || cost.available === false) return false;
+                        switch (cost.capability) {
+                            case "text":
+                                return cost.billingMode === "fixed_request" || cost.billingMode === "token";
+                            case "image":
+                                return cost.billingMode === "fixed_request" || cost.billingMode === "image_usage";
+                            case "video":
+                                return cost.billingMode === "fixed_request" || cost.billingMode === "per_second" || cost.billingMode === "token";
+                            default:
+                                return false;
+                        }
+                    }),
+                ),
             }));
         return normalizeConfigSnapshot({ config: { ...config, taskWorkflowProvider: "model", channels } }).config;
     }, [catalogState, config, customChannelsEnabled, dreaminaModels, workspaceTeamId]);

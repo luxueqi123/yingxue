@@ -5,6 +5,10 @@ description: 影策后端核心持久化表与状态边界
 
 # 后端数据库
 
+## 外部制片与成员月预算（Schema 131）
+
+`creator_access_keys.produce` 保存独立的制片授权。`creator_production_operations` 按密钥、操作类型和幂等键绑定请求摘要与项目或渲染任务。委派给 Agent 的计费任务使用已有创作密钥消费记录与任务账单。`team_memberships.monthly_budget_microcredits` 为可空的成员月预算。空值表示不限额，零表示本月不能新增付费任务。预算按北京时间和订单创建月份统计，计入冻结额度与实际结算额，全额退款后释放。
+
 ## 外部创作客户端（Schema 130）
 
 `creator_access_keys` 保存所属用户、密钥摘要、画布编辑权限、生成权限、积分上限及撤销时间。`creator_access_jobs` 将密钥和客户端请求号唯一关联到原生任务及扣费订单，记录参数摘要、报价和创建时间。限额统计计入未结订单的预留额与已结订单的实际消费，任务退款释放对应额度。明文密钥只在创建成功时返回。

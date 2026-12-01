@@ -15,6 +15,7 @@ function AccessKeys({ userId }: { userId: string }) {
     const [name, setName] = useState("");
     const [editCanvas, setEditCanvas] = useState(false);
     const [generate, setGenerate] = useState(false);
+    const [produce, setProduce] = useState(false);
     const [limit, setLimit] = useState<number | null>(null);
     const [busy, setBusy] = useState(false);
     const [token, setToken] = useState("");
@@ -23,13 +24,14 @@ function AccessKeys({ userId }: { userId: string }) {
         setName(row?.name ?? "");
         setEditCanvas(Boolean(row?.editCanvas));
         setGenerate(Boolean(row?.generate));
+        setProduce(Boolean(row?.produce));
         setLimit(row?.limitMicrocredits == null ? null : row.limitMicrocredits / 1_000_000);
         setToken("");
     }
     async function save() {
         if (busy || !name.trim()) return;
         setBusy(true);
-        const input: CreatorKeyPermissions = { name: name.trim(), editCanvas, generate, limitMicrocredits: limit == null ? null : Math.round(limit * 1_000_000) };
+        const input: CreatorKeyPermissions = { name: name.trim(), editCanvas, generate, produce, limitMicrocredits: limit == null ? null : Math.round(limit * 1_000_000) };
         try {
             if (editing) {
                 await updateCreatorKey(editing, input);
@@ -94,6 +96,9 @@ function AccessKeys({ userId }: { userId: string }) {
                 </Checkbox>
                 <Checkbox checked={generate} onChange={(e) => setGenerate(e.target.checked)}>
                     {t("creator.generateMedia")}
+                </Checkbox>
+                <Checkbox checked={produce} onChange={(e) => setProduce(e.target.checked)}>
+                    {t("creator.production")}
                 </Checkbox>
                 {generate && (
                     <label>

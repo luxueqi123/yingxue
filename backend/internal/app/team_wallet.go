@@ -25,6 +25,8 @@ func (s *Service) MySpaceCreditOverview(userID string) (*repository.SpaceCreditO
 
 func teamWalletError(err error) error {
 	switch {
+	case errors.Is(err, repository.ErrTeamMonthlyBudget):
+		return teamError(http.StatusConflict, "team_monthly_budget", err.Error())
 	case errors.Is(err, repository.ErrInsufficientCredits):
 		return teamError(http.StatusConflict, "team_credits_insufficient", "可用积分不足，冻结中的积分不能划拨或回收")
 	case errors.Is(err, repository.ErrTeamWalletConflict):

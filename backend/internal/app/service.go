@@ -150,6 +150,7 @@ type CreateSessionRequest struct {
 }
 
 type CreateTaskRequest struct {
+	teamContentKey        string
 	workbenchKind         string
 	creationPrepare       *creationTaskPreparation
 	admission             *taskAdmission

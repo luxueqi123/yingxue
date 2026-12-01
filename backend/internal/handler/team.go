@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -83,6 +84,19 @@ func registerTeamRoutes(r *gin.RouterGroup, svc *service.Service) {
 	}))
 	t.GET("", teamEndpoint(svc, func(c *gin.Context, userID string) (any, error) { return svc.GetTeam(userID, c.Param("teamId")) }))
 	t.GET("/members", teamEndpoint(svc, func(c *gin.Context, userID string) (any, error) { return svc.TeamMembers(userID, c.Param("teamId")) }))
+	t.PATCH("/members/:membershipId/budget", teamEndpoint(svc, func(c *gin.Context, userID string) (any, error) {
+		var body struct {
+			Limit json.RawMessage `json:"monthlyBudgetMicrocredits"`
+		}
+		if err := teamBody(c, &body, 4<<10); err != nil {
+			return nil, err
+		}
+		var limit *int64
+		if err := json.Unmarshal(body.Limit, &limit); err != nil {
+			return nil, service.BadAuthRequest("请填写月预算，或使用 null 取消限制")
+		}
+		return gin.H{"monthlyBudgetMicrocredits": limit}, svc.SetTeamMemberBudget(userID, c.Param("teamId"), c.Param("membershipId"), limit)
+	}))
 	t.GET("/invite-candidates", teamEndpoint(svc, func(c *gin.Context, userID string) (any, error) {
 		if !enforceRateLimit(c, "team-search:"+userID, 60, time.Minute) {
 			return nil, nil

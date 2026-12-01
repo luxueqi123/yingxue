@@ -148,6 +148,24 @@ func registerCreatorTools(server *mcp.Server, s *service.Service) {
 	})
 	creatorTool(server, "get_canvas", "Read one of your canvases, including its nodes, connections and revision.", func(k *model.CreatorAccessKey, q idInput) (any, error) { return s.UserCanvasProject(k.UserID, q.ID) })
 	creatorTool(server, "get_task", "Read the status and results of one of your generation tasks.", func(k *model.CreatorAccessKey, q idInput) (any, error) { return s.Task(k.UserID, q.ID) })
+	creatorTool(server, "create_project", "Import a novel, script or storyboard into a new short-drama draft. Headings such as 第1集 or Chapter 1 separate episodes. A retry with the same idempotencyKey returns the same project. No model runs on import.", func(k *model.CreatorAccessKey, q service.CreatorProjectRequest) (any, error) {
+		id, err := s.CreatorProject(k, q)
+		return gin.H{"projectId": id}, err
+	})
+	creatorTool(server, "render_timeline", "Render a saved project's timeline with FFmpeg. Use tracks and clips with directMedia.storageKey set to resource:<owned media id>, and times in milliseconds. Poll get_task for the output.", func(k *model.CreatorAccessKey, q service.CreatorRenderRequest) (any, error) {
+		id, err := s.CreatorRender(k, q)
+		return gin.H{"taskId": id}, err
+	})
+	creatorTool(server, "agent_start", "Delegate a turn to the site's creative agent on your saved canvas. Requires production, canvas editing and generation. The run and key spending limits both apply. Review requested edits in the canvas.", func(k *model.CreatorAccessKey, q service.CreatorAgentRequest) (any, error) {
+		run, err := s.CreatorAgentStart(k, q)
+		if err != nil {
+			return nil, err
+		}
+		return gin.H{"runId": run.ID, "status": run.Status, "canvasId": run.CanvasID}, nil
+	})
+	creatorTool(server, "agent_status", "Read the progress, answer and approval requests of a turn delegated with this key.", func(k *model.CreatorAccessKey, q idInput) (any, error) {
+		return s.CreatorAgentStatus(k, q.ID)
+	})
 	type media struct {
 		Task service.WorkbenchTaskInput `json:"task"`
 	}

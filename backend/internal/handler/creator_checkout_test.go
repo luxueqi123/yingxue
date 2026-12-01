@@ -73,6 +73,30 @@ func TestCreatorPurchaseHTTPSeatCheckout(t *testing.T) {
 		t.Fatalf("order %s", receipt.Order.Status)
 	}
 	call("viewer", "POST", accept, nil, 200, nil)
+	var members []repository.TeamMemberView
+	call("author", "GET", base+"/members", nil, 200, &members)
+	var memberID string
+	for _, m := range members {
+		if m.UserID == "community-viewer" {
+			memberID = m.ID
+		}
+	}
+	if memberID == "" {
+		t.Fatal("accepted member missing")
+	}
+	budgetPath := base + "/members/" + memberID + "/budget"
+	budget := gin.H{"monthlyBudgetMicrocredits": 25000000}
+	call("viewer", "PATCH", budgetPath, budget, 403, nil)
+	call("author", "PATCH", budgetPath, budget, 200, nil)
+	call("author", "PATCH", budgetPath, gin.H{}, 400, nil)
+	call("author", "PATCH", budgetPath, gin.H{"monthlyBudgetMicrocredits": -1}, 400, nil)
+	call("author", "GET", base+"/members", nil, 200, &members)
+	for _, m := range members {
+		if m.ID == memberID && (m.MonthlyBudgetMicrocredits == nil || *m.MonthlyBudgetMicrocredits != 25000000) {
+			t.Fatal("monthly budget not persisted")
+		}
+	}
+	call("author", "PATCH", budgetPath, gin.H{"monthlyBudgetMicrocredits": nil}, 200, nil)
 	var used repository.TeamSeatUsage
 	call("author", "GET", base+"/seats", nil, 200, &used)
 	if used.Used != 2 || used.Capacity != 2 || len(used.Grants) != 1 {

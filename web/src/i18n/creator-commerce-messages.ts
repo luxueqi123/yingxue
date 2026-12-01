@@ -3,6 +3,18 @@ import { interfaceLocales } from "@/lib/interface-locale-ids";
 // Column order follows the site's locale picker. Each UI label has one value per supported locale.
 type Translations<T extends readonly string[] = typeof interfaceLocales> = { readonly [I in keyof T]: string };
 const labels = {
+    production: [
+        "项目、成片与 Agent 委派",
+        "專案、成片與 Agent 委派",
+        "項目、成片與 Agent 委派",
+        "Projects, rendering and agent delegation",
+        "プロジェクト・レンダリング・エージェント委任",
+        "프로젝트, 렌더링 및 에이전트 위임",
+        "Proyectos, renderizado y delegación",
+        "Projetos, renderização e delegação",
+        "Projets, rendu et délégation",
+        "Projekte, Rendering und Agent-Aufträge",
+    ],
     imageStyle: ["图片风格", "圖片風格", "圖片風格", "Image style", "画像スタイル", "이미지 스타일", "Estilo de imagen", "Estilo da imagem", "Style d’image", "Bildstil"],
     videoStyle: ["视频风格", "影片風格", "影片風格", "Video style", "動画スタイル", "동영상 스타일", "Estilo de vídeo", "Estilo do vídeo", "Style vidéo", "Videostil"],
     fidelity: ["主体保真", "主體保真", "主體保真", "Preserve subject", "被写体を維持", "피사체 유지", "Conservar sujeto", "Preservar o sujeito", "Fidélité du sujet", "Motivtreue"],
@@ -257,6 +269,20 @@ const labels = {
         "Escolha um modelo que aceite vídeo de referência",
         "Choisissez un modèle compatible avec la vidéo de référence",
         "Ein Modell mit Referenzvideo-Unterstützung wählen",
+    ],
+    memberBudget: ["成员月预算", "成員月預算", "成員月預算", "Monthly member budget", "メンバーの月間予算", "멤버 월 예산", "Presupuesto mensual por miembro", "Orçamento mensal por membro", "Budget mensuel du membre", "Monatsbudget je Mitglied"],
+    noBudgetLimit: ["不限额", "不限額", "不限額", "No limit", "上限なし", "제한 없음", "Sin límite", "Sem limite", "Sans plafond", "Unbegrenzt"],
+    inviteSearch: [
+        "账号、名称或完整邮箱",
+        "帳號、名稱或完整電郵",
+        "帳號、名稱或完整電子信箱",
+        "Username, name or full email address",
+        "ユーザー名、名前、またはメールアドレス",
+        "계정, 이름 또는 전체 이메일 주소",
+        "Usuario, nombre o correo completo",
+        "Usuário, nome ou e-mail completo",
+        "Identifiant, nom ou adresse e-mail complète",
+        "Benutzername, Name oder vollständige E-Mail-Adresse",
     ],
     single: ["单条购买", "單條購買", "購買單支", "Buy one video", "1本購入", "동영상 1개 구매", "Comprar un vídeo", "Comprar um vídeo", "Acheter une vidéo", "Ein Video kaufen"],
 } satisfies Record<string, Translations>;

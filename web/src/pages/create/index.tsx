@@ -202,7 +202,8 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
     const [historySync, setHistorySync] = useState<HistorySyncStatus>({ phase: "local" });
     const inspirationSourcesVisible = useUserStore((state) => state.features.inspirationSourcesVisible);
     const [conversationScope, setConversationScope] = useState<string | null>(() => (initialConversationSnapshot ? activeConversationScope : null));
-    const [mode, setMode] = useState<CreationMode>(() => (workspaceTeamId ? "text" : initialComposerPreferences.mode || defaultCreationMode));
+    const [mode, setMode] = useState<CreationMode>(() => initialComposerPreferences.mode || (workspaceTeamId ? "text" : defaultCreationMode));
+    const teamTextReferences = Boolean(workspaceTeamId) && mode === "text";
     const [prompt, setPrompt] = useState("");
     const [attachments, setAttachments] = useState<CreationAttachment[]>([]);
     const promptRef = useRef(prompt);
@@ -377,7 +378,7 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
     useEffect(() => {
         if (!composerPreferencesHydrated || composerPreferencesInitialized) return;
         const saved = useCreationPreferencesStore.getState().preferences;
-        const nextMode = workspaceTeamId ? "text" : saved.mode || defaultCreationMode;
+        const nextMode = saved.mode || (workspaceTeamId ? "text" : defaultCreationMode);
         setMode(nextMode);
         if (nextMode === "image" && saved.image) {
             if (saved.image.ratio) setRatio(saved.image.ratio);
@@ -785,7 +786,6 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
     };
 
     const selectMode = (next: CreationMode) => {
-        if (workspaceTeamId && next !== "text") return;
         setMode(next);
         rememberMode(next);
         const nextModels = selectableModelsByCapability(config, next);
@@ -931,7 +931,7 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
     const libraryItems = useMemo<AssetLibraryPickerItem[]>(
         () => [
             ...assets
-                .filter((asset) => (workspaceTeamId ? asset.kind === "text" : asset.kind === "image" || asset.kind === "video" || asset.kind === "audio"))
+                .filter((asset) => (teamTextReferences ? asset.kind === "text" : asset.kind === "image" || asset.kind === "video" || asset.kind === "audio"))
                 .map((asset) => ({
                     id: asset.id,
                     title: asset.title,
@@ -940,11 +940,11 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
                     archived: asset.status === "archived",
                     asset,
                     searchText: (asset.tags || []).join(" "),
-                    disabledReason: creationLibraryDisabledReason(mode, asset.kind, videoReferenceLimits, Boolean(workspaceTeamId)),
+                    disabledReason: creationLibraryDisabledReason(mode, asset.kind, videoReferenceLimits, teamTextReferences),
                 })),
             ...externalLibraryItems,
         ],
-        [assets, externalLibraryItems, mode, videoReferenceLimits],
+        [assets, externalLibraryItems, mode, videoReferenceLimits, teamTextReferences],
     );
     const uploadCreationAsset = async (file: File) => {
         const { uploadImage, uploadMediaFile } = await loadCreationRuntime();
@@ -1029,7 +1029,7 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
 
     const handleLibrarySelect = async (selectedIds: string[], pickedItems = libraryItems) => {
         if (!requireCreationLogin()) return;
-        if (workspaceTeamId) {
+        if (teamTextReferences) {
             await loadAssetsForUse(selectedIds, { refresh: true });
             const byId = new Map(useAssetStore.getState().assets.map((asset) => [asset.id, asset]));
             const passages = selectedIds.map((id) => {
@@ -1790,7 +1790,7 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
         onOpenLibrary={() => { setAgentMode(false); selectMode("image"); openLibrary(); }}
         onOpenSkills={() => { if (!userId) { requestLogin(); return; } setAgentMode(false); setSkillPickerOpen(true); }}
     />;
-    const creationModeTabs = !workspaceTeamId && <HomeCreationModeTabs mode={mode} agentActive={agentMode} onAgentSelect={() => setAgentMode(true)} onModeChange={(next) => { setAgentMode(false); selectMode(next); }} />;
+    const creationModeTabs = <HomeCreationModeTabs mode={mode} agentActive={agentMode} onAgentSelect={workspaceTeamId ? undefined : () => setAgentMode(true)} onModeChange={(next) => { setAgentMode(false); selectMode(next); }} />;
     const composerProps = {
         mode,
         prompt,
@@ -1989,23 +1989,23 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
                 <Suspense fallback={null}>
                     <AssetLibraryPickerModal
                         remoteLibrary
-                        remoteKind={workspaceTeamId ? "text" : undefined}
-                        confirmLabel={workspaceTeamId ? (count) => `插入文本（${count}）` : undefined}
+                        remoteKind={teamTextReferences ? "text" : undefined}
+                        confirmLabel={teamTextReferences ? (count) => `插入文本（${count}）` : undefined}
                         acceptRemoteItems
-                        remoteItemDisabledReason={(asset) => creationLibraryDisabledReason(mode, asset.kind, videoReferenceLimits, Boolean(workspaceTeamId))}
+                        remoteItemDisabledReason={(asset) => creationLibraryDisabledReason(mode, asset.kind, videoReferenceLimits, teamTextReferences)}
                         open={libraryOpen}
                         items={libraryItems}
                         categoryLabels={{ ...creationAssetCategoryLabels, ...externalAssetSources.categoryLabels }}
                         folders={externalAssetSources.folders}
                         initialSelectedIds={attachments.flatMap((item) => (item.id.startsWith("asset:") ? [item.id.slice(6)] : item.id.startsWith("external:") ? [item.id] : []))}
                         upload={
-                            workspaceTeamId
+                            teamTextReferences
                                 ? undefined
                                 : {
                                       accept: creationUploadAccept(mode),
                                       description: mode === "text" ? t("create.page.uploadHintText") : mode === "video" ? t("create.page.uploadHintVideo") : t("create.page.uploadHintImage"),
                                       onUpload: uploadLibraryAssets,
-                                      external: {
+                                      external: workspaceTeamId ? undefined : {
                                           accept: "image/*",
                                           description: t("create.page.uploadHintEagle"),
                                           onUpload: (files, folderId) => {

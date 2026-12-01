@@ -278,10 +278,6 @@ func (s *Service) CreateTimelineRenderTask(userID string, req TimelineRenderCrea
 	if !plan.HasMedia {
 		return nil, BadAuthRequest("时间线没有可渲染的媒体片段")
 	}
-	policy, err := s.RuntimePolicy()
-	if err != nil {
-		return nil, err
-	}
 	input := timelineRenderInput{ProjectID: strings.TrimSpace(req.ProjectID), Timeline: req.Timeline}
 	inputJSON, _ := json.Marshal(input)
 	task := model.Task{
@@ -292,6 +288,10 @@ func (s *Service) CreateTimelineRenderTask(userID string, req TimelineRenderCrea
 	}
 	if req.prepareOnly {
 		return &task, nil
+	}
+	policy, err := s.RuntimePolicy()
+	if err != nil {
+		return nil, err
 	}
 	if err := s.createTaskWithinStorageQuota(&task, nil, policy); err != nil {
 		if errors.Is(err, repository.ErrActiveTaskLimit) {

@@ -16,6 +16,7 @@ import (
 // Internal admission constraints are not JSON fields. Callers cannot select a
 // task ID or bypass the quoted-charge ceiling through the public tasks API.
 type taskAdmission struct {
+	CreatorKeyID string
 	ID           string
 	MaxCharge    int64
 	AgentRunID   string
@@ -158,7 +159,8 @@ func (s *Service) CreateTask(userID string, req CreateTaskRequest) (*model.Task,
 	if err != nil {
 		return nil, err
 	}
-	activeTasks, err := s.repo.ActiveTaskCountForUser(userID)
+	contentOwner := firstNonEmpty(req.teamContentKey, userID)
+	activeTasks, err := s.repo.ActiveTaskCountForUser(contentOwner)
 	if err != nil {
 		return nil, err
 	}
@@ -169,9 +171,9 @@ func (s *Service) CreateTask(userID string, req CreateTaskRequest) (*model.Task,
 	// 调用方已持锁时走不加锁的版本；这里不能再抢同一把 storageMu。
 	var capacityErr error
 	if req.callerHoldsStorageMu {
-		capacityErr = s.requireStoredFileCapacityWhileLocked(userID, taskType, policy)
+		capacityErr = s.requireStoredFileCapacityWhileLocked(contentOwner, taskType, policy)
 	} else {
-		capacityErr = s.requireStoredFileCapacityForTask(userID, taskType, policy)
+		capacityErr = s.requireStoredFileCapacityForTask(contentOwner, taskType, policy)
 	}
 	if capacityErr != nil {
 		return nil, capacityErr
@@ -180,7 +182,7 @@ func (s *Service) CreateTask(userID string, req CreateTaskRequest) (*model.Task,
 	if workbenchKind == "" {
 		workbenchKind = workbenchKindFromTaskInput(normalizedInput, taskType)
 	}
-	task := model.Task{ID: newID(), UserID: userID, TraceID: req.TraceID, RequestID: req.RequestID, ProjectID: req.ProjectID, Type: taskType, WorkbenchKind: workbenchKind, Status: model.TaskStatusQueued, Stage: "等待队列调度", Progress: 5, Prompt: prompt, Operation: req.Operation, Provider: req.Provider, Model: req.Model}
+	task := model.Task{ID: newID(), UserID: contentOwner, TraceID: req.TraceID, RequestID: req.RequestID, ProjectID: req.ProjectID, Type: taskType, WorkbenchKind: workbenchKind, Status: model.TaskStatusQueued, Stage: "等待队列调度", Progress: 5, Prompt: prompt, Operation: req.Operation, Provider: req.Provider, Model: req.Model}
 	var selected *model.ChannelModel
 	if routed != nil {
 		selected = &routed.ChannelModel
@@ -191,6 +193,7 @@ func (s *Service) CreateTask(userID string, req CreateTaskRequest) (*model.Task,
 	}
 	if req.admission != nil {
 		task.ID = req.admission.ID
+		task.CreatorKeyID = req.admission.CreatorKeyID
 		task.AgentRunID = req.admission.AgentRunID
 		task.GenerationID = req.admission.GenerationID
 		task.ApprovalID = req.admission.ApprovalID

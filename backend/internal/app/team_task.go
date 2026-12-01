@@ -23,15 +23,9 @@ func (s *Service) TeamWorkspaceTask(actorID, teamID string, req CreateTaskReques
 	if err != nil {
 		return nil, err
 	}
-	if req.Type != "canvas_text" || req.Operation != "text" || req.Input["mode"] != "text" || taskInputUsesCustomChannel(req.Input) || taskInputUsesWorkflowProvider(req.Input) || req.Input["agentRequests"] != nil {
-		return nil, BadAuthRequest("当前空间仅开放系统模型的文本生成")
-	}
-	for _, key := range []string{"referenceImages", "referenceVideos", "referenceAudios"} {
-		if refs := req.Input[key]; refs != nil {
-			if list, ok := refs.([]any); !ok || len(list) != 0 {
-				return nil, BadAuthRequest("当前空间的文本生成仅支持文本参考")
-			}
-		}
+	mode, _ := req.Input["mode"].(string)
+	if req.Type != "canvas_"+mode || !teamGenerationOperation(mode, req.Operation) || taskInputUsesCustomChannel(req.Input) || taskInputUsesWorkflowProvider(req.Input) || req.Input["agentRequests"] != nil {
+		return nil, BadAuthRequest("请选择团队可用的系统文本、图片或视频模型")
 	}
 	storageKey := model.TeamContentKey(teamID)
 	canvasID := req.ProjectID
@@ -64,7 +58,7 @@ func (s *Service) TeamWorkspaceTask(actorID, teamID string, req CreateTaskReques
 	}
 	config, _ := req.Input["config"].(map[string]any)
 	if req.LogicalModelID == "" && stringValue(config["channelId"]) == "" {
-		return nil, BadAuthRequest("请选择系统文本模型")
+		return nil, BadAuthRequest("请选择系统模型")
 	}
 	options, _ := req.Input["textOptions"].(map[string]any)
 	metadata, _ := req.Input["metadata"].(map[string]any)
@@ -78,7 +72,26 @@ func (s *Service) TeamWorkspaceTask(actorID, teamID string, req CreateTaskReques
 		context["source"] = source
 	}
 	const outputBudget = 1024
-	req.Input = map[string]any{"mode": "text", "prompt": req.Prompt, "maxOutputTokens": outputBudget, "config": map[string]any{"channelId": stringValue(config["channelId"]), "model": stringValue(config["model"]), "priceTierId": stringValue(config["priceTierId"])}, "textHistory": req.Input["textHistory"], "metadata": context, "textOptions": map[string]any{"maxOutputTokens": outputBudget, "stream": options["stream"], "thinkingLevel": options["thinkingLevel"]}}
+	trustedConfig := map[string]any{"channelId": stringValue(config["channelId"]), "model": stringValue(config["model"]), "priceTierId": stringValue(config["priceTierId"])}
+	taskInput := map[string]any{"mode": mode, "prompt": req.Prompt, "config": trustedConfig, "metadata": context}
+	if mode == "text" {
+		taskInput["maxOutputTokens"], taskInput["textHistory"] = outputBudget, req.Input["textHistory"]
+		taskInput["textOptions"] = map[string]any{"maxOutputTokens": outputBudget, "stream": options["stream"], "thinkingLevel": options["thinkingLevel"]}
+	} else {
+		for _, field := range []string{"size", "imageResolution", "quality", "transparentBackground", "count", "videoSeconds", "vquality", "videoGenerateAudio", "videoWatermark", "imageParameters"} {
+			if value, ok := config[field]; ok {
+				trustedConfig[field] = value
+			}
+		}
+		taskInput["capabilityOptions"] = req.Input["capabilityOptions"]
+		if mode == "video" {
+			context["videoEditOperation"] = req.Operation
+		}
+	}
+	if err := s.teamGenerationReferences(storageKey, mode, req.Input, taskInput); err != nil {
+		return nil, err
+	}
+	req.Input, req.teamContentKey = taskInput, storageKey
 	req.ProjectID = ""
 	prepared := &creationTaskPreparation{}
 	req.creationPrepare = prepared
@@ -87,7 +100,7 @@ func (s *Service) TeamWorkspaceTask(actorID, teamID string, req CreateTaskReques
 		return nil, err
 	}
 	order := prepared.Order
-	if order == nil || order.Capability != "text" || (order.BillingMode != "fixed_request" && order.BillingMode != "token") {
+	if order == nil || order.Capability != mode || !model.TeamSupportsGenerationPrice(mode, order.BillingMode) {
 		return nil, BadAuthRequest("模型不支持团队积分封顶")
 	}
 	if quoteOnly {
@@ -111,7 +124,7 @@ func (s *Service) TeamWorkspaceTask(actorID, teamID string, req CreateTaskReques
 	task.ID, task.SubmissionHash, task.UserID, task.ProjectID, task.BillingOrderID = id, digest, storageKey, canvasID, order.ID
 	task.AuthorizedChargeMicrocredits = order.AmountMicrocredits
 	order.TaskID, order.IdempotencyKey, order.TeamID, order.MembershipID = id, "task:"+id, teamID, member.ID
-	order.Scene, order.BillingAccountID, order.ChargeLimitSet, order.ChargeLimitMicrocredits = "team_text", model.TeamMemberCreditAccountID(member.ID), true, order.AmountMicrocredits
+	order.Scene, order.BillingAccountID, order.ChargeLimitSet, order.ChargeLimitMicrocredits = "team_"+mode, model.TeamMemberCreditAccountID(member.ID), true, order.AmountMicrocredits
 	policy, err := s.RuntimePolicy()
 	if err != nil {
 		return nil, err
@@ -123,6 +136,64 @@ func (s *Service) TeamWorkspaceTask(actorID, teamID string, req CreateTaskReques
 		return nil, teamWalletError(err)
 	}
 	return taskForOutput(*task), nil
+}
+
+func teamGenerationOperation(mode, operation string) bool {
+	switch mode {
+	case "text", "image":
+		return operation == mode
+	case "video":
+		switch operation {
+		case "text_to_video", "image_to_video", "reference_to_video", "audio_to_video", "extend":
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) teamGenerationReferences(owner, mode string, source, dest map[string]any) error {
+	for _, field := range []struct{ name, kind string }{{"referenceImages", "image"}, {"referenceVideos", "video"}, {"referenceAudios", "audio"}, {"mask", "image"}} {
+		value := source[field.name]
+		if value == nil {
+			continue
+		}
+		items, ok := value.([]any)
+		if field.name == "mask" {
+			items, ok = []any{value}, true
+		}
+		if !ok || (len(items) > 0 && mode == "text") {
+			return BadAuthRequest("团队文本任务仅接收文本，媒体任务须使用当前团队素材")
+		}
+		refs := make([]any, 0, len(items))
+		for _, item := range items {
+			raw, _ := item.(map[string]any)
+			key, _ := raw["storageKey"].(string)
+			id, found := strings.CutPrefix(key, "resource:")
+			if !found || id == "" {
+				return BadAuthRequest("请先把参考素材保存到当前团队空间")
+			}
+			resource, err := s.repo.ResourceForUser(owner, id)
+			if err != nil {
+				return teamNotFound(err)
+			}
+			if resource.Status != model.ResourceStatusReady || resource.Kind != field.kind {
+				return BadAuthRequest("团队参考素材尚未就绪或类型不符")
+			}
+			ref := map[string]any{"id": id, "resourceId": id, "storageKey": key, "mimeType": resource.MimeType, "bytes": resource.Size, "width": resource.Width, "height": resource.Height, "durationMs": resource.DurationMs}
+			for _, attr := range []string{"role", "slotKey", "name"} {
+				if val, ok := raw[attr].(string); ok {
+					ref[attr] = val
+				}
+			}
+			refs = append(refs, ref)
+		}
+		if field.name == "mask" {
+			dest[field.name] = refs[0]
+		} else {
+			dest[field.name] = refs
+		}
+	}
+	return nil
 }
 
 func (s *Service) taskModelActor(task *model.Task) (string, error) {

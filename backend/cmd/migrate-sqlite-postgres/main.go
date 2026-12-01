@@ -428,6 +428,7 @@ func migrations() []tableMigration {
 		migrateTable[model.MCPToolExecution]("mcp_tool_executions"),
 		migrateTable[model.CreatorAccessKey]("creator_access_keys"),
 		migrateTable[model.CreatorAccessJob]("creator_access_jobs"),
+		migrateTable[model.CreatorProductionOperation]("creator_production_operations"),
 		migrateTable[model.MCPStorageUsage]("mcp_storage_usages"),
 		migrateTable[model.ModelPricing]("model_pricings"),
 		migrateTable[model.CreditAccount]("credit_accounts"),

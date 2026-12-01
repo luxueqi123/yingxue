@@ -13,7 +13,7 @@ import (
 	"gorm.io/gorm"
 )
 
-const CurrentSchemaVersion int64 = 130
+const CurrentSchemaVersion int64 = 131
 
 const baselineSchemaChecksum = "sha256:open-ai-canvas-schema-v1-20260830"
 const schemaMigrationAppliedAtIndexChecksum = "sha256:schema-migrations-applied-at-index-v2-20260830"
@@ -472,6 +472,19 @@ var schemaMigrations = []migration{
 	{version: 129, name: "yingxue_creator_purchases", checksum: "sha256:yingxue-creator-purchases-v1", apply: migrateCreatorPurchases},
 	{version: 130, name: "yingxue_creator_access_keys", checksum: "sha256:yingxue-creator-access-v1", apply: func(tx *gorm.DB) error {
 		return tx.AutoMigrate(&model.CreatorAccessKey{}, &model.CreatorAccessJob{})
+	}},
+	{version: 131, name: "yingxue_creator_production", checksum: "sha256:yingxue-creator-production-v1", apply: func(tx *gorm.DB) error {
+		if !tx.Migrator().HasColumn(&model.CreatorAccessKey{}, "Produce") {
+			if err := tx.Migrator().AddColumn(&model.CreatorAccessKey{}, "Produce"); err != nil {
+				return err
+			}
+		}
+		if !tx.Migrator().HasColumn(&model.TeamMembership{}, "MonthlyBudgetMicrocredits") {
+			if err := tx.Migrator().AddColumn(&model.TeamMembership{}, "MonthlyBudgetMicrocredits"); err != nil {
+				return err
+			}
+		}
+		return tx.AutoMigrate(&model.CreatorProductionOperation{})
 	}},
 }
 

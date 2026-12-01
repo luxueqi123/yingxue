@@ -4,6 +4,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	"gorm.io/gorm"
 	"infinite-canvas/backend/internal/model"
@@ -180,6 +181,42 @@ func seedTeamBillingOrder(t *testing.T, repo *Repository, amount int64) *model.B
 		t.Fatal(err)
 	}
 	return order
+}
+
+func TestTeamMemberMonthlyBudgetFollowsReservationsAndCalendar(t *testing.T) {
+	repo, db := newTeamWalletTestRepo(t)
+	instant := time.Date(2026, 1, 31, 15, 59, 0, 0, time.UTC)
+	db.NowFunc = func() time.Time { return instant }
+	budget := int64(100)
+	if err := repo.SetTeamMemberBudget("team", "member-1", &budget); err != nil {
+		t.Fatal(err)
+	}
+	base := seedTeamBillingOrder(t, repo, 100)
+	reserve := func(id string) error {
+		order := *base
+		order.ID, order.IdempotencyKey = id, id
+		return repo.ReserveBillingOrder(&order)
+	}
+	if err := reserve("over-budget"); !errors.Is(err, ErrTeamMonthlyBudget) {
+		t.Fatalf("pending order must occupy the cap: %v", err)
+	}
+	if err := repo.RefundBillingOrder(base.ID, "generation cancelled"); err != nil {
+		t.Fatal(err)
+	}
+	if err := reserve("after-refund"); err != nil {
+		t.Fatal(err)
+	}
+	instant = instant.Add(time.Minute)
+	if err := reserve("new-month"); err != nil {
+		t.Fatalf("new month in UTC+8: %v", err)
+	}
+	if err := repo.SetTeamMemberBudget("team", "member-1", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := reserve("uncapped"); err != nil {
+		t.Fatal(err)
+	}
+	requireTeamBalance(t, repo, model.PersonalCreditAccountID("member"), 500, 0)
 }
 
 func TestTeamWalletBillingNeverChargesPersonalOrBeyondCap(t *testing.T) {

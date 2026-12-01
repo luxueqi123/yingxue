@@ -148,10 +148,19 @@ func (s *Service) SearchTeamCandidates(userID, teamID, query string) ([]reposito
 		return nil, err
 	}
 	query = strings.TrimSpace(query)
-	if query == "" || utf8.RuneCountInString(query) > 80 {
-		return nil, BadAuthRequest("请输入账号或名称（最多 80 个字符）")
+	if query == "" || utf8.RuneCountInString(query) > 160 {
+		return nil, BadAuthRequest("请输入账号、名称或完整邮箱（最多 160 个字符）")
 	}
 	return s.repo.TeamCandidates(teamID, userID, query, time.Now())
+}
+
+func (s *Service) SetTeamMemberBudget(userID, teamID, membershipID string, limit *int64) error {
+	if limit != nil && (*limit < 0 || *limit > 9_007_199_254_740_991) {
+		return BadAuthRequest("月预算须为有效的非负微积分整数")
+	}
+	return s.withTeamWrite(userID, teamID, true, func(tx *repository.Repository, _ *model.TeamMembership) error {
+		return teamNotFound(tx.SetTeamMemberBudget(teamID, membershipID, limit))
+	})
 }
 
 func (s *Service) InviteTeamUser(userID, teamID, inviteeID string) (*repository.TeamInvitationView, error) {

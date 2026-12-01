@@ -49,6 +49,7 @@ func Models() []any {
 		&model.MCPToolExecution{},
 		&model.CreatorAccessKey{},
 		&model.CreatorAccessJob{},
+		&model.CreatorProductionOperation{},
 		&model.User{},
 		&model.CaseLike{},
 		&model.AuthSession{},

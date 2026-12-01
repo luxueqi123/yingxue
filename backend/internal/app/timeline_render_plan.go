@@ -9,24 +9,26 @@ import (
 	"strings"
 )
 
+type renderMedia struct {
+	ID         string `json:"id,omitempty"`
+	Kind       string `json:"kind"`
+	StorageKey string `json:"storageKey"`
+}
+
 type renderClip struct {
-	ID               string   `json:"id"`
-	Kind             string   `json:"kind"`
-	TrackID          string   `json:"trackId"`
-	StartMs          int64    `json:"startMs"`
-	DurationMs       int64    `json:"durationMs"`
-	SourceStartMs    int64    `json:"sourceStartMs"`
-	SourceDurationMs int64    `json:"sourceDurationMs"`
-	Volume           *float64 `json:"volume,omitempty"`
-	FadeInMs         int64    `json:"fadeInMs,omitempty"`
-	FadeOutMs        int64    `json:"fadeOutMs,omitempty"`
-	Text             string   `json:"text"`
-	DirectMedia      *struct {
-		ID         string `json:"id"`
-		Kind       string `json:"kind"`
-		StorageKey string `json:"storageKey"`
-	} `json:"directMedia"`
-	FadeInColor string `json:"fadeInColor,omitempty"`
+	ID               string       `json:"id"`
+	Kind             string       `json:"kind"`
+	TrackID          string       `json:"trackId"`
+	StartMs          int64        `json:"startMs"`
+	DurationMs       int64        `json:"durationMs"`
+	SourceStartMs    int64        `json:"sourceStartMs,omitempty"`
+	SourceDurationMs int64        `json:"sourceDurationMs,omitempty"`
+	Volume           *float64     `json:"volume,omitempty"`
+	FadeInMs         int64        `json:"fadeInMs,omitempty"`
+	FadeOutMs        int64        `json:"fadeOutMs,omitempty"`
+	Text             string       `json:"text,omitempty"`
+	DirectMedia      *renderMedia `json:"directMedia,omitempty"`
+	FadeInColor      string       `json:"fadeInColor,omitempty"`
 
 	FadeOutColor string `json:"fadeOutColor,omitempty"`
 }
@@ -34,8 +36,8 @@ type renderClip struct {
 type renderTrack struct {
 	ID      string `json:"id"`
 	Kind    string `json:"kind"`
-	Visible *bool  `json:"visible"`
-	Muted   bool   `json:"muted"`
+	Visible *bool  `json:"visible,omitempty"`
+	Muted   bool   `json:"muted,omitempty"`
 }
 
 type renderProject struct {
