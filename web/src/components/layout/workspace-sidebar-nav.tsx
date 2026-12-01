@@ -1,4 +1,5 @@
 import { YingxueBrandLockup } from "@/components/brand/yingxue-brand-lockup";
+import { BriefcaseBusiness, Clapperboard, CodeXml, KeyRound, Tickets } from "lucide-react";
 import { Popover } from "antd";
 import { ChevronRight, ChevronsUpDown, CircleUserRound, History as HistoryIcon, Image as ImageIcon, PanelLeftClose, PanelLeftOpen, ShoppingBag, Users, Video, Wallet, FileText } from "lucide-react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
@@ -76,6 +77,11 @@ function buildNav(features: FeatureAvailability, t: TFunction, canUseSkills: boo
         {
             heading: t("nav.sidebar.headingTools"),
             items: [
+                ...(features.imageWorkbenchEnabled || features.videoWorkbenchEnabled ? [{ id: "toolbox", title: t("creator.toolbox"), icon: BriefcaseBusiness, to: "/toolbox" }] : []),
+                ...(features.videoWorkbenchEnabled ? [{ id: "video-templates", title: t("creator.templates"), icon: Clapperboard, to: "/video-templates" }] : []),
+                ...(features.creditsEnabled ? [{ id: "pricing", title: t("creator.pricing"), icon: Tickets, to: "/pricing" }] : []),
+                { id: "mcp", title: "MCP / API", icon: CodeXml, to: "/mcp" },
+                ...(features.customChannelsEnabled ? [{ id: "settings:channels", title: t("creator.byok"), icon: KeyRound, to: "/settings?section=channels" }] : []),
                 ...(features.imageWorkbenchEnabled ? [{ id: "toolbox-image", title: t("nav.sidebar.toolboxImage"), icon: ImageIcon, to: "/toolbox/image" }] : []),
                 ...(features.videoWorkbenchEnabled ? [{ id: "toolbox-video", title: t("nav.sidebar.toolboxVideo"), icon: Video, to: "/toolbox/video" }] : []),
                 ...(canUseSkills ? [{ ...toolItem("skills", "/skills", t), title: t("nav.sidebar.skills") }] : []),

@@ -163,7 +163,24 @@ func (s *Service) ResolveTask(userID string, req TaskInput) (*TaskResolution, er
 		if err := json.Unmarshal([]byte(tool.CapabilityJSON), &capability); err != nil {
 			return nil, errors.New("工具能力配置无效")
 		}
-		if err := validateTaskCapabilities(tool.Kind, capability, refs); err != nil {
+		userRefs := refs
+		for i, ref := range refs {
+			if ref.SlotKey != TemplateVideoSlot {
+				continue
+			}
+			source, err := PublishedReference(*tool)
+			if err != nil {
+				return nil, err
+			}
+			if source == nil || ref.Kind != KindVideo {
+				return nil, kernel.BadAuthRequest("所选工具未发布同款参考视频")
+			}
+			if len(userRefs) != len(refs) {
+				return nil, kernel.BadAuthRequest("仅支持一条同款参考视频")
+			}
+			userRefs = append(append([]TaskReference{}, refs[:i]...), refs[i+1:]...)
+		}
+		if err := validateTaskCapabilities(tool.Kind, capability, userRefs); err != nil {
 			return nil, err
 		}
 	}

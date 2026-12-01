@@ -1,68 +1,226 @@
-import { Alert, Button, Select, Spin, Tag } from "antd";
-import { useEffect, useState } from "react";
+import { Alert, Button, InputNumber, Select, Spin } from "antd";
+import { useTranslation } from "react-i18next";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router";
-import { Crown, ArrowLeft, Check, RefreshCw } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { PageHeader, WorkspacePage } from "@/components/layout/workspace-page";
 import { EmptyState } from "@/components/ui/product/empty-state";
 import { usePaymentOrderFlow } from "@/components/payment/use-payment-order-flow";
+import { usePurchaseMethod } from "@/components/payment/purchase-method-picker";
 import { formatCredits } from "@/constant/credits";
 import { formatStorageCapacity } from "@/lib/account-storage-usage";
-import { getMembership, type MembershipPlan } from "@/services/api/membership";
-import { listPaymentProviders } from "@/services/api/payments";
+import { getMembership, getPublicPlans, type MembershipPlan } from "@/services/api/membership";
+import { formatPaymentAmount } from "@/services/api/payments";
+import { getTeamSeats, listTeams } from "@/services/api/teams";
 import { useUserStore } from "@/stores/use-user-store";
 
-const date = (value: string) => new Date(value).toLocaleString("zh-CN", { hour12: false });
+const periods = [
+    { months: 1, label: "creator.month" },
+    { months: 3, label: "creator.quarter" },
+    { months: 12, label: "creator.year" },
+];
+
+function offer(plan: MembershipPlan, months: number) {
+    if (months === 3) return { price: plan.quarterlyAmountFen, id: plan.quarterlyProductId };
+    if (months === 12) return { price: plan.annualAmountFen, id: plan.annualProductId };
+    return { price: plan.monthlyAmountFen, id: plan.monthlyProductId };
+}
 
 export default function MembershipPage() {
-    const userId = useUserStore((state) => state.user?.id);
+    const { t, i18n } = useTranslation();
+    const date = (s: string) => new Date(s).toLocaleDateString(i18n.language);
+    const userId = useUserStore((s) => s.user?.id);
+    const teamsEnabled = useUserStore((s) => s.features.teamsEnabled);
+    const navigate = useNavigate();
     const client = useQueryClient();
-    const member = useQuery({ queryKey: ["membership", userId], queryFn: ({ signal }) => getMembership(signal) });
-    const providers = useQuery({ queryKey: ["membership-payment-providers", userId], queryFn: ({ signal }) => listPaymentProviders(signal), enabled: Boolean(member.data?.plans.length) });
-    const [annual, setAnnual] = useState(false);
-    const [selected, setSelected] = useState("");
-    const [search, setSearch] = useSearchParams();
-    const methods = (providers.data?.providers || []).filter((p) => p.enabled && p.configured && p.pluginEnabled).flatMap<{value:string;label:string;provider:string;method:string|undefined}>((p) =>
-        p.methods?.length ? p.methods.map((m) => ({ value: `${p.id}:${m.id}`, label: `${p.name} · ${m.name}`, provider: p.id, method: m.id }))
-            : [{ value: p.id, label: p.name, provider: p.id, method: undefined }]);
-    const method = methods.find((item) => item.value === selected) || methods[0];
-    const payment = usePaymentOrderFlow({ onGranted: async () => { await client.invalidateQueries({ queryKey: ["membership", userId] }); await client.invalidateQueries({ queryKey: ["wallet"] }); } });
-    useEffect(() => {
-        const id = search.get("paymentOrder");
-        if (id) { void payment.showOrder(id); const next = new URLSearchParams(search); next.delete("paymentOrder"); setSearch(next, { replace: true }); }
-    }, [search, setSearch]);
-    const buy = (plan: MembershipPlan) => {
-        if (!method) return;
-        payment.resetIdempotency();
-        void payment.start(annual ? plan.annualProductId : plan.monthlyProductId, method.provider, method.method);
+    const [params, setParams] = useSearchParams();
+    const teamMode = params.get("audience") === "team" || Boolean(params.get("teamId"));
+    const period = Number(params.get("months")) || 1;
+    const months = periods.some((p) => p.months === period) ? period : 1;
+    const setParam = (changes: Record<string, string>) => {
+        const next = new URLSearchParams(params);
+        for (const [key, value] of Object.entries(changes)) {
+            if (value) next.set(key, value);
+            else next.delete(key);
+        }
+        setParams(next, { replace: true });
     };
-    const current = member.data?.subscriptions.find((sub) => new Date(sub.startsAt).getTime() <= Date.now() && new Date(sub.endsAt).getTime() > Date.now());
-    return <WorkspacePage>
-        <div className="mx-auto max-w-6xl space-y-5 pb-8">
-            <PageHeader title="映雪会员" description="从一个月开始，把灵感变成作品。" actions={<><Link to="/wallet"><Button icon={<ArrowLeft size={16} />}>积分钱包</Button></Link><Button aria-label="刷新会员" icon={<RefreshCw size={16} />} onClick={() => void member.refetch()} /></>} />
-            {member.isPending ? <Spin /> : member.isError ? <Alert type="error" title={member.error.message} action={<Button onClick={() => void member.refetch()}>重试</Button>} /> : <>
-                <section className="rounded-xl border border-border bg-surface p-5">
-                    <div className="flex flex-wrap items-center gap-3"><Crown size={24} /><h2 className="text-lg font-semibold">{member.data.active?.name || "自由创作，按需开启会员"}</h2>{current ? <Tag color="blue">使用中</Tag> : null}</div>
-                    {current ? <p className="mt-2 text-sm text-foreground/65">本期会员至 {date(current.endsAt)}{current.nextGrantAt ? ` · 下次积分到账 ${date(current.nextGrantAt)}` : ""}</p> : <p className="mt-2 text-sm text-foreground/65">月付即可获得套餐列出的积分、任务额度和存储权益。</p>}
-                </section>
+    const member = useQuery({ queryKey: ["membership", userId], queryFn: ({ signal }) => getMembership(signal), enabled: Boolean(userId) });
+    const catalog = useQuery({ queryKey: ["public-membership-plans"], queryFn: ({ signal }) => getPublicPlans(signal), enabled: !userId });
+    const teams = useQuery({ queryKey: ["purchase-companies", userId], queryFn: ({ signal }) => listTeams(signal), enabled: Boolean(teamMode && userId && teamsEnabled) });
+    const companies = (teams.data ?? []).filter((t) => !t.parentId && t.role === "owner");
+    const company = companies.find((t) => t.id === params.get("teamId")) ?? companies[0];
+    const seats = useQuery({ queryKey: ["team-seats", userId, company?.id], queryFn: ({ signal }) => getTeamSeats(company!.id, signal), enabled: Boolean(company && teamMode) });
+    const [quantity, setQuantity] = useState<number | null>(null);
+    const [renewId, setRenewId] = useState("");
+    const selectedGrant = seats.data?.grants.find((g) => g.orderId === renewId);
+    const min = !selectedGrant && !seats.data?.capacity ? Math.max(2, seats.data?.used ?? 0) : 1;
+    const count = teamMode ? Math.max(min, quantity ?? selectedGrant?.seats ?? min) : 1;
+    const { method, picker } = usePurchaseMethod(Boolean(userId));
+    const payment = usePaymentOrderFlow({
+        onGranted: async () => {
+            await Promise.all([client.invalidateQueries({ queryKey: ["membership", userId] }), client.invalidateQueries({ queryKey: ["team-seats", userId] }), client.invalidateQueries({ queryKey: ["wallet"] })]);
+        },
+    });
+    const returned = useRef("");
+    useEffect(() => {
+        const id = params.get("paymentOrder");
+        if (userId && id && id !== returned.current) {
+            returned.current = id;
+            void payment.showOrder(id);
+            const next = new URLSearchParams(params);
+            next.delete("paymentOrder");
+            setParams(next, { replace: true });
+        }
+    }, [params, payment.showOrder, setParams, userId]);
+    const source = userId ? member : catalog;
+    const plans = (source.data?.plans ?? []).filter((plan) => (!teamMode || plan.creditsAtPurchase) && offer(plan, months).price > 0);
+    const buy = (plan: MembershipPlan) => {
+        const p = offer(plan, months);
+        if (!userId) {
+            navigate(`/login?next=${encodeURIComponent("/membership?" + params.toString())}`);
+            return;
+        }
+        if (!method || (teamMode && !company)) return;
+        void payment.start(p.id, method.provider, method.method, { expectedAmountFen: p.price * count, ...(teamMode && company ? { teamId: company.id, seatCount: count, seatRenewalId: selectedGrant?.orderId } : {}) });
+    };
+    const active = member.data?.subscriptions.find((s) => Date.parse(s.startsAt) <= Date.now() && Date.parse(s.endsAt) > Date.now());
+    return (
+        <WorkspacePage>
+            <div className="mx-auto max-w-6xl space-y-5 pb-8">
+                <PageHeader
+                    title={t("creator.pricing")}
+                    actions={
+                        userId && (
+                            <Link to="/wallet">
+                                <Button>{t("creator.wallet")}</Button>
+                            </Link>
+                        )
+                    }
+                />
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex gap-2"><Button aria-pressed={!annual} onClick={() => setAnnual(false)}>按月购买</Button><Button aria-pressed={annual} onClick={() => setAnnual(true)}>按年购买 · 每月到账</Button></div>
-                    <Select aria-label="会员支付方式" className="min-w-52" placeholder="选择支付方式" value={method?.value} options={methods} onChange={(value) => { setSelected(value); payment.resetIdempotency(); }} loading={providers.isPending} />
+                    <div className="flex gap-2">
+                        {["creator.personal", "creator.team"].map((label, i) => (
+                            <Button key={label} aria-pressed={teamMode === Boolean(i)} type={teamMode === Boolean(i) ? "primary" : "default"} onClick={() => setParam({ audience: i ? "team" : "", teamId: "" })}>
+                                {t(label)}
+                            </Button>
+                        ))}
+                    </div>
+                    <div className="flex gap-2">
+                        {periods.map((p) => (
+                            <Button key={p.months} aria-pressed={months === p.months} type={months === p.months ? "primary" : "default"} onClick={() => setParam({ months: String(p.months) })}>
+                                {t(p.label)}
+                            </Button>
+                        ))}
+                    </div>
                 </div>
-                {providers.isError ? <Alert type="error" title={providers.error.message} action={<Button onClick={() => void providers.refetch()}>重试</Button>} /> : null}
-                {member.data.plans.length ? <div className="grid gap-4 md:grid-cols-3">{member.data.plans.map((plan) => {
-                    const amount = annual ? plan.annualAmountFen : plan.monthlyAmountFen;
-                    return <article key={plan.id} className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5">
-                        <div><h2 className="text-xl font-semibold">{plan.name}</h2><p className="mt-2 min-h-10 text-sm text-foreground/65">{plan.description}</p></div>
-                        <div><strong className="text-3xl">{amount ? `¥${(amount / 100).toLocaleString("zh-CN")}` : "暂未开放"}</strong>{amount ? <span className="text-sm text-foreground/60"> / {annual ? "年" : "月"}</span> : null}</div>
-                        <ul className="space-y-3 text-sm">{[`${formatCredits(plan.monthlyCreditsMicrocredits)} 积分 / 月`, `最多 ${plan.concurrentTasks} 个任务同时进行`, `${formatStorageCapacity(plan.storageBytes)} 存储容量`, plan.creditGraceDays ? `积分周期结束后另有 ${plan.creditGraceDays} 天使用期` : "周期积分在下一期开始时到期"].map((text) => <li key={text} className="flex items-center gap-2"><Check size={15} />{text}</li>)}</ul>
-                        <Button className="mt-auto" type="primary" loading={payment.creating} disabled={!method || !amount} onClick={() => buy(plan)}>购买{annual ? "年" : "月"}会员</Button>
-                    </article>;
-                })}</div> : <EmptyState description="会员套餐准备中，现有积分仍可正常使用" />}
-                <Alert type="info" title="购买与积分规则" description="一次购买，不自动续费。续购从已有会员结束后开始，换套餐也在下一段会员期生效。年付积分分12期按月到账，未用周期积分按标注时间到期；历史充值余额保留原规则。任务失败按原积分来源返还，跨过到期时间的冻结积分首次返还后保留24小时，重复返还不延长。存储到期按现有容量规则处理，不删除文件。" />
-                <section className="rounded-xl border border-border bg-surface p-5"><h2 className="mb-3 font-semibold">会员积分</h2>{member.data.lots.length ? <ul className="divide-y divide-border">{member.data.lots.map((lot) => <li key={lot.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><div><strong>{lot.name}</strong><p className="mt-1 text-foreground/60">到期 {date(lot.expiresAt)}</p></div><div>可用 {formatCredits(lot.availableMicrocredits)} · 冻结 {formatCredits(lot.reservedMicrocredits)}</div></li>)}</ul> : <p className="text-sm text-foreground/60">暂无会员积分</p>}</section>
-                {member.data.subscriptions.length ? <section className="rounded-xl border border-border bg-surface p-5"><h2 className="mb-3 font-semibold">购买记录</h2><ul className="space-y-3 text-sm">{member.data.subscriptions.map((sub) => <li key={sub.id}><strong>{sub.planName} · {sub.months}个月</strong><p className="text-foreground/65">{date(sub.startsAt)} — {date(sub.endsAt)} · 已发 {sub.grantedCycles}/{sub.months} 期</p></li>)}</ul></section> : null}
-            </>}
-        </div>{payment.dialog}
-    </WorkspacePage>;
+                {teamMode && (
+                    <section className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-4">
+                        {userId &&
+                            teamsEnabled &&
+                            (companies.length ? (
+                                <Select
+                                    aria-label={t("creator.company")}
+                                    value={company?.id}
+                                    options={companies.map((t) => ({ label: t.name, value: t.id }))}
+                                    onChange={(id) => {
+                                        setParam({ teamId: id });
+                                        setRenewId("");
+                                        setQuantity(null);
+                                    }}
+                                />
+                            ) : (
+                                teams.isSuccess && <Link to="/teams">{t("creator.newCompany")}</Link>
+                            ))}
+                        {userId && !teamsEnabled && <span>{t("creator.closedTeam")}</span>}
+                        {seats.data && <span>{t("creator.capacity", { capacity: seats.data.capacity, used: seats.data.used })}</span>}
+                        {Boolean(seats.data?.grants.length) && (
+                            <Select
+                                aria-label={t("creator.renew")}
+                                value={selectedGrant?.orderId ?? ""}
+                                options={[
+                                    { value: "", label: t("creator.addSeats") },
+                                    ...(seats.data?.grants ?? []).map((g) => ({ value: g.orderId, label: `${t("creator.renew")} ${g.planName} · ${t("creator.seatCount")} ${g.seats} · ${date(g.endsAt)}` })),
+                                ]}
+                                onChange={(v) => {
+                                    setRenewId(v);
+                                    setQuantity(null);
+                                }}
+                            />
+                        )}
+                        <label>
+                            {t("creator.seatCount")} <InputNumber aria-label={t("creator.seatCount")} precision={0} min={min} max={1000} value={count} onChange={setQuantity} />
+                        </label>
+                        {(teams.error || seats.error) && <Alert type="error" title={(teams.error || seats.error)?.message} />}
+                    </section>
+                )}
+                <div className="flex items-center justify-between gap-3">
+                    <span>{t("creator.rate")}</span>
+                    {userId && picker}
+                </div>
+                {source.isLoading ? (
+                    <Spin />
+                ) : source.isError ? (
+                    <Alert type="error" title={source.error.message} action={<Button onClick={() => void source.refetch()}>{t("common.retry")}</Button>} />
+                ) : plans.length ? (
+                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        {plans.map((plan) => {
+                            const { price } = offer(plan, months);
+                            return (
+                                <article key={plan.id} className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5">
+                                    <h2 className="text-xl font-semibold">{plan.name}</h2>
+                                    {plan.description && <p>{plan.description}</p>}
+                                    <strong className="text-3xl">{formatPaymentAmount(price * count)}</strong>
+                                    {teamMode && <span>{t("creator.perSeat", { price: formatPaymentAmount(price), count })}</span>}
+                                    <span>
+                                        {plan.creditsAtPurchase
+                                            ? t(teamMode ? "creator.teamCredit" : "creator.personalCredit", { amount: (price * count).toLocaleString(i18n.language) })
+                                            : t("creator.monthlyCredit", { amount: formatCredits(plan.monthlyCreditsMicrocredits) })}
+                                    </span>
+                                    {!teamMode && plan.concurrentTasks > 1 && <span>{t("creator.concurrent", { count: plan.concurrentTasks })}</span>}
+                                    {!teamMode && plan.storageBytes > 0 && (
+                                        <span>
+                                            {formatStorageCapacity(plan.storageBytes)} {t("creator.storage")}
+                                        </span>
+                                    )}
+                                    <Button className="mt-auto" type="primary" loading={payment.creating} disabled={Boolean(userId && (!method || (teamMode && (!seats.data || !teamsEnabled))))} onClick={() => buy(plan)}>
+                                        {t(!userId ? "creator.login" : teamMode ? (selectedGrant ? "creator.renew" : "creator.buySeats") : "creator.buy")}
+                                    </Button>
+                                </article>
+                            );
+                        })}
+                    </div>
+                ) : (
+                    <EmptyState description={t("creator.noPlans")} />
+                )}
+                {active && !teamMode && (
+                    <p>
+                        {t("creator.current")} {active.planName} · {t("creator.expiry")} {date(active.endsAt)}
+                    </p>
+                )}
+                {!!member.data?.subscriptions.length && !teamMode && (
+                    <section>
+                        <h2 className="mb-2 font-semibold">{t("creator.history")}</h2>
+                        {member.data.subscriptions.map((s) => (
+                            <p key={s.id}>
+                                {s.planName} · {date(s.startsAt)} – {date(s.endsAt)}
+                                {s.nextGrantAt && ` · ${t("creator.nextCredit")} ${date(s.nextGrantAt)}`}
+                            </p>
+                        ))}
+                    </section>
+                )}
+                {!!member.data?.lots.length && !teamMode && (
+                    <section>
+                        <h2 className="mb-2 font-semibold">{t("creator.lots")}</h2>
+                        {member.data.lots.map((l) => (
+                            <p key={l.id}>
+                                {l.name} · {t("creator.available")} {formatCredits(l.availableMicrocredits)} · {t("creator.reserved")} {formatCredits(l.reservedMicrocredits)} · {t("creator.expiry")} {date(l.expiresAt)}
+                            </p>
+                        ))}
+                    </section>
+                )}
+            </div>
+            {payment.dialog}
+        </WorkspacePage>
+    );
 }

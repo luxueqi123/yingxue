@@ -7,16 +7,18 @@ import { PaymentCheckoutCode } from "@/components/payment-checkout-code";
 import { AppModal } from "@/components/ui/product/app-modal";
 import { translate } from "@/i18n";
 import { createClientUUID } from "@/lib/client-id";
-import { paymentOrderGrantLabel } from "@/lib/payment-order-grant";
-import { closePaymentOrder, createPaymentOrder, formatPaymentAmount, getPaymentOrder, queryPaymentOrder, refreshPaymentCheckout, type PaymentOrder } from "@/services/api/payments";
+import { creatorGrantStatus, paymentOrderGrantLabel } from "@/lib/payment-order-grant";
+import { closePaymentOrder, createPaymentOrder, formatPaymentAmount, getPaymentOrder, queryPaymentOrder, refreshPaymentCheckout, type PaymentOrder, type PurchaseDetails } from "@/services/api/payments";
 
 function grantedText(order: PaymentOrder) {
-    if(order.productKind === "membership") return "会员已开通或续期，积分按会员周期到账";
+    const status = creatorGrantStatus(order);
+    if (status) return status;
     return order.productKind === "storage" ? translate("account.payment.grantedStorage") : translate("account.payment.grantedCredits");
 }
 
 function notGrantedText(order: PaymentOrder) {
-    if(order.productKind === "membership") return "订单已关闭，未开通会员";
+    const status = creatorGrantStatus(order, true);
+    if (status) return status;
     return order.productKind === "storage" ? translate("account.payment.closedStorage") : translate("account.payment.closedCredits");
 }
 
@@ -33,6 +35,8 @@ export function usePaymentOrderFlow({ onGranted }: { onGranted: (order: PaymentO
     const [querying, setQuerying] = useState(false);
     const [clock, setClock] = useState(Date.now());
     const idempotencyKey = useRef("");
+    const intent = useRef("");
+    const submitting = useRef(false);
     const grantedOrderId = useRef("");
     const onGrantedRef = useRef(onGranted);
     onGrantedRef.current = onGranted;
@@ -62,22 +66,30 @@ export function usePaymentOrderFlow({ onGranted }: { onGranted: (order: PaymentO
         idempotencyKey.current = "";
     };
 
-    const start = async (productId: string, providerId: string, method?: string) => {
+    const start = async (productId: string, providerId: string, method?: string, details: PurchaseDetails = {}) => {
+        if (submitting.current) return false;
+        submitting.current = true;
         setCreating(true);
         try {
-            if (!idempotencyKey.current) idempotencyKey.current = createClientUUID();
-            const result = await createPaymentOrder({ productId, providerId, ...(method ? { method } : {}), idempotencyKey: idempotencyKey.current });
+            const input = { productId, providerId, ...(method ? { method } : {}), ...details };
+            const fingerprint = JSON.stringify(input);
+            if (!idempotencyKey.current || intent.current !== fingerprint) idempotencyKey.current = createClientUUID();
+            intent.current = fingerprint;
+            const result = await createPaymentOrder({ ...input, idempotencyKey: idempotencyKey.current });
             idempotencyKey.current = "";
             setOrder(result.order);
             await settle(result.order);
             if (result.order.checkout.mode === "redirect" && result.order.checkout.url) {
                 window.location.assign(result.order.checkout.url);
-                return;
+                return true;
             }
             setOpen(true);
+            return true;
         } catch (error) {
             message.error(error instanceof Error ? error.message : t("account.payment.createFailed"));
+            return false;
         } finally {
+            submitting.current = false;
             setCreating(false);
         }
     };
@@ -147,7 +159,7 @@ export function usePaymentOrderFlow({ onGranted }: { onGranted: (order: PaymentO
         <AppModal
             open={open}
             title={
-                order?.status === "credited" ? (order.productKind === "storage" ? t("account.payment.storageDone") : t("account.payment.topupDone")) : order?.checkout.mode === "qr_code" ? t("account.payment.scanTitle") : t("account.payment.confirmTitle")
+                order?.status === "credited" ? (creatorGrantStatus(order) ? "支付结果" : order.productKind === "storage" ? t("account.payment.storageDone") : t("account.payment.topupDone")) : order?.checkout.mode === "qr_code" ? t("account.payment.scanTitle") : t("account.payment.confirmTitle")
             }
             centered
             width={430}
@@ -182,6 +194,8 @@ export function usePaymentOrderFlow({ onGranted }: { onGranted: (order: PaymentO
                         </Button>
                     ) : null}
                     <PaymentStatus order={order} now={clock} />
+                    {order.status === "credited" && order.productKind === "template_video" && <Button href={order.templateCreditReturned ? "/wallet" : "/tasks"}>{order.templateCreditReturned ? "查看钱包" : "查看生成任务"}</Button>}
+                    {order.status === "credited" && order.teamId && <Button href={`/teams/${encodeURIComponent(order.teamId)}/members`}>管理团队席位</Button>}
                 </div>
             ) : null}
         </AppModal>

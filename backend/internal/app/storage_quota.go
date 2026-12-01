@@ -93,18 +93,21 @@ func (s *Service) createTaskWithinStorageQuota(task *model.Task, billingOrder *m
 }
 
 func createTaskWithStorageQuotaRepository(repo *repository.Repository, task *model.Task, billingOrder *model.BillingOrder, policy RuntimePolicySetting) error {
-	usage, err := repo.UserStorageUsage(task.UserID)
-	if err != nil {
-		return err
-	}
-	incomingBytes := int64(len([]byte(task.Prompt)) + len([]byte(task.InputJSON)) + len([]byte(task.Error)))
-	if err := validateTaskStorageQuotaWithPolicy(usage, incomingBytes, policy.Resource); err != nil {
+	if err := checkTaskStorage(repo, task, policy.Resource); err != nil {
 		return err
 	}
 	if billingOrder != nil {
 		return repo.CreateTaskWithCreditReservation(task, billingOrder, policy.Task.ActiveTaskLimit, policy.Task.AgentMaxRunsPerUser)
 	}
 	return repo.CreateTaskWithActiveLimit(task, policy.Task.ActiveTaskLimit, policy.Task.AgentMaxRunsPerUser)
+}
+
+func checkTaskStorage(repo *repository.Repository, task *model.Task, policy RuntimeResourcePolicy) error {
+	usage, err := repo.UserStorageUsage(task.UserID)
+	if err != nil {
+		return err
+	}
+	return validateTaskStorageQuotaWithPolicy(usage, int64(len(task.Prompt)+len(task.InputJSON)+len(task.Error)), policy)
 }
 
 // 任务完成会同时扩张任务历史和画布操作数据，必须在同一临界区核算并原子写入。

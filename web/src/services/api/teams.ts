@@ -18,6 +18,10 @@ const teamPath = (teamId: string) => `/teams/${encodeURIComponent(teamId)}`;
 export function listTeams(signal?: AbortSignal) {
     return http.get<TeamSummary[]>("/teams", { signal });
 }
+export type TeamSeatGrant = { orderId: string; bundleId: string; planName: string; seats: number; startsAt: string; endsAt: string };
+export function getTeamSeats(teamId: string, signal?: AbortSignal) {
+    return http.get<{ capacity: number; used: number; grants: TeamSeatGrant[] }>(`${teamPath(teamId)}/seats`, { signal });
+}
 export function getSpaceCreditOverview(signal?: AbortSignal) {
     return http.get<SpaceCreditOverview>("/teams/credit-overview", { signal });
 }

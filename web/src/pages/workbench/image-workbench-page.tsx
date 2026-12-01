@@ -2,10 +2,16 @@ import { App, Button } from "antd";
 import { Clapperboard, Image as ImageIcon, RotateCcw } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
+import { useTranslation } from "react-i18next";
 
 import { CanvasResourceMentionTextarea } from "@/components/canvas/canvas-resource-mention-textarea";
 import { ImageSizePicker } from "@/components/image-size-picker";
 import { WorkspacePage } from "@/components/layout/workspace-page";
+import { usePaymentOrderFlow } from "@/components/payment/use-payment-order-flow";
+import { usePurchaseMethod } from "@/components/payment/purchase-method-picker";
+import { formatPaymentAmount } from "@/services/api/payments";
+import { formatCredits } from "@/constant/credits";
+import { importTemplateReference, quoteTemplateVideo, type CreateWorkbenchTaskInput } from "@/services/api/workbench";
 import { ModelPicker } from "@/components/model-picker";
 import { SegmentedControl } from "@/components/ui/base/segmented-control/segmented-control";
 import { AntTooltip as Tooltip } from "@/components/ui/base/tooltip/ant-tooltip";
@@ -131,6 +137,19 @@ function defaultVideoRole(slot: WorkbenchReferenceSlot | undefined, existing: Wo
     return "reference";
 }
 
+function workbenchInput(request: BatchRequest, outputs: number): CreateWorkbenchTaskInput {
+    return {
+        kind: request.kind,
+        toolId: request.toolId,
+        presetId: request.presetId,
+        prompt: request.prompt,
+        model: request.model,
+        ...(request.logicalModelId ? { logicalModelId: request.logicalModelId } : { channelId: request.channelId }),
+        parameters: request.kind === "image" ? { ...request.parameters, count: outputs } : request.parameters,
+        references: request.references.map((r) => ({ resourceId: r.resourceId!, kind: r.kind, role: r.role, ...(r.slotKey ? { slotKey: r.slotKey } : {}) })),
+    };
+}
+
 function receiptTask(raw: Partial<GenerationTask> & { id: string }, request: BatchRequest, batch: { id: string; index: number; count: number }): GenerationTask {
     const now = new Date().toISOString();
     return {
@@ -150,6 +169,7 @@ function mergeTaskUpdate(previous: GenerationTask | undefined, next: GenerationT
 }
 
 export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
+    const { t } = useTranslation();
     const { message, modal } = App.useApp();
     const navigate = useNavigate();
     const config = useEffectiveConfig();
@@ -167,6 +187,13 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
     const [tool, setTool] = useState<WorkbenchTool | null>(null);
     const [preset, setPreset] = useState<WorkbenchPromptPreset | null>(null);
     const [presetPending, setPresetPending] = useState<WorkbenchPromptPreset | null>(null);
+    const [purchase, setPurchase] = useState<{ input: CreateWorkbenchTaskInput; amountFen: number; microcredits: number } | null>(null);
+    const [quoting, setQuoting] = useState(false);
+    const [importingClip, setImportingClip] = useState(false);
+    const [clipError, setClipError] = useState("");
+    const attemptedClip = useRef("");
+    const currentTool = useRef("");
+    const checkout = usePurchaseMethod(Boolean(purchase));
     const [prompt, setPrompt] = useState("");
     const [references, setReferencesState] = useState<WorkbenchReference[]>([]);
     const referencesRef = useRef<WorkbenchReference[]>([]);
@@ -434,6 +461,22 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
             setTasksLoading(false);
         }
     }, [kind, message]);
+    const payment = usePaymentOrderFlow({
+        onGranted: async () => {
+            setPurchase(null);
+            await loadTasks();
+        },
+    });
+    const returnedOrder = useRef("");
+    useEffect(() => {
+        const id = searchParams.get("paymentOrder");
+        if (!id || id === returnedOrder.current) return;
+        returnedOrder.current = id;
+        void payment.showOrder(id);
+        const next = new URLSearchParams(searchParams);
+        next.delete("paymentOrder");
+        setSearchParams(next, { replace: true });
+    }, [searchParams, setSearchParams, payment.showOrder]);
     const taskIds = useMemo(() => new Set(tasks.map((task) => task.id)), [tasks]);
     const hasActiveWork = tasks.some(isActiveWorkbenchTask) || localBatches.some((batch) => batch.submitting || Object.values(batch.receipts).some((receipt) => !taskIds.has(receipt.id) && isActiveWorkbenchTask(receipt)));
     const hasActiveWorkRef = useRef(hasActiveWork);
@@ -710,6 +753,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
         if (next) params.set("tool", next.id);
         else params.delete("tool");
         params.delete("preset");
+        params.delete("remix");
         setSearchParams(params, { replace: true });
         switchToolPrompt(next);
         setMobileTab("compose");
@@ -844,6 +888,35 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
         revokeReferencePreview(reference);
         setReferences((current) => current.filter((item) => item.id !== reference.id));
     };
+    const remix = searchParams.get("remix") === "1" && kind === "video";
+    const hasSample = references.some((ref) => ref.slotKey === "template-reference-video" && ref.resourceId);
+    const supportsReferenceVideo = referenceLimitFor("video") > 0;
+    currentTool.current = tool?.id ?? "";
+    const loadSample = async () => {
+        if (!tool || importingClip || !supportsReferenceVideo) return;
+        const id = tool.id;
+        setClipError("");
+        setImportingClip(true);
+        try {
+            const { resourceId } = await importTemplateReference(id);
+            if (currentTool.current !== id) return;
+            const added = await addResourceReferences([{ resourceId, kind: "video", name: tool.name }], "template-reference-video");
+            if (!added.length) setClipError("参考视频未添加，请检查模型支持的素材数量");
+        } catch (error) {
+            if (currentTool.current === id) setClipError(errorMessage(error, "参考视频加载失败"));
+        } finally {
+            setImportingClip(false);
+        }
+    };
+    useEffect(() => {
+        if (!remix) {
+            attemptedClip.current = "";
+            return;
+        }
+        if (!tool?.resultExample?.videoUrl || tool.id !== searchParams.get("tool") || !supportsReferenceVideo || hasSample || attemptedClip.current === tool.id || importingClip) return;
+        attemptedClip.current = tool.id;
+        void loadSample();
+    }, [remix, tool?.id, tool?.resultExample?.videoUrl, searchParams, supportsReferenceVideo, hasSample, importingClip]);
 
     const clearReferences = () => {
         referencesRef.current.forEach(revokeReferencePreview);
@@ -939,6 +1012,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
 
     const buildBatchRequest = (): BatchRequest | string => {
         if (settingsError) return settingsError;
+        if (remix && !hasSample) return t(supportsReferenceVideo ? "creator.loadSample" : "creator.selectModel");
         const submittedPrompt = normalizeCanvasNodeMentionTokens(prompt.trim(), promptReferences);
         if (promptRequired && !submittedPrompt) return "请填写画面描述";
         const missing = missingWorkbenchInput(tool, references);
@@ -993,23 +1067,34 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
         };
     };
 
+    const quotePurchase = async () => {
+        const request = buildBatchRequest();
+        if (typeof request === "string") {
+            message.warning(request);
+            return;
+        }
+        if (request.route !== "workbench") {
+            message.warning("单条支付请选择站内计价的视频模型");
+            return;
+        }
+        const input = workbenchInput(request, 1);
+        setQuoting(true);
+        try {
+            setPurchase({ input, ...(await quoteTemplateVideo(input)) });
+        } catch (error) {
+            message.error(errorMessage(error, "单条视频报价失败"));
+        } finally {
+            setQuoting(false);
+        }
+    };
+
     const createBatchTask = async (request: BatchRequest, batchPlan: number[], index: number, batchId: string) => {
         const batch = { id: batchId, index, count: batchPlan.length };
         const outputs = batchPlan[index] || 1;
-        const parameters = request.kind === "image" ? { ...request.parameters, count: outputs } : request.parameters;
-        const referenceSnapshot = request.references.map((reference) => ({ resourceId: reference.resourceId!, kind: reference.kind, role: reference.role, ...(reference.slotKey ? { slotKey: reference.slotKey } : {}) }));
+        const input = workbenchInput(request, outputs);
+        const { parameters, references: referenceSnapshot } = input;
         if (request.route === "workbench") {
-            const created = await createWorkbenchTask({
-                kind: request.kind,
-                ...(request.toolId ? { toolId: request.toolId } : {}),
-                ...(request.presetId ? { presetId: request.presetId } : {}),
-                prompt: request.prompt,
-                model: request.model,
-                ...(request.logicalModelId ? { logicalModelId: request.logicalModelId } : { channelId: request.channelId }),
-                parameters,
-                references: referenceSnapshot,
-                batch,
-            });
+            const created = await createWorkbenchTask({ ...input, batch });
             return receiptTask(created as Partial<GenerationTask> & { id: string }, request, batch);
         }
         const mediaReference = (reference: WorkbenchReference, type: string) => ({
@@ -1501,6 +1586,18 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
                     </header>
                     <div className="wb-composer-scroll">
                         <SceneSection kind={kind} tool={tool} quickTools={quickTools} loading={directoryLoading} error={directoryError} onOpenLibrary={() => setLibraryOpen(true)} onChoose={chooseTool} onRetry={() => loadDirectory()} />
+                        {remix && !hasSample && (
+                            <div className="space-y-2 p-3">
+                                {clipError && <p role="alert">{clipError}</p>}
+                                {supportsReferenceVideo ? (
+                                    <Button loading={importingClip} onClick={() => void loadSample()}>
+                                        {t("creator.loadSample")}
+                                    </Button>
+                                ) : (
+                                    <p>{t("creator.selectModel")}</p>
+                                )}
+                            </div>
+                        )}
                         <ReferenceSection
                             kind={kind}
                             tool={tool}
@@ -1605,6 +1702,11 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
                         </ComposerSection>
                     </div>
                     <ComposerFooter kind={kind} count={requestedCount} taskCount={plan.length} estimate={estimateLabel} busy={busy} disabledReason={disabledReason} onSubmit={() => void submit()} />
+                    {creditsEnabled && kind === "video" && tool && preset && requestedCount === 1 && (
+                        <Button loading={quoting} onClick={() => void quotePurchase()}>
+                            {t("creator.single")}
+                        </Button>
+                    )}
                 </aside>
                 <WorkbenchGallery
                     kind={kind}
@@ -1654,6 +1756,32 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
                 }}
             />
 
+            <AppModal open={Boolean(purchase)} title={t("creator.single")} onCancel={() => setPurchase(null)} footer={null}>
+                {purchase && (
+                    <div className="space-y-4">
+                        <strong className="text-xl">{formatPaymentAmount(purchase.amountFen)}</strong>
+                        <p>
+                            {tool?.name} · {purchase.input.model} · {t("creator.creditAmount", { amount: formatCredits(purchase.microcredits) })}
+                        </p>
+                        <p>{t("creator.videoSettlement")}</p>
+                        {checkout.picker}
+                        <Button
+                            type="primary"
+                            disabled={!checkout.method}
+                            loading={payment.creating}
+                            onClick={async () => {
+                                if (purchase.input.toolId && checkout.method) {
+                                    const created = await payment.start(purchase.input.toolId, checkout.method.provider, checkout.method.method, { template: purchase.input, expectedAmountFen: purchase.amountFen });
+                                    if (created) setPurchase(null);
+                                }
+                            }}
+                        >
+                            {t("creator.pay")}
+                        </Button>
+                    </div>
+                )}
+            </AppModal>
+            {payment.dialog}
             <SceneLibraryModal open={libraryOpen} kind={kind} tools={tools} loading={directoryLoading} error={directoryError} selectedId={tool?.id} onRetry={() => loadDirectory()} onClose={() => setLibraryOpen(false)} onChoose={chooseTool} />
 
             <WorkbenchViewer

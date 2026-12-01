@@ -7,10 +7,11 @@ import { DEFAULT_LOCALE, type AppLocale } from "./locales";
 import { personalAppearanceMessages } from "./personal-appearance-messages";
 import { personalAvatarMessages } from "./personal-avatar-messages";
 import { communityWorkMessages } from "./community-work-messages";
+import { creatorCommerceMessages } from "./creator-commerce-messages";
 
 function messages(locale: AppLocale) {
     const legacy = Object.fromEntries(Object.entries(getLoadedInterfaceLocale(locale) ?? {}).map(([key, text]) => [key, typeof text === "string" ? text.replace(/\{\{?(\w+)\}?\}/g, "{{$1}}") : text]));
-    return { ...legacy, ...getLoadedNativeLocale(locale), personalAppearance: personalAppearanceMessages[locale], personalAvatar: personalAvatarMessages[locale], communityWorks: communityWorkMessages[locale] };
+    return { ...legacy, ...getLoadedNativeLocale(locale), personalAppearance: personalAppearanceMessages[locale], personalAvatar: personalAvatarMessages[locale], communityWorks: communityWorkMessages[locale], creator: creatorCommerceMessages(locale) };
 }
 export const i18n = i18next.createInstance();
 void i18n.use(initReactI18next).init({

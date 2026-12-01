@@ -78,6 +78,9 @@ func run(ctx context.Context) error {
 	}
 
 	repo := repository.New(db)
+	if err := repo.EnsureCreatorPurchasePlans(); err != nil {
+		return fmt.Errorf("initialize creator plans: %w", err)
+	}
 	addr := env("CANVAS_BACKEND_ADDR", ":8080")
 	capabilities := service.RuntimeCapabilitiesForDeployment(addr, os.Getenv("CANVAS_DESKTOP_LOCAL_CHANNELS_ENABLED"))
 	svc := service.NewWithRuntimeCapabilities(repo, dataDir, capabilities)

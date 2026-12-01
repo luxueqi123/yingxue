@@ -65,6 +65,12 @@ func (r *Repository) activeTeamMemberships(userID string) *gorm.DB {
 	return r.db.Model(&model.TeamMembership{}).
 		Joins("JOIN teams ON teams.id = team_memberships.team_id AND teams.status = ?", model.TeamActive).
 		Joins("LEFT JOIN teams AS company ON company.id = teams.parent_id").
+		Joins("JOIN teams AS seat_company ON seat_company.id = CASE WHEN teams.parent_id = '' THEN teams.id ELSE teams.parent_id END").
+		Joins("JOIN team_memberships AS seat_member ON seat_member.team_id = seat_company.id AND seat_member.user_id = team_memberships.user_id AND seat_member.status = ?", model.TeamActive).
+		Where(`seat_company.seat_billing_enabled = ? OR seat_member.role = ? OR
+			(SELECT COUNT(*) FROM team_memberships earlier WHERE earlier.team_id = seat_company.id AND earlier.status = 'active' AND earlier.role <> 'owner'
+			 AND (earlier.created_at < seat_member.created_at OR (earlier.created_at = seat_member.created_at AND earlier.id <= seat_member.id)))
+			 < (SELECT COALESCE(SUM(seats), 0) FROM team_seat_grants sg WHERE sg.team_id = seat_company.id AND sg.starts_at <= ? AND sg.ends_at > ?)`, false, model.TeamOwner, time.Now().UTC(), time.Now().UTC()).
 		Where("teams.parent_id = '' OR (company.status = ? AND EXISTS (SELECT 1 FROM team_memberships pm WHERE pm.team_id = company.id AND pm.user_id = team_memberships.user_id AND pm.status = ?))", model.TeamActive, model.TeamActive).
 		Joins("JOIN users AS owner_account ON owner_account.id = teams.owner_user_id AND owner_account.status = ?", model.UserStatusActive).
 		Joins("JOIN users AS actor ON actor.id = team_memberships.user_id AND actor.status = ?", model.UserStatusActive).

@@ -73,6 +73,7 @@ func RegisterPaymentRoutes(r *gin.RouterGroup, svc *service.Service) {
 			return
 		}
 		var request service.CreatePaymentOrderRequest
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 256<<10)
 		if err := c.ShouldBindJSON(&request); err != nil {
 			fail(c, http.StatusBadRequest, err)
 			return

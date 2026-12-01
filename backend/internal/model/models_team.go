@@ -22,13 +22,14 @@ const (
 )
 
 type Team struct {
-	ID          string    `json:"id" gorm:"primaryKey;size:36"`
-	Name        string    `json:"name" gorm:"size:80;not null"`
-	OwnerUserID string    `json:"ownerUserId" gorm:"size:36;not null;index"`
-	ParentID    string    `json:"parentId,omitempty" gorm:"size:36;not null;default:'';index"`
-	Status      string    `json:"status" gorm:"size:16;not null"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
+	SeatBillingEnabled bool      `json:"seatBillingEnabled" gorm:"not null;default:false"`
+	ID                 string    `json:"id" gorm:"primaryKey;size:36"`
+	Name               string    `json:"name" gorm:"size:80;not null"`
+	OwnerUserID        string    `json:"ownerUserId" gorm:"size:36;not null;index"`
+	ParentID           string    `json:"parentId,omitempty" gorm:"size:36;not null;default:'';index"`
+	Status             string    `json:"status" gorm:"size:16;not null"`
+	CreatedAt          time.Time `json:"createdAt"`
+	UpdatedAt          time.Time `json:"updatedAt"`
 }
 
 type TeamMembership struct {
@@ -39,6 +40,17 @@ type TeamMembership struct {
 	Status    string     `json:"status" gorm:"size:16;not null"`
 	CreatedAt time.Time  `json:"joinedAt"`
 	EndedAt   *time.Time `json:"endedAt,omitempty"`
+}
+
+// One paid order grants additional seats in the company, shared by all its groups.
+type TeamSeatGrant struct {
+	PaymentOrderID string    `json:"orderId" gorm:"primaryKey;size:36"`
+	BundleID       string    `json:"bundleId" gorm:"size:36;index"`
+	TeamID         string    `json:"teamId" gorm:"size:36;not null;index"`
+	PlanName       string    `json:"planName" gorm:"size:80"`
+	Seats          int       `json:"seats" gorm:"not null"`
+	StartsAt       time.Time `json:"startsAt" gorm:"not null"`
+	EndsAt         time.Time `json:"endsAt" gorm:"not null;index"`
 }
 
 type TeamInvitation struct {

@@ -13,7 +13,7 @@ import (
 	"gorm.io/gorm"
 )
 
-const CurrentSchemaVersion int64 = 128
+const CurrentSchemaVersion int64 = 130
 
 const baselineSchemaChecksum = "sha256:open-ai-canvas-schema-v1-20260830"
 const schemaMigrationAppliedAtIndexChecksum = "sha256:schema-migrations-applied-at-index-v2-20260830"
@@ -469,6 +469,10 @@ var schemaMigrations = []migration{
 		return nil
 	}},
 	{version: 128, name: "creative_mcp_market_templates", checksum: "sha256:creative-mcp-market-templates-v119", apply: seedCreativeMCPMarketTemplates},
+	{version: 129, name: "yingxue_creator_purchases", checksum: "sha256:yingxue-creator-purchases-v1", apply: migrateCreatorPurchases},
+	{version: 130, name: "yingxue_creator_access_keys", checksum: "sha256:yingxue-creator-access-v1", apply: func(tx *gorm.DB) error {
+		return tx.AutoMigrate(&model.CreatorAccessKey{}, &model.CreatorAccessJob{})
+	}},
 }
 
 func migrateRedeemBatchLimitsAndCapabilityPools(tx *gorm.DB) error {

@@ -1,3 +1,6 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import process from "node:process";
+
 const imageRefs = {
   product: "0445ed7bced1a61fdaa4f73d5c53d1f6",
   fashion: "b3f1c822978bcf6f5d0bc0b3e1a64833",
@@ -254,6 +257,41 @@ const payload = {
   tools,
 };
 
+// The public directory uses the same 118 source rows as the administrative importer.
+// Cover art illustrates each workflow and is never passed to a generation task.
+const illustrations: Record<string,string> = {
+  product: "/skill-covers/product-sheet.webp", fashion: "/showcase/portrait.webp",
+  beauty: "/showcase/beauty.webp", bag: "/skill-covers/product-proof.webp", coffee: "/short-drama-styles/food-healing.jpg",
+  food: "/short-drama-styles/food-healing.jpg", tech: "/showcase/membership/brushed-metal.webp", man: "/showcase/portrait.webp",
+  elder: "/short-drama-styles/period-live-action.jpg", city: "/showcase/city.webp", interior: "/short-drama-styles/real-life.jpg",
+  forest: "/short-drama-styles/nature-healing.jpg", film: "/showcase/film.webp",
+};
+
+const toolIllustrations: Record<string, string> = {
+  "drama-character-bible": "/skill-covers/character-choice.webp", "drama-turnaround": "/skill-covers/reference-frames.webp",
+  "drama-costume-variants": "/short-drama-styles/palace-hanfu.jpg", "drama-wardrobe-ledger": "/skill-covers/continuity-board.webp",
+  "drama-period-costume": "/short-drama-styles/period-live-action.jpg", "drama-ensemble-lineup": "/skill-covers/shot-board.webp",
+  "drama-power-pose": "/short-drama-styles/neo-chinese.jpg", "drama-fantasy-reveal": "/short-drama-styles/fantasy-adventure.jpg",
+  "drama-romance-meet": "/short-drama-styles/real-life.jpg", "drama-modern-suspense-set": "/short-drama-styles/film-noir.jpg",
+  "drama-color-script": "/short-drama-styles/cyberpunk-neon.jpg", "comic-drama-panels": "/short-drama-styles/comic-pop.jpg",
+  "script-to-storyboard": "/showcase/storyboard.webp", "drama-blocking-two-shot": "/skill-covers/camera-floorplan.webp",
+  "drama-lipsync-line": "/skill-covers/dialogue-tracks.webp", "drama-clue-insert": "/short-drama-styles/black-white-noir.jpg",
+  "product-angle-set": "/skill-covers/product-camera.webp", "product-macro-detail": "/skill-covers/product-proof.webp",
+  "perfume-mist": "/showcase/perfume.webp", "serum-drop-demo": "/showcase/beauty-soft.webp", "spotlight-packshot": "/showcase/perfume.webp",
+};
+
+if (process.argv.includes("--export-builtin") || process.argv.includes("--check-builtin")) {
+  const lines = rows.map(([kind, categoryId, key, name, focus, inputOne, inputTwo, sample]) => {
+    const cover = toolIllustrations[key] ?? illustrations[sample];
+    if (!cover || !existsSync(new URL("../web/public" + cover, import.meta.url))) throw new Error("缺少工作台封面 " + key + ": " + cover);
+    const entry = {key, kind, categoryId, name, focus, inputOne, inputTwo, cover};
+    return "  {" + Object.entries(entry).map(([k,v]) => JSON.stringify(k) + ": " + JSON.stringify(v)).join(", ") + "}";
+  });
+  const json = "[\n" + lines.join(",\n") + "\n]\n";
+  const output = new URL("../backend/internal/workbench/seed/catalog.json", import.meta.url);
+  if (process.argv.includes("--export-builtin")) writeFileSync(output,json);
+  else if (readFileSync(output,"utf8").replaceAll("\r\n","\n") !== json) throw new Error("工作台内置目录需要重新生成");
+} else {
 Deno.serve({
   hostname: "127.0.0.1",
   port: 4174,
@@ -263,3 +301,4 @@ Deno.serve({
   },
 });
 console.log(`Workbench seed ready at http://localhost:4174/catalog.json (${tools.length} entries)`);
+}

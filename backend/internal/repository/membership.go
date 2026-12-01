@@ -1,7 +1,6 @@
 package repository
 
 import (
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -54,50 +53,31 @@ func (r *Repository) SaveMembershipPlan(plan *model.MembershipPlan, expectedVers
 		if err := tx.Save(plan).Error; err != nil {
 			return err
 		}
-		snapshot, err := json.Marshal(plan)
+		products, err := plan.Products()
 		if err != nil {
 			return err
 		}
-		for _, months := range []int{1, 12} {
-			id := MembershipProductID(plan.ID, months)
-			amount := plan.MonthlyAmountFen
-			label := " · 月会员"
-			if months == 12 {
-				amount = plan.AnnualAmountFen
-				label = " · 年会员"
-			}
-			var product model.TopupProduct
-			err := tx.First(&product, "id = ?", id).Error
+		for _, product := range products {
+			var oldProduct model.TopupProduct
+			err := tx.First(&oldProduct, "id = ?", product.ID).Error
 			if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 				return err
 			}
-			if product.ID == "" {
-				product = model.TopupProduct{ID: id, CreatedBy: actorID}
+			product.CreatedBy, product.CreatedAt = oldProduct.CreatedBy, oldProduct.CreatedAt
+			if oldProduct.ID == "" {
+				product.CreatedBy = actorID
 			}
-			product.Name = plan.Name + label
-			product.Description = plan.Description
-			product.Kind = model.TopupProductKindMembership
-			product.Currency = "CNY"
-			product.AmountFen = amount
-			product.CreditsMicrocredits = plan.MonthlyCreditsMicrocredits
-			product.MembershipPlanID = plan.ID
-			product.MembershipMonths = months
-			product.MembershipSnapshotJSON = string(snapshot)
-			product.Enabled = plan.Enabled && amount > 0
-			product.SortOrder = plan.SortOrder
-			product.SaleStrategy = model.TopupSaleStrategyUnlimited
 			product.UpdatedBy = actorID
 			if err := tx.Save(&product).Error; err != nil {
 				return err
 			}
 		}
-		return tx.Create(&model.AdminAuditEvent{ID: newRepositoryID(), ActorUserID: actorID, Action: "membership_plan.save", TargetType: "membership_plan", TargetID: plan.ID, Summary: "保存会员套餐", MetadataJSON: string(snapshot)}).Error
+		return tx.Create(&model.AdminAuditEvent{ID: newRepositoryID(), ActorUserID: actorID, Action: "membership_plan.save", TargetType: "membership_plan", TargetID: plan.ID, Summary: "保存会员套餐", MetadataJSON: products[0].MembershipSnapshotJSON}).Error
 	})
 }
 
 func MembershipProductID(planID string, months int) string {
-	sum := sha256.Sum256([]byte(planID))
-	return fmt.Sprintf("mp-%x-%d", sum[:14], months)
+	return model.MembershipProductID(planID, months)
 }
 
 func activateMembership(tx *gorm.DB, order *model.PaymentOrder, now time.Time) error {
@@ -105,7 +85,7 @@ func activateMembership(tx *gorm.DB, order *model.PaymentOrder, now time.Time) e
 	if err := json.Unmarshal([]byte(order.MembershipSnapshotJSON), &plan); err != nil {
 		return errors.New("会员订单缺少有效权益快照")
 	}
-	if plan.ID == "" || plan.MonthlyCreditsMicrocredits <= 0 || (order.MembershipMonths != 1 && order.MembershipMonths != 12) {
+	if plan.ID == "" || plan.MonthlyCreditsMicrocredits <= 0 || (order.MembershipMonths != 1 && order.MembershipMonths != 3 && order.MembershipMonths != 12) {
 		return errors.New("会员订单权益无效")
 	}
 	account := model.CreditAccount{UserID: order.UserID}
@@ -126,12 +106,18 @@ func activateMembership(tx *gorm.DB, order *model.PaymentOrder, now time.Time) e
 	}
 	key := "membership-payment:" + order.ID
 	sub := model.MembershipSubscription{ID: newRepositoryID(), UserID: order.UserID, PlanID: plan.ID, PlanName: plan.Name, PlanVersion: plan.Version, PaymentOrderID: order.ID, ReferenceKey: key, PlanSnapshotJSON: order.MembershipSnapshotJSON, StartsAt: start, EndsAt: MembershipMonthBoundary(start, order.MembershipMonths), Months: order.MembershipMonths, NextGrantAt: &start}
+	if plan.CreditsAtPurchase {
+		sub.GrantedCycles, sub.NextGrantAt = sub.Months, nil
+	}
 	result := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&sub)
 	if result.Error != nil {
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
 		return nil
+	}
+	if plan.CreditsAtPurchase {
+		return creditPaymentTopup(tx, order, key, now)
 	}
 	return grantMembershipCycles(tx, &sub, now)
 }

@@ -2,10 +2,76 @@ package app
 
 import (
 	"encoding/json"
-	"infinite-canvas/backend/internal/model"
-	"infinite-canvas/backend/internal/workbench"
+	"strings"
 	"testing"
+
+	"infinite-canvas/backend/internal/model"
+	"infinite-canvas/backend/internal/repository"
+	"infinite-canvas/backend/internal/workbench"
 )
+
+func TestCreatorPurchasePublishedVideoQuoteAndAdmission(t *testing.T) {
+	s, db, _, _ := creationTestService(t)
+	if err := s.EnsureBuiltinWorkbenchCatalog(); err != nil {
+		t.Fatal(err)
+	}
+	profile := DefaultModelCapabilityConfigForModel(string(model.ChannelInterfaceMiniMaxVideo), "MiniMax-H3")
+	profile.Video.Operations = []string{"text_to_video", "image_to_video", "reference_to_video", "audio_to_video"}
+	profile.Video.References.MaxImages = 2
+	profile.Video.References.MaxTotalVideoDuration = ptr(15)
+	profile.Video.References.MaxTotalAudioDuration = ptr(15)
+	profile.Video.Resolutions = []string{"480P"}
+	profile.Video.DefaultResolution = "480P"
+	price := int64(14_400_000)
+	for _, row := range []any{
+		&model.SystemSetting{Key: featureAvailabilitySettingKey, ValueJSON: `{"videoWorkbenchEnabled":true,"creditsEnabled":true}`},
+		&model.ChannelModel{ID: "clip-model", ChannelID: "channel", ModelKey: "MiniMax-H3", Capability: "video", Protocol: model.ChannelInterfaceMiniMaxVideo, Enabled: true, CapabilityConfigJSON: mustEncodeModelCapabilityConfig(t, profile)},
+		&model.ChannelModelPriceTier{ID: "clip-ref", ChannelModelID: "clip-model", SelectorKey: "{}", SelectorJSON: "{}", BillingMode: "fixed_request", UnitPriceMicrocredits: price, PriceConfigured: true, Enabled: true},
+		&model.Resource{ID: "product-photo", UserID: "user", Kind: "image", Status: model.ResourceStatusReady},
+		&model.Resource{ID: "sample-movie", UserID: "user", Kind: "video", Status: model.ResourceStatusReady, DurationMs: 5062},
+	} {
+		if err := db.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	catalog, err := s.WorkbenchShowcase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var template workbench.ShowcaseTool
+	for _, card := range catalog {
+		if card.Kind == "video" && strings.Contains(card.VideoURL, "911241862b984510a78ba0de6be590e2") {
+			template = card
+			break
+		}
+	}
+	if template.CoverURL == "" || len(template.Presets) != 3 || template.Presets[0].Direction == "" {
+		t.Fatalf("template missing: %+v", template)
+	}
+	input := WorkbenchTaskInput{Kind: "video", ToolID: template.ID, PresetID: template.Presets[0].ID, Prompt: "Rotate the product.", Model: "MiniMax-H3", ChannelID: "channel", References: []workbench.TaskReference{{ResourceID: "product-photo", Kind: "image", Role: "reference", SlotKey: "reference-main"}, {ResourceID: "sample-movie", Kind: "video", Role: "reference", SlotKey: workbench.TemplateVideoSlot}}}
+	quote, err := s.VideoTemplateQuote("user", input)
+	if err != nil || quote["amountFen"] != 15 || quote["microcredits"] != price {
+		t.Fatalf("quote=%v err=%v", quote, err)
+	}
+	product, spec, err := s.prepareVideoTemplatePurchase("user", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	order := model.PaymentOrder{ID: "one-clip", UserID: "user", ProductID: template.ID, ProductKind: product.Kind, TemplateTaskID: spec.Task.ID, MerchantOrderNo: "one-clip", IdempotencyKey: "one-clip", ProviderID: "isolated", Status: model.PaymentOrderPending, AmountFen: product.AmountFen, ChargeAmountFen: product.AmountFen, Currency: "CNY", ChargeCurrency: "CNY", CreditsMicrocredits: product.CreditsMicrocredits, PurchaseFingerprint: "one-clip"}
+	if _, created, err := s.repo.ReservePurchase(&order, spec); err != nil || !created {
+		t.Fatalf("reserve=%v err=%v", created, err)
+	}
+	for i := 0; i < 2; i++ {
+		saved, first, err := s.settleVerifiedPurchase(&order, repository.PaymentEvidence{ProviderTradeNo: "unique-remittance", AmountFen: 15, Currency: "CNY"})
+		if err != nil || first != (i == 0) || saved.TemplateCreditReturned {
+			t.Fatalf("delivery %d: %+v %v", i, saved, err)
+		}
+	}
+	var task model.Task
+	if err := db.First(&task, "id = ?", spec.Task.ID).Error; err != nil || task.Operation != "reference_to_video" || task.BillingOrderID != spec.Billing.ID || !strings.Contains(task.InputJSON, "sample-movie") {
+		t.Fatalf("admitted task=%s err=%v", task.Operation, err)
+	}
+}
 
 func TestCreateWorkbenchVideoTaskUsesReferenceModeAndPrice(t *testing.T) {
 	s, db, _, _ := creationTestService(t)

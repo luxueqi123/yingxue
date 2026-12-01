@@ -23,6 +23,7 @@ mock.module("@/lib/localforage-storage", () => ({ localForageStorage: storage, l
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { MemoryRouter } = await import("react-router");
+const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
 const antd = await import("antd");
 const errors: string[] = [];
 const app = { message: { error: (v: string) => errors.push(v), warning: (v: string) => errors.push(v), success() {} }, modal: {} };
@@ -103,11 +104,14 @@ try {
         const host = document.createElement("div");
         document.body.append(host);
         const root = createRoot(host);
+        const queryClient = new QueryClient();
         try {
             await act(async () =>
                 root.render(
                     <MemoryRouter>
-                        <WorkbenchPage kind="video" />
+                        <QueryClientProvider client={queryClient}>
+                            <WorkbenchPage kind="video" />
+                        </QueryClientProvider>
                     </MemoryRouter>,
                 ),
             );
@@ -131,6 +135,7 @@ try {
             assert.equal(quote.intent.options.videoGenerateAudio, supportedAudio ? true : undefined);
         } finally {
             await act(async () => root.unmount());
+            queryClient.clear();
             host.remove();
         }
     }

@@ -32,8 +32,10 @@ func TestMembershipHTTPPermissionsPurchaseAndIsolation(t *testing.T) {
 	}
 	var empty struct{ Plans []model.MembershipPlan }
 	communityHTTPData(t, f.request(t, "GET", "/api/membership", nil, "author", nil), http.StatusOK, &empty)
-	if len(empty.Plans) != 0 {
-		t.Fatal("draft leaked")
+	for _, visible := range empty.Plans {
+		if visible.ID == created.Plan.ID || !visible.Enabled {
+			t.Fatal("draft leaked")
+		}
 	}
 	req.Version = 1
 	req.Enabled = true
@@ -78,6 +80,13 @@ func TestMembershipBrowserServer(t *testing.T) {
 		t.Skip("isolated browser fixture disabled")
 	}
 	f := newCommunityHTTPFixture(t, "")
+	if err := repository.New(f.db).EnsureCreatorPurchasePlans(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.EnsureBuiltinWorkbenchCatalog(); err != nil {
+		t.Fatal(err)
+	}
+	communityHTTPData(t, f.request(t, "PATCH", "/api/admin/settings/features", gin.H{"teamsEnabled": true, "creditsEnabled": true, "imageWorkbenchEnabled": true, "videoWorkbenchEnabled": true}, "admin", nil), http.StatusOK, nil)
 	listener, err := net.Listen("tcp", "127.0.0.1:18180")
 	if err != nil {
 		t.Fatal(err)

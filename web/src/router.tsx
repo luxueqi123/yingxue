@@ -53,6 +53,8 @@ const AdminPaymentsPage = lazyAdminPage(() => import("@/pages/admin/payments/pay
 const AdminMembershipPage = lazyAdminPage(() => import("@/pages/admin/membership"));
 const AdminMembershipPreviewPage = lazyAdminPage(() => import("@/pages/dev/membership-preview-lab"));
 const MembershipPage = lazy(() => import("@/pages/membership"));
+const CreatorCatalog = lazy(() => import("@/pages/workbench/creator-catalog"));
+const CreatorAccessPage = lazy(() => import("@/pages/settings/creator-access-page"));
 const LogsPage = lazyAdminPage(() => import("@/pages/admin/logs/logs-page"));
 const LoginLogsPage = lazyAdminPage(() => import("@/pages/admin/login-logs/login-logs-page"));
 const EmailLogsPage = lazyAdminPage(() => import("@/pages/admin/email-logs/email-logs-page"));
@@ -191,6 +193,10 @@ const routes: RouteObject[] = [
         children: [
             { path: "/", element: deferred(<HomePage />, true) },
             { path: "/create", element: deferred(<CreatePage />) },
+            { path: "/pricing", element: deferred(<MembershipPage />) },
+            { path: "/toolbox", element: deferred(<CreatorCatalog />) },
+            { path: "/video-templates", element: deferred(<CreatorCatalog videoOnly />) },
+            { path: "/mcp", element: deferred(<CreatorAccessPage />) },
             { path: "/ecommerce", element: <RequireAuth>{deferred(<EcommercePage />)}</RequireAuth> },
             {
                 path: "/toolbox/image",

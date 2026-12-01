@@ -9,10 +9,19 @@ type PaymentReconciliationResult string
 type TopupSaleStrategy string
 type TopupProductKind string
 
+// A payment callback may arrive after a deployment. Keep the admitted task and
+// its server-side price snapshot together until the callback is settled.
+type VideoTemplatePurchase struct {
+	PaymentOrderID string `gorm:"primaryKey;size:36"`
+	Snapshot       []byte `json:"-"`
+}
+
 const (
-	TopupProductKindCredits    TopupProductKind = "credits"
-	TopupProductKindStorage    TopupProductKind = "storage"
-	TopupProductKindMembership TopupProductKind = "membership"
+	TopupProductKindCredits       TopupProductKind = "credits"
+	TopupProductKindStorage       TopupProductKind = "storage"
+	TopupProductKindMembership    TopupProductKind = "membership"
+	TopupProductKindTeamSeats     TopupProductKind = "team_seats"
+	TopupProductKindTemplateVideo TopupProductKind = "template_video"
 )
 
 const (
@@ -100,6 +109,12 @@ type PaymentProviderConfig struct {
 }
 
 type PaymentOrder struct {
+	TeamID                 string           `json:"teamId,omitempty" gorm:"size:36;index"`
+	SeatRenewalID          string           `json:"seatRenewalId,omitempty" gorm:"size:36"`
+	SeatCount              int              `json:"seatCount,omitempty" gorm:"not null;default:0"`
+	TemplateTaskID         string           `json:"templateTaskId,omitempty" gorm:"size:36"`
+	TemplateCreditReturned bool             `json:"templateCreditReturned,omitempty" gorm:"not null;default:false"`
+	PurchaseFingerprint    string           `json:"-" gorm:"size:64"`
 	MembershipSnapshotJSON string           `json:"-" gorm:"type:text"`
 	MembershipMonths       int              `json:"membershipMonths,omitempty"`
 	ID                     string           `json:"id" gorm:"primaryKey;size:36"`

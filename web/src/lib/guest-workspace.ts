@@ -1,3 +1,3 @@
 export function isGuestWorkspacePath(pathname: string) {
-    return pathname === "/" || pathname === "/home" || pathname === "/create";
+    return ["/", "/home", "/create", "/pricing", "/toolbox", "/video-templates", "/mcp"].includes(pathname);
 }

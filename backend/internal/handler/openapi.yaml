@@ -432,6 +432,31 @@ paths:
         "502": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
   /payments/topup-orders:
+    post:
+      summary: 创建充值、会员、团队席位或单条视频订单
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId, providerId, idempotencyKey]
+              properties:
+                productId: {type: string}
+                providerId: {type: string}
+                method: {type: string}
+                idempotencyKey: {type: string, maxLength: 120}
+                expectedAmountFen: {type: integer, format: int64}
+                teamId: {type: string}
+                seatCount: {type: integer, minimum: 1, maximum: 1000}
+                seatRenewalId: {type: string}
+                template: {type: object, description: 与 template-quote 相同的工作台任务参数}
+      responses:
+        '200': {description: 当前用户的订单及收银台信息}
+        '400': {description: 商品或席位参数无效}
+        '401': {description: 需要登录}
+        '403': {description: 无购买权限或支付渠道关闭}
+        '409': {description: 报价已变更或幂等键与原请求不匹配}
     get:
       summary: 当前用户的充值与扩容订单
       description: 按创建时间倒序分页；仅返回当前登录用户的订单，不接受指定用户。订单含当前状态及仍有效的支付入口，可通过既有单笔接口继续支付、查询或关闭。
@@ -6847,6 +6872,95 @@ paths:
           description: 当前版本或素材状态已变化，恢复未执行
         '428':
           description: 缺少当前 revision
+  /public/membership-plans:
+    get:
+      tags: [membership]
+      security: []
+      summary: 公开在售的会员套餐及周期售价
+      responses:
+        '200': {description: data.plans 包含月付、季付、年付商品及权益}
+        '403': {description: 未启用积分功能}
+  /mcp:
+    post:
+      summary: 外部创作客户端 MCP 握手、工具发现与调用
+      security: [{creatorBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [jsonrpc, method]}
+      responses:
+        '200': {description: JSON-RPC 响应}
+        '202': {description: 通知已接收}
+        '401': {description: 密钥无效或已撤销}
+        '403': {description: 请求来源或账号不可用}
+  /creator/access-keys:
+    get:
+      summary: 当前用户的创作密钥与用量
+      responses:
+        '200': {description: data.items 返回本人密钥元数据}
+    post:
+      summary: 创建创作密钥
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreatorKeyInput'}
+      responses:
+        '200': {description: data.token 仅在本响应可见}
+  /creator/access-keys/{id}:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string}}
+    patch:
+      summary: 更新本人密钥的权限与积分上限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreatorKeyInput'}
+      responses:
+        '200': {description: 设置已保存}
+    delete:
+      summary: 撤销本人密钥
+      responses:
+        '200': {description: 密钥已撤销}
+  /public/creator-tools:
+    get:
+      security: []
+      summary: 公开内容工具、已上架预设和示例
+      responses:
+        '200': {description: data.tools 仅包含当前已开放工作台的内容}
+  /teams/{teamId}/seats:
+    get:
+      summary: 当前团队的席位使用及已购周期
+      parameters:
+        - {in: path, name: teamId, required: true, schema: {type: string}}
+      responses:
+        '200': {description: data 包含 capacity、used、grants}
+        '401': {description: 需要登录}
+        '403': {description: 无团队访问权限}
+        '404': {description: 团队不可访问}
+  /workbench/template-quote:
+    post:
+      summary: 计算一个视频模板任务的当前模型报价
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [kind, toolId, presetId], additionalProperties: true}
+      responses:
+        '200': {description: data 包含 amountFen、microcredits}
+        '400': {description: 模板、模型或参考素材不可用}
+        '401': {description: 需要登录}
+  /workbench/tools/{id}/template-reference:
+    post:
+      summary: 为当前账号载入该工具的正式参考视频
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string}}
+      responses:
+        '200': {description: data.resourceId 为当前用户拥有的资源}
+        '401': {description: 需要登录}
+        '404': {description: 工具未发布参考片}
   /membership:
     get:
       tags: [membership]
@@ -6975,11 +7089,22 @@ components:
       schema:
         type: string
   securitySchemes:
+    creatorBearer:
+      type: http
+      scheme: bearer
     sessionCookie:
       type: apiKey
       in: cookie
       name: open_ai_canvas_session
   schemas:
+    CreatorKeyInput:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        editCanvas: {type: boolean}
+        generate: {type: boolean}
+        limitMicrocredits: {type: integer, format: int64, nullable: true, minimum: 0}
     MembershipPlanInput:
       type: object
       required: [name, version, enabled, monthlyAmountFen, annualAmountFen, monthlyCreditsMicrocredits, concurrentTasks, storageBytes, creditGraceDays]

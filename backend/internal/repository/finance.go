@@ -121,6 +121,10 @@ func (r *Repository) CreditLedgerReferenceExists(referenceKey string) (bool, err
 }
 
 func (r *Repository) CreateTaskWithCreditReservation(task *model.Task, order *model.BillingOrder, activeTaskLimit int, agentRunLimit ...int) error {
+	return r.createFundedTask(task, order, activeTaskLimit, reserveBillingOrder, agentRunLimit...)
+}
+
+func (r *Repository) createFundedTask(task *model.Task, order *model.BillingOrder, activeTaskLimit int, reserve func(*gorm.DB, *model.BillingOrder) error, agentRunLimit ...int) error {
 	return r.Transaction(func(repo *Repository) error {
 		tx := repo.db
 		if err := enforceAgentRunLimit(tx, task, agentRunLimit); err != nil {
@@ -138,7 +142,7 @@ func (r *Repository) CreateTaskWithCreditReservation(task *model.Task, order *mo
 		if err := enforceActiveTaskLimit(tx, task.UserID, activeTaskLimit); err != nil {
 			return err
 		}
-		if err := reserveBillingOrder(tx, order); err != nil {
+		if err := reserve(tx, order); err != nil {
 			return err
 		}
 		if err := tx.Create(task).Error; err != nil {

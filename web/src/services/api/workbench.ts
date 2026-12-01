@@ -76,6 +76,10 @@ export type WorkbenchToolDirectory = {
     tools: WorkbenchTool[];
 };
 
+export type CreatorTool = Pick<WorkbenchTool, "id" | "kind" | "categoryId" | "name" | "subtitle" | "coverUrl"> & { videoUrl?: string; author?: string; presets: (Pick<WorkbenchPromptPreset, "id" | "name"> & { direction?: string })[] };
+export const getCreatorTools = (signal?: AbortSignal) => http.get<{ tools: CreatorTool[] }>("/public/creator-tools", { signal });
+export const importTemplateReference = (toolId: string) => http.post<{ resourceId: string }>(`/workbench/tools/${encodeURIComponent(toolId)}/template-reference`, {}, { timeout: 180_000 });
+
 export type CreateWorkbenchTaskInput = {
     ecommerceProjectId?: string;
     kind: WorkbenchKind;
@@ -99,6 +103,10 @@ export type CreateWorkbenchTaskInput = {
 };
 
 export type WorkbenchTaskBatch = { id: string; index: number; count: number };
+
+export function quoteTemplateVideo(input: CreateWorkbenchTaskInput) {
+    return http.post<{ amountFen: number; microcredits: number }>("/workbench/template-quote", input);
+}
 
 export async function listWorkbenchTasks(kind: WorkbenchKind, limit = 100, activeOnly = false, signal?: AbortSignal) {
     const pageSize = Number.isFinite(limit) ? Math.max(1, Math.min(100, Math.trunc(limit))) : 100;

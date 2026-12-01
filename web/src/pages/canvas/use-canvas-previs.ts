@@ -116,6 +116,7 @@ export function useCanvasPrevis({
             setSelectedConnectionId(null);
             updateProject(projectId, { previsScenes: upsertPrevisSceneById(currentPrevisScenes(projectId, previsScenes), scene) });
             message.success(translate("canvasPage.previs.created"));
+            return node.id;
         },
         [previsScenes, getCanvasCenter, message, nodesRef, projectId, setNodes, setSelectedConnectionId, setSelectedNodeIds, updateProject],
     );

@@ -1,4 +1,5 @@
 import { ApiError, compactApiParams, http } from "@/services/api/request";
+import type { CreateWorkbenchTaskInput } from "./workbench";
 
 export type PaymentProvider = {
     id: "wechat-native" | "alipay-page-pay" | string;
@@ -65,7 +66,13 @@ export type PaymentOrder = {
     merchantOrderNo: string;
     productId: string;
     productName: string;
-    productKind: TopupProductKind | "membership";
+    productKind: TopupProductKind | "membership" | "team_seats" | "template_video";
+    teamId?: string;
+    seatCount?: number;
+    membershipMonths?: number;
+    creditsAtPurchase?: boolean;
+    templateTaskId?: string;
+    templateCreditReturned?: boolean;
     providerId: string;
     canClose?: boolean;
     paymentMethod?: string;
@@ -133,7 +140,9 @@ export function listTopupProducts(signal?: AbortSignal) {
     return http.get<{ products: TopupProduct[] }>("/payments/products", { signal });
 }
 
-export function createPaymentOrder(input: { productId: string; providerId: string; method?: string; paymentMethod?: string; idempotencyKey: string }) {
+export type PurchaseDetails = { teamId?: string; seatCount?: number; seatRenewalId?: string; template?: CreateWorkbenchTaskInput; expectedAmountFen?: number };
+
+export function createPaymentOrder(input: { productId: string; providerId: string; method?: string; paymentMethod?: string; idempotencyKey: string } & PurchaseDetails) {
     return http.post<{ order: PaymentOrder }>("/payments/topup-orders", input);
 }
 

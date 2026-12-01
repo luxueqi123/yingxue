@@ -9,6 +9,7 @@ import (
 )
 
 func RegisterMCPRoutes(api *gin.RouterGroup, svc *service.Service) {
+	registerCreatorMCP(api, svc)
 	for _, scope := range []struct {
 		path  string
 		admin bool

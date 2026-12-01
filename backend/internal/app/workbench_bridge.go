@@ -68,6 +68,25 @@ func (s *Service) EnsureBuiltinWorkbenchCatalog() error {
 	return s.workbenchDomain().EnsureBuiltinCatalog()
 }
 
+func (s *Service) WorkbenchShowcase() ([]workbench.ShowcaseTool, error) {
+	rows := []workbench.ShowcaseTool{}
+	for _, entry := range []struct{ kind, feature string }{{WorkbenchKindImage, FeatureImageWorkbench}, {WorkbenchKindVideo, FeatureVideoWorkbench}} {
+		enabled, err := s.FeatureEnabled(entry.feature)
+		if err != nil {
+			return nil, err
+		}
+		if !enabled {
+			continue
+		}
+		items, err := s.workbenchDomain().Showcase(entry.kind)
+		if err != nil {
+			return nil, err
+		}
+		rows = append(rows, items...)
+	}
+	return rows, nil
+}
+
 func (s *Service) PublicWorkbenchTools(kind string) ([]WorkbenchToolView, error) {
 	if kind == workbench.KindImage {
 		if err := s.RequireFeature(FeatureImageWorkbench); err != nil {
@@ -106,6 +125,10 @@ func (s *Service) SetWorkbenchPresetEnabled(actor *model.User, id string, enable
 }
 
 func (s *Service) CreateWorkbenchTask(userID string, req WorkbenchTaskInput, traceID, requestID string) (*model.Task, error) {
+	return s.workbenchTask(userID, req, traceID, requestID, nil)
+}
+
+func (s *Service) workbenchTask(userID string, req WorkbenchTaskInput, traceID, requestID string, preparation *creationTaskPreparation) (*model.Task, error) {
 	projectID := strings.TrimSpace(req.EcommerceProjectID)
 	if err := s.requireTaskGenerationFeatures(userID, "", "canvas_"+req.Kind, "", req.Kind, map[string]any{"metadata": map[string]any{"ecommerceProjectId": projectID}}); err != nil {
 		return nil, err
@@ -130,7 +153,7 @@ func (s *Service) CreateWorkbenchTask(userID string, req WorkbenchTaskInput, tra
 		return nil, BadAuthRequest("所选系统模型不可用")
 	}
 	resolved.Model = modelName
-	return s.CreateTask(userID, CreateTaskRequest{ProjectID: projectID, Type: resolved.TaskType, Operation: resolved.Operation, Prompt: resolved.Prompt, Model: resolved.Model, LogicalModelID: resolved.LogicalModelID, Input: resolved.Input, TraceID: traceID, RequestID: requestID, workbenchKind: req.Kind})
+	return s.CreateTask(userID, CreateTaskRequest{ProjectID: projectID, Type: resolved.TaskType, Operation: resolved.Operation, Prompt: resolved.Prompt, Model: resolved.Model, LogicalModelID: resolved.LogicalModelID, Input: resolved.Input, TraceID: traceID, RequestID: requestID, workbenchKind: req.Kind, creationPrepare: preparation})
 }
 
 func (s *Service) WorkbenchTasks(userID, kind string, activeOnly bool, limit int) ([]TaskSummary, error) {

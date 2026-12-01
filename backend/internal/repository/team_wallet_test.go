@@ -12,7 +12,7 @@ import (
 func newTeamWalletTestRepo(t *testing.T) (*Repository, *gorm.DB) {
 	t.Helper()
 	db := newBillingTerminalDB(t, "sqlite")
-	if err := db.AutoMigrate(&model.User{}, &model.Team{}, &model.TeamMembership{}, &model.CreditTransfer{}); err != nil {
+	if err := db.AutoMigrate(&model.User{}, &model.Team{}, &model.TeamMembership{}, &model.TeamSeatGrant{}, &model.CreditTransfer{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, value := range []any{

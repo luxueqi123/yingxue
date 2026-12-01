@@ -152,10 +152,20 @@ func (s *Service) PublicTools(kind string) ([]ToolView, error) {
 	views := make([]ToolView, 0, len(tools))
 	for _, item := range tools {
 		view := toolView(item, presetsByTool[item.ID])
+		reference, err := PublishedReference(item)
+		if err != nil {
+			return nil, err
+		}
+		if reference != nil {
+			attachTemplateSlot(&view)
+		}
 		if s.access != nil {
 			if err := s.attachToolMedia(&view); err != nil {
 				return nil, err
 			}
+		}
+		if reference != nil && reference.Path != "" {
+			view.ResultExample.VideoURL = reference.Path
 		}
 		views = append(views, view)
 	}

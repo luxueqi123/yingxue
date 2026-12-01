@@ -24,7 +24,7 @@ func (s *Service) TopupProducts(actor *model.User) ([]model.TopupProduct, error)
 	}
 	visible := make([]model.TopupProduct, 0, len(products))
 	for _, product := range products {
-		if product.Kind == model.TopupProductKindMembership {
+		if product.Kind == model.TopupProductKindMembership || product.Kind == model.TopupProductKindTeamSeats {
 			continue
 		}
 		if topupProductKind(product.Kind) == model.TopupProductKindCredits && !creditsEnabled {

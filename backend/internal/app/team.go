@@ -95,6 +95,13 @@ func (s *Service) createTeamSpace(userID, companyID, name string) (*repository.T
 	member := model.TeamMembership{ID: newID(), TeamID: team.ID, UserID: userID, Role: model.TeamOwner, Status: model.TeamActive}
 	var parentName string
 	err := s.repo.Transaction(func(tx *repository.Repository) error {
+		if companyID == "" {
+			available, err := tx.TeamSeatSalesEnabled()
+			if err != nil {
+				return err
+			}
+			team.SeatBillingEnabled = available
+		}
 		if companyID != "" {
 			parent, err := tx.LockTeam(companyID)
 			if err != nil {
@@ -258,6 +265,15 @@ func (s *Service) ResolveTeamInvitation(userID, teamID, invitationID, decision s
 			}
 			if !eligible {
 				return Forbidden("账号或所属公司成员资格已失效")
+			}
+			if team.ParentID == "" && team.SeatBillingEnabled {
+				availability, err := tx.TeamSeatUsage(team.ID, now)
+				if err != nil {
+					return err
+				}
+				if availability.Used >= availability.Capacity {
+					return teamError(409, "team_seats_full", "团队席位已满，请所有者增购席位")
+				}
 			}
 			member := model.TeamMembership{ID: newID(), TeamID: teamID, UserID: userID, Role: model.TeamMember, Status: model.TeamActive}
 			if err = tx.AddTeamMembership(&member); err != nil {

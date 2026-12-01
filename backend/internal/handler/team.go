@@ -68,6 +68,7 @@ func registerTeamRoutes(r *gin.RouterGroup, svc *service.Service) {
 		return svc.CreateTeam(userID, req.Name)
 	}))
 	t := teams.Group("/:teamId")
+	t.GET("/seats", teamEndpoint(svc, func(c *gin.Context, userID string) (any, error) { return svc.TeamSeats(userID, c.Param("teamId")) }))
 	t.POST("/groups", teamEndpoint(svc, func(c *gin.Context, userID string) (any, error) {
 		if !enforceRateLimit(c, "team-create:"+userID, 10, time.Hour) {
 			return nil, nil

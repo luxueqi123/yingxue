@@ -350,12 +350,12 @@ function InfiniteCanvasPage() {
     const [characterLibraryOpen, setCharacterLibraryOpen] = useState(false);
     const [characterLibraryPosition, setCharacterLibraryPosition] = useState<Position | undefined>();
     const [drawingNodeId, setDrawingNodeId] = useState<string | null>(null);
-    const [pendingHomeTool, setPendingHomeTool] = useState<Exclude<CanvasToolLaunch, "director"> | null>(null);
+    const [pendingHomeTool, setPendingHomeTool] = useState<Exclude<CanvasToolLaunch, "director" | "world"> | null>(null);
     const [stylePickerOpen, setStylePickerOpen] = useState(false);
     // 姿势库：null 表示未打开，position 为右键菜单落点，缺省插到视口中心。
     const [poseLibraryRequest, setPoseLibraryRequest] = useState<{ position?: Position } | null>(null);
     // 新建世界引擎镜头先选模板，缺省插入视口中心。
-    const [previsTemplateRequest, setPrevisTemplateRequest] = useState<{ position?: Position } | null>(null);
+    const [previsTemplateRequest, setPrevisTemplateRequest] = useState<{ position?: Position; mode?: "layout" | "animate" } | null>(null);
     const [infoNodeId, setInfoNodeId] = useState<string | null>(null);
     const [subtitleNodeId, setSubtitleNodeId] = useState<string | null>(null);
     const [timelineNodeId, setTimelineNodeId] = useState<string | null>(null);
@@ -832,7 +832,7 @@ function InfiniteCanvasPage() {
     useEffect(() => {
         const tool = readCanvasToolLaunch(searchParams);
         if (!projectLoaded || currentProject?.id !== projectId || !tool) return;
-        if (tool === "director") setPrevisTemplateRequest({});
+        if (tool === "director" || tool === "world") setPrevisTemplateRequest({ mode: tool === "world" ? "animate" : "layout" });
         else setPendingHomeTool(tool);
         // Consume intent before any node is created: refresh/cancel must not duplicate it.
         setSearchParams(
@@ -3395,7 +3395,17 @@ function InfiniteCanvasPage() {
 
                             <CanvasStylePickerModal open={stylePickerOpen} value={activeStylePresetId} applying={styleApplying} onClose={() => setStylePickerOpen(false)} onSelect={selectCanvasStyle} />
 
-                            <CanvasPrevisTemplateModal open={Boolean(previsTemplateRequest)} onClose={() => setPrevisTemplateRequest(null)} onSelect={(templateId) => createPrevisShot(templateId, previsTemplateRequest?.position)} />
+                            <CanvasPrevisTemplateModal
+                                open={Boolean(previsTemplateRequest)}
+                                onClose={() => setPrevisTemplateRequest(null)}
+                                onSelect={(templateId) => {
+                                    const nodeId = createPrevisShot(templateId, previsTemplateRequest?.position);
+                                    if (previsTemplateRequest?.mode) {
+                                        setDramaPrevisEntry({ nodeId, mode: previsTemplateRequest.mode });
+                                        setPrevisNodeId(nodeId);
+                                    }
+                                }}
+                            />
                             <Modal
                                 open={Boolean(pendingHomeTool)}
                                 title={pendingHomeTool ? canvasToolLabels[pendingHomeTool] : ""}

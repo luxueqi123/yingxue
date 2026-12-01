@@ -103,11 +103,24 @@ func (r *Repository) PaymentProviderConfig(id string) (*model.PaymentProviderCon
 // CreatePaymentOrderWithProductReservation claims the user's idempotency key and,
 // for inventory products, reserves one unit in the same transaction.
 func (r *Repository) CreatePaymentOrderWithProductReservation(order *model.PaymentOrder) (*model.PaymentOrder, bool, error) {
+	return r.ReservePurchase(order, nil)
+}
+
+func (r *Repository) ReservePurchase(order *model.PaymentOrder, template *TemplateTaskSnapshot) (*model.PaymentOrder, bool, error) {
 	var existing model.PaymentOrder
 	created := false
 	err := r.db.Transaction(func(tx *gorm.DB) error {
 		var product model.TopupProduct
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&product, "id = ?", order.ProductID).Error; err != nil {
+		if template != nil {
+			if order.ProductKind != model.TopupProductKindTemplateVideo || order.TemplateTaskID != template.Task.ID {
+				return ErrTopupUnavailable
+			}
+			var tool model.WorkbenchTool
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&tool, "id = ? AND enabled = ? AND kind = ?", order.ProductID, true, "video").Error; err != nil {
+				return err
+			}
+			product.Enabled = true
+		} else if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&product, "id = ?", order.ProductID).Error; err != nil {
 			return err
 		}
 		strategy := product.SaleStrategy
@@ -126,7 +139,25 @@ func (r *Repository) CreatePaymentOrderWithProductReservation(order *model.Payme
 			return ErrTopupUnavailable
 		}
 		if product.Kind == model.TopupProductKindMembership {
-			if product.AmountFen != order.AmountFen || product.Currency != order.Currency || product.CreditsMicrocredits != order.CreditsMicrocredits {
+			quantity := int64(1)
+			if order.ProductKind == model.TopupProductKindTeamSeats {
+				root, err := New(tx).LockTeam(order.TeamID)
+				if err != nil {
+					return err
+				}
+				if root.ParentID != "" || root.Status != model.TeamActive || root.OwnerUserID != order.UserID || order.SeatCount < 1 || order.SeatCount > 1000 {
+					return ErrTopupUnavailable
+				}
+				usage, err := New(tx).TeamSeatUsage(root.ID, now.UTC())
+				if err != nil {
+					return err
+				}
+				if order.SeatRenewalID == "" && usage.Capacity == 0 && int64(order.SeatCount) < max(int64(2), usage.Used) {
+					return ErrTopupUnavailable
+				}
+				quantity = int64(order.SeatCount)
+			}
+			if product.AmountFen*quantity != order.AmountFen || product.Currency != order.Currency || product.CreditsMicrocredits*quantity != order.CreditsMicrocredits {
 				return ErrTopupUnavailable
 			}
 			order.MembershipSnapshotJSON = product.MembershipSnapshotJSON
@@ -165,6 +196,13 @@ func (r *Repository) CreatePaymentOrderWithProductReservation(order *model.Payme
 		}
 		if result.RowsAffected == 1 {
 			created = true
+			if template != nil {
+				purchase, err := template.Encode(order.ID)
+				if err != nil {
+					return err
+				}
+				return tx.Create(purchase).Error
+			}
 			return nil
 		}
 		if err := tx.First(&existing, "user_id = ? AND idempotency_key = ?", order.UserID, order.IdempotencyKey).Error; err != nil {
@@ -181,6 +219,9 @@ func (r *Repository) CreatePaymentOrderWithProductReservation(order *model.Payme
 		return nil, false, err
 	}
 	if !created {
+		if existing.ProductID != order.ProductID || existing.ProviderID != order.ProviderID || existing.PaymentMethod != order.PaymentMethod || existing.PurchaseFingerprint != order.PurchaseFingerprint {
+			return nil, false, ErrPurchaseIdentity
+		}
 		return &existing, false, nil
 	}
 	return order, true, nil
@@ -296,6 +337,12 @@ func (r *Repository) RetryPaymentNotification(id, message string, next time.Time
 // CompletePaymentOrder atomically records provider success and grants credits.
 // The unique ledger reference is the final guard against callback/query races.
 func (r *Repository) CompletePaymentOrder(providerID, merchantOrderNo string, evidence PaymentEvidence) (*model.PaymentOrder, bool, error) {
+	return r.SettleVerifiedPurchase(providerID, merchantOrderNo, evidence, nil)
+}
+
+type VideoPurchaseAdmission func(*Repository, *model.Task) (limit int, eligible bool, err error)
+
+func (r *Repository) SettleVerifiedPurchase(providerID, merchantOrderNo string, evidence PaymentEvidence, admission VideoPurchaseAdmission) (*model.PaymentOrder, bool, error) {
 	var order model.PaymentOrder
 	granted := false
 	err := r.db.Transaction(func(tx *gorm.DB) error {
@@ -327,6 +374,14 @@ func (r *Repository) CompletePaymentOrder(providerID, merchantOrderNo string, ev
 		now := time.Now()
 		if order.ProductKind == model.TopupProductKindMembership {
 			if err := activateMembership(tx, &order, now); err != nil {
+				return err
+			}
+		} else if order.ProductKind == model.TopupProductKindTeamSeats {
+			if err := grantPurchasedTeamSeats(tx, &order, now); err != nil {
+				return err
+			}
+		} else if order.ProductKind == model.TopupProductKindTemplateVideo {
+			if err := fulfillTemplateVideo(tx, &order, referenceKey, now, admission); err != nil {
 				return err
 			}
 		} else if storageOrder {

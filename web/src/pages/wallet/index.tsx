@@ -8,6 +8,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { ArrowDownLeft, ArrowUpRight, CalendarCheck, Coins, CreditCard, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, TicketCheck } from "lucide-react";
 
 import { formatCredits } from "@/constant/credits";
+import { creatorGrantStatus, purchaseReturnPath } from "@/lib/payment-order-grant";
 import { accountFileStorageUsageQueryKey, formatStorageCapacity, formatStorageDuration } from "@/lib/account-storage-usage";
 import type { InterfaceLocale, InterfaceMessageKey, InterfaceTranslate } from "@/lib/interface-locale";
 import { PaginationBar, TableSurface } from "@/components/layout/workspace-page";
@@ -102,7 +103,8 @@ export default function WalletPage() {
         if (!returnedOrderId) return;
         getPaymentOrder(returnedOrderId)
             .then(({ order }) => {
-                if(order.productKind === "membership") { window.location.replace(`/membership?paymentOrder=${encodeURIComponent(order.id)}`); return; }
+                const destination = purchaseReturnPath(order);
+                if (destination) { window.location.replace(destination); return; }
                 trackPaymentOrder(order);
                 nextPaymentRefreshAt.current = 0;
                 setPaymentModalOpen(true);
@@ -793,12 +795,14 @@ function sceneLabel(scene: string | undefined, t: InterfaceTranslate) {
 }
 
 function grantedPaymentText(order: PaymentOrder, t: InterfaceTranslate) {
-    if(order.productKind === "membership") return "会员已开通或续期，积分按会员周期到账";
+    const status = creatorGrantStatus(order);
+    if (status) return status;
     return order.productKind === "storage" ? t("storageUi.paymentStorageGranted") : t("storageUi.paymentCreditsGranted");
 }
 
 function notGrantedPaymentText(order: PaymentOrder, t: InterfaceTranslate) {
-    if(order.productKind === "membership") return "订单已关闭，未开通会员";
+    const status = creatorGrantStatus(order, true);
+    if (status) return status;
     return order.productKind === "storage" ? t("storageUi.paymentStorageNotGranted") : t("storageUi.paymentCreditsNotGranted");
 }
 

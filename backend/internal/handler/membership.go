@@ -7,6 +7,14 @@ import (
 )
 
 func registerMembershipRoutes(r *gin.RouterGroup, svc *service.Service) {
+	r.GET("/public/membership-plans", func(c *gin.Context) {
+		plans, err := svc.PublicMembershipPlans()
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, gin.H{"plans": plans})
+	})
 	r.GET("/membership", func(c *gin.Context) {
 		user, err := currentUser(c, svc)
 		if err != nil {

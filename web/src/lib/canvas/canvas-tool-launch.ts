@@ -1,5 +1,6 @@
 export const canvasToolLabels = {
     director: "3D 导演台",
+    world: "世界引擎",
     batch: "分镜批处理",
     conversion: "图像预处理",
 } as const;

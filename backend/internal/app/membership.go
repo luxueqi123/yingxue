@@ -14,8 +14,9 @@ import (
 
 type MembershipPlanView struct {
 	model.MembershipPlan
-	MonthlyProductID string `json:"monthlyProductId"`
-	AnnualProductID  string `json:"annualProductId"`
+	MonthlyProductID   string `json:"monthlyProductId"`
+	QuarterlyProductID string `json:"quarterlyProductId"`
+	AnnualProductID    string `json:"annualProductId"`
 }
 
 type MembershipView struct {
@@ -32,6 +33,8 @@ type MembershipPlanRequest struct {
 	Enabled                    bool   `json:"enabled"`
 	SortOrder                  int    `json:"sortOrder"`
 	MonthlyAmountFen           int64  `json:"monthlyAmountFen"`
+	QuarterlyAmountFen         int64  `json:"quarterlyAmountFen"`
+	CreditsAtPurchase          bool   `json:"creditsAtPurchase"`
 	AnnualAmountFen            int64  `json:"annualAmountFen"`
 	MonthlyCreditsMicrocredits int64  `json:"monthlyCreditsMicrocredits"`
 	ConcurrentTasks            int    `json:"concurrentTasks"`
@@ -40,7 +43,7 @@ type MembershipPlanRequest struct {
 }
 
 func membershipPlanView(plan model.MembershipPlan) MembershipPlanView {
-	return MembershipPlanView{MembershipPlan: plan, MonthlyProductID: repository.MembershipProductID(plan.ID, 1), AnnualProductID: repository.MembershipProductID(plan.ID, 12)}
+	return MembershipPlanView{MembershipPlan: plan, MonthlyProductID: model.MembershipProductID(plan.ID, 1), QuarterlyProductID: model.MembershipProductID(plan.ID, 3), AnnualProductID: model.MembershipProductID(plan.ID, 12)}
 }
 
 func (s *Service) Membership(actor *model.User) (*MembershipView, error) {
@@ -53,14 +56,11 @@ func (s *Service) Membership(actor *model.User) (*MembershipView, error) {
 	if err := s.repo.SyncMembership(actor.ID, time.Now().UTC()); err != nil {
 		return nil, err
 	}
-	plans, err := s.repo.MembershipPlans(false)
+	plans, err := s.membershipPlans(false)
 	if err != nil {
 		return nil, err
 	}
-	view := &MembershipView{Plans: []MembershipPlanView{}}
-	for _, plan := range plans {
-		view.Plans = append(view.Plans, membershipPlanView(plan))
-	}
+	view := &MembershipView{Plans: plans}
 	view.Active, err = s.repo.MembershipBenefits(actor.ID, time.Now().UTC())
 	if err != nil {
 		return nil, err
@@ -80,7 +80,18 @@ func (s *Service) AdminMembershipPlans(actor *model.User) ([]MembershipPlanView,
 	if err := s.RequireAdmin(actor); err != nil {
 		return nil, err
 	}
-	plans, err := s.repo.MembershipPlans(true)
+	return s.membershipPlans(true)
+}
+
+func (s *Service) PublicMembershipPlans() ([]MembershipPlanView, error) {
+	if err := s.RequireFeature(FeatureCredits); err != nil {
+		return nil, err
+	}
+	return s.membershipPlans(false)
+}
+
+func (s *Service) membershipPlans(all bool) ([]MembershipPlanView, error) {
+	plans, err := s.repo.MembershipPlans(all)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +106,7 @@ func validateMembershipPlan(req MembershipPlanRequest) error {
 	if strings.TrimSpace(req.Name) == "" || len([]rune(req.Name)) > 80 || len([]rune(req.Description)) > 500 {
 		return BadAuthRequest("请填写80字以内的套餐名和500字以内的介绍")
 	}
-	if req.Version < 0 || req.MonthlyAmountFen < 0 || req.MonthlyAmountFen > 100_000_000 || req.AnnualAmountFen < 0 || req.AnnualAmountFen > 100_000_000 {
+	if req.Version < 0 || req.MonthlyAmountFen < 0 || req.MonthlyAmountFen > 100_000_000 || req.QuarterlyAmountFen < 0 || req.QuarterlyAmountFen > 100_000_000 || req.AnnualAmountFen < 0 || req.AnnualAmountFen > 100_000_000 {
 		return BadAuthRequest("套餐价格或版本无效")
 	}
 	if req.Enabled && req.MonthlyAmountFen == 0 {
@@ -109,7 +120,7 @@ func validateMembershipPlan(req MembershipPlanRequest) error {
 	}
 	// Keep the effective credit price within the existing maximum 25% top-up bonus.
 	// Model prices are not discounted again. This also checks annual gifts over all 12 cycles.
-	if req.Enabled && (req.MonthlyCreditsMicrocredits > req.MonthlyAmountFen*CreditScale*125/100 || (req.AnnualAmountFen > 0 && req.MonthlyCreditsMicrocredits*12 > req.AnnualAmountFen*CreditScale*125/100)) {
+	if !req.CreditsAtPurchase && req.Enabled && (req.MonthlyCreditsMicrocredits > req.MonthlyAmountFen*CreditScale*125/100 || (req.QuarterlyAmountFen > 0 && req.MonthlyCreditsMicrocredits*3 > req.QuarterlyAmountFen*CreditScale*125/100) || (req.AnnualAmountFen > 0 && req.MonthlyCreditsMicrocredits*12 > req.AnnualAmountFen*CreditScale*125/100)) {
 		return BadAuthRequest("套餐赠分超过25%上限，请调整价格或积分，避免叠加优惠侵蚀模型利润")
 	}
 	return nil
@@ -118,6 +129,9 @@ func validateMembershipPlan(req MembershipPlanRequest) error {
 func (s *Service) SaveMembershipPlan(actor *model.User, id string, req MembershipPlanRequest) (*MembershipPlanView, error) {
 	if err := s.RequireAdmin(actor); err != nil {
 		return nil, err
+	}
+	if req.CreditsAtPurchase && req.MonthlyAmountFen >= 0 && req.MonthlyAmountFen <= 100_000_000 {
+		req.MonthlyCreditsMicrocredits = req.MonthlyAmountFen * model.MicrocreditsPerCNYFen
 	}
 	if err := validateMembershipPlan(req); err != nil {
 		return nil, err
@@ -130,6 +144,7 @@ func (s *Service) SaveMembershipPlan(actor *model.User, id string, req Membershi
 		id = newID()
 	}
 	plan := model.MembershipPlan{ID: id, Name: strings.TrimSpace(req.Name), Description: strings.TrimSpace(req.Description), Enabled: req.Enabled, SortOrder: req.SortOrder, MonthlyAmountFen: req.MonthlyAmountFen, AnnualAmountFen: req.AnnualAmountFen, MonthlyCreditsMicrocredits: req.MonthlyCreditsMicrocredits, ConcurrentTasks: req.ConcurrentTasks, StorageBytes: req.StorageBytes, CreditGraceDays: req.CreditGraceDays}
+	plan.QuarterlyAmountFen, plan.CreditsAtPurchase = req.QuarterlyAmountFen, req.CreditsAtPurchase
 	if err := s.repo.SaveMembershipPlan(&plan, req.Version, actor.ID); err != nil {
 		if errors.Is(err, repository.ErrMembershipVersion) {
 			return nil, NewAppError(http.StatusConflict, err.Error())

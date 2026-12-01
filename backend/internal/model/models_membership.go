@@ -1,6 +1,11 @@
 package model
 
-import "time"
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"time"
+)
 
 // MembershipPlan versions are copied into purchases; editing a plan never changes an existing contract.
 type MembershipPlan struct {
@@ -11,6 +16,8 @@ type MembershipPlan struct {
 	Enabled                    bool      `json:"enabled" gorm:"index"`
 	SortOrder                  int       `json:"sortOrder"`
 	MonthlyAmountFen           int64     `json:"monthlyAmountFen"`
+	QuarterlyAmountFen         int64     `json:"quarterlyAmountFen"`
+	CreditsAtPurchase          bool      `json:"creditsAtPurchase" gorm:"not null;default:false"`
 	AnnualAmountFen            int64     `json:"annualAmountFen"`
 	MonthlyCreditsMicrocredits int64     `json:"monthlyCreditsMicrocredits"`
 	ConcurrentTasks            int       `json:"concurrentTasks"`
@@ -18,6 +25,33 @@ type MembershipPlan struct {
 	CreditGraceDays            int       `json:"creditGraceDays"`
 	CreatedAt                  time.Time `json:"createdAt"`
 	UpdatedAt                  time.Time `json:"updatedAt"`
+}
+
+const MicrocreditsPerCNYFen int64 = 1_000_000 // 1 CNY = 100 credits.
+
+func MembershipProductID(planID string, months int) string {
+	sum := sha256.Sum256([]byte(planID))
+	return fmt.Sprintf("mp-%x-%d", sum[:14], months)
+}
+
+func (plan MembershipPlan) Products() ([]TopupProduct, error) {
+	snapshot, err := json.Marshal(plan)
+	if err != nil {
+		return nil, err
+	}
+	var products []TopupProduct
+	for _, period := range []struct {
+		months int
+		amount int64
+		label  string
+	}{{1, plan.MonthlyAmountFen, "月付"}, {3, plan.QuarterlyAmountFen, "季付"}, {12, plan.AnnualAmountFen, "年付"}} {
+		credits := plan.MonthlyCreditsMicrocredits
+		if plan.CreditsAtPurchase {
+			credits = period.amount * MicrocreditsPerCNYFen
+		}
+		products = append(products, TopupProduct{ID: MembershipProductID(plan.ID, period.months), Name: plan.Name + " · " + period.label, Description: plan.Description, Kind: TopupProductKindMembership, Currency: "CNY", AmountFen: period.amount, CreditsMicrocredits: credits, MembershipPlanID: plan.ID, MembershipMonths: period.months, MembershipSnapshotJSON: string(snapshot), Enabled: plan.Enabled && period.amount > 0, SortOrder: plan.SortOrder, SaleStrategy: TopupSaleStrategyUnlimited})
+	}
+	return products, nil
 }
 
 type MembershipSubscription struct {

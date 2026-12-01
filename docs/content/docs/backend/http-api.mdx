@@ -5,6 +5,18 @@ description: 信封、错误码与 OpenAPI
 
 # HTTP API 合同
 
+## 外部创作客户端
+
+在 `/mcp` 页面创建个人密钥，客户端通过 `POST /api/mcp` 与服务进行 MCP Streamable HTTP 握手和工具调用。请求使用 `Authorization: Bearer <key>`。只读工具可列出工作台目录、账号可用模型、本人画布与任务，并询价。编辑画布和提交生成任务须分别授权。生成请求带幂等键与可接受的最高积分，按原任务账单结算。1 积分为 1,000,000 微积分。
+
+登录会话通过 `GET/POST /api/creator/access-keys` 列出或创建密钥，通过 `PATCH/DELETE /api/creator/access-keys/:id` 调整权限、额度或撤销。密钥明文只随创建响应返回。
+
+## 创作套餐与单条视频
+
+以下路径均相对于 `/api`。访客通过 `GET /public/membership-plans` 和 `GET /public/creator-tools` 读取已上架的套餐、工作台预设和示例。登录后，`GET /teams/:teamId/seats` 返回当前公司的席位使用情况。团队所有者向 `POST /payments/topup-orders` 提供会员商品、团队 ID、席位数、预期总价及幂等键，可选已有席位订单用于续订。
+
+做同款时，`POST /workbench/tools/:id/template-reference` 返回当前用户有权使用的参考视频资源 ID。`POST /workbench/template-quote` 按真实模型、参考素材和输出参数报价。`POST /payments/topup-orders` 使用相同的模板任务参数和预期金额创建一条视频的订单。支付回调或主动查单完成验签、金额、币种及方式核对后提交任务，查询本人订单可见任务 ID 或款项转为钱包积分的结果。
+
 ## 会员
 
 `GET /membership`只返回本人权益及已公开套餐；`GET/POST /admin/membership/plans`、`PATCH /admin/membership/plans/:id`仅管理员使用，写入必须带当前版本，冲突409。会员支付复用`POST /payments/topup-orders`，价格和权益来自服务端商品快照。详见[会员与周期积分](/docs/backend/membership)。

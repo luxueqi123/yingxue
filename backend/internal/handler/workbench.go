@@ -13,6 +13,53 @@ import (
 )
 
 func RegisterWorkbenchRoutes(r *gin.RouterGroup, svc *service.Service) {
+	r.GET("/public/creator-tools", func(c *gin.Context) {
+		tools, err := svc.WorkbenchShowcase()
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		c.Header("Cache-Control", "public, max-age=60")
+		ok(c, gin.H{"tools": tools})
+	})
+	r.POST("/workbench/template-quote", func(c *gin.Context) {
+		user, err := currentUser(c, svc)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		if !enforceRateLimit(c, "template-quote:"+user.ID, 60, time.Minute) {
+			return
+		}
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 256<<10)
+		var request service.WorkbenchTaskInput
+		if err := decodeWorkbenchJSON(c, &request); err != nil {
+			fail(c, http.StatusBadRequest, err)
+			return
+		}
+		quote, err := svc.VideoTemplateQuote(user.ID, request)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, quote)
+	})
+	r.POST("/workbench/tools/:id/template-reference", func(c *gin.Context) {
+		user, err := currentUser(c, svc)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		if !enforceRateLimit(c, "use-template:"+user.ID, 12, time.Minute) {
+			return
+		}
+		id, err := svc.UseVideoTemplateReference(user.ID, c.Param("id"))
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, gin.H{"resourceId": id})
+	})
 	r.GET("/workbench/tools", func(c *gin.Context) {
 		if _, err := currentUser(c, svc); err != nil {
 			failService(c, err)

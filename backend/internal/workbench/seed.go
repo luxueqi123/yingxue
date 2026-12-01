@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"infinite-canvas/backend/internal/model"
@@ -27,7 +28,14 @@ type builtinToolSeed struct {
 	Focus      string `json:"focus"`
 	InputOne   string `json:"inputOne"`
 	InputTwo   string `json:"inputTwo"`
+	Cover      string `json:"cover"`
 }
+
+var builtinEntries = sync.OnceValues(func() ([]builtinToolSeed, error) {
+	var entries []builtinToolSeed
+	err := json.Unmarshal(builtinCatalogJSON, &entries)
+	return entries, err
+})
 
 // EnsureBuiltinCatalog seeds missing records without changing administrator
 // edits, versions, timestamps, or publication state of existing records.
@@ -52,8 +60,8 @@ func (s *Service) EnsureBuiltinCatalog() error {
 }
 
 func builtinCatalog() ([]model.WorkbenchTool, []model.WorkbenchPreset, error) {
-	var entries []builtinToolSeed
-	if err := json.Unmarshal(builtinCatalogJSON, &entries); err != nil {
+	entries, err := builtinEntries()
+	if err != nil {
 		return nil, nil, err
 	}
 	if len(entries) == 0 {

@@ -8,6 +8,7 @@ import { AppModal } from "@/components/ui/product/app-modal";
 import { teamKeys } from "@/lib/team-query-keys";
 import { inviteTeamUser, leaveTeam, listTeamInvitations, listTeamMembers, removeTeamMember, revokeTeamInvitation, searchTeamInviteCandidates, type TeamSummary } from "@/services/api/teams";
 import { useUserStore } from "@/stores/use-user-store";
+import { getTeamSeats } from "@/services/api/teams";
 
 const invitationLabels = { pending: "等待接受", accepted: "已接受", rejected: "已拒绝", revoked: "已撤回", expired: "已过期" };
 
@@ -26,6 +27,7 @@ export function TeamMembersPane() {
         return () => clearTimeout(timer);
     }, [search]);
     const prefix = teamKeys.space(userId, team.id);
+    const seats = useQuery({ queryKey: [...prefix, "seats"], queryFn: ({ signal }) => getTeamSeats(team.id, signal), enabled: owner && !team.parentId });
     const members = useQuery({ queryKey: [...prefix, "members"], queryFn: ({ signal }) => listTeamMembers(team.id, signal) });
     const invitations = useQuery({ queryKey: [...prefix, "invitations"], queryFn: ({ signal }) => listTeamInvitations(team.id, signal), enabled: owner });
     const candidates = useQuery({ queryKey: [...prefix, "candidates", query], queryFn: ({ signal }) => searchTeamInviteCandidates(team.id, query, signal), enabled: owner && open && Boolean(query) });
@@ -65,6 +67,17 @@ export function TeamMembersPane() {
                     )
                 }
             />
+            {owner && !team.parentId && (
+                <div className="flex flex-wrap items-center gap-3">
+                    <Button onClick={() => navigate(`/membership?audience=team&teamId=${encodeURIComponent(team.id)}`)}>购买或续订席位</Button>
+                    {seats.data && (
+                        <span>
+                            成员 {seats.data.used} 人 · 已购 {seats.data.capacity} 席
+                        </span>
+                    )}
+                    {seats.isError && <Alert type="error" title={seats.error.message} />}
+                </div>
+            )}
             {members.isError ? <Alert type="error" title="成员读取失败" description={members.error.message} action={<Button onClick={() => void members.refetch()}>重试</Button>} /> : null}
             <Table
                 rowKey="id"
