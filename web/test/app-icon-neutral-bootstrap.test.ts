@@ -20,4 +20,14 @@ describe("app icon bootstrap", () => {
         expect(appearanceStore).toContain("? appearanceLogoURL(appearance, mode)");
         expect(appearanceStore).toContain('`/brand/yingxue-symbol-20261107-${mode}.svg`');
     });
+
+    for (const mode of ["light", "dark"]) {
+        test(`the ${mode} tab icon has a square viewport`, () => {
+            const icon = readProjectFile(`public/brand/yingxue-symbol-20261107-${mode}.svg`);
+            const viewport = icon.match(/viewBox="0 0 (\d+) (\d+)"/);
+            expect(viewport).not.toBeNull();
+            expect(Number(viewport![1])).toBeGreaterThan(0);
+            expect(viewport![1]).toBe(viewport![2]);
+        });
+    }
 });
