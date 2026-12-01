@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 
+	"infinite-canvas/backend/internal/kernel"
 	"infinite-canvas/backend/internal/model"
 )
 
@@ -38,8 +39,30 @@ var referenceCatalog = sync.OnceValues(func() (map[string]TemplateReference, err
 })
 
 func PublishedReference(tool model.WorkbenchTool) (*TemplateReference, error) {
+	return PublishedReferenceClip(tool, "")
+}
+
+func PublishedReferenceClip(tool model.WorkbenchTool, clipID string) (*TemplateReference, error) {
 	if !tool.Enabled || tool.Kind != KindVideo {
 		return nil, nil
+	}
+	if isLibraryTemplate(tool) {
+		lib, err := templateLibrary(tool)
+		if err != nil {
+			return nil, err
+		}
+		if clipID == "" {
+			clipID = lib.Clips[0].ID
+		}
+		for _, clip := range lib.Clips {
+			if clip.ID == clipID && clip.ResourceID != "" {
+				return &TemplateReference{ResourceID: clip.ResourceID}, nil
+			}
+		}
+		return nil, kernel.NotFound("所选参考片段未在这个模板发布")
+	}
+	if clipID != "" {
+		return nil, kernel.NotFound("所选参考片段未在这个模板发布")
 	}
 	config, err := parseCatalogConfig(tool.CapabilityJSON, tool.GuideJSON)
 	if err != nil {

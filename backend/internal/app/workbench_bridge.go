@@ -47,6 +47,9 @@ func (g workbenchAdminGate) WorkbenchResourceAccess(resourceID string) (string, 
 	if resource.Kind != "image" && resource.Kind != "video" && resource.Kind != "audio" || resource.Status != model.ResourceStatusReady {
 		return "", BadAuthRequest("工具展示资源不可用")
 	}
+	if resource.UserID == workbench.CatalogOwner && resource.PublicURL != "" {
+		return resource.PublicURL, nil
+	}
 	access, err := g.svc.resolveResourceAccess(resource, ResourceAccessOptions{Purpose: assets.PurposeDisplay})
 	if err != nil {
 		return "", err
@@ -69,8 +72,18 @@ func (s *Service) EnsureBuiltinWorkbenchCatalog() error {
 }
 
 func (s *Service) WorkbenchShowcase() ([]workbench.ShowcaseTool, error) {
+	return s.WorkbenchShowcaseForSurface("")
+}
+
+func (s *Service) WorkbenchShowcaseForSurface(surface string) ([]workbench.ShowcaseTool, error) {
+	if surface != "" && surface != "video-templates" {
+		return nil, BadAuthRequest("目录类型无效")
+	}
 	rows := []workbench.ShowcaseTool{}
 	for _, entry := range []struct{ kind, feature string }{{WorkbenchKindImage, FeatureImageWorkbench}, {WorkbenchKindVideo, FeatureVideoWorkbench}} {
+		if surface == "video-templates" && entry.kind != WorkbenchKindVideo {
+			continue
+		}
 		enabled, err := s.FeatureEnabled(entry.feature)
 		if err != nil {
 			return nil, err
@@ -78,7 +91,7 @@ func (s *Service) WorkbenchShowcase() ([]workbench.ShowcaseTool, error) {
 		if !enabled {
 			continue
 		}
-		items, err := s.workbenchDomain().Showcase(entry.kind)
+		items, err := s.workbenchDomain().Showcase(entry.kind, surface == "video-templates")
 		if err != nil {
 			return nil, err
 		}
@@ -87,7 +100,14 @@ func (s *Service) WorkbenchShowcase() ([]workbench.ShowcaseTool, error) {
 	return rows, nil
 }
 
-func (s *Service) PublicWorkbenchTools(kind string) ([]WorkbenchToolView, error) {
+func (s *Service) PublishedVideoTemplateClips(id string) (*workbench.TemplateLibrary, error) {
+	if err := s.RequireFeature(FeatureVideoWorkbench); err != nil {
+		return nil, err
+	}
+	return s.workbenchDomain().PublishedTemplateClips(id)
+}
+
+func (s *Service) PublicWorkbenchTools(kind string, selected ...string) ([]WorkbenchToolView, error) {
 	if kind == workbench.KindImage {
 		if err := s.RequireFeature(FeatureImageWorkbench); err != nil {
 			return nil, err
@@ -99,7 +119,7 @@ func (s *Service) PublicWorkbenchTools(kind string) ([]WorkbenchToolView, error)
 	} else {
 		return nil, BadAuthRequest("工作台类型无效")
 	}
-	return s.workbenchDomain().PublicTools(kind)
+	return s.workbenchDomain().PublicTools(kind, selected...)
 }
 
 func (s *Service) AdminWorkbenchTools(actor *model.User, kind string) ([]WorkbenchToolView, error) {

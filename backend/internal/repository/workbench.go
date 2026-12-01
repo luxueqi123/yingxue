@@ -8,7 +8,6 @@ import (
 )
 
 func (r *Repository) WorkbenchTools(kind string, enabledOnly bool) ([]model.WorkbenchTool, error) {
-	var items []model.WorkbenchTool
 	query := r.db.Model(&model.WorkbenchTool{})
 	if kind != "" {
 		query = query.Where("kind = ?", kind)
@@ -16,6 +15,17 @@ func (r *Repository) WorkbenchTools(kind string, enabledOnly bool) ([]model.Work
 	if enabledOnly {
 		query = query.Where("enabled = ?", true)
 	}
+	return orderedWorkbenchTools(query)
+}
+
+func (r *Repository) WorkbenchToolDirectory(kind, libraryOwner, selectedID string) ([]model.WorkbenchTool, error) {
+	query := r.db.Where("kind = ? AND enabled = ?", kind, true).
+		Where("created_by IS NULL OR created_by <> ? OR id = ?", libraryOwner, selectedID)
+	return orderedWorkbenchTools(query)
+}
+
+func orderedWorkbenchTools(query *gorm.DB) ([]model.WorkbenchTool, error) {
+	var items []model.WorkbenchTool
 	err := query.Order("kind asc, sort_order asc, name asc, id asc").Find(&items).Error
 	return items, err
 }

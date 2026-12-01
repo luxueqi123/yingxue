@@ -1,4 +1,4 @@
-import { App, Button } from "antd";
+import { App, Button, Select } from "antd";
 import { Clapperboard, Image as ImageIcon, RotateCcw } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
@@ -71,6 +71,7 @@ type MediaKind = WorkbenchReference["kind"];
 
 /** 提交那一刻冻结的请求；“继续提交剩余”使用同一份参数，不受之后编辑影响。 */
 type BatchRequest = {
+    templateSelection?: CreateWorkbenchTaskInput["templateSelection"];
     kind: WorkbenchKind;
     route: "workbench" | "tasks";
     prompt: string;
@@ -139,6 +140,7 @@ function defaultVideoRole(slot: WorkbenchReferenceSlot | undefined, existing: Wo
 
 function workbenchInput(request: BatchRequest, outputs: number): CreateWorkbenchTaskInput {
     return {
+        templateSelection: request.templateSelection,
         kind: request.kind,
         toolId: request.toolId,
         presetId: request.presetId,
@@ -179,12 +181,22 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
     const creditsEnabled = features.creditsEnabled;
     const activeTaskLimit = useUserStore((state) => state.runtimeLimits.activeTaskLimit);
     const [searchParams, setSearchParams] = useSearchParams();
+    const requestedTool = searchParams.get("tool") ?? "";
+    const requestedClip = searchParams.get("clip") ?? "";
 
     const [tools, setTools] = useState<WorkbenchTool[]>([]);
     const [directoryLoading, setDirectoryLoading] = useState(true);
     const [directoryError, setDirectoryError] = useState("");
     const [libraryOpen, setLibraryOpen] = useState(false);
-    const [tool, setTool] = useState<WorkbenchTool | null>(null);
+    const [baseTool, setTool] = useState<WorkbenchTool | null>(null);
+    const [selection, setSelection] = useState({ toolId: "", mode: "", options: [] as string[] });
+    const controls = baseTool?.templateControls;
+    const mode = controls?.modes.find((entry) => selection.toolId === baseTool?.id && entry.id === selection.mode) ?? controls?.modes[0];
+    const selectedOptions = selection.toolId === baseTool?.id ? selection.options : [];
+    const tool = useMemo(() => {
+        if (!mode || !baseTool?.inputContract) return baseTool;
+        return { ...baseTool, inputContract: { ...baseTool.inputContract, slots: [...mode.slots, ...baseTool.inputContract.slots.filter((slot) => slot.key === "template-reference-video")] } };
+    }, [baseTool, mode]);
     const [preset, setPreset] = useState<WorkbenchPromptPreset | null>(null);
     const [presetPending, setPresetPending] = useState<WorkbenchPromptPreset | null>(null);
     const [purchase, setPurchase] = useState<{ input: CreateWorkbenchTaskInput; amountFen: number; microcredits: number } | null>(null);
@@ -192,7 +204,8 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
     const [importingClip, setImportingClip] = useState(false);
     const [clipError, setClipError] = useState("");
     const attemptedClip = useRef("");
-    const currentTool = useRef("");
+    const currentSample = useRef("");
+    const importedSample = useRef("");
     const checkout = usePurchaseMethod(Boolean(purchase));
     const [prompt, setPrompt] = useState("");
     const [references, setReferencesState] = useState<WorkbenchReference[]>([]);
@@ -288,7 +301,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
         (signal?: AbortSignal) => {
             setDirectoryLoading(true);
             setDirectoryError("");
-            listWorkbenchTools(kind, signal, false)
+            listWorkbenchTools(kind, signal, false, requestedTool)
                 .then((directory) => {
                     if (signal?.aborted) return;
                     setTools(directory.tools.filter((item) => item.kind === kind && item.enabled !== false && (!capabilitySupportedModes(item).length || capabilitySupportedModes(item).includes(kind))).sort((a, b) => a.sortOrder - b.sortOrder));
@@ -300,7 +313,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
                     if (!signal?.aborted) setDirectoryLoading(false);
                 });
         },
-        [kind],
+        [kind, requestedTool],
     );
     useEffect(() => {
         const controller = new AbortController();
@@ -754,6 +767,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
         else params.delete("tool");
         params.delete("preset");
         params.delete("remix");
+        params.delete("clip");
         setSearchParams(params, { replace: true });
         switchToolPrompt(next);
         setMobileTab("compose");
@@ -891,32 +905,40 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
     const remix = searchParams.get("remix") === "1" && kind === "video";
     const hasSample = references.some((ref) => ref.slotKey === "template-reference-video" && ref.resourceId);
     const supportsReferenceVideo = referenceLimitFor("video") > 0;
-    currentTool.current = tool?.id ?? "";
+    const sampleKey = remix && tool?.id === requestedTool ? requestedTool + "/" + requestedClip : "";
+    currentSample.current = sampleKey;
     const loadSample = async () => {
-        if (!tool || importingClip || !supportsReferenceVideo) return;
-        const id = tool.id;
+        if (!tool || !sampleKey || importingClip || !supportsReferenceVideo) return;
         setClipError("");
         setImportingClip(true);
         try {
-            const { resourceId } = await importTemplateReference(id);
-            if (currentTool.current !== id) return;
-            const added = await addResourceReferences([{ resourceId, kind: "video", name: tool.name }], "template-reference-video");
-            if (!added.length) setClipError("参考视频未添加，请检查模型支持的素材数量");
+            const { resourceId } = await importTemplateReference(tool.id, requestedClip);
+            const previewUrl = await resolveWorkbenchResourceURL(resourceId, "original");
+            if (currentSample.current !== sampleKey) return;
+            if (!previewUrl) throw new Error("参考视频暂时无法读取");
+            const added = appendReferences([{ resourceId, kind: "video", name: tool.name, previewUrl }], "template-reference-video");
+            if (added.length) importedSample.current = sampleKey;
+            else setClipError("参考视频未添加，请检查模型支持的素材数量");
         } catch (error) {
-            if (currentTool.current === id) setClipError(errorMessage(error, "参考视频加载失败"));
+            if (currentSample.current === sampleKey) setClipError(errorMessage(error, "参考视频加载失败"));
         } finally {
             setImportingClip(false);
         }
     };
     useEffect(() => {
-        if (!remix) {
+        if (!sampleKey) {
             attemptedClip.current = "";
             return;
         }
-        if (!tool?.resultExample?.videoUrl || tool.id !== searchParams.get("tool") || !supportsReferenceVideo || hasSample || attemptedClip.current === tool.id || importingClip) return;
-        attemptedClip.current = tool.id;
+        if (importedSample.current && importedSample.current !== sampleKey && hasSample) {
+            importedSample.current = "";
+            setReferences((previous) => previous.filter((item) => item.slotKey !== "template-reference-video"));
+            return;
+        }
+        if (!tool?.resultExample?.videoUrl || !supportsReferenceVideo || hasSample || attemptedClip.current === sampleKey || importingClip) return;
+        attemptedClip.current = sampleKey;
         void loadSample();
-    }, [remix, tool?.id, tool?.resultExample?.videoUrl, searchParams, supportsReferenceVideo, hasSample, importingClip]);
+    }, [sampleKey, tool?.resultExample?.videoUrl, supportsReferenceVideo, hasSample, importingClip]);
 
     const clearReferences = () => {
         referencesRef.current.forEach(revokeReferencePreview);
@@ -1060,6 +1082,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
             ...(logicalModelId ? { logicalModelId } : channel?.id ? { channelId: channel.id } : {}),
             ...(tool ? { toolId: tool.id } : {}),
             ...(tool && preset ? { presetId: preset.id } : {}),
+            ...(mode && tool ? { templateSelection: { mode: mode.id, options: selectedOptions } } : {}),
             parameters,
             references: readyReferences,
             generationConfig,
@@ -1259,7 +1282,17 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
             message.warning("这组作品没有可复用的参数");
             return;
         }
-        const restoredTool = snapshot.toolId ? tools.find((item) => item.id === snapshot.toolId) || null : null;
+        let restoredTool = tools.find((item) => item.id === snapshot.toolId) ?? null;
+        if (!restoredTool && snapshot.toolId && snapshot.templateSelection) {
+            try {
+                const directory = await listWorkbenchTools(kind, undefined, false, snapshot.toolId);
+                restoredTool = directory.tools.find((item) => item.id === snapshot.toolId) ?? null;
+                if (!restoredTool) throw new Error("原模板已下架");
+            } catch (error) {
+                message.error(errorMessage(error, "模板加载失败"));
+                return;
+            }
+        }
         const restoredPreset = restoredTool && snapshot.presetId ? restoredTool.presets.find((item) => item.id === snapshot.presetId) || null : null;
         const parameters = snapshot.parameters;
         if (kind === "image") {
@@ -1289,9 +1322,10 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
             updateConfig("model", restoredModel);
         }
         setTool(restoredTool);
+        setSelection({ toolId: restoredTool?.id ?? "", mode: snapshot.templateSelection?.mode ?? "", options: snapshot.templateSelection?.options ?? [] });
         setPreset(restoredPreset);
         setPresetPending(null);
-        setPrompt(detail.prompt || first.prompt || "");
+        setPrompt(snapshot.inputPrompt ?? (detail.prompt || first.prompt || ""));
         setUploadSlotKey(undefined);
         referencesRef.current.forEach(revokeReferencePreview);
         const restoredReferences = await Promise.all(
@@ -1586,6 +1620,40 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
                     </header>
                     <div className="wb-composer-scroll">
                         <SceneSection kind={kind} tool={tool} quickTools={quickTools} loading={directoryLoading} error={directoryError} onOpenLibrary={() => setLibraryOpen(true)} onChoose={chooseTool} onRetry={() => loadDirectory()} />
+                        {tool && controls && mode && (
+                            <div className="flex flex-col gap-2 px-3 py-2">
+                                <Select
+                                    aria-label={t("creator.replacement")}
+                                    value={mode.id}
+                                    options={controls.modes.map((m) => ({ value: m.id, label: t("creator.replace-" + m.id) }))}
+                                    onChange={(id) => {
+                                        const next = controls.modes.find((m) => m.id === id);
+                                        if (!next || !baseTool?.inputContract) return;
+                                        reassignReferences({ ...baseTool, inputContract: { ...baseTool.inputContract, slots: [...next.slots, ...baseTool.inputContract.slots.filter((slot) => slot.key === "template-reference-video")] } });
+                                        setSelection({ toolId: tool.id, mode: id, options: selectedOptions });
+                                    }}
+                                />
+                                <div className="flex flex-wrap gap-1">
+                                    {controls.options.map((opt) => {
+                                        const active = selectedOptions.includes(opt.id);
+                                        return (
+                                            <Button
+                                                key={opt.id}
+                                                size="small"
+                                                aria-pressed={active}
+                                                type={active ? "primary" : "default"}
+                                                onClick={() => {
+                                                    const kept = selectedOptions.filter((id) => id !== opt.id && (!opt.group || controls.options.find((o) => o.id === id)?.group !== opt.group));
+                                                    setSelection({ toolId: tool.id, mode: mode.id, options: active ? kept : [...kept, opt.id] });
+                                                }}
+                                            >
+                                                {t("creator." + opt.id)}
+                                            </Button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
                         {remix && !hasSample && (
                             <div className="space-y-2 p-3">
                                 {clipError && <p role="alert">{clipError}</p>}

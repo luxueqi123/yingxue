@@ -239,6 +239,8 @@ export type WorkbenchTaskReferenceSnapshot = {
 };
 
 export type WorkbenchTaskSnapshot = {
+    templateSelection?: { mode: string; options: string[] };
+    inputPrompt?: string;
     kind: WorkbenchKind;
     toolId?: string;
     toolName?: string;
@@ -273,6 +275,10 @@ export function workbenchTaskSnapshot(task: GenerationTask): WorkbenchTaskSnapsh
     const presetName = typeof metadata.workbenchPresetName === "string" ? metadata.workbenchPresetName : undefined;
     return {
         kind,
+        ...(typeof snapshot.templateSelection?.mode === "string"
+            ? { templateSelection: { mode: snapshot.templateSelection.mode, options: Array.isArray(snapshot.templateSelection.options) ? snapshot.templateSelection.options.filter((v: unknown) => typeof v === "string") : [] } }
+            : {}),
+        ...(typeof snapshot.inputPrompt === "string" ? { inputPrompt: snapshot.inputPrompt } : {}),
         ...(typeof snapshot.toolId === "string" ? { toolId: snapshot.toolId } : typeof metadata.workbenchToolId === "string" ? { toolId: metadata.workbenchToolId } : {}),
         ...(toolName ? { toolName } : {}),
         ...(typeof snapshot.presetId === "string" ? { presetId: snapshot.presetId } : typeof metadata.workbenchPresetId === "string" ? { presetId: metadata.workbenchPresetId } : {}),

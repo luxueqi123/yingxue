@@ -1,7 +1,10 @@
 package app
 
 import (
+	"bytes"
 	"encoding/json"
+	"io"
+	"os"
 	"strings"
 	"testing"
 
@@ -9,6 +12,159 @@ import (
 	"infinite-canvas/backend/internal/repository"
 	"infinite-canvas/backend/internal/workbench"
 )
+
+func TestWorkbenchImportedMaterialRoundTrip(t *testing.T) {
+	svc, db, _, admin := newAdminStorageDeleteTestService(t)
+	viewer := &model.User{ID: "catalog-viewer", Username: "catalog-viewer", Status: model.UserStatusActive, Role: model.UserRoleUser}
+	if err := db.Create(viewer).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Save(&model.SystemSetting{Key: featureAvailabilitySettingKey, ValueJSON: `{"videoWorkbenchEnabled":true}`}).Error; err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("testdata/rotation-90.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := svc.UploadResourceFile(admin.ID, "reference.mp4", int64(len(raw)), "video", 0, 0, 1000, bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	guide, err := json.Marshal(map[string]workbench.ResultExample{"resultExample": {VideoResourceID: source.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tool, err := svc.CreateWorkbenchTool(admin, WorkbenchToolInput{Kind: WorkbenchKindVideo, Name: "已发布的参考视频", CategoryID: "ecommerce", Enabled: true, Guide: guide})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := svc.UseVideoTemplateReference(t.Context(), viewer.ID, tool.ID, "")
+	if err != nil || id == source.ID {
+		t.Fatalf("选用模板返回的用户资源为 %q，错误为 %v", id, err)
+	}
+	again, err := svc.UseVideoTemplateReference(t.Context(), viewer.ID, tool.ID, "")
+	if err != nil || again != id {
+		t.Fatalf("重复选用返回 %q，期望 %q，错误为 %v", again, id, err)
+	}
+	resource, body, err := svc.OpenResource(viewer.ID, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer body.Close()
+	content, err := io.ReadAll(body)
+	if err != nil || !bytes.Equal(content, raw) || resource.DurationMs != source.DurationMs {
+		t.Fatalf("参考视频读回与原文件不一致，时长 %d，错误为 %v", resource.DurationMs, err)
+	}
+	if err := svc.SetWorkbenchToolEnabled(admin, tool.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.UseVideoTemplateReference(t.Context(), viewer.ID, tool.ID, ""); err == nil {
+		t.Fatal("已下架的模板仍允许选用")
+	}
+}
+
+func TestPublishedVideoTemplateSelectsOriginalClip(t *testing.T) {
+	svc, db, _, admin := newAdminStorageDeleteTestService(t)
+	viewer := &model.User{ID: "clip-viewer", Username: "clip-viewer", Role: model.UserRoleUser, Status: model.UserStatusActive}
+	if err := db.Create(viewer).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Save(&model.SystemSetting{Key: featureAvailabilitySettingKey, ValueJSON: `{"videoWorkbenchEnabled":true}`}).Error; err != nil {
+		t.Fatal(err)
+	}
+	first, err := os.ReadFile("testdata/rotation-90.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := append(bytes.Clone(first), 0, 0, 0, 8, 'f', 'r', 'e', 'e')
+	lib := workbench.TemplateLibrary{Slug: "two-clips", Categories: []string{"dance"}}
+	for i, original := range [][]byte{first, second} {
+		r, err := svc.UploadResourceFile(admin.ID, "clip.mp4", int64(len(original)), "video", 32, 32, 1000, bytes.NewReader(original))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Model(&model.Resource{}).Where("id = ?", r.ID).Update("user_id", workbench.CatalogOwner).Error; err != nil {
+			t.Fatal(err)
+		}
+		lib.Clips = append(lib.Clips, workbench.TemplateClip{ID: []string{"opening", "ending"}[i], ResourceID: r.ID, VideoURL: "/public/" + r.ID, CoverURL: "/public/cover"})
+	}
+	guide, err := json.Marshal(map[string]any{"videoTemplate": lib, "resultExample": workbench.ResultExample{VideoResourceID: lib.Clips[0].ResourceID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	place := workbench.ReferenceSlot{Key: "source-place", Name: "背景图", MediaTypes: []string{"image"}, Required: true, MinCount: 1, MaxCount: 1}
+	capability, err := json.Marshal(map[string]any{
+		"templateControls": workbench.TemplateControls{
+			Modes:   []workbench.TemplateMode{{ID: "background", Slots: []workbench.ReferenceSlot{place}, Instruction: "Replace only the setting."}},
+			Options: []workbench.TemplateOption{{ID: "keep-light", Instruction: "Preserve lighting."}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := model.WorkbenchTool{ID: "library-video", Kind: WorkbenchKindVideo, CategoryID: "short-video", Name: "双片段", CreatedBy: workbench.CatalogOwner, CapabilityJSON: string(capability), GuideJSON: string(guide), Enabled: true, Version: 1}
+	if err := db.Create(&item).Error; err != nil {
+		t.Fatal(err)
+	}
+	tools, err := svc.WorkbenchShowcase()
+	if err != nil || len(tools) != 0 {
+		t.Fatalf("toolbox: %d rows, %v", len(tools), err)
+	}
+	templates, err := svc.WorkbenchShowcaseForSurface("video-templates")
+	if err != nil || len(templates) != 1 || templates[0].ClipCount != 2 {
+		t.Fatalf("templates: %#v, %v", templates, err)
+	}
+	choices, err := svc.PublishedVideoTemplateClips(item.ID)
+	if err != nil || len(choices.Clips) != 2 || choices.Clips[1].ResourceID != "" || choices.Clips[1].ID != "ending" {
+		t.Fatalf("clip listing: %#v, %v", choices, err)
+	}
+	if _, err := svc.UseVideoTemplateReference(t.Context(), viewer.ID, item.ID, "from-another-group"); err == nil {
+		t.Fatal("unpublished clip accepted")
+	}
+	id, err := svc.UseVideoTemplateReference(t.Context(), viewer.ID, item.ID, "ending")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resource, reader, err := svc.OpenResource(viewer.ID, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	original, err := io.ReadAll(reader)
+	if err != nil || !bytes.Equal(original, second) || resource.UserID != viewer.ID {
+		t.Fatalf("wrong clip for viewer: %v", err)
+	}
+	again, err := svc.UseVideoTemplateReference(t.Context(), viewer.ID, item.ID, "ending")
+	if err != nil || id != again {
+		t.Fatalf("selected clip imported twice: %q, %v", again, err)
+	}
+	request := workbench.TaskInput{Kind: WorkbenchKindVideo, ToolID: item.ID, Prompt: "Film", Model: "video", LogicalModelID: "logical",
+		TemplateSelection: &workbench.TemplateSelection{Mode: "background", Options: []string{"keep-light"}},
+		References:        []workbench.TaskReference{{ResourceID: id, Kind: "video", Role: "reference", SlotKey: workbench.TemplateVideoSlot}},
+	}
+	if _, err := svc.workbenchDomain().ResolveTask(viewer.ID, request); err == nil {
+		t.Fatal("background mode accepted a missing place photo")
+	}
+	photo := model.Resource{ID: "viewer-photo", UserID: viewer.ID, Kind: "image", Status: model.ResourceStatusReady}
+	if err := db.Create(&photo).Error; err != nil {
+		t.Fatal(err)
+	}
+	request.References = append(request.References, workbench.TaskReference{ResourceID: photo.ID, Kind: "image", Role: "reference", SlotKey: place.Key})
+	resolved, err := svc.workbenchDomain().ResolveTask(viewer.ID, request)
+	if err != nil || resolved.Prompt != "Film\n\nReplace only the setting.\nPreserve lighting." {
+		t.Fatalf("template selection was not applied to the generation request: %v", err)
+	}
+	request.TemplateSelection.Mode = "unpublished-mode"
+	if _, err := svc.workbenchDomain().ResolveTask(viewer.ID, request); err == nil {
+		t.Fatal("unpublished replacement mode accepted")
+	}
+	if err := svc.SetWorkbenchToolEnabled(admin, item.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.PublishedVideoTemplateClips(item.ID); err == nil {
+		t.Fatal("disabled template still listed its clips")
+	}
+}
 
 func TestCreatorPurchasePublishedVideoQuoteAndAdmission(t *testing.T) {
 	s, db, _, _ := creationTestService(t)

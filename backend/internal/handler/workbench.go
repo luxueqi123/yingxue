@@ -14,13 +14,22 @@ import (
 
 func RegisterWorkbenchRoutes(r *gin.RouterGroup, svc *service.Service) {
 	r.GET("/public/creator-tools", func(c *gin.Context) {
-		tools, err := svc.WorkbenchShowcase()
+		tools, err := svc.WorkbenchShowcaseForSurface(c.Query("surface"))
 		if err != nil {
 			failService(c, err)
 			return
 		}
 		c.Header("Cache-Control", "public, max-age=60")
 		ok(c, gin.H{"tools": tools})
+	})
+	r.GET("/public/video-templates/:id/clips", func(c *gin.Context) {
+		library, err := svc.PublishedVideoTemplateClips(c.Param("id"))
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		c.Header("Cache-Control", "public, max-age=60")
+		ok(c, library)
 	})
 	r.POST("/workbench/template-quote", func(c *gin.Context) {
 		user, err := currentUser(c, svc)
@@ -53,7 +62,7 @@ func RegisterWorkbenchRoutes(r *gin.RouterGroup, svc *service.Service) {
 		if !enforceRateLimit(c, "use-template:"+user.ID, 12, time.Minute) {
 			return
 		}
-		id, err := svc.UseVideoTemplateReference(user.ID, c.Param("id"))
+		id, err := svc.UseVideoTemplateReference(c.Request.Context(), user.ID, c.Param("id"), c.Query("clip"))
 		if err != nil {
 			failService(c, err)
 			return
@@ -66,7 +75,7 @@ func RegisterWorkbenchRoutes(r *gin.RouterGroup, svc *service.Service) {
 			return
 		}
 		kind := c.Query("kind")
-		tools, err := svc.PublicWorkbenchTools(kind)
+		tools, err := svc.PublicWorkbenchTools(kind, c.Query("tool"))
 		if err != nil {
 			failService(c, err)
 			return

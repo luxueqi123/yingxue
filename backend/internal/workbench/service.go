@@ -69,6 +69,7 @@ type PresetInput struct {
 }
 
 type ToolView struct {
+	TemplateControls    *TemplateControls `json:"templateControls,omitempty"`
 	ID                  string            `json:"id"`
 	Kind                string            `json:"kind"`
 	CategoryID          string            `json:"categoryId"`
@@ -137,11 +138,15 @@ type PresetView struct {
 	UpdatedAt         time.Time       `json:"updatedAt"`
 }
 
-func (s *Service) PublicTools(kind string) ([]ToolView, error) {
+func (s *Service) PublicTools(kind string, selected ...string) ([]ToolView, error) {
 	if !validKind(kind) {
 		return nil, kernel.BadAuthRequest("工作台类型无效")
 	}
-	tools, err := s.repo.WorkbenchTools(kind, true)
+	var selectedID string
+	if len(selected) > 0 {
+		selectedID = selected[0]
+	}
+	tools, err := s.repo.WorkbenchToolDirectory(kind, CatalogOwner, selectedID)
 	if err != nil {
 		return nil, err
 	}
@@ -152,6 +157,9 @@ func (s *Service) PublicTools(kind string) ([]ToolView, error) {
 	views := make([]ToolView, 0, len(tools))
 	for _, item := range tools {
 		view := toolView(item, presetsByTool[item.ID])
+		if isLibraryTemplate(item) {
+			view.Guide = nil
+		}
 		reference, err := PublishedReference(item)
 		if err != nil {
 			return nil, err
@@ -236,6 +244,16 @@ func (s *Service) UpdateTool(actor *model.User, id string, req ToolInput) (*Tool
 	}
 	if item.Kind != before.Kind {
 		return nil, kernel.BadAuthRequest("工具类型创建后不可更改")
+	}
+	if isLibraryTemplate(*before) {
+		item.GuideJSON, err = keepPublishedField(before.GuideJSON, item.GuideJSON, "videoTemplate")
+		if err != nil {
+			return nil, err
+		}
+		item.CapabilityJSON, err = keepPublishedField(before.CapabilityJSON, item.CapabilityJSON, "templateControls")
+		if err != nil {
+			return nil, err
+		}
 	}
 	if err := s.validateToolResources(actor.ID, item.IconResourceID, item.CoverResourceID, item.CapabilityJSON, item.GuideJSON); err != nil {
 		return nil, err
@@ -411,16 +429,22 @@ func (s *Service) normalizeToolPresets(actorID, toolID string, inputs *[]ToolPre
 }
 
 func (s *Service) validateToolResources(adminID, iconID, coverID, capabilityJSON, guideJSON string) error {
-	seen := map[string]bool{}
+	seen := map[string]string{}
+	ready := func(id, kind string) bool {
+		if existing, ok := seen[id]; ok {
+			return existing == kind
+		}
+		resource, err := s.repo.Resource(id)
+		if err != nil || (resource.UserID != adminID && resource.UserID != CatalogOwner) || resource.Kind != kind || resource.Status != model.ResourceStatusReady {
+			return false
+		}
+		seen[id] = kind
+		return true
+	}
 	for _, id := range []string{iconID, coverID} {
 		id = strings.TrimSpace(id)
-		if id == "" || seen[id] {
-			continue
-		}
-		seen[id] = true
-		resource, err := s.repo.ResourceForUser(adminID, id)
-		if err != nil || resource.Status != model.ResourceStatusReady || resource.Kind != "image" {
-			return kernel.BadAuthRequest("工具图标和封面必须引用当前管理员已就绪的图片资源")
+		if id != "" && !ready(id, "image") {
+			return kernel.BadAuthRequest("工具图标和封面必须引用可发布的图片资源")
 		}
 	}
 	config, err := parseCatalogConfig(capabilityJSON, guideJSON)
@@ -428,13 +452,8 @@ func (s *Service) validateToolResources(adminID, iconID, coverID, capabilityJSON
 		return kernel.BadAuthRequest("工具输入配置无效")
 	}
 	for _, reference := range catalogResourceIDs(config) {
-		if seen[reference.id] {
-			continue
-		}
-		seen[reference.id] = true
-		resource, resourceErr := s.repo.ResourceForUser(adminID, reference.id)
-		if resourceErr != nil || resource.Status != model.ResourceStatusReady || resource.Kind != reference.kind {
-			return kernel.BadAuthRequest("工具输入槽位和效果示例必须引用当前管理员已就绪的对应媒体")
+		if !ready(reference.id, reference.kind) {
+			return kernel.BadAuthRequest("工具输入槽位和效果示例必须引用可发布的对应媒体")
 		}
 	}
 	return nil
@@ -591,6 +610,9 @@ func toolView(item model.WorkbenchTool, presets []model.WorkbenchPreset) ToolVie
 	}
 	for _, preset := range presets {
 		view.Presets = append(view.Presets, presetView(preset))
+	}
+	if isLibraryTemplate(item) {
+		view.TemplateControls = config.TemplateControls
 	}
 	return view
 }

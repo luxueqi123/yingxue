@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { PageHeader, WorkspacePage } from "@/components/layout/workspace-page";
 import { EmptyState } from "@/components/ui/product/empty-state";
-import { getCreatorTools, type CreatorTool } from "@/services/api/workbench";
+import { getCreatorClips, getCreatorTools, type CreatorTool } from "@/services/api/workbench";
 import { canvasToolLaunchPath } from "@/lib/canvas/canvas-tool-launch";
 import { workbenchCategoryLabel } from "./workbench-catalog";
 
@@ -20,33 +20,74 @@ const nativeDirections = { image: ["standard", "composition", "detail"], video: 
 function CatalogCard({ tool, direction, preview, onPreview }: { tool: CreatorTool; direction: string; preview: boolean; onPreview: () => void }) {
     const { t } = useTranslation();
     const [presetId, setPresetId] = useState("");
+    const [clipId, setClipId] = useState("");
+    const [hoverPreview, setHoverPreview] = useState(false);
+    const library = useQuery({ queryKey: ["creator-template-clips", tool.id], queryFn: ({ signal }) => getCreatorClips(tool.id, signal), enabled: preview && !!tool.clipCount, staleTime: 300_000 });
+    const clip = library.data?.clips.find((entry) => entry.id === clipId) ?? library.data?.clips[0];
+    const width = clip?.width || tool.width;
+    const height = clip?.height || tool.height;
+    const mediaStyle = { aspectRatio: width && height ? `${width}/${height}` : "3/2", maxHeight: "min(60vh, 28rem)" };
     const preset = tool.presets.find((p) => p.id === presetId) ?? tool.presets.find((p) => p.direction === direction) ?? tool.presets[0];
     const query = new URLSearchParams({ tool: tool.id });
     if (preset) query.set("preset", preset.id);
     if (tool.videoUrl && tool.kind === "video") query.set("remix", "1");
+    if (clip) query.set("clip", clip.id);
     return (
         <article className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface">
             {tool.videoUrl && preview ? (
-                <video autoPlay controls playsInline preload="metadata" className="aspect-video w-full object-contain" poster={tool.coverUrl} src={tool.videoUrl} />
+                <video key={clip?.videoUrl ?? tool.videoUrl} autoPlay controls playsInline preload="metadata" className="w-full bg-black object-contain" style={mediaStyle} poster={clip?.coverUrl ?? tool.coverUrl} src={clip?.videoUrl ?? tool.videoUrl} />
             ) : tool.videoUrl ? (
-                <button type="button" aria-label={`${t("creator.play")} · ${tool.name}`} onClick={onPreview} className="relative grid aspect-video place-items-center bg-black text-white">
-                    {tool.coverUrl && <img loading="lazy" alt="" src={tool.coverUrl} className="absolute inset-0 size-full object-cover" />}
+                <button
+                    type="button"
+                    aria-label={`${t("creator.play")} · ${tool.name}`}
+                    onClick={onPreview}
+                    onPointerEnter={(e) => setHoverPreview(e.pointerType === "mouse" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches)}
+                    onPointerLeave={() => setHoverPreview(false)}
+                    className="relative grid w-full place-items-center bg-black text-white"
+                    style={mediaStyle}
+                >
+                    {tool.coverUrl && <img loading="lazy" alt="" src={tool.coverUrl} className="absolute inset-0 size-full object-contain" />}
+                    {hoverPreview && tool.previewUrl && <video aria-hidden="true" muted autoPlay loop playsInline src={tool.previewUrl} className="absolute inset-0 size-full object-contain" />}
                     <span className="relative rounded-full bg-black/70 px-4 py-2">{t("creator.play")}</span>
                 </button>
             ) : tool.coverUrl ? (
-                <img loading="lazy" alt="" src={tool.coverUrl} className="aspect-video w-full object-cover" />
+                <img loading="lazy" alt="" src={tool.coverUrl} className="aspect-[3/2] w-full object-contain" />
             ) : null}
             <div className="flex flex-1 flex-col gap-3 p-4">
                 <h2 className="font-semibold">{tool.name}</h2>
                 {tool.subtitle && <p className="text-sm text-foreground/75">{tool.subtitle}</p>}
+                {preview && library.error && <Alert type="error" title={library.error.message} action={<Button onClick={() => void library.refetch()}>{t("common.retry")}</Button>} />}
+                {preview && library.data && (
+                    <Select aria-label={t("creator.clips")} value={clip?.id} onChange={setClipId} options={library.data.clips.map((entry) => ({ value: entry.id, label: entry.name + " · " + Math.round(entry.durationMs / 1000) + "s" }))} />
+                )}
                 {tool.author && (
                     <span className="text-sm text-foreground/65">
-                        {t("creator.source")} · {tool.author}
+                        {t("creator.source")} ·{" "}
+                        {library.data?.originUrl ? (
+                            <a href={library.data.originUrl} rel="noreferrer" target="_blank">
+                                {tool.author}
+                            </a>
+                        ) : (
+                            tool.author
+                        )}
+                        {preview && library.data?.sound && (
+                            <>
+                                {" "}
+                                ·{" "}
+                                {library.data.soundUrl ? (
+                                    <a href={library.data.soundUrl} rel="noreferrer" target="_blank">
+                                        {library.data.sound}
+                                    </a>
+                                ) : (
+                                    library.data.sound
+                                )}
+                            </>
+                        )}
                     </span>
                 )}
                 <div className="mt-auto flex flex-wrap items-center gap-2">
                     {tool.presets.length > 1 && <Select aria-label={`${tool.name} · ${t("creator.preset")}`} size="small" value={preset?.id} onChange={setPresetId} options={tool.presets.map((p) => ({ value: p.id, label: p.name }))} />}
-                    <Link to={`/toolbox/${tool.kind}?${query}`}>{tool.kind === "video" && tool.videoUrl ? t("creator.remix") : t("creator.use")} →</Link>
+                    {!(preview && !!tool.clipCount && !clip) && <Link to={`/toolbox/${tool.kind}?${query}`}>{tool.kind === "video" && tool.videoUrl ? t("creator.remix") : t("creator.use")} →</Link>}
                 </div>
             </div>
         </article>
@@ -55,7 +96,7 @@ function CatalogCard({ tool, direction, preview, onPreview }: { tool: CreatorToo
 
 export default function CreatorCatalog({ videoOnly = false }: { videoOnly?: boolean }) {
     const { t } = useTranslation();
-    const result = useQuery({ queryKey: ["creator-tool-catalog"], queryFn: ({ signal }) => getCreatorTools(signal), staleTime: 60_000 });
+    const result = useQuery({ queryKey: ["creator-tool-catalog", videoOnly], queryFn: ({ signal }) => getCreatorTools(signal, videoOnly), staleTime: 60_000 });
     const [params, setParams] = useSearchParams();
     const [preview, setPreview] = useState("");
     const [query, setQuery] = useState("");
@@ -75,12 +116,12 @@ export default function CreatorCatalog({ videoOnly = false }: { videoOnly?: bool
         { id: "more", label: t("creator.more") },
     ].filter((g) => rows.some((t) => toolGroup(t.categoryId) === g.id));
     const group = groups.find((g) => g.id === params.get("group"))?.id ?? groups[0]?.id;
-    const kinds = rows.filter((t) => toolGroup(t.categoryId) === group);
+    const kinds = videoOnly ? rows : rows.filter((t) => toolGroup(t.categoryId) === group);
     const items = kinds.filter((t) => videoOnly || !params.get("kind") || t.kind === params.get("kind"));
-    const categories = Array.from(new Set(items.map((t) => t.categoryId)));
+    const categories = Array.from(new Set(items.flatMap((t) => (videoOnly ? (t.categories ?? []) : [t.categoryId]))));
     const category = categories.find((c) => c === params.get("category"));
     const term = query.trim().toLocaleLowerCase();
-    const visible = items.filter((t) => (!category || t.categoryId === category) && (!term || [t.name, t.subtitle, ...t.presets.map((p) => p.name)].join(" ").toLocaleLowerCase().includes(term)));
+    const visible = items.filter((t) => (!category || (videoOnly ? t.categories?.includes(category) : t.categoryId === category)) && (!term || [t.name, t.subtitle, ...t.presets.map((p) => p.name)].join(" ").toLocaleLowerCase().includes(term)));
     const directionKind = videoOnly || params.get("kind") === "video" ? "video" : "image";
     const supported = nativeDirections[directionKind].filter((d) => visible.some((tool) => tool.kind === directionKind && tool.presets.some((p) => p.direction === d)));
     const activeDirection = supported.find((d) => d === params.get(directionKind + "Style")) ?? supported[0] ?? "";
@@ -97,11 +138,12 @@ export default function CreatorCatalog({ videoOnly = false }: { videoOnly?: bool
                     }
                 />
                 <div className="flex flex-wrap items-center gap-3">
-                    {groups.map((g) => (
-                        <Button key={g.id} type={group === g.id ? "primary" : "default"} aria-pressed={group === g.id} onClick={() => edit({ group: g.id, category: "" })}>
-                            {g.label} {rows.filter((t) => toolGroup(t.categoryId) === g.id).length}
-                        </Button>
-                    ))}
+                    {!videoOnly &&
+                        groups.map((g) => (
+                            <Button key={g.id} type={group === g.id ? "primary" : "default"} aria-pressed={group === g.id} onClick={() => edit({ group: g.id, category: "" })}>
+                                {g.label} {rows.filter((t) => toolGroup(t.categoryId) === g.id).length}
+                            </Button>
+                        ))}
                     {!videoOnly && (
                         <Select
                             aria-label={t("creator.allMedia")}
@@ -120,7 +162,7 @@ export default function CreatorCatalog({ videoOnly = false }: { videoOnly?: bool
                     <div className="flex flex-wrap gap-2">
                         {["", ...categories].map((c) => (
                             <Button key={c} aria-pressed={(category ?? "") === c} type={(category ?? "") === c ? "primary" : "text"} size="small" onClick={() => edit({ category: c })}>
-                                {c ? workbenchCategoryLabel(c, t) : t("creator.all")}
+                                {c ? (videoOnly ? t("creator." + c) : workbenchCategoryLabel(c, t)) : t("creator.all")}
                             </Button>
                         ))}
                     </div>

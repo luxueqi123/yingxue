@@ -1,6 +1,7 @@
-import { Button, Dropdown, Progress, Select, Switch } from "antd";
+import { Button, Dropdown, Image, Progress, Select, Switch } from "antd";
 import { ArrowRight, ArrowUp, Check, ChevronDown, ChevronUp, Clapperboard, FolderOpen, ImagePlus, Images, LayoutGrid, Megaphone, Mic, Palette, PenLine, ScanSearch, ShoppingBag, UserRound, X } from "lucide-react";
 import { useEffect, useState, type DragEvent, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import { AntTooltip as Tooltip } from "@/components/ui/base/tooltip/ant-tooltip";
 import { promptHasPhrase } from "@/lib/prompt-phrases";
@@ -78,6 +79,8 @@ export function SceneSection({
     onChoose: (tool: WorkbenchTool | null) => void;
     onRetry: () => void;
 }) {
+    const { t } = useTranslation();
+    const example = tool?.resultExample;
     const subtitle = tool ? workbenchToolSubtitle(tool) : kind === "image" ? "不套用场景模板，直接描述想要的商品画面" : "不套用场景模板，直接描述镜头里发生什么";
     return (
         <ComposerSection
@@ -98,6 +101,19 @@ export function SceneSection({
                 </span>
                 <span className="wb-scene-current-switch">更换</span>
             </button>
+            {example && (example.videoUrl || Boolean(example.imageUrls?.length)) && (
+                <details key={tool?.id} className="mt-2">
+                    <summary className="cursor-pointer text-sm font-medium">{example.title || t("creator.resultExample")}</summary>
+                    <div className="mt-2 flex flex-wrap items-start gap-2">
+                        <Image.PreviewGroup>
+                            {example.imageUrls?.map((url, index) => (
+                                <Image key={url} width={88} height={88} loading="lazy" className="rounded-md object-cover" src={url} alt={`${example.title || t("creator.resultExample")} · ${index + 1}`} />
+                            ))}
+                        </Image.PreviewGroup>
+                        {example.videoUrl && <video aria-label={example.title || t("creator.resultExample")} className="max-h-64 w-full rounded-md" src={example.videoUrl} poster={tool?.coverUrl} controls playsInline preload="none" />}
+                    </div>
+                </details>
+            )}
             {error ? (
                 <div className="wb-inline-error" role="alert">
                     <span>{error}</span>
@@ -284,6 +300,7 @@ export function ReferenceSection({
     onRoleChange: (reference: WorkbenchReference, role: WorkbenchReference["role"]) => void;
     onClear: () => void;
 }) {
+    const { t } = useTranslation();
     const slots = tool?.inputContract?.slots || [];
     const mediaHint = kind === "image" ? "支持拖拽、粘贴截图" : "图片 / 视频 / 音频，支持拖拽";
     const clearAction = references.length ? (
@@ -335,6 +352,17 @@ export function ReferenceSection({
                                     {items.length} / {slot.maxCount}
                                 </small>
                             </div>
+                            {(slot.coverUrl || slot.sampleUrl) && (
+                                <Image
+                                    width={64}
+                                    height={64}
+                                    loading="lazy"
+                                    className="rounded-md object-cover"
+                                    src={slot.coverUrl || slot.sampleUrl}
+                                    preview={slot.sampleUrl ? { src: slot.sampleUrl } : true}
+                                    alt={`${slot.name} · ${t("creator.inputExample")}`}
+                                />
+                            )}
                             {renderGroup(items, { slotKey: slot.key, limit: slot.maxCount, label: `上传${slot.name || "素材"}`, detail: slotRequirementText(slot) })}
                         </div>
                     );

@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -18,7 +19,7 @@ import (
 	"infinite-canvas/backend/internal/workbench"
 )
 
-func (s *Service) UseVideoTemplateReference(userID, toolID string) (string, error) {
+func (s *Service) UseVideoTemplateReference(ctx context.Context, userID, toolID, clipID string) (string, error) {
 	if err := s.RequireFeature(FeatureVideoWorkbench); err != nil {
 		return "", err
 	}
@@ -29,18 +30,28 @@ func (s *Service) UseVideoTemplateReference(userID, toolID string) (string, erro
 	if err != nil {
 		return "", err
 	}
-	ref, err := workbench.PublishedReference(*tool)
+	ref, err := workbench.PublishedReferenceClip(*tool, clipID)
 	if err != nil {
 		return "", err
 	}
 	if ref == nil {
 		return "", NotFound("模板未发布参考视频")
 	}
-	identity := ref.SHA256
 	if ref.ResourceID != "" {
-		identity = ref.ResourceID
+		source, err := s.repo.Resource(ref.ResourceID)
+		if err != nil {
+			return "", err
+		}
+		if source.Kind != "video" || source.Status != model.ResourceStatusReady || (tool.CreatedBy == workbench.CatalogOwner && source.UserID != workbench.CatalogOwner) {
+			return "", BadAuthRequest("同款参考视频尚未就绪")
+		}
+		resource, err := s.importPublishedResource(ctx, userID, source, "video-template:"+source.ID, "template")
+		if err != nil {
+			return "", err
+		}
+		return resource.ID, nil
 	}
-	key := normalizedResourceUploadKey([]string{"video-template:" + identity})
+	key := normalizedResourceUploadKey([]string{"video-template:" + ref.SHA256})
 	existing, err := s.resourceForUploadKey(userID, key)
 	if err != nil {
 		return "", err
@@ -56,42 +67,23 @@ func (s *Service) UseVideoTemplateReference(userID, toolID string) (string, erro
 		return "", err
 	}
 	limit := megabytes(policy.Resource.ResourceUploadMB)
-	duration, source := ref.DurationMs, ref.Path
-	if ref.ResourceID != "" {
-		resource, err := s.repo.Resource(ref.ResourceID)
-		if err != nil {
-			return "", err
-		}
-		if resource.Kind != "video" || resource.Status != model.ResourceStatusReady {
-			return "", BadAuthRequest("同款参考视频尚未就绪")
-		}
-		duration = resource.DurationMs
-		source, err = (workbenchAdminGate{svc: s}).WorkbenchResourceAccess(ref.ResourceID)
-		if err != nil {
-			return "", err
-		}
-	} else {
-		base, err := s.publicResourceBaseURL()
-		if err != nil {
-			return "", err
-		}
-		source = strings.TrimRight(base.String(), "/") + ref.Path
-	}
-	payload, err := downloadRemoteResource(source, limit)
+	base, err := s.publicResourceBaseURL()
 	if err != nil {
 		return "", err
 	}
-	if ref.SHA256 != "" {
-		digest := sha256.Sum256(payload.data)
-		if int64(len(payload.data)) != ref.Bytes || hex.EncodeToString(digest[:]) != ref.SHA256 {
-			return "", BadAuthRequest("参考视频与已发布成片不一致")
-		}
+	payload, err := downloadRemoteResource(strings.TrimRight(base.String(), "/")+ref.Path, limit)
+	if err != nil {
+		return "", err
+	}
+	digest := sha256.Sum256(payload.data)
+	if int64(len(payload.data)) != ref.Bytes || hex.EncodeToString(digest[:]) != ref.SHA256 {
+		return "", BadAuthRequest("参考视频与已发布成片不一致")
 	}
 	mimeType, err := detectUploadedMimeType(bytes.NewReader(payload.data))
 	if err != nil || uploadedResourceKind(mimeType) != "video" {
 		return "", BadAuthRequest("已发布的参考文件无法识别为视频")
 	}
-	resource, err := s.storeFetchedResource(userID, existing, key, "template.mp4", payload.data, 0, 0, duration)
+	resource, err := s.storeFetchedResource(userID, existing, key, "template.mp4", payload.data, 0, 0, ref.DurationMs)
 	if err != nil {
 		return "", err
 	}

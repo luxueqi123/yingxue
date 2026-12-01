@@ -12,19 +12,20 @@ import (
 )
 
 type TaskInput struct {
-	EcommerceProjectID string          `json:"ecommerceProjectId,omitempty"`
-	Kind               string          `json:"kind"`
-	ToolID             string          `json:"toolId"`
-	PresetID           string          `json:"presetId,omitempty"`
-	Workbench          *TaskWorkbench  `json:"workbench,omitempty"`
-	Prompt             string          `json:"prompt"`
-	Model              string          `json:"model,omitempty"`
-	LogicalModelID     string          `json:"logicalModelId,omitempty"`
-	ChannelID          string          `json:"channelId,omitempty"`
-	ModelChoice        *ModelChoice    `json:"modelChoice,omitempty"`
-	Parameters         map[string]any  `json:"parameters,omitempty"`
-	References         []TaskReference `json:"references,omitempty"`
-	Batch              *TaskBatch      `json:"batch,omitempty"`
+	TemplateSelection  *TemplateSelection `json:"templateSelection,omitempty"`
+	EcommerceProjectID string             `json:"ecommerceProjectId,omitempty"`
+	Kind               string             `json:"kind"`
+	ToolID             string             `json:"toolId"`
+	PresetID           string             `json:"presetId,omitempty"`
+	Workbench          *TaskWorkbench     `json:"workbench,omitempty"`
+	Prompt             string             `json:"prompt"`
+	Model              string             `json:"model,omitempty"`
+	LogicalModelID     string             `json:"logicalModelId,omitempty"`
+	ChannelID          string             `json:"channelId,omitempty"`
+	ModelChoice        *ModelChoice       `json:"modelChoice,omitempty"`
+	Parameters         map[string]any     `json:"parameters,omitempty"`
+	References         []TaskReference    `json:"references,omitempty"`
+	Batch              *TaskBatch         `json:"batch,omitempty"`
 }
 
 // TaskBatch 关联同一次提交拆出的多个任务（例如一次生成 3 条视频），
@@ -85,6 +86,7 @@ type TaskResolution struct {
 }
 
 func (s *Service) ResolveTask(userID string, req TaskInput) (*TaskResolution, error) {
+	inputPrompt := strings.TrimSpace(req.Prompt)
 	toolID := strings.TrimSpace(req.ToolID)
 	presetID := strings.TrimSpace(req.PresetID)
 	if req.Workbench != nil && (req.Workbench.Kind != req.Kind || strings.TrimSpace(req.Workbench.ToolID) != toolID || (strings.TrimSpace(req.Workbench.PresetID) != "" && strings.TrimSpace(req.Workbench.PresetID) != presetID)) {
@@ -110,6 +112,9 @@ func (s *Service) ResolveTask(userID string, req TaskInput) (*TaskResolution, er
 	}
 	if strings.TrimSpace(req.Prompt) == "" && (tool == nil || toolRequiresPrompt(tool)) {
 		return nil, kernel.BadAuthRequest("当前工具需要填写提示词")
+	}
+	if req.TemplateSelection != nil && (tool == nil || !isLibraryTemplate(*tool)) {
+		return nil, kernel.BadAuthRequest("请选择已发布的视频模板")
 	}
 	modelName, logicalModelID, channelID, providerConfig, err := resolveModelInput(req)
 	if err != nil {
@@ -163,6 +168,19 @@ func (s *Service) ResolveTask(userID string, req TaskInput) (*TaskResolution, er
 		if err := json.Unmarshal([]byte(tool.CapabilityJSON), &capability); err != nil {
 			return nil, errors.New("工具能力配置无效")
 		}
+		if req.TemplateSelection != nil {
+			config, err := parseCatalogConfig(tool.CapabilityJSON, tool.GuideJSON)
+			if err != nil {
+				return nil, err
+			}
+			slots, instruction, err := config.TemplateControls.resolve(*req.TemplateSelection)
+			if err != nil {
+				return nil, err
+			}
+			config.InputContract.Slots = slots
+			capability["inputContract"] = config.InputContract
+			req.Prompt = strings.TrimSpace(req.Prompt) + "\n\n" + instruction
+		}
 		userRefs := refs
 		for i, ref := range refs {
 			if ref.SlotKey != TemplateVideoSlot {
@@ -199,6 +217,10 @@ func (s *Service) ResolveTask(userID string, req TaskInput) (*TaskResolution, er
 		}
 	}
 	workbenchSnapshot := map[string]any{"kind": req.Kind, "parameters": parameters}
+	if req.TemplateSelection != nil {
+		workbenchSnapshot["templateSelection"] = req.TemplateSelection
+		workbenchSnapshot["inputPrompt"] = inputPrompt
+	}
 	snapshotReferences := make([]map[string]any, 0, len(refs))
 	for _, ref := range refs {
 		reference := map[string]any{"resourceId": ref.ResourceID, "kind": ref.Kind}

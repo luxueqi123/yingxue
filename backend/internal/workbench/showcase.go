@@ -1,6 +1,10 @@
 package workbench
 
-import "sync"
+import (
+	"infinite-canvas/backend/internal/model"
+	"sort"
+	"sync"
+)
 
 var builtinShowcase = sync.OnceValues(func() (map[string]builtinToolSeed, error) {
 	entries, err := builtinEntries()
@@ -26,12 +30,23 @@ type ShowcaseTool struct {
 	Subtitle   string           `json:"subtitle,omitempty"`
 	CoverURL   string           `json:"coverUrl,omitempty"`
 	VideoURL   string           `json:"videoUrl,omitempty"`
+	PreviewURL string           `json:"previewUrl,omitempty"`
 	Author     string           `json:"author,omitempty"`
+	ClipCount  int              `json:"clipCount,omitempty"`
+	Width      int              `json:"width,omitempty"`
+	Height     int              `json:"height,omitempty"`
+	Categories []string         `json:"categories,omitempty"`
 	Presets    []ShowcasePreset `json:"presets"`
 }
 
-func (s *Service) Showcase(kind string) ([]ShowcaseTool, error) {
-	tools, err := s.repo.WorkbenchTools(kind, true)
+func (s *Service) Showcase(kind string, templatesOnly bool) ([]ShowcaseTool, error) {
+	var tools []model.WorkbenchTool
+	var err error
+	if templatesOnly {
+		tools, err = s.repo.WorkbenchTools(kind, true)
+	} else {
+		tools, err = s.repo.WorkbenchToolDirectory(kind, CatalogOwner, "")
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +74,6 @@ func (s *Service) Showcase(kind string) ([]ShowcaseTool, error) {
 		return url, err
 	}
 	for _, tool := range tools {
-		view := toolView(tool, presets[tool.ID])
 		card := ShowcaseTool{ID: tool.ID, Kind: tool.Kind, CategoryID: tool.CategoryID, Name: tool.Name, Subtitle: tool.Subtitle, Presets: []ShowcasePreset{}}
 		seed, shipped := builtins[tool.ID]
 		directions := map[string]string{}
@@ -68,9 +82,22 @@ func (s *Service) Showcase(kind string) ([]ShowcaseTool, error) {
 				directions[builtinCatalogID("preset/"+seed.Key+"/"+v.key)] = v.key
 			}
 		}
-		for _, p := range view.Presets {
+		for _, p := range presets[tool.ID] {
 			card.Presets = append(card.Presets, ShowcasePreset{ID: p.ID, Name: p.Name, Direction: directions[p.ID]})
 		}
+		if isLibraryTemplate(tool) {
+			lib, err := templateLibrary(tool)
+			if err != nil {
+				return nil, err
+			}
+			card.VideoURL, card.CoverURL = lib.Clips[0].VideoURL, lib.Clips[0].CoverURL
+			card.PreviewURL = lib.Clips[0].PreviewURL
+			card.Width, card.Height = lib.Clips[0].Width, lib.Clips[0].Height
+			card.Author, card.ClipCount, card.Categories = lib.Creator, len(lib.Clips), lib.Categories
+			result = append(result, card)
+			continue
+		}
+		view := toolView(tool, nil)
 		cover := tool.CoverResourceID
 		if cover == "" && len(view.ResultExample.ImageResourceIDs) > 0 {
 			cover = view.ResultExample.ImageResourceIDs[0]
@@ -94,7 +121,13 @@ func (s *Service) Showcase(kind string) ([]ShowcaseTool, error) {
 		if card.CoverURL == "" {
 			card.CoverURL = seed.Cover
 		}
+		if templatesOnly && card.VideoURL == "" {
+			continue
+		}
 		result = append(result, card)
+	}
+	if templatesOnly {
+		sort.SliceStable(result, func(i, j int) bool { return result[i].ClipCount > 0 && result[j].ClipCount == 0 })
 	}
 	return result, nil
 }

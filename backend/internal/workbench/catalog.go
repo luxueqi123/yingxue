@@ -34,13 +34,14 @@ type ResultExample struct {
 }
 
 type catalogConfig struct {
-	InputContract       InputContract `json:"inputContract"`
-	SearchKeywords      []string      `json:"searchKeywords,omitempty"`
-	Surfaces            []string      `json:"surfaces,omitempty"`
-	Recommended         bool          `json:"recommended"`
-	RecommendationOrder int           `json:"recommendationOrder"`
-	InputHint           string        `json:"inputHint,omitempty"`
-	ResultExample       ResultExample `json:"resultExample,omitempty"`
+	TemplateControls    *TemplateControls `json:"templateControls,omitempty"`
+	InputContract       InputContract     `json:"inputContract"`
+	SearchKeywords      []string          `json:"searchKeywords,omitempty"`
+	Surfaces            []string          `json:"surfaces,omitempty"`
+	Recommended         bool              `json:"recommended"`
+	RecommendationOrder int               `json:"recommendationOrder"`
+	InputHint           string            `json:"inputHint,omitempty"`
+	ResultExample       ResultExample     `json:"resultExample,omitempty"`
 }
 
 func parseCatalogConfig(capabilityJSON, guideJSON string) (catalogConfig, error) {
@@ -54,6 +55,11 @@ func parseCatalogConfig(capabilityJSON, guideJSON string) (catalogConfig, error)
 	if raw, ok := capability["inputContract"]; ok {
 		if err := json.Unmarshal(raw, &config.InputContract); err != nil {
 			return config, fmt.Errorf("inputContract: %w", err)
+		}
+	}
+	if raw, ok := capability["templateControls"]; ok {
+		if err := json.Unmarshal(raw, &config.TemplateControls); err != nil {
+			return config, err
 		}
 	}
 	if raw, ok := capability["searchKeywords"]; ok {

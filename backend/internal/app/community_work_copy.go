@@ -65,7 +65,7 @@ func (s *Service) CopyCommunityWork(ctx context.Context, actor *model.User, id s
 		if actor.ID == work.UserID {
 			continue
 		}
-		copied, err := s.copyCommunityResource(ctx, actor.ID, work.ID, resource)
+		copied, err := s.importPublishedResource(ctx, actor.ID, resource, "community-work:"+work.ID+":"+resource.ID, "community-"+resource.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -209,8 +209,7 @@ func ensureCommunityCanvasAssets(repo *repository.Repository, domain *canvas.Ser
 	return created, nil
 }
 
-func (s *Service) copyCommunityResource(ctx context.Context, userID, workID string, source *model.Resource) (*model.Resource, error) {
-	identity := "community-work:" + workID + ":" + source.ID
+func (s *Service) importPublishedResource(ctx context.Context, userID string, source *model.Resource, identity, fileStem string) (*model.Resource, error) {
 	key := normalizedResourceUploadKey([]string{identity})
 	existing, err := s.resourceForUploadKey(userID, key)
 	if err != nil {
@@ -236,23 +235,30 @@ func (s *Service) copyCommunityResource(ctx context.Context, userID, workID stri
 		return nil, err
 	}
 	defer func() { _ = file.Close(); _ = os.Remove(file.Name()) }()
-	written, err := io.Copy(file, io.LimitReader(communityCopyReader{ctx: ctx, reader: body}, source.Size+1))
+	written, err := io.Copy(file, io.LimitReader(publishedResourceReader{ctx: ctx, reader: body}, source.Size+1))
 	if err != nil {
 		return nil, err
 	}
 	if written != source.Size {
 		return nil, kernel.NewAppError(409, "制作素材大小已变化，请刷新作品后重试")
 	}
-	name := fmt.Sprintf("community-%s%s", source.ID, filepath.Ext(source.ObjectKey))
+	mimeType, err := detectUploadedMimeType(file)
+	if err != nil {
+		return nil, err
+	}
+	if uploadedResourceKind(mimeType) != source.Kind {
+		return nil, kernel.NewAppError(409, "制作素材类型与发布时不一致")
+	}
+	name := fileStem + filepath.Ext(source.ObjectKey)
 	return s.UploadResourceFile(userID, name, written, source.Kind, source.Width, source.Height, source.DurationMs, file, identity)
 }
 
-type communityCopyReader struct {
+type publishedResourceReader struct {
 	ctx    context.Context
 	reader io.Reader
 }
 
-func (r communityCopyReader) Read(p []byte) (int, error) {
+func (r publishedResourceReader) Read(p []byte) (int, error) {
 	if err := r.ctx.Err(); err != nil {
 		return 0, err
 	}

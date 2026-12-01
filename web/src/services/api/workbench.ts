@@ -46,6 +46,7 @@ export type WorkbenchResultExample = {
 };
 
 export type WorkbenchTool = {
+    templateControls?: { modes: { id: string; slots: WorkbenchReferenceSlot[] }[]; options: { id: string; group?: string }[] };
     id: string;
     kind: WorkbenchKind;
     categoryId: string;
@@ -76,11 +77,24 @@ export type WorkbenchToolDirectory = {
     tools: WorkbenchTool[];
 };
 
-export type CreatorTool = Pick<WorkbenchTool, "id" | "kind" | "categoryId" | "name" | "subtitle" | "coverUrl"> & { videoUrl?: string; author?: string; presets: (Pick<WorkbenchPromptPreset, "id" | "name"> & { direction?: string })[] };
-export const getCreatorTools = (signal?: AbortSignal) => http.get<{ tools: CreatorTool[] }>("/public/creator-tools", { signal });
-export const importTemplateReference = (toolId: string) => http.post<{ resourceId: string }>(`/workbench/tools/${encodeURIComponent(toolId)}/template-reference`, {}, { timeout: 180_000 });
+export type CreatorTool = Pick<WorkbenchTool, "id" | "kind" | "categoryId" | "name" | "subtitle" | "coverUrl"> & {
+    videoUrl?: string;
+    author?: string;
+    previewUrl?: string;
+    clipCount?: number;
+    width?: number;
+    height?: number;
+    categories?: string[];
+    presets: (Pick<WorkbenchPromptPreset, "id" | "name"> & { direction?: string })[];
+};
+export type CreatorClip = { id: string; name: string; coverUrl: string; previewUrl: string; videoUrl: string; durationMs: number; width: number; height: number };
+export type CreatorClipLibrary = { slug: string; title: string; creator?: string; originUrl?: string; sourceUrl?: string; sound?: string; soundUrl?: string; clips: CreatorClip[] };
+export const getCreatorTools = (signal?: AbortSignal, videoOnly = false) => http.get<{ tools: CreatorTool[] }>("/public/creator-tools", { params: videoOnly ? { surface: "video-templates" } : undefined, signal });
+export const getCreatorClips = (toolId: string, signal: AbortSignal) => http.get<CreatorClipLibrary>(`/public/video-templates/${encodeURIComponent(toolId)}/clips`, { signal });
+export const importTemplateReference = (toolId: string, clip?: string) => http.post<{ resourceId: string }>(`/workbench/tools/${encodeURIComponent(toolId)}/template-reference`, {}, { params: clip ? { clip } : undefined, timeout: 180_000 });
 
 export type CreateWorkbenchTaskInput = {
+    templateSelection?: { mode: string; options: string[] };
     ecommerceProjectId?: string;
     kind: WorkbenchKind;
     toolId?: string;
@@ -118,8 +132,8 @@ export async function listWorkbenchTasks(kind: WorkbenchKind, limit = 100, activ
     return tasks;
 }
 
-export async function listWorkbenchTools(kind: WorkbenchKind, signal?: AbortSignal, admin = false) {
-    const response = await http.get<{ tools: WorkbenchTool[] }>(admin ? "/admin/workbench/tools" : "/workbench/tools", { params: { kind }, signal });
+export async function listWorkbenchTools(kind: WorkbenchKind, signal?: AbortSignal, admin = false, selectedTool?: string) {
+    const response = await http.get<{ tools: WorkbenchTool[] }>(admin ? "/admin/workbench/tools" : "/workbench/tools", { params: { kind, tool: selectedTool || undefined }, signal });
     if (admin) return response;
     const tools = await Promise.all(
         response.tools.map(async (tool) => ({
