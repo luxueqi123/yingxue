@@ -1,0 +1,19 @@
+[Unit]
+Description=Refresh Yingxue popular and new video templates
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/yingxue-creator-template-sync/current
+Environment=PYTHONPATH=/opt/yingxue-creator-template-sync/current/dependencies
+ExecStart=/usr/bin/python3 -B /opt/yingxue-creator-template-sync/current/sync_catalog.py --apply
+StateDirectory=yingxue-creator-template-sync
+StateDirectoryMode=0700
+UMask=0077
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+TimeoutStartSec=30min

@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the licensed video-template rankings every hour
+
+[Timer]
+OnActiveSec=15s
+OnCalendar=hourly
+AccuracySec=15s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
