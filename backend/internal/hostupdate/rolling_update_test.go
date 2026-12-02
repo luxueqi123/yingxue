@@ -56,6 +56,38 @@ func TestBuildSlotComposeIsolatesApplicationAndKeepsStorage(t *testing.T) {
 	}
 }
 
+func TestRehearsalChecksActualPostgresVolumeSpace(t *testing.T) {
+	for _, tc := range []struct {
+		name, source, free, expect string
+	}{
+		{"enough", "1073741824", "3145728", ""},
+		{"insufficient", "1073741824", "2621440", "还需释放 0.50 GiB"},
+		{"missing size", "", "3145728", "正式数据库大小"},
+		{"unknown free space", "1073741824", "", "剩余空间"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := Manager{runner: sourceRunner(func(_ context.Context, name string, args, _ []string, out, _ io.Writer) error {
+				if name != "docker" || len(args) != 5 || args[0] != "exec" || args[2] != "sh" {
+					t.Fatalf("unexpected rehearsal probe %s %v", name, args)
+				}
+				switch {
+				case args[1] == "production" && strings.Contains(args[4], "pg_database_size(current_database())"):
+					_, _ = io.WriteString(out, tc.source+"\n")
+				case args[1] == "trial" && strings.Contains(args[4], `df -Pk "$PGDATA"`):
+					_, _ = io.WriteString(out, tc.free+"\n")
+				default:
+					t.Fatalf("wrong database or filesystem in %v", args)
+				}
+				return nil
+			})}
+			err := m.checkRehearsalSpace(context.Background(), "production", "trial")
+			if tc.expect == "" && err != nil || tc.expect != "" && (err == nil || !strings.Contains(err.Error(), tc.expect)) {
+				t.Fatalf("got %v, want %q", err, tc.expect)
+			}
+		})
+	}
+}
+
 func TestRollingUpdateLeavesOldSiteWhenMigrationCheckFails(t *testing.T) {
 	manager := sourceManager(t)
 	manager.config.NginxUpstreamFile = filepath.Join(t.TempDir(), "upstream.conf")

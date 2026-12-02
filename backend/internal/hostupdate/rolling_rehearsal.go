@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -73,6 +74,9 @@ func (m *Manager) rehearseRollingMigration(active appSlot, candidateImage string
 		case <-ticker.C:
 		}
 	}
+	if err := m.checkRehearsalSpace(ctx, strings.TrimSpace(postgres.String()), trial); err != nil {
+		return err
+	}
 	input := execCommandWithInput{runner: m.runner, input: dump}
 	if err := m.rehearsalDocker(ctx, input, nil, "exec", "-i", trial, "pg_restore", "-U", "postgres", "-d", rehearsalDatabase,
 		"--no-owner", "--no-privileges", "--exit-on-error"); err != nil {
@@ -97,6 +101,33 @@ func (m *Manager) rehearseRollingMigration(active appSlot, candidateImage string
 		if err := m.rehearsalDocker(ctx, m.runner, nil, append(args, step.args...)...); err != nil {
 			return fmt.Errorf("隔离库 %s：%w", step.args[0], err)
 		}
+	}
+	return nil
+}
+
+// Measure the disposable PostgreSQL volume itself: the backup directory may be on another disk.
+func (m *Manager) checkRehearsalSpace(ctx context.Context, source, trial string) error {
+	var sourceSize, scratchKiB bytes.Buffer
+	if err := m.rehearsalDocker(ctx, m.runner, &sourceSize, "exec", source, "sh", "-ec",
+		`exec psql -XAt -v ON_ERROR_STOP=1 -U "${POSTGRES_USER:-postgres}" -d "${POSTGRES_DB:-${POSTGRES_USER:-postgres}}" -c 'SELECT pg_database_size(current_database())'`); err != nil {
+		return fmt.Errorf("读取正式数据库占用：%w", err)
+	}
+	if err := m.rehearsalDocker(ctx, m.runner, &scratchKiB, "exec", trial, "sh", "-ec",
+		`usage=$(LC_ALL=C df -Pk "$PGDATA"); printf '%s\n' "$usage" | awk 'NR == 2 {print $4}'`); err != nil {
+		return fmt.Errorf("读取演练数据库可用空间：%w", err)
+	}
+	dbBytes, err := strconv.ParseUint(strings.TrimSpace(sourceSize.String()), 10, 63)
+	if err != nil || dbBytes == 0 {
+		return errors.New("无法确定正式数据库大小")
+	}
+	availableKiB, err := strconv.ParseUint(strings.TrimSpace(scratchKiB.String()), 10, 63)
+	if err != nil {
+		return fmt.Errorf("无法确定演练磁盘剩余空间：%w", err)
+	}
+	// Leave the same 2 GiB operating reserve used by the backup preflight.
+	requiredKiB := (dbBytes+1023)/1024 + 2*1024*1024
+	if availableKiB < requiredKiB {
+		return fmt.Errorf("演练磁盘剩余 %.2f GiB，正式数据库占用 %.2f GiB，含 2 GiB 运行余量还需释放 %.2f GiB", float64(availableKiB)/(1<<20), float64(dbBytes)/(1<<30), float64(requiredKiB-availableKiB)/(1<<20))
 	}
 	return nil
 }
