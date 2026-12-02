@@ -40,7 +40,9 @@ describe("canvas node toolbar model", () => {
         tool.run(ctx);
         expect(received).toEqual([node]);
         const simple = { ...ctx, workspaceMode: "simple" as const };
-        resolveToolbarTools("node-hover", simple, null).find((item) => item.id === "depthVideo")!.run(simple);
+        resolveToolbarTools("node-hover", simple, null)
+            .find((item) => item.id === "depthVideo")!
+            .run(simple);
         expect(received).toEqual([node, node]);
         for (const unavailable of [
             { ...ctx, nodeMetadata: { status: "loading" as const } },
