@@ -130,7 +130,7 @@ export default function CreatorCatalog({ videoOnly = false }: { videoOnly?: bool
     const needsRankings = !!chart && fetchRankings;
     const rankings = useQuery({ queryKey: ["video-template-rankings"], queryFn: ({ signal }) => getVideoTemplateRankings(signal), enabled: fetchRankings, staleTime: 600_000, retry: false });
     const positions = new Map((chart && needsRankings ? rankings.data?.[chart] : [])?.map((slug, index) => [slug, index + 1]));
-    const rank = (tool: CreatorTool) => chart ? needsRankings ? positions.get(tool.sourceSlug ?? "") : tool.ranks?.[chart] : undefined;
+    const rank = (tool: CreatorTool) => (chart ? (needsRankings ? positions.get(tool.sourceSlug ?? "") : tool.ranks?.[chart]) : undefined);
     const rankedRows = chart ? rows.filter((tool) => rank(tool) !== undefined).sort((a, b) => rank(a)! - rank(b)!) : rows;
     const groups = [
         { id: "drama", label: t("creator.drama") },
@@ -160,11 +160,12 @@ export default function CreatorCatalog({ videoOnly = false }: { videoOnly?: bool
                     }
                 />
                 <div className="flex flex-wrap items-center gap-3">
-                    {videoOnly && (["", "hot", "new"] as const).map((value) => (
-                        <Button key={value} aria-pressed={(chart ?? "") === value} type={(chart ?? "") === value ? "primary" : "default"} onClick={() => edit({ chart: value, category: "" })}>
-                            {t(value === "hot" ? "creator.hotChart" : value === "new" ? "creator.newChart" : "creator.all")}
-                        </Button>
-                    ))}
+                    {videoOnly &&
+                        (["", "hot", "new"] as const).map((value) => (
+                            <Button key={value} aria-pressed={(chart ?? "") === value} type={(chart ?? "") === value ? "primary" : "default"} onClick={() => edit({ chart: value, category: "" })}>
+                                {t(value === "hot" ? "creator.hotChart" : value === "new" ? "creator.newChart" : "creator.all")}
+                            </Button>
+                        ))}
                     {!videoOnly &&
                         groups.map((g) => (
                             <Button key={g.id} type={group === g.id ? "primary" : "default"} aria-pressed={group === g.id} onClick={() => edit({ group: g.id, category: "" })}>
