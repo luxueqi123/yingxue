@@ -1,0 +1,13 @@
+{
+  "name": "yingxue-featured-case-media-edge",
+  "private": true,
+  "scripts": {
+    "test": "node test.mjs",
+    "dry-run": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261129.0-beta",
+    "wrangler": "4.170.0"
+  }
+}

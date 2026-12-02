@@ -1,0 +1,13 @@
+{
+  "name": "yingxue-featured-case-media",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-07-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "tianyayingxue.cn/production-library/case-media/case-*",
+      "zone_name": "tianyayingxue.cn",
+    },
+  ],
+}
