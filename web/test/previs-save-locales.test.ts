@@ -4,7 +4,18 @@ import { interfaceLocales, loadInterfaceLocale } from "../src/lib/interface-loca
 import { getLoadedNativeLocale } from "../src/i18n/locale-catalogs";
 import { describePrevisSaveStatus, resolvePrevisCloseOutcome } from "../src/lib/canvas/previs/previs-save-wiring";
 
-const expectedSaved = { "zh-CN": "已保存到云端", "zh-HK": "已儲存至雲端", "zh-TW": "已儲存至雲端", "en-US": "Saved to cloud", "ja-JP": "クラウドに保存済み", "ko-KR": "클라우드에 저장됨", "es-ES": "Guardado en la nube", "pt-BR": "Salvo na nuvem", "fr-FR": "Enregistré dans le cloud", "de-DE": "In der Cloud gespeichert" };
+const expectedSaved = {
+    "zh-CN": "已保存到云端",
+    "zh-HK": "已儲存至雲端",
+    "zh-TW": "已儲存至雲端",
+    "en-US": "Saved to cloud",
+    "ja-JP": "クラウドに保存済み",
+    "ko-KR": "클라우드에 저장됨",
+    "es-ES": "Guardado en la nube",
+    "pt-BR": "Salvo na nuvem",
+    "fr-FR": "Enregistré dans le cloud",
+    "de-DE": "In der Cloud gespeichert",
+};
 
 for (const locale of interfaceLocales) {
     test(`${locale}: save feedback distinguishes confirmed, pending and failed persistence`, async () => {
@@ -28,9 +39,16 @@ for (const locale of interfaceLocales) {
 
 test("director persistence waits for the server and asset handoff keeps its route until cloud acknowledgement", () => {
     const project = readFileSync(new URL("../src/pages/canvas/project.tsx", import.meta.url), "utf8");
-    const previs = project.slice(project.indexOf("<CanvasPrevisWorkbench"), project.indexOf("onboardingScope={previsOnboardingScope}"));
-    expect(previs).toMatch(/onFlush=\{async \(\) => \{\s*await flushCanvasStorePersistence\(\);\s*await saveRemoteUserDataNow\(projectId\);\s*\}\}/);
+    const editor = project.match(/const (\w+) = activePrevisScene\?\.director \? DirectorHost : CanvasPrevisWorkbench;/)?.[1];
+    expect(editor).toBeDefined();
+    const mountedEditor = project.match(new RegExp(`<${editor}\\b[\\s\\S]*?/>`))?.[0];
+    expect(mountedEditor).toContain("onChange={savePrevisScene}");
+    expect(mountedEditor).toMatch(/onFlush=\{async \(\) => \{\s*await flushCanvasStorePersistence\(\);\s*await saveRemoteUserDataNow\(projectId\);\s*\}\}/);
+    const directorHost = readFileSync(new URL("../src/components/canvas/director/director-host.tsx", import.meta.url), "utf8");
+    expect(directorHost).toMatch(/<CanvasDirectorWorkbench\b[\s\S]*?onFlush=\{flush\}/);
+    expect(directorHost).toContain("await props.onFlush?.()");
     const handoff = project.slice(project.indexOf("const persistHandoff = async"), project.indexOf("const ownerId =", project.indexOf("const persistHandoff = async")));
+    expect(handoff).toContain("await flushCanvasStorePersistence()");
     expect(handoff.indexOf("await saveRemoteUserDataNow(projectId)")).toBeGreaterThan(handoff.indexOf("await flushCanvasStorePersistence()"));
     expect(handoff.indexOf("await saveRemoteUserDataNow(projectId)")).toBeLessThan(handoff.indexOf("setSearchParams(finalized.searchParams"));
 });
