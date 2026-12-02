@@ -5,7 +5,7 @@ export type VideoConcatEngine = Pick<FFmpeg, "writeFile" | "readFile" | "deleteF
 type MediaStream = { codec_type?: string; width?: number; height?: number; duration?: string; start_time?: string; avg_frame_rate?: string };
 type MediaProbe = { streams?: MediaStream[]; format?: { duration?: string } };
 
-async function probeVideo(ffmpeg: VideoConcatEngine, file: string): Promise<MediaProbe> {
+export async function probeVideo(ffmpeg: VideoConcatEngine, file: string): Promise<MediaProbe> {
     const probeFile = "concat-probe.json";
     try {
         // 当前 WASM 内核的 ffprobe 成功时也可能返回 -1，以实际探测结果校验媒体。

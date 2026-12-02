@@ -1192,6 +1192,7 @@ function InfiniteCanvasPage() {
         setVideoProcessingDialog,
         openVideoProcessing,
         processVideoNode,
+        saveBrowserDepthVideo,
     } = useCanvasMediaTools({
         applyGenerationTaskResult,
         projectId,
@@ -1891,7 +1892,7 @@ function InfiniteCanvasPage() {
     const segmentNode = segmentDialogNodeId ? nodeById.get(segmentDialogNodeId) || null : null;
 
     const videoProcessingNode = videoProcessingDialog ? nodeById.get(videoProcessingDialog.nodeId) || null : null;
-    const videoProcessingModels = useMemo(() => ({ enhance: listVideoProcessingModels(effectiveConfig, "enhance"), depth: listVideoProcessingModels(effectiveConfig, "depth") }), [effectiveConfig]);
+    const videoEnhanceModels = useMemo(() => listVideoProcessingModels(effectiveConfig, "enhance"), [effectiveConfig]);
     const textEditorNode = textEditorNodeId ? nodeById.get(textEditorNodeId) || null : null;
     const characterReferenceNode = characterReferenceNodeId ? nodeById.get(characterReferenceNodeId) || null : null;
     const drawingNode = drawingNodeId ? nodeById.get(drawingNodeId) || null : null;
@@ -3796,8 +3797,8 @@ function InfiniteCanvasPage() {
                                 onTrimVideoSegments={openVideoSegmentExtractor}
                                 onSubtitles={(node) => setSubtitleNodeId(node.id)}
                                 onTimeline={(node) => setTimelineNodeId(node.id)}
-                                onEnhanceVideo={videoProcessingModels.enhance.length ? (node) => openVideoProcessing(node, "enhance") : undefined}
-                                onDepthVideo={videoProcessingModels.depth.length ? (node) => openVideoProcessing(node, "depth") : undefined}
+                                onEnhanceVideo={videoEnhanceModels.length ? (node) => openVideoProcessing(node, "enhance") : undefined}
+                                onDepthVideo={(node) => openVideoProcessing(node, "depth")}
                                 extractingVideoFrames={toolbarNode?.id === extractingVideoFramesNodeId}
                                 extractingAudio={segmentRunningMode === "audio"}
                                 trimmingVideo={segmentRunningMode === "video"}
@@ -4015,6 +4016,7 @@ function InfiniteCanvasPage() {
                                     config={effectiveConfig}
                                     onClose={() => setVideoProcessingDialog(null)}
                                     onConfirm={(params) => void processVideoNode(videoProcessingNode, { operation: "depth", params })}
+                                    onSaveLocal={(blob) => saveBrowserDepthVideo(videoProcessingNode, blob)}
                                 />
                             ) : null}
 

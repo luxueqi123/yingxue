@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { CanvasBrowserVideoDepth } from "./canvas-browser-video-depth";
 
 import { AppModal } from "@/components/ui/product/app-modal";
 import { Select } from "@/components/ui/base/select";
@@ -11,13 +13,31 @@ import { modelDisplayName, type AiConfig } from "@/stores/use-config-store";
 import { useUserStore } from "@/stores/use-user-store";
 import type { CanvasNodeData } from "@/types/canvas";
 
-type Props = { node: CanvasNodeData; open: boolean; config: AiConfig; onClose: () => void; onConfirm: (params: VideoDepthParams) => void };
+type Props = { node: CanvasNodeData; open: boolean; config: AiConfig; onClose: () => void; onConfirm: (params: VideoDepthParams) => void; onSaveLocal?: (blob: Blob) => Promise<void> };
 
 export function CanvasVideoDepthDialog(props: Props) {
-    return props.open ? <DepthEditor key={props.node.id} {...props} /> : null;
+    return props.open ? <DepthMode key={props.node.id} {...props} /> : null;
 }
 
-function DepthEditor({ node, config, onClose, onConfirm }: Props) {
+function DepthMode(props: Props) {
+    const { t } = useTranslation();
+    const [local, setLocal] = useState(Boolean(props.onSaveLocal));
+    const hosted = useMemo(() => listVideoProcessingModels(props.config, "depth").length > 0, [props.config]);
+    const switcher =
+        props.onSaveLocal && hosted ? (
+            <Select
+                className="mb-4 w-full"
+                aria-label={t("browserDepth.title")}
+                value={local ? "local" : "remote"}
+                onChange={(value) => setLocal(value === "local")}
+                options={["local", "remote"].map((value) => ({ value, label: t("browserDepth." + value) }))}
+            />
+        ) : null;
+    if (local && props.onSaveLocal) return <CanvasBrowserVideoDepth node={props.node} onClose={props.onClose} onSave={props.onSaveLocal} switcher={switcher} />;
+    return <DepthEditor {...props} switcher={switcher} />;
+}
+
+function DepthEditor({ node, config, onClose, onConfirm, switcher }: Props & { switcher: ReactNode }) {
     const creditsEnabled = useUserStore((state) => state.features.creditsEnabled);
     const models = useMemo(() => listVideoProcessingModels(config, "depth"), [config]);
     const [model, setModel] = useState(models[0] || "");
@@ -63,6 +83,7 @@ function DepthEditor({ node, config, onClose, onConfirm }: Props) {
                 </div>
             )}
         >
+            {switcher}
             <p className="mb-4 text-sm text-muted-foreground">逐帧生成相对深度视频，用于动作与运镜参考。确认后创建连接原视频的结果节点，原视频保留。</p>
             <p className="mb-4 text-sm text-muted-foreground">源视频最长 {maxSeconds} 秒，分辨率不超过 2K。输出为 HEVC 视频，部分浏览器可能无法直接播放，可下载使用。</p>
             {node.metadata?.durationMs ? <p className="mb-4 text-sm">源视频：{(node.metadata.durationMs / 1000).toFixed(1)} 秒</p> : null}

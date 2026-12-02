@@ -164,6 +164,45 @@ test("opening and cancelling create nothing; confirming creates one connected re
     }
 });
 
+test("browser depth is available to a creator without hosted models or a credit quote", async () => {
+    const requested: string[] = [];
+    apiClient.defaults.adapter = async (request) => {
+        requested.push(request.url || "");
+        throw new Error("No hosted request expected");
+    };
+    let saved = false;
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    try {
+        await act(async () =>
+            root.render(
+                <App>
+                    <CanvasVideoDepthDialog
+                        node={source}
+                        open
+                        config={{ ...defaultConfig, channels: [] }}
+                        onClose={() => {}}
+                        onConfirm={() => {
+                            throw new Error("No hosted request expected");
+                        }}
+                        onSaveLocal={async () => {
+                            saved = true;
+                        }}
+                    />
+                </App>,
+            ),
+        );
+        expect(document.body.textContent).toContain("Depth Anything V2 Small");
+        expect(document.body.textContent).not.toContain("管理员尚未配置");
+        expect(requested).toEqual([]);
+        expect(saved).toBe(false);
+    } finally {
+        await act(async () => root.unmount());
+        host.remove();
+    }
+});
+
 test("a quote failure is visible and blocks the paid confirmation", async () => {
     useUserStore.setState((state) => ({ features: { ...state.features, creditsEnabled: true } }));
     const requests: string[] = [];

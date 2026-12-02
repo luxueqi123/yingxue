@@ -2095,14 +2095,35 @@ export function useCanvasMediaTools({
         ],
     );
 
+    const saveBrowserDepthVideo = useCallback(
+        async (source: CanvasNodeData, blob: Blob) => {
+            const uploaded = await storeGeneratedVideo({ blob });
+            const size = fitNodeSize(uploaded.width || source.width, uploaded.height || source.height, VIDEO_NODE_MAX_SIZE.width, VIDEO_NODE_MAX_SIZE.height);
+            const child: CanvasNodeData = {
+                id: nanoid(),
+                type: CanvasNodeType.Video,
+                title: translate("canvasPage.mediaTools.titleDepth", { title: source.title || translate("canvasPage.common.video") }),
+                position: { x: source.position.x + source.width + 96, y: source.position.y },
+                ...size,
+                metadata: { ...videoMetadata(uploaded), status: NODE_STATUS_SUCCESS },
+            };
+            setNodes((current) => [...current, ...placeCanvasToolResults(current, [child], source)]);
+            setConnections((current) => [...current, { id: nanoid(), fromNodeId: source.id, toNodeId: child.id }]);
+            setSelectedNodeIds(new Set([child.id]));
+            setSelectedConnectionId(null);
+            await persistMediaNodes([child]);
+        },
+        [persistMediaNodes, setConnections, setNodes, setSelectedConnectionId, setSelectedNodeIds],
+    );
+
     const openVideoProcessing = useCallback(
         (node: CanvasNodeData, operation: VideoProcessingOperation) => {
             if (!node.metadata?.storageKey && !node.metadata?.content) {
                 message.warning(translate(operation === "depth" ? "canvasPage.mediaTools.emptyVideoDepth" : "canvasPage.mediaTools.emptyVideoEnhance"));
                 return;
             }
-            if (!listVideoProcessingModels(effectiveConfig, operation).length) {
-                message.warning(translate(operation === "depth" ? "canvasPage.mediaTools.noDepthModel" : "canvasPage.mediaTools.noEnhanceModel"));
+            if (operation === "enhance" && !listVideoProcessingModels(effectiveConfig, operation).length) {
+                message.warning(translate("canvasPage.mediaTools.noEnhanceModel"));
                 return;
             }
             setHoveredNodeId(null);
@@ -2189,6 +2210,7 @@ export function useCanvasMediaTools({
         videoProcessingDialog,
         setVideoProcessingDialog,
         openVideoProcessing,
+        saveBrowserDepthVideo,
         processVideoNode,
         angleNodeId,
         lightingNodeId,

@@ -1,11 +1,12 @@
 import { dirname, resolve } from "node:path";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { ltvCaseLibraryPlugin } from "./vite-plugins/ltv-case-library";
 import { caseSupportDataPlugin } from "./vite-plugins/case-support-data";
+import { browserDepthModel } from "./vite-plugins/browser-depth-model";
 import { canvasRouteChunks, workspaceStartupChunks } from "./vite-plugins/workspace-startup-chunks";
 
 import { startupChunks } from "./build/startup-chunks";
@@ -33,6 +34,7 @@ export default defineConfig({
         startupChunks(),
         inspirationContent(webDir),
         caseSupportDataPlugin(webDir),
+        browserDepthModel(webDir),
         ltvCaseLibraryPlugin(resolve(webDir, "../.local/ltv-case-library")),
     ],
     define: {
@@ -43,6 +45,7 @@ export default defineConfig({
         "import.meta.env.VITE_BUILD_TIME": JSON.stringify(buildTime),
     },
     server: {
+        fs: { allow: [webDir, realpathSync(resolve(webDir, "node_modules"))] },
         proxy: {
             "/api": {
                 target: apiProxyTarget,

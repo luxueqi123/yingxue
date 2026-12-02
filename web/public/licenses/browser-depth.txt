@@ -1,0 +1,14 @@
+Depth Anything V2 Small (Apache License, Version 2.0)
+Authors: Depth Anything V2 contributors; ONNX conversion by onnx-community.
+https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf
+https://huggingface.co/onnx-community/depth-anything-v2-small/tree/4472b7362082ad9968fee890ca0f1e5aca36b93d
+The quantized ONNX weights are distributed without modification.
+License: depth-anything-v2-small-Apache-2.0.txt
+
+ONNX Runtime Web, Microsoft Corporation, MIT. License: onnxruntime-MIT.txt
+https://github.com/microsoft/onnxruntime
+
+Video depth processing is adapted from DramaCanvas, with changes to the
+ONNX inference, model delivery, bounded-memory encoding and canvas integration.
+https://github.com/echoD886/dramacanva
+License: dramacanva-MIT.txt

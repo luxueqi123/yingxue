@@ -255,7 +255,7 @@ export const nodeHoverToolbarTools: ToolDefinition[] = [
         defaultVisible: true,
         defaultOrder: 46,
         nodeToolbar: { group: "process", order: 31, section: "深度", description: "提取相对深度，另存为新视频" },
-        applicable: (ctx) => hasVideo(ctx) && !simpleMode(ctx) && Boolean(ctx.handlers.onNodeDepthVideo) && ctx.nodeMetadata?.status !== "loading",
+        applicable: (ctx) => hasVideo(ctx) && Boolean(ctx.handlers.onNodeDepthVideo) && ctx.nodeMetadata?.status !== "loading",
         run: (ctx) => ctx.handlers.onNodeDepthVideo?.(ctx.node!),
     },
     {

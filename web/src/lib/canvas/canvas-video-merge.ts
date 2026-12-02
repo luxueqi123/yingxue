@@ -33,8 +33,9 @@ export async function loadFFmpeg(onProgress?: (progress: MergeVideoProgress) => 
     }
 }
 
-function resetFFmpeg(ffmpeg: FFmpeg) {
-    if (ffmpegInstance === ffmpeg) ffmpegInstance = null;
+export function resetFFmpeg(ffmpeg: FFmpeg) {
+    if (ffmpegInstance !== ffmpeg) return;
+    ffmpegInstance = null;
     ffmpeg.terminate();
 }
 
@@ -44,15 +45,30 @@ export function runFFmpegTask<T>(work: (ffmpeg: FFmpeg) => Promise<T>, onProgres
     pendingTasks += 1;
     clearTimeout(idleTimer);
     idleTimer = undefined;
+    let active: FFmpeg | undefined;
+    let rejectAborted: ((error: unknown) => void) | undefined;
+    const aborted = signal
+        ? new Promise<never>((_, reject) => {
+              rejectAborted = reject;
+          })
+        : undefined;
+    const cancel = () => {
+        if (active) resetFFmpeg(active);
+        rejectAborted?.(signal?.reason);
+    };
+    signal?.addEventListener("abort", cancel, { once: true });
     const task = queueTail.then(async () => {
         try {
             signal?.throwIfAborted();
             const ffmpeg = await loadFFmpeg(onProgress);
             signal?.throwIfAborted();
+            active = ffmpeg;
             const result = await work(ffmpeg);
             signal?.throwIfAborted();
             return result;
         } finally {
+            signal?.removeEventListener("abort", cancel);
+            active = undefined;
             pendingTasks -= 1;
             if (!pendingTasks && ffmpegInstance) {
                 idleTimer = setTimeout(() => {
@@ -68,7 +84,7 @@ export function runFFmpegTask<T>(work: (ffmpeg: FFmpeg) => Promise<T>, onProgres
         () => undefined,
         () => undefined,
     );
-    return task;
+    return aborted ? Promise.race([task, aborted]) : task;
 }
 
 export type TranscodeVideoOptions = {
