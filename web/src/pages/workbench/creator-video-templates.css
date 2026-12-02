@@ -1,0 +1,258 @@
+.vt-page {
+    --vt-ink: var(--color-foreground);
+    --vt-base: var(--color-background);
+    --vt-muted: color-mix(in srgb, var(--vt-ink) 70%, var(--vt-base));
+    --vt-pad: clamp(1rem, 3.4vw, 4.5rem);
+    container-type: inline-size;
+    background: var(--vt-base);
+}
+.vt-hero {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 1.25rem;
+    padding: clamp(2.75rem, 4.5vw, 5rem) var(--vt-pad) 2.2rem;
+    background:
+        radial-gradient(ellipse at 14% -28%, color-mix(in srgb, #75bdde 46%, transparent), transparent 61%), radial-gradient(ellipse at 88% -18%, color-mix(in srgb, #d5b5a6 36%, transparent), transparent 56%),
+        linear-gradient(0deg, transparent, color-mix(in srgb, #80addc 16%, transparent));
+}
+.vt-hero h1,
+.vt-section-heading h2 {
+    font-family: Georgia, "Songti SC", STSong, "Noto Serif CJK SC", "SimSun", serif;
+    color: var(--vt-ink);
+    line-height: 1.12;
+}
+.vt-hero h1 {
+    font-size: clamp(2.8rem, 4.8vw, 5.5rem);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+}
+.vt-hero p {
+    max-width: 43rem;
+    margin: 0;
+    color: var(--vt-muted);
+    font-size: clamp(0.95rem, 1.15vw, 1.12rem);
+    line-height: 1.75;
+}
+.vt-search {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: min(100%, 35rem);
+    border: 1px solid color-mix(in srgb, var(--color-border) 65%, white);
+    border-radius: 99rem;
+    background: color-mix(in srgb, var(--color-surface) 85%, transparent);
+    box-shadow: 0 9px 30px color-mix(in srgb, var(--vt-ink) 9%, transparent);
+    color: var(--vt-muted);
+    padding: 0.76rem 1.1rem;
+}
+.vt-search:focus-within {
+    outline: 2px solid var(--color-primary);
+}
+.vt-search input {
+    min-width: 0;
+    flex: 1;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-size: 0.95rem;
+    color: var(--vt-ink);
+}
+.vt-search button,
+.vt-rail-nav button {
+    display: inline-grid;
+    place-items: center;
+}
+.vt-body {
+    max-width: 125rem;
+    margin-inline: auto;
+    padding: 0 var(--vt-pad) 4rem;
+}
+.vt-section {
+    padding-block: 1.4rem 1.8rem;
+}
+.vt-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+.vt-section-heading h2 {
+    font-size: clamp(1.45rem, 1.7vw, 2.1rem);
+    font-weight: 700;
+}
+.vt-rail-nav,
+.vt-filters {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+.vt-rail-nav {
+    color: var(--vt-muted);
+    font-size: 0.82rem;
+}
+.vt-rail-nav button {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    color: var(--vt-base);
+    background: var(--vt-ink);
+}
+.vt-rail,
+.vt-grid {
+    --columns: 6;
+    --gap: clamp(0.65rem, 1.15vw, 1.4rem);
+    display: grid;
+    gap: var(--gap);
+}
+.vt-rail {
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - (var(--columns) - 1) * var(--gap)) / var(--columns));
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+    padding-block: 2px 0.5rem;
+    scrollbar-width: thin;
+}
+.vt-grid {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
+.vt-tile {
+    position: relative;
+    isolation: isolate;
+    display: block;
+    overflow: hidden;
+    aspect-ratio: 9 / 16;
+    scroll-snap-align: start;
+    border-radius: clamp(0.75rem, 1.15vw, 1.55rem);
+    background: #18232b;
+}
+.vt-tile img,
+.vt-tile video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.vt-tile::after {
+    content: "";
+    position: absolute;
+    inset: 35% 0 0;
+    pointer-events: none;
+    background: linear-gradient(transparent 20%, rgba(7, 12, 19, 0.82));
+}
+.vt-tile-caption {
+    position: absolute;
+    z-index: 1;
+    inset: auto 0 0;
+    display: flex;
+    align-items: end;
+    gap: 0.7rem;
+    padding: clamp(0.65rem, 1.05vw, 1.25rem);
+    color: white;
+    text-shadow: 0 1px 5px #0009;
+}
+.vt-tile .vt-rank {
+    font:
+        italic 500 clamp(2.4rem, 3vw, 3.8rem)/0.9 Georgia,
+        serif;
+}
+.vt-tile-text {
+    min-width: 0;
+    display: grid;
+    gap: 0.2rem;
+}
+.vt-tile-text strong {
+    font-size: clamp(0.86rem, 1.03vw, 1.12rem);
+    line-height: 1.24;
+}
+.vt-tile-text small {
+    color: #fffe;
+    font-size: 0.8rem;
+}
+.vt-filters {
+    flex-wrap: wrap;
+}
+.vt-filters button {
+    border: 1px solid var(--color-border);
+    border-radius: 99rem;
+    background: var(--color-surface);
+    color: var(--vt-muted);
+    padding: 0.36rem 0.85rem;
+    font-size: 0.85rem;
+}
+.vt-filters button[aria-pressed="true"] {
+    color: var(--vt-base);
+    background: var(--vt-ink);
+    border-color: var(--vt-ink);
+}
+.vt-categories {
+    margin-bottom: 1.1rem;
+}
+.vt-page button {
+    cursor: pointer;
+}
+.vt-directory-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.3rem;
+    margin: 0.85rem 0 1.2rem;
+    color: var(--vt-muted);
+    font-size: 0.9rem;
+}
+.vt-directory-controls label {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+.vt-directory-controls select {
+    border: 1px solid var(--color-border);
+    border-radius: 0.6rem;
+    color: var(--vt-ink);
+    background: var(--color-surface);
+    padding: 0.38rem 0.65rem;
+}
+.vt-rising {
+    position: absolute;
+    inset: 0.75rem auto auto 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.22rem 0.5rem;
+    color: white;
+    background: #191510b8;
+    border-radius: 0.35rem;
+}
+.vt-page :is(button, a):focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: -3px;
+}
+@container (max-width: 76rem) {
+    .vt-rail,
+    .vt-grid {
+        --columns: 5;
+    }
+}
+@container (max-width: 58rem) {
+    .vt-rail,
+    .vt-grid {
+        --columns: 4;
+    }
+}
+@container (max-width: 42rem) {
+    .vt-rail,
+    .vt-grid {
+        --columns: 3;
+    }
+}
+@container (max-width: 32rem) {
+    .vt-rail,
+    .vt-grid {
+        --columns: 2;
+    }
+    .vt-hero {
+        gap: 1rem;
+    }
+}

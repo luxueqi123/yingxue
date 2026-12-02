@@ -1,15 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Select, Spin } from "antd";
 import { ChevronLeft } from "lucide-react";
+import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { WorkspacePage } from "@/components/layout/workspace-page";
 import { getCreatorClips, getCreatorTools } from "@/services/api/workbench";
+import { useUserStore } from "@/stores/use-user-store";
 import { creatorTemplatePath, creatorWorkbenchPath, relatedVideoTemplates } from "./creator-template-links";
+
+const TemplateComposer = lazy(() => import("./image-workbench-page").then((module) => ({ default: module.WorkbenchPage })));
 
 export default function CreatorTemplateDetail() {
     const { templateId = "" } = useParams();
     const { t, i18n } = useTranslation();
+    const canCompose = useUserStore((state) => state.user?.status === "active" && state.features.videoWorkbenchEnabled);
     const location = useLocation();
     const [params, setParams] = useSearchParams();
     const listSearch = typeof location.state?.listSearch === "string" ? location.state.listSearch : "";
@@ -31,6 +36,8 @@ export default function CreatorTemplateDetail() {
     const recommendations = tool ? relatedVideoTemplates(tool, catalog.data?.tools ?? []) : [];
     const video = selected?.videoUrl || (!hasLibrary && !requestedClip ? tool?.videoUrl : undefined);
     const duration = new Intl.NumberFormat(i18n.language, { style: "unit", unit: "second", unitDisplay: "narrow", maximumFractionDigits: 1 });
+    const guides = library.data?.guides;
+    const guide = guides?.[i18n.language] ?? Object.entries(guides ?? {}).find(([lang]) => lang.split("-")[0] === i18n.language.split("-")[0])?.[1] ?? guides?.["en-US"];
 
     return (
         <WorkspacePage>
@@ -47,8 +54,8 @@ export default function CreatorTemplateDetail() {
                     <Alert type="warning" title={t("creator.templateUnavailable")} />
                 ) : (
                     <>
-                        <h1 className="text-2xl font-semibold tracking-tight">{tool.name}</h1>
-                        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]">
+                        <h1 className="text-2xl font-semibold tracking-tight">{guide?.title || tool.name}</h1>
+                        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.9fr)]">
                             <div className="min-w-0 space-y-3">
                                 {hasLibrary && library.isLoading ? (
                                     <Spin />
@@ -82,7 +89,8 @@ export default function CreatorTemplateDetail() {
                                 )}
                             </div>
                             <aside className="flex flex-col items-start gap-4 self-start rounded-xl border border-border bg-surface p-4">
-                                {tool.subtitle && <p className="text-sm">{tool.subtitle}</p>}
+                                {guide?.summary && <p className="text-sm leading-6">{guide.summary}</p>}
+                                {!guide?.summary && !tool.author && tool.subtitle && <p className="text-sm">{tool.subtitle}</p>}
                                 {tool.author && (
                                     <p className="text-sm text-foreground/75">
                                         {t("creator.source")} ·{" "}
@@ -106,18 +114,40 @@ export default function CreatorTemplateDetail() {
                                         )}
                                     </span>
                                 )}
-                                {tool.presets.length > 1 && <Select aria-label={t("creator.preset")} value={preset?.id} options={tool.presets.map((p) => ({ value: p.id, label: p.name }))} onChange={(id) => changeSelection("preset", id)} />}
-                                {video && (
-                                    <Link
-                                        className="inline-flex items-center rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground"
-                                        to={creatorWorkbenchPath(tool, preset?.id, selected?.id)}
-                                        state={{ returnTo: location.pathname + location.search, returnState: location.state }}
-                                    >
-                                        {t("creator.remix")} →
-                                    </Link>
-                                )}
+                                {!canCompose && tool.presets.length > 1 && <Select aria-label={t("creator.preset")} value={preset?.id} options={tool.presets.map((p) => ({ value: p.id, label: p.name }))} onChange={(id) => changeSelection("preset", id)} />}
+                                {video &&
+                                    (canCompose ? (
+                                        <Suspense fallback={<Spin size="small" />}>
+                                            <TemplateComposer key={tool.id} kind="video" inlineTemplate={{ id: tool.id, clip: selected?.id, preset: preset?.id }} />
+                                        </Suspense>
+                                    ) : (
+                                        <Link
+                                            className="inline-flex items-center rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground"
+                                            to={creatorWorkbenchPath(tool, preset?.id, selected?.id)}
+                                            state={{ returnTo: location.pathname + location.search, returnState: location.state }}
+                                        >
+                                            {t("creator.remix")} →
+                                        </Link>
+                                    ))}
                             </aside>
                         </div>
+                        {guide?.sections?.length ? (
+                            <section className="divide-y divide-border rounded-xl border border-border bg-surface px-5">
+                                {guide.sections.map((section) => (
+                                    <details key={section.question} className="py-3">
+                                        <summary className="cursor-pointer font-medium">{section.question}</summary>
+                                        <p className="mt-2 whitespace-pre-line text-sm leading-6">{section.answer}</p>
+                                        {section.points?.length ? (
+                                            <ul className="mt-2 list-disc space-y-1 ps-5 text-sm leading-6">
+                                                {section.points.map((point) => (
+                                                    <li key={point}>{point}</li>
+                                                ))}
+                                            </ul>
+                                        ) : null}
+                                    </details>
+                                ))}
+                            </section>
+                        ) : null}
                         {recommendations.length > 0 && (
                             <section className="space-y-3">
                                 <h2 className="text-lg font-semibold">{t("creator.relatedTemplates")}</h2>

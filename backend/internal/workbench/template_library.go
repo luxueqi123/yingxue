@@ -26,16 +26,36 @@ type TemplateClip struct {
 }
 
 type TemplateLibrary struct {
-	Ranks      map[string]int `json:"ranks,omitempty"`
-	Slug       string         `json:"slug"`
-	Title      string         `json:"title"`
-	Categories []string       `json:"categories"`
-	Creator    string         `json:"creator,omitempty"`
-	OriginURL  string         `json:"originUrl,omitempty"`
-	SourceURL  string         `json:"sourceUrl,omitempty"`
-	Sound      string         `json:"sound,omitempty"`
-	SoundURL   string         `json:"soundUrl,omitempty"`
-	Clips      []TemplateClip `json:"clips"`
+	Likes       *int64                   `json:"likes,omitempty"`
+	HeatStage   string                   `json:"heatStage,omitempty"`
+	PublishedAt string                   `json:"publishedAt,omitempty"`
+	Guides      map[string]TemplateGuide `json:"guides,omitempty"`
+	Plays       *int64                   `json:"plays,omitempty"`
+	HotPeriod   string                   `json:"hotPeriod,omitempty"`
+	CoverURL    string                   `json:"coverUrl,omitempty"`
+	PreviewURL  string                   `json:"previewUrl,omitempty"`
+	Ranks       map[string]int           `json:"ranks,omitempty"`
+	Slug        string                   `json:"slug"`
+	Title       string                   `json:"title"`
+	Categories  []string                 `json:"categories"`
+	Creator     string                   `json:"creator,omitempty"`
+	OriginURL   string                   `json:"originUrl,omitempty"`
+	SourceURL   string                   `json:"sourceUrl,omitempty"`
+	Sound       string                   `json:"sound,omitempty"`
+	SoundURL    string                   `json:"soundUrl,omitempty"`
+	Clips       []TemplateClip           `json:"clips"`
+}
+
+type TemplateGuide struct {
+	Title    string                 `json:"title"`
+	Summary  string                 `json:"summary,omitempty"`
+	Sections []TemplateGuideSection `json:"sections,omitempty"`
+}
+
+type TemplateGuideSection struct {
+	Question string   `json:"question"`
+	Answer   string   `json:"answer"`
+	Points   []string `json:"points,omitempty"`
 }
 
 type TemplateMode struct {

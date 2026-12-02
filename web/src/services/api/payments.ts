@@ -151,11 +151,18 @@ export function listTopupProducts(signal?: AbortSignal) {
 }
 
 export type CreditPack = Pick<TopupProduct, "id" | "name" | "description" | "amountFen" | "currency" | "creditsMicrocredits" | "canPurchase">;
+export type CustomCreditOffer = { productId: string; minCredits: number; maxCredits: number; stepCredits: number; amountFenPerCredit: number; currency: string };
+export type CustomCreditQuote = { productId: string; credits: number; creditsMicrocredits: number; amountFen: number; currency: string };
+
 export function listPublicCreditPacks(signal?: AbortSignal) {
-    return http.get<{ products: CreditPack[] }>("/public/credit-packs", { signal });
+    return http.get<{ products: CreditPack[]; custom: CustomCreditOffer }>("/public/credit-packs", { signal });
 }
 
-export type PurchaseDetails = { teamId?: string; seatCount?: number; seatRenewalId?: string; template?: CreateWorkbenchTaskInput; expectedAmountFen?: number };
+export function getCustomCreditQuote(credits: number, signal?: AbortSignal) {
+    return http.get<CustomCreditQuote>("/public/credit-packs/quote", { params: { credits }, signal });
+}
+
+export type PurchaseDetails = { teamId?: string; seatCount?: number; seatRenewalId?: string; template?: CreateWorkbenchTaskInput; expectedAmountFen?: number; customCredits?: number };
 
 export function createPaymentOrder(input: { productId: string; providerId: string; method?: string; paymentMethod?: string; idempotencyKey: string } & PurchaseDetails) {
     return http.post<{ order: PaymentOrder }>("/payments/topup-orders", input);

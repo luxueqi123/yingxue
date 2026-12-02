@@ -172,7 +172,7 @@ function mergeTaskUpdate(previous: GenerationTask | undefined, next: GenerationT
     return previous ? { ...previous, ...next, clientContext: next.clientContext || previous.clientContext } : next;
 }
 
-export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
+export function WorkbenchPage({ kind, inlineTemplate }: { kind: WorkbenchKind; inlineTemplate?: { id: string; clip?: string; preset?: string } }) {
     const { t } = useTranslation();
     const { message, modal } = App.useApp();
     const navigate = useNavigate();
@@ -185,9 +185,11 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
     const creditsEnabled = features.creditsEnabled;
     const activeTaskLimit = useUserStore((state) => state.runtimeLimits.activeTaskLimit);
     const [searchParams, setSearchParams] = useSearchParams();
-    const requestedTool = searchParams.get("tool") ?? "";
-    const requestedClip = searchParams.get("clip") ?? "";
-    const remix = searchParams.get("remix") === "1" && kind === "video";
+    const requestedTool = inlineTemplate?.id ?? searchParams.get("tool") ?? "";
+    const requestedClip = inlineTemplate?.clip ?? searchParams.get("clip") ?? "";
+    const requestedPreset = inlineTemplate?.preset ?? searchParams.get("preset");
+    const remix = (Boolean(inlineTemplate) || searchParams.get("remix") === "1") && kind === "video";
+    const [usingInlineTemplate, setUsingInlineTemplate] = useState(false);
     const remixKey = remix && requestedTool ? requestedTool + "/" + requestedClip : "";
 
     const [tools, setTools] = useState<WorkbenchTool[]>([]);
@@ -496,6 +498,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
     const payment = usePaymentOrderFlow({
         onGranted: async () => {
             setPurchase(null);
+            if (inlineTemplate) setMobileTab("gallery");
             await loadTasks();
         },
     });
@@ -514,7 +517,9 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
     const hasActiveWorkRef = useRef(hasActiveWork);
     hasActiveWorkRef.current = hasActiveWork;
     const pollKickRef = useRef<() => void>(() => undefined);
+    const showResults = !inlineTemplate || mobileTab === "gallery";
     useEffect(() => {
+        if (!showResults) return;
         let stopped = false;
         let timer = 0;
         const schedule = (delay: number) => {
@@ -538,7 +543,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
             window.clearTimeout(timer);
             document.removeEventListener("visibilitychange", onVisible);
         };
-    }, [loadTasks]);
+    }, [loadTasks, showResults]);
     useEffect(() => {
         if (hasActiveWork) pollKickRef.current();
     }, [hasActiveWork]);
@@ -793,17 +798,17 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
     };
 
     useEffect(() => {
-        const toolId = searchParams.get("tool");
+        const toolId = requestedTool;
         if (!toolId || !tools.length) return;
         const next = tools.find((item) => item.id === toolId);
         // 页内选择和任务恢复会先更新 tool 再改地址，这里只处理从外部链接切换过来的场景。
         if (!next || next.id === tool?.id) return;
         reassignReferences(next);
         setTool(next);
-        switchToolPrompt(next, searchParams.get("preset"));
+        switchToolPrompt(next, requestedPreset);
         // 只随地址和目录变化触发；tool 变化不能触发，否则任务恢复在改地址前会被旧地址拉回。
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [searchParams, tools]);
+    }, [requestedTool, requestedPreset, tools]);
 
     const choosePreset = (next: WorkbenchPromptPreset) => {
         if (promptReplaceable()) {
@@ -952,10 +957,10 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
             setReferences((previous) => previous.filter((item) => item.id !== sample.id));
             return;
         }
-        if (!tool?.resultExample?.videoUrl || !supportsReferenceVideo || hasSample || attemptedClip.current === sampleKey || importingClip) return;
+        if ((inlineTemplate && !usingInlineTemplate) || !tool?.resultExample?.videoUrl || !supportsReferenceVideo || hasSample || attemptedClip.current === sampleKey || importingClip) return;
         attemptedClip.current = sampleKey;
         void loadSample();
-    }, [sampleKey, tool?.resultExample?.videoUrl, supportsReferenceVideo, sample, hasSample, importingClip]);
+    }, [sampleKey, tool?.resultExample?.videoUrl, supportsReferenceVideo, sample, hasSample, importingClip, inlineTemplate, usingInlineTemplate]);
 
     const clearReferences = () => {
         referencesRef.current.forEach(revokeReferencePreview);
@@ -1583,8 +1588,8 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
             </>
         ) : null;
 
-    return (
-        <WorkspacePage fluid scroll={false} className="wb-page">
+    const content = (
+        <>
             <div className="wb-shell" data-kind={kind} data-mobile-tab={mobileTab}>
                 <div className="wb-mobile-tabs">
                     <SegmentedControl<"compose" | "gallery">
@@ -1598,38 +1603,53 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
                         ]}
                     />
                 </div>
-                <aside className="wb-composer" aria-label={`${kindLabel}创作面板`} onPasteCapture={handlePaste}>
-                    <header className="wb-composer-head">
-                        <h1 className="sr-only">{kindLabel}生成</h1>
-                        {remix && (
-                            <Tooltip title={t("communityWorks.back")}>
-                                <Link className="wb-icon-button" to={templateReturn.to} state={templateReturn.state} replace aria-label={t("communityWorks.back")}>
-                                    <ChevronLeft aria-hidden />
-                                </Link>
+                <aside
+                    className="wb-composer"
+                    aria-label={`${kindLabel}创作面板`}
+                    onPasteCapture={handlePaste}
+                    onFocusCapture={inlineTemplate ? () => setUsingInlineTemplate(true) : undefined}
+                    onPointerDownCapture={inlineTemplate ? () => setUsingInlineTemplate(true) : undefined}
+                >
+                    {!inlineTemplate && (
+                        <header className="wb-composer-head">
+                            <h1 className="sr-only">{kindLabel}生成</h1>
+                            {remix && (
+                                <Tooltip title={t("communityWorks.back")}>
+                                    <Link className="wb-icon-button" to={templateReturn.to} state={templateReturn.state} replace aria-label={t("communityWorks.back")}>
+                                        <ChevronLeft aria-hidden />
+                                    </Link>
+                                </Tooltip>
+                            )}
+                            {bothKinds ? (
+                                <nav className="wb-kind-switch" aria-label="切换生成类型">
+                                    <button type="button" aria-pressed={kind === "image"} className={kind === "image" ? "is-active" : ""} onClick={() => kind !== "image" && navigate("/toolbox/image")}>
+                                        <ImageIcon />
+                                        商品图片
+                                    </button>
+                                    <button type="button" aria-pressed={kind === "video"} className={kind === "video" ? "is-active" : ""} onClick={() => kind !== "video" && navigate("/toolbox/video")}>
+                                        <Clapperboard />
+                                        商品视频
+                                    </button>
+                                </nav>
+                            ) : (
+                                <strong className="wb-composer-title">{kind === "image" ? "商品图片" : "商品视频"}</strong>
+                            )}
+                            <Tooltip title="清空场景、素材、描述和参数（作品不受影响）">
+                                <button type="button" className="wb-icon-button" data-icon-only aria-label="重置创作面板" onClick={resetComposer}>
+                                    <RotateCcw />
+                                </button>
                             </Tooltip>
-                        )}
-                        {bothKinds ? (
-                            <nav className="wb-kind-switch" aria-label="切换生成类型">
-                                <button type="button" aria-pressed={kind === "image"} className={kind === "image" ? "is-active" : ""} onClick={() => kind !== "image" && navigate("/toolbox/image")}>
-                                    <ImageIcon />
-                                    商品图片
-                                </button>
-                                <button type="button" aria-pressed={kind === "video"} className={kind === "video" ? "is-active" : ""} onClick={() => kind !== "video" && navigate("/toolbox/video")}>
-                                    <Clapperboard />
-                                    商品视频
-                                </button>
-                            </nav>
-                        ) : (
-                            <strong className="wb-composer-title">{kind === "image" ? "商品图片" : "商品视频"}</strong>
-                        )}
-                        <Tooltip title="清空场景、素材、描述和参数（作品不受影响）">
-                            <button type="button" className="wb-icon-button" data-icon-only aria-label="重置创作面板" onClick={resetComposer}>
-                                <RotateCcw />
-                            </button>
-                        </Tooltip>
-                    </header>
+                        </header>
+                    )}
                     <div className="wb-composer-scroll">
-                        <SceneSection kind={kind} tool={tool} quickTools={quickTools} loading={directoryLoading} error={directoryError} onOpenLibrary={() => setLibraryOpen(true)} onChoose={chooseTool} onRetry={() => loadDirectory()} />
+                        {!inlineTemplate && (
+                            <SceneSection kind={kind} tool={tool} quickTools={quickTools} loading={directoryLoading} error={directoryError} onOpenLibrary={() => setLibraryOpen(true)} onChoose={chooseTool} onRetry={() => loadDirectory()} />
+                        )}
+                        {inlineTemplate && directoryError && (
+                            <p role="alert">
+                                {directoryError} <Button onClick={() => loadDirectory()}>{t("common.retry")}</Button>
+                            </p>
+                        )}
                         {tool && controls && mode && (
                             <div className="flex flex-col gap-2 px-3 py-2">
                                 <Select
@@ -1786,29 +1806,31 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
                         </Button>
                     )}
                 </aside>
-                <WorkbenchGallery
-                    kind={kind}
-                    batches={galleryBatches}
-                    loading={tasksLoading}
-                    filter={filter}
-                    query={query}
-                    busyTaskIds={busyTaskIds}
-                    actions={galleryActions}
-                    quickTools={quickTools}
-                    historyCapped={tasks.length >= 100}
-                    onFilterChange={setFilter}
-                    onQueryChange={setQuery}
-                    onRefresh={() => {
-                        detailFailedRef.current.clear();
-                        setDetailErrors(new Set());
-                        void loadTasks();
-                    }}
-                    onOpenLibrary={() => {
-                        setMobileTab("compose");
-                        setLibraryOpen(true);
-                    }}
-                    onChooseTool={chooseTool}
-                />
+                {showResults && (
+                    <WorkbenchGallery
+                        kind={kind}
+                        batches={galleryBatches}
+                        loading={tasksLoading}
+                        filter={filter}
+                        query={query}
+                        busyTaskIds={busyTaskIds}
+                        actions={galleryActions}
+                        quickTools={quickTools}
+                        historyCapped={tasks.length >= 100}
+                        onFilterChange={setFilter}
+                        onQueryChange={setQuery}
+                        onRefresh={() => {
+                            detailFailedRef.current.clear();
+                            setDetailErrors(new Set());
+                            void loadTasks();
+                        }}
+                        onOpenLibrary={() => {
+                            setMobileTab("compose");
+                            setLibraryOpen(true);
+                        }}
+                        onChooseTool={chooseTool}
+                    />
+                )}
             </div>
 
             <input
@@ -1920,6 +1942,13 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
             >
                 {presetPending ? <p className="wb-modal-copy">将应用“{presetPending.name}”模板。可以替换当前描述，也可以追加到末尾。</p> : null}
             </AppModal>
+        </>
+    );
+    return inlineTemplate ? (
+        <div className="wb-template-inline">{content}</div>
+    ) : (
+        <WorkspacePage fluid scroll={false} className="wb-page">
+            {content}
         </WorkspacePage>
     );
 }

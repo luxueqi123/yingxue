@@ -53,14 +53,15 @@ class CatalogTest(unittest.TestCase):
         clips = [source_clip("older", 3), source_clip("winner", 70), source_clip("runner", 60),
                  source_clip("recent", 7, "2026-11-30T20:47:09.000Z")]
         detail = {"slug": "demo", "title": "Demo", "content": {}, "clips": clips, "categories": [], "slots": [],
+                  "coverUrl": clips[0]["coverUrl"], "previewUrl": clips[0]["previewUrl"],
                   "prompt": {"text": "", "references": []}, "replacementChoices": [], "options": [], "plays": 140}
         with patch.object(catalog, "api_data", return_value=detail):
             template, objects = catalog.read_template("demo")
         self.assertEqual(["winner", "recent", "runner"], [row["key"] for row in template["clips"]])
-        self.assertEqual(template["clips"][0]["cover"], template["cover"])
-        self.assertEqual(template["clips"][0]["preview"], template["preview"])
+        self.assertEqual(catalog.media_object("demo", "cover", detail["coverUrl"])["sha256"], template["cover"])
+        self.assertNotEqual(template["clips"][0]["cover"], template["cover"])
         selected_urls = {clip[role + "Url"] for clip in clips[1:] for role in ("cover", "preview", "full")}
-        self.assertEqual(selected_urls, {obj["source"] for obj in objects})
+        self.assertEqual(selected_urls | {detail["coverUrl"], detail["previewUrl"]}, {obj["source"] for obj in objects})
 
     def test_media_must_match_approved_origin_template_role_and_format(self):
         url = source_clip("a")["coverUrl"]

@@ -125,18 +125,27 @@ func (s *Service) PublishedVideoTemplateClips(id string) (*workbench.TemplateLib
 }
 
 func (s *Service) PublicWorkbenchTools(kind string, selected ...string) ([]WorkbenchToolView, error) {
-	if kind == workbench.KindImage {
-		if err := s.RequireFeature(FeatureImageWorkbench); err != nil {
-			return nil, err
-		}
-	} else if kind == workbench.KindVideo {
-		if err := s.RequireFeature(FeatureVideoWorkbench); err != nil {
-			return nil, err
-		}
-	} else {
-		return nil, BadAuthRequest("工作台类型无效")
+	if err := s.requireWorkbenchKind(kind); err != nil {
+		return nil, err
 	}
 	return s.workbenchDomain().PublicTools(kind, selected...)
+}
+
+func (s *Service) ToolboxWorkflow(kind, id string) (*workbench.WorkflowToolView, error) {
+	if err := s.requireWorkbenchKind(kind); err != nil {
+		return nil, err
+	}
+	return s.workbenchDomain().ToolboxWorkflow(kind, id)
+}
+
+func (s *Service) requireWorkbenchKind(kind string) error {
+	if kind == workbench.KindImage {
+		return s.RequireFeature(FeatureImageWorkbench)
+	}
+	if kind == workbench.KindVideo {
+		return s.RequireFeature(FeatureVideoWorkbench)
+	}
+	return BadAuthRequest("工作台类型无效")
 }
 
 func (s *Service) AdminWorkbenchTools(actor *model.User, kind string) ([]WorkbenchToolView, error) {

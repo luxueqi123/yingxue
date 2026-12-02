@@ -91,6 +91,18 @@ func RegisterWorkbenchRoutes(r *gin.RouterGroup, svc *service.Service) {
 		}
 		ok(c, gin.H{"tools": tools})
 	})
+	r.GET("/workbench/tools/:id/workflow", func(c *gin.Context) {
+		if _, err := currentUser(c, svc); err != nil {
+			failService(c, err)
+			return
+		}
+		workflow, err := svc.ToolboxWorkflow(c.Query("kind"), c.Param("id"))
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, workflow)
+	})
 	r.GET("/workbench/tasks", func(c *gin.Context) {
 		user, err := currentUser(c, svc)
 		if err != nil {

@@ -77,7 +77,17 @@ export type WorkbenchToolDirectory = {
     tools: WorkbenchTool[];
 };
 
+export type ToolboxWorkflow = Pick<WorkbenchTool, "id" | "kind" | "name" | "presets"> & { inputContract: WorkbenchInputContract };
+export const getToolboxWorkflow = (id: string, kind: WorkbenchKind, signal?: AbortSignal) => http.get<ToolboxWorkflow>(`/workbench/tools/${encodeURIComponent(id)}/workflow`, { params: { kind }, signal });
+
 export type CreatorTool = Pick<WorkbenchTool, "id" | "kind" | "categoryId" | "name" | "subtitle" | "coverUrl"> & {
+    requiresReference?: boolean;
+    templateTitle?: string;
+    plays?: number;
+    likes?: number;
+    heatStage?: string;
+    publishedAt?: string;
+    hotPeriod?: string;
     sourceSlug?: string;
     ranks?: Partial<Record<"hot" | "new", number>>;
     videoUrl?: string;
@@ -90,10 +100,18 @@ export type CreatorTool = Pick<WorkbenchTool, "id" | "kind" | "categoryId" | "na
     presets: (Pick<WorkbenchPromptPreset, "id" | "name"> & { direction?: string })[];
 };
 export type CreatorClip = { id: string; name: string; coverUrl: string; previewUrl: string; videoUrl: string; durationMs: number; width: number; height: number };
-export type CreatorClipLibrary = { slug: string; title: string; creator?: string; originUrl?: string; sourceUrl?: string; sound?: string; soundUrl?: string; clips: CreatorClip[] };
+export type CreatorTemplateGuide = { title: string; summary?: string; sections?: { question: string; answer: string; points?: string[] }[] };
+export type CreatorClipLibrary = { slug: string; title: string; creator?: string; originUrl?: string; sourceUrl?: string; sound?: string; soundUrl?: string; clips: CreatorClip[]; guides?: Record<string, CreatorTemplateGuide> };
 export const getCreatorTools = (signal?: AbortSignal, videoOnly = false) => http.get<{ tools: CreatorTool[] }>("/public/creator-tools", { params: videoOnly ? { surface: "video-templates" } : undefined, signal });
 export const getCreatorClips = (toolId: string, signal: AbortSignal) => http.get<CreatorClipLibrary>(`/public/video-templates/${encodeURIComponent(toolId)}/clips`, { signal });
-export const getVideoTemplateRankings = (signal: AbortSignal) => http.get<{ hot: string[]; new: string[]; hotPeriod: string; checkedAt: string }>("/public/video-template-rankings", { signal });
+export type VideoTemplateRankings = {
+    hot: string[];
+    new: string[];
+    hotPeriod: string;
+    checkedAt: string;
+    templates?: Record<string, { title?: string; plays?: number; likes?: number; heatStage?: string; publishedAt?: string; coverUrl?: string; previewUrl?: string }>;
+};
+export const getVideoTemplateRankings = (signal: AbortSignal) => http.get<VideoTemplateRankings>("/public/video-template-rankings", { signal });
 export type WorkbenchTemplateReference = { resourceId: string; width?: number; height?: number; durationMs?: number };
 export const importTemplateReference = (toolId: string, clip?: string) => http.post<WorkbenchTemplateReference>(`/workbench/tools/${encodeURIComponent(toolId)}/template-reference`, {}, { params: clip ? { clip } : undefined, timeout: 180_000 });
 

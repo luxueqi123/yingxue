@@ -20,6 +20,59 @@ const { CanvasNodeType } = await import("@/types/canvas");
 
 afterAll(() => dom.happyDOM.abort());
 
+test("工具箱的原生生成按钮直接采用上游预设正文", async () => {
+    const { createToolboxWorkflow } = await import("@/lib/canvas/toolbox-workflow");
+    const { buildNodeGenerationContext } = await import("@/components/canvas/canvas-node-generation");
+    const model = "doubao-seedance-2-0-260128";
+    const channel = createModelChannel({ id: "toolbox", interfaceType: "volcengine-ark-video", models: [model], modelCosts: [{ model, capability: "video", protocol: "volcengine-ark-video", billingMode: "per_second", unitPriceMicrocredits: 1 }] });
+    useConfigStore.setState({ config: { ...defaultConfig, channels: [channel], videoModel: encodeChannelModel(channel.id, model) } });
+    useUserStore.setState((state) => ({ features: { ...state.features, customChannelsEnabled: true, creditsEnabled: false } }));
+    const graph = createToolboxWorkflow(
+        {
+            id: "walk",
+            name: "角色走近镜头",
+            kind: "video",
+            presets: [{ id: "standard", name: "标准镜头", promptTemplate: "演员走近镜头再回头。" }],
+            inputContract: { minTextReferences: 0, promptRequired: true, slots: [] },
+        },
+        "standard",
+        "video",
+    );
+    const target = graph.nodes.at(-1)!;
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const requests: string[] = [];
+    try {
+        await act(async () =>
+            root.render(
+                <QueryClientProvider client={client}>
+                    <App>
+                        <CanvasNodePromptPanel
+                            projectId="toolbox"
+                            node={target}
+                            isRunning={false}
+                            mentionReferences={buildCanvasNodeMentionReferenceMap(graph.nodes, graph.connections).get(target.id)}
+                            onPromptChange={() => {}}
+                            onConfigChange={() => {}}
+                            onGenerate={(id, _, prompt) => requests.push(buildNodeGenerationContext(id, graph.nodes, graph.connections, prompt, []).prompt.trim())}
+                        />
+                    </App>
+                </QueryClientProvider>,
+            ),
+        );
+        const submit = host.querySelector<HTMLButtonElement>(".canvas-node-generate-button")!;
+        expect(submit.disabled).toBe(false);
+        await act(async () => submit.click());
+        expect(requests).toEqual(["演员走近镜头再回头。"]);
+    } finally {
+        await act(async () => root.unmount());
+        client.clear();
+        host.remove();
+    }
+});
+
 test("空图片位可从实际生成面板补图，补图后仍需手动提交", async () => {
     const model = "doubao-seedance-2-0-260128";
     const channel = createModelChannel({ id: "panel", interfaceType: "volcengine-ark-video", models: [model], modelCosts: [{ model, capability: "video", protocol: "volcengine-ark-video", billingMode: "per_second", unitPriceMicrocredits: 1 }] });

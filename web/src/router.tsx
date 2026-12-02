@@ -54,6 +54,7 @@ const AdminMembershipPage = lazyAdminPage(() => import("@/pages/admin/membership
 const AdminMembershipPreviewPage = lazyAdminPage(() => import("@/pages/dev/membership-preview-lab"));
 const MembershipPage = workspaceRoutePages.pricing;
 const CreatorCatalog = lazy(() => import("@/pages/workbench/creator-catalog"));
+const CreatorVideoTemplates = lazy(() => import("@/pages/workbench/creator-video-templates"));
 const CreatorTemplateDetail = lazy(() => import("@/pages/workbench/creator-template-detail"));
 const GuidePage = lazy(() => import("@/pages/guide"));
 const CreatorAccessPage = lazy(() => import("@/pages/settings/creator-access-page"));
@@ -201,7 +202,7 @@ const routes: RouteObject[] = [
             { path: "/help", element: deferred(<GuidePage />) },
             { path: "/about", element: deferred(<GuidePage />) },
             { path: "/toolbox", element: deferred(<CreatorCatalog />) },
-            { path: "/video-templates", element: deferred(<CreatorCatalog videoOnly />) },
+            { path: "/video-templates", element: deferred(<CreatorVideoTemplates />) },
             { path: "/video-templates/:templateId", element: deferred(<CreatorTemplateDetail />) },
             { path: "/mcp", element: deferred(<CreatorAccessPage />) },
             { path: "/ecommerce", element: <RequireAuth>{deferred(<EcommercePage />)}</RequireAuth> },
@@ -286,7 +287,14 @@ const routes: RouteObject[] = [
                     </RequireAuth>
                 ),
             },
-            { path: "/membership", element: <RequireAuth><RequireFeature feature="creditsEnabled">{deferred(<MembershipPage />)}</RequireFeature></RequireAuth> },
+            {
+                path: "/membership",
+                element: (
+                    <RequireAuth>
+                        <RequireFeature feature="creditsEnabled">{deferred(<MembershipPage />)}</RequireFeature>
+                    </RequireAuth>
+                ),
+            },
             { path: "/settings", element: <RequireAuth>{deferred(<SettingsPage />)}</RequireAuth> },
             { path: "/my/works", element: <RequireAuth>{deferred(<MyWorksPage />)}</RequireAuth> },
             ...(TestVoiceRecording ? [{ path: "/test-voice-recording", element: <RequireAuth>{deferred(<TestVoiceRecording />)}</RequireAuth> }] : []),

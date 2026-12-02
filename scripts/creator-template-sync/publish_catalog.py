@@ -107,7 +107,7 @@ def catalog_rows(templates, receipts):
         if len(title) > 120 or not 1 <= len(item["clips"]) <= 3:
             raise ValueError("invalid title or clip count for " + slug)
         cover = verified_object(receipts, item["cover"], "image")
-        verified_object(receipts, item["preview"], "video")
+        directory_preview = verified_object(receipts, item["preview"], "video")
         media[cover["id"]] = dict(cover, width=0, height=0, duration=0)
         clips = []
         seen = set()
@@ -129,11 +129,26 @@ def catalog_rows(templates, receipts):
                           "width": width, "height": height})
         origin = item["origin"]
         info = {"slug": slug, "title": name, "categories": item["categories"], "clips": clips,
+                "coverUrl": CDN + "/" + cover["key"], "previewUrl": CDN + "/" + directory_preview["key"],
+                "guides": item.get("guides", {}),
                 "creator": origin.get("creator", ""), "originUrl": origin.get("url", ""),
                 "sound": origin.get("sound", ""), "soundUrl": origin.get("soundUrl", ""),
                 "sourceUrl": item["source"]}
         if "selection" in item:
             info["ranks"] = item["selection"]["charts"]
+            info["hotPeriod"] = item["selection"]["hotPeriod"]
+        plays = item.get("plays")
+        if plays is not None:
+            if type(plays) is not int or plays < 0:
+                raise ValueError("invalid published play count for " + slug)
+            info["plays"] = plays
+        if item.get("likes") is not None:
+            if type(item["likes"]) is not int or item["likes"] < 0:
+                raise ValueError("invalid published like count for " + slug)
+            info["likes"] = item["likes"]
+        for field in ("publishedAt", "heatStage"):
+            if item.get(field):
+                info[field] = item[field]
         prompt = item["prompt"]["text"]
         if not isinstance(prompt, str):
             raise ValueError("invalid source prompt for " + slug)

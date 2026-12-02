@@ -18,6 +18,41 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func TestToolboxWorkflowHTTPUsesPublishedContract(t *testing.T) {
+	f := newCommunityHTTPFixture(t, "")
+	call := func(who, method, path string, body any, status int, out any) {
+		t.Helper()
+		communityHTTPData(t, f.request(t, method, "/api"+path, body, who, nil), status, out)
+	}
+	tool := model.WorkbenchTool{ID: "native-scene", Kind: "image", Name: "场景基准", Enabled: true, GuideJSON: "{}", CapabilityJSON: `{"inputContract":{"promptRequired":true,"slots":[{"key":"main","name":"参考图","mediaTypes":["image"],"minCount":1,"maxCount":1,"required":true}]}}`}
+	if err := f.db.Create(&tool).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []model.WorkbenchPreset{
+		{ID: "live", ToolID: tool.ID, Name: "标准", Enabled: true, PromptTemplate: "以参考图固定场景。", DefaultParamsJSON: "{}"},
+		{ID: "draft", ToolID: tool.ID, Name: "草稿", Enabled: false, PromptTemplate: "未发布", DefaultParamsJSON: "{}"},
+	} {
+		if err := f.db.Create(&p).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := "/workbench/tools/native-scene/workflow?kind=image"
+	call("", "GET", path, nil, 401, nil)
+	call("admin", "PATCH", "/admin/settings/features", gin.H{"imageWorkbenchEnabled": false}, 200, nil)
+	call("viewer", "GET", path, nil, 403, nil)
+	call("admin", "PATCH", "/admin/settings/features", gin.H{"imageWorkbenchEnabled": true, "videoWorkbenchEnabled": true}, 200, nil)
+	var result workbench.WorkflowToolView
+	call("viewer", "GET", path, nil, 200, &result)
+	if result.ID != tool.ID || len(result.Presets) != 1 || result.Presets[0].ID != "live" || len(result.InputContract.Slots) != 1 || result.InputContract.Slots[0].MinCount != 1 {
+		t.Fatalf("unexpected workflow: %+v", result)
+	}
+	call("viewer", "GET", "/workbench/tools/native-scene/workflow?kind=video", nil, 404, nil)
+	if err := f.db.Model(&tool).Update("enabled", false).Error; err != nil {
+		t.Fatal(err)
+	}
+	call("viewer", "GET", path, nil, 404, nil)
+}
+
 func TestWorkbenchTemplateReferenceHTTPReturnsSelectedMetadata(t *testing.T) {
 	f := newCommunityHTTPFixture(t, "../app/testdata/rotation-90.mp4")
 	if err := f.db.Save(&model.SystemSetting{Key: "feature_availability", ValueJSON: `{"videoWorkbenchEnabled":true}`}).Error; err != nil {

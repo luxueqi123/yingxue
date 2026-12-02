@@ -20,6 +20,25 @@ type PublicCreditPack struct {
 	CanPurchase         bool   `json:"canPurchase"`
 }
 
+type CustomCreditQuote struct {
+	ProductID           string `json:"productId"`
+	Credits             int64  `json:"credits"`
+	CreditsMicrocredits int64  `json:"creditsMicrocredits"`
+	AmountFen           int64  `json:"amountFen"`
+	Currency            string `json:"currency"`
+}
+
+func (s *Service) QuoteCustomCredits(credits int64) (CustomCreditQuote, error) {
+	if err := s.RequireFeature(FeatureCredits); err != nil {
+		return CustomCreditQuote{}, err
+	}
+	product, ok := model.CustomCreditPack(credits)
+	if !ok {
+		return CustomCreditQuote{}, BadAuthRequest("自选积分数量超出可购买范围")
+	}
+	return CustomCreditQuote{product.ID, credits, product.CreditsMicrocredits, product.AmountFen, product.Currency}, nil
+}
+
 func (s *Service) PublicCreditPacks() ([]PublicCreditPack, error) {
 	if err := s.RequireFeature(FeatureCredits); err != nil {
 		return nil, err

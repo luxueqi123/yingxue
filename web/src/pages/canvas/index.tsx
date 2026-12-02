@@ -39,10 +39,17 @@ import { CanvasSyncDraftMenu } from "./canvas-sync-status";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import { trackSiteTrafficAction } from "@/services/site-traffic";
+import ToolboxCanvasEntry from "./toolbox-canvas-entry";
 
 const CanvasDeleteProjectsDialog = lazy(() => import("@/components/canvas/canvas-delete-projects-dialog").then((module) => ({ default: module.CanvasDeleteProjectsDialog })));
 
 export default function CanvasPage() {
+    const [params] = useSearchParams();
+    if (params.get("mode") === "new" && (params.has("preset") || params.has("kind") || (params.has("tool") && !readCanvasToolLaunch(params)))) return <ToolboxCanvasEntry />;
+    return <CanvasLibrary />;
+}
+
+function CanvasLibrary() {
     const { message } = App.useApp();
     const { t } = useInterfaceTranslation();
     const brandName = useAppearanceStore((state) => state.appearance.brandName);

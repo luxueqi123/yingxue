@@ -49,6 +49,7 @@ import { CanvasChooseMotionPicker } from "./canvas-choose-motion-picker";
 import { CanvasPortraitTexturePopover } from "./canvas-portrait-texture-popover";
 import { CanvasPromptOptimizerDrawer } from "./canvas-prompt-optimizer-drawer";
 import { CanvasNodeType, type CanvasGenerationMode, type CanvasNodeData, type CanvasNodeMetadata, type CanvasVideoReferenceMode, type CanvasWorkspaceMode } from "@/types/canvas";
+import { hasCanvasGenerationPrompt } from "@/lib/canvas/native-generation-inputs";
 import {
     applyToolMention,
     removeToolMentions,
@@ -216,7 +217,7 @@ export function CanvasNodePromptPanel({
     const requirements: ModelRequirements = {
         capability: mode,
         input: inputSummary,
-        videoOperation: mode === "video" ? (node.metadata?.ltvReferencePlan ? node.metadata.videoEditOperation ?? canvasVideoOperation(node, inputSummary) : canvasVideoOperation(node, inputSummary)) : undefined,
+        videoOperation: mode === "video" ? (node.metadata?.ltvReferencePlan ? (node.metadata.videoEditOperation ?? canvasVideoOperation(node, inputSummary)) : canvasVideoOperation(node, inputSummary)) : undefined,
         preserveVideoOperation: Boolean(node.metadata?.ltvReferencePlan),
         videoSeconds: mode === "video" ? (node.metadata?.seconds ?? globalConfig.videoSeconds) : undefined,
         options: modelRequestOptions(
@@ -305,7 +306,7 @@ export function CanvasNodePromptPanel({
     const videoEnhancement = mode === "video" ? node.metadata?.videoEnhancement : undefined;
     const mediaEnhancement = imageEnhancement || videoEnhancement;
     const canSubmitEnhancement = Boolean(mediaEnhancement && activeReferences.length === 1 && activeReferences[0].kind === (videoEnhancement ? "video" : "image") && !prompt.trim());
-    const isSubmitDisabled = Boolean(settingsError || isRunning) || (mediaEnhancement ? !canSubmitEnhancement : Boolean(videoIssue || !prompt.trim()));
+    const isSubmitDisabled = Boolean(settingsError || isRunning) || (mediaEnhancement ? !canSubmitEnhancement : Boolean(videoIssue || !hasCanvasGenerationPrompt(node, prompt, usedReferences)));
     const canExpandPrompt = mode === "image" || mode === "video";
     const canOptimizePrompt = Boolean(promptOptimizerProvider) && canExpandPrompt;
     const isPortraitTexture = mode === "image" && Boolean(node.metadata?.portraitTexture);
@@ -588,7 +589,7 @@ export function CanvasNodePromptPanel({
         );
     };
 
-    const studioModelChoice = !mediaEnhancement && <StudioModelChoice projectId={projectId} config={config} requirements={resolvedRequirements} onSelect={(model) => onConfigChange(node.id, {model})} />;
+    const studioModelChoice = !mediaEnhancement && <StudioModelChoice projectId={projectId} config={config} requirements={resolvedRequirements} onSelect={(model) => onConfigChange(node.id, { model })} />;
     const renderComposerControls = (expanded: boolean) =>
         simpleMode ? (
             <div className="canvas-node-composer-footer">
@@ -763,7 +764,12 @@ export function CanvasNodePromptPanel({
                                 countLimit={batchLimit}
                                 placement={expanded ? "topRight" : "topLeft"}
                                 buttonClassName="canvas-node-composer-settings-trigger [&>span]:min-w-0 [&_.lucide]:!size-3"
-                                onConfigChange={(key, value) => onConfigChange(node.id, key === "count" ? { count: Number(value) || 1 } : key === "transparentBackground" ? imageTransparencyTogglePatch(node.metadata, value) : key === "size" ? { size: value, imageSizeSource: "user" } : { [key]: value })}
+                                onConfigChange={(key, value) =>
+                                    onConfigChange(
+                                        node.id,
+                                        key === "count" ? { count: Number(value) || 1 } : key === "transparentBackground" ? imageTransparencyTogglePatch(node.metadata, value) : key === "size" ? { size: value, imageSizeSource: "user" } : { [key]: value },
+                                    )
+                                }
                                 onMissingConfig={() => navigateToSettings({ continueCreation: true })}
                                 onOpenChange={expanded ? undefined : onImageSettingsOpenChange}
                             />

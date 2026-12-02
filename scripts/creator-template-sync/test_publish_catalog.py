@@ -27,6 +27,17 @@ def sample(slug, receipts, revision="a"):
 
 
 class ManifestTests(unittest.TestCase):
+    def test_directory_preserves_real_zero_views_and_chart_period(self):
+        receipts = {}
+        template = sample("hot-one", receipts)
+        template["plays"] = 0
+        template["selection"] = {"charts": {"hot": 2}, "hotPeriod": "all"}
+        tools, _ = catalog.catalog_rows([template], receipts)
+        info = tools[0]["guide"]["videoTemplate"]
+        self.assertEqual((info["plays"], info["ranks"], info["hotPeriod"]), (0, {"hot": 2}, "all"))
+        self.assertEqual(info["previewUrl"], catalog.CDN + "/" + receipts[template["preview"]]["objectKey"])
+        self.assertEqual(info["coverUrl"], catalog.CDN + "/" + receipts[template["cover"]]["objectKey"])
+
     def test_source_controls_have_native_fallbacks_and_stable_ids(self):
         receipts = {}
         v = sample("first", receipts)

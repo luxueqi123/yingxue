@@ -158,6 +158,11 @@ func (s *Service) paymentRateMicros() (int64, error) {
 	return parsePaymentRate(settings.UsdCnyRate)
 }
 
+func (s *Service) PublicDisplayUSDCNYRate() (string, error) {
+	settings, err := s.paymentSettings()
+	return settings.UsdCnyRate, err
+}
+
 func (s *Service) AdminPaymentSettings(actor *model.User) (PaymentSettings, error) {
 	if err := s.RequireAdmin(actor); err != nil {
 		return PaymentSettings{}, err

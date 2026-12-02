@@ -19,12 +19,37 @@ const rankingSource = "https://dramacanva.com/api/ai-video-templates"
 const rankingLimit = 12
 
 var rankingSlug = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+var rankingMediaPath = regexp.MustCompile(`^/templates/([a-z0-9-]+)/v[1-9][0-9]*/([0-9a-f]{64})-(cover|preview)\.(webp|jpg|png|mp4|webm)$`)
+
+type RankedVideoTemplate struct {
+	Likes       *int64 `json:"likes,omitempty"`
+	HeatStage   string `json:"heatStage,omitempty"`
+	PublishedAt string `json:"publishedAt,omitempty"`
+	Title       string `json:"title,omitempty"`
+	Plays       *int64 `json:"plays,omitempty"`
+	CoverURL    string `json:"coverUrl,omitempty"`
+	PreviewURL  string `json:"previewUrl,omitempty"`
+}
+
+// The sync worker verifies source hashes before storing the same objects under these R2 keys.
+func rankedMediaURL(raw, slug, role string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Host != "cdn.dramacanva.com" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return ""
+	}
+	m := rankingMediaPath.FindStringSubmatch(u.Path)
+	if len(m) == 0 || m[1] != slug || m[3] != role || (role == "preview") != (m[4] == "mp4" || m[4] == "webm") {
+		return ""
+	}
+	return "https://img.tianyayingxue.cn/creator-materials/v1/" + m[2][:2] + "/" + m[2] + "." + m[4]
+}
 
 type TemplateRankings struct {
-	Hot       []string  `json:"hot"`
-	New       []string  `json:"new"`
-	HotPeriod string    `json:"hotPeriod"`
-	CheckedAt time.Time `json:"checkedAt"`
+	Templates map[string]RankedVideoTemplate `json:"templates"`
+	Hot       []string                       `json:"hot"`
+	New       []string                       `json:"new"`
+	HotPeriod string                         `json:"hotPeriod"`
+	CheckedAt time.Time                      `json:"checkedAt"`
 }
 type rankingCache struct {
 	data    TemplateRankings
@@ -69,6 +94,7 @@ func CurrentTemplateRankings(ctx context.Context) (TemplateRankings, error) {
 	}
 }
 func loadRankings(ctx context.Context, client *http.Client) (TemplateRankings, error) {
+	templates := make(map[string]RankedVideoTemplate)
 	read := func(sort, period string) ([]string, error) {
 		values := url.Values{"sort": {sort}, "period": {period}, "limit": {"12"}, "locale": {"zh-CN"}}
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, rankingSource+"?"+values.Encode(), nil)
@@ -89,6 +115,7 @@ func loadRankings(ctx context.Context, client *http.Client) (TemplateRankings, e
 				Total *int `json:"total"`
 				Items []struct {
 					Slug string `json:"slug"`
+					RankedVideoTemplate
 				} `json:"items"`
 			} `json:"data"`
 		}
@@ -103,6 +130,15 @@ func loadRankings(ctx context.Context, client *http.Client) (TemplateRankings, e
 				return nil, errors.New("invalid video template ranking slug")
 			}
 			seen[row.Slug] = true
+			if row.Plays != nil && *row.Plays < 0 {
+				return nil, errors.New("invalid template plays")
+			}
+			if _, exists := templates[row.Slug]; !exists {
+				info := row.RankedVideoTemplate
+				info.CoverURL = rankedMediaURL(info.CoverURL, row.Slug, "cover")
+				info.PreviewURL = rankedMediaURL(info.PreviewURL, row.Slug, "preview")
+				templates[row.Slug] = info
+			}
 			slugs = append(slugs, row.Slug)
 		}
 		return slugs, nil
@@ -123,5 +159,5 @@ func loadRankings(ctx context.Context, client *http.Client) (TemplateRankings, e
 	if len(hot) == 0 || len(recent) == 0 {
 		return TemplateRankings{}, errors.New("empty template ranking")
 	}
-	return TemplateRankings{Hot: hot, New: recent, HotPeriod: hotPeriod, CheckedAt: time.Now().UTC()}, nil
+	return TemplateRankings{Hot: hot, New: recent, HotPeriod: hotPeriod, Templates: templates, CheckedAt: time.Now().UTC()}, nil
 }

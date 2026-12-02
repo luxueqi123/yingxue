@@ -447,6 +447,7 @@ paths:
                 method: {type: string}
                 idempotencyKey: {type: string, maxLength: 120}
                 expectedAmountFen: {type: integer, format: int64}
+                customCredits: {type: integer, minimum: 100, maximum: 100000000, description: 自选积分报价中的整数积分数}
                 teamId: {type: string}
                 seatCount: {type: integer, minimum: 1, maximum: 1000}
                 seatRenewalId: {type: string}
@@ -6235,6 +6236,17 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+  /workbench/tools/{id}/workflow:
+    get:
+      summary: 读取单个在售工具的原生画布输入合同与已发布预设
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: kind, in: query, required: true, schema: {type: string, enum: [image, video]}}
+      responses:
+        '200': {description: 工具名称、类型、已发布预设正文与输入槽位}
+        '401': {description: 需要登录}
+        '403': {description: 工作台功能关闭}
+        '404': {description: 工具类型不符、未发布或不支持内容工具箱}
   /workbench/tools:
     get:
       tags:
@@ -7036,13 +7048,32 @@ paths:
       summary: 清除本人画布的自带模型选择
       responses:
         '200': { description: 'data.binding 为 null' }
+  /public/credit-packs:
+    get:
+      tags: [membership]
+      security: []
+      summary: 公开在售积分包与自选积分范围和计价单位
+      responses:
+        '200': {description: data.products 为固定积分包，data.custom 为自选积分配置}
+        '403': {description: 未启用积分功能}
+  /public/credit-packs/quote:
+    get:
+      tags: [membership]
+      security: []
+      summary: 自选整数积分的人民币报价
+      parameters:
+        - {name: credits, in: query, required: true, schema: {type: integer, minimum: 100, maximum: 100000000}}
+      responses:
+        '200': {description: data 包含 productId、credits、creditsMicrocredits、amountFen 和 currency}
+        '400': {description: 数量格式无效或超出范围}
+        '403': {description: 未启用积分功能}
   /public/membership-plans:
     get:
       tags: [membership]
       security: []
       summary: 公开在售的会员套餐及周期售价
       responses:
-        '200': {description: data.plans 包含月付、季付、年付商品及权益}
+        '200': {description: data.plans 包含月付、季付、年付商品及权益，data.usdCnyRate 为可选展示汇率}
         '403': {description: 未启用积分功能}
   /mcp:
     post:

@@ -23,22 +23,29 @@ type ShowcasePreset struct {
 }
 
 type ShowcaseTool struct {
-	SourceSlug string           `json:"sourceSlug,omitempty"`
-	Ranks      map[string]int   `json:"ranks,omitempty"`
-	ID         string           `json:"id"`
-	Kind       string           `json:"kind"`
-	CategoryID string           `json:"categoryId"`
-	Name       string           `json:"name"`
-	Subtitle   string           `json:"subtitle,omitempty"`
-	CoverURL   string           `json:"coverUrl,omitempty"`
-	VideoURL   string           `json:"videoUrl,omitempty"`
-	PreviewURL string           `json:"previewUrl,omitempty"`
-	Author     string           `json:"author,omitempty"`
-	ClipCount  int              `json:"clipCount,omitempty"`
-	Width      int              `json:"width,omitempty"`
-	Height     int              `json:"height,omitempty"`
-	Categories []string         `json:"categories,omitempty"`
-	Presets    []ShowcasePreset `json:"presets"`
+	Likes             *int64           `json:"likes,omitempty"`
+	HeatStage         string           `json:"heatStage,omitempty"`
+	PublishedAt       string           `json:"publishedAt,omitempty"`
+	RequiresReference bool             `json:"requiresReference,omitempty"`
+	TemplateTitle     string           `json:"templateTitle,omitempty"`
+	Plays             *int64           `json:"plays,omitempty"`
+	HotPeriod         string           `json:"hotPeriod,omitempty"`
+	SourceSlug        string           `json:"sourceSlug,omitempty"`
+	Ranks             map[string]int   `json:"ranks,omitempty"`
+	ID                string           `json:"id"`
+	Kind              string           `json:"kind"`
+	CategoryID        string           `json:"categoryId"`
+	Name              string           `json:"name"`
+	Subtitle          string           `json:"subtitle,omitempty"`
+	CoverURL          string           `json:"coverUrl,omitempty"`
+	VideoURL          string           `json:"videoUrl,omitempty"`
+	PreviewURL        string           `json:"previewUrl,omitempty"`
+	Author            string           `json:"author,omitempty"`
+	ClipCount         int              `json:"clipCount,omitempty"`
+	Width             int              `json:"width,omitempty"`
+	Height            int              `json:"height,omitempty"`
+	Categories        []string         `json:"categories,omitempty"`
+	Presets           []ShowcasePreset `json:"presets"`
 }
 
 func (s *Service) Showcase(kind string, templatesOnly bool) ([]ShowcaseTool, error) {
@@ -94,6 +101,11 @@ func (s *Service) Showcase(kind string, templatesOnly bool) ([]ShowcaseTool, err
 			}
 			card.VideoURL, card.CoverURL = lib.Clips[0].VideoURL, lib.Clips[0].CoverURL
 			card.PreviewURL = lib.Clips[0].PreviewURL
+			if lib.CoverURL != "" && lib.PreviewURL != "" {
+				card.CoverURL, card.PreviewURL = lib.CoverURL, lib.PreviewURL
+			}
+			card.TemplateTitle, card.Plays, card.HotPeriod = lib.Title, lib.Plays, lib.HotPeriod
+			card.Likes, card.HeatStage, card.PublishedAt = lib.Likes, lib.HeatStage, lib.PublishedAt
 			card.SourceSlug = lib.Slug
 			card.Ranks = lib.Ranks
 			card.Width, card.Height = lib.Clips[0].Width, lib.Clips[0].Height
@@ -102,6 +114,12 @@ func (s *Service) Showcase(kind string, templatesOnly bool) ([]ShowcaseTool, err
 			continue
 		}
 		view := toolView(tool, nil)
+		for _, slot := range view.InputContract.Slots {
+			if slot.Required || slot.MinCount > 0 {
+				card.RequiresReference = true
+				break
+			}
+		}
 		cover := tool.CoverResourceID
 		if cover == "" && len(view.ResultExample.ImageResourceIDs) > 0 {
 			cover = view.ResultExample.ImageResourceIDs[0]

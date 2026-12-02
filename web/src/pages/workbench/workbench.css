@@ -40,6 +40,32 @@
     min-height: 0;
     overflow: hidden;
 }
+.wb-template-inline {
+    min-width: 0;
+    width: 100%;
+}
+.wb-template-inline .wb-shell {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    height: auto;
+    background: transparent;
+}
+.wb-template-inline .wb-mobile-tabs {
+    display: block;
+}
+.wb-template-inline .wb-composer {
+    height: auto;
+}
+.wb-template-inline .wb-composer-scroll {
+    overflow: visible;
+}
+.wb-template-inline .wb-shell[data-mobile-tab="gallery"] .wb-composer {
+    display: none;
+}
+.wb-template-inline .wb-shell[data-mobile-tab="compose"] .wb-gallery {
+    display: none;
+}
 .wb-page > div:first-child {
     display: flex;
     flex: 1 1 auto;

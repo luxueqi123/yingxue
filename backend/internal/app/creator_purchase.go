@@ -124,7 +124,7 @@ func (s *Service) importTemplateFile(userID string, ref *workbench.TemplateRefer
 }
 
 func purchaseFingerprint(req CreatePaymentOrderRequest) (string, error) {
-	if req.Template == nil && req.TeamID == "" && req.SeatCount == 0 && req.SeatRenewalID == "" && req.ExpectedAmountFen == 0 {
+	if req.Template == nil && req.TeamID == "" && req.SeatCount == 0 && req.SeatRenewalID == "" && req.ExpectedAmountFen == 0 && req.CustomCredits == 0 {
 		return "", nil
 	}
 	req.ClientIP, req.Method, req.PaymentMethod, req.IdempotencyKey = "", "", "", ""
@@ -137,6 +137,19 @@ func purchaseFingerprint(req CreatePaymentOrderRequest) (string, error) {
 }
 
 func (s *Service) purchaseProduct(actor *model.User, id string, req CreatePaymentOrderRequest) (*model.TopupProduct, *repository.TemplateTaskSnapshot, error) {
+	if id == model.CustomCreditPackID || req.CustomCredits != 0 {
+		if id != model.CustomCreditPackID || req.Template != nil || req.TeamID != "" || req.SeatCount != 0 || req.SeatRenewalID != "" {
+			return nil, nil, BadAuthRequest("自选积分订单参数无效")
+		}
+		product, ok := model.CustomCreditPack(req.CustomCredits)
+		if !ok {
+			return nil, nil, BadAuthRequest("自选积分数量超出可购买范围")
+		}
+		if req.ExpectedAmountFen != product.AmountFen {
+			return nil, nil, NewAppError(http.StatusConflict, "订单金额已变更，请重新确认报价")
+		}
+		return &product, nil, nil
+	}
 	if req.Template != nil {
 		if req.Template.ToolID != id || req.TeamID != "" || req.SeatCount != 0 || req.SeatRenewalID != "" {
 			return nil, nil, BadAuthRequest("模板订单参数无效")

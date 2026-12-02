@@ -130,14 +130,31 @@ def read_template(slug):
             objects.append(obj)
             row[role] = obj["sha256"]
         clips.append(row)
+    # The directory artwork is selected by the publisher; it can differ from
+    # the most-played clip that we select for generation.
+    directory_media = {}
+    for role in ("cover", "preview"):
+        obj = media_object(slug, role, detail[role + "Url"])
+        directory_media[role] = obj["sha256"]
+        objects.append(obj)
     template = {
         "key": slug,
         "title": detail.get("headline") or detail["title"],
         "name": detail["title"],
         "titles": {locale: entry["title"] for locale, entry in localized.items() if entry.get("title")},
+        "guides": {
+            locale: {"title": entry.get("title", ""), "summary": entry.get("summary", ""),
+                     "sections": [
+                         {"question": section["question"], "answer": section["answer"],
+                          "points": section.get("points", []) if section["id"] == "tips" else []}
+                         for section in entry.get("sections", [])
+                         if section.get("id") in ("how", "tips", "what", "origin", "song", "variants")
+                         and section.get("question") and section.get("answer")
+                     ]}
+            for locale, entry in localized.items() if entry.get("title")
+        },
         "categories": detail["categories"],
-        "cover": clips[0]["cover"],
-        "preview": clips[0]["preview"],
+        **directory_media,
         "clips": clips,
         "slots": detail["slots"],
         "prompt": detail["prompt"],
@@ -145,6 +162,9 @@ def read_template(slug):
         "options": detail["options"],
         "source": SITE + "/zh/ai-video-templates/" + slug,
         "plays": detail["plays"],
+        "likes": detail.get("likes"),
+        "heatStage": detail.get("heatStage"),
+        "publishedAt": detail.get("publishedAt"),
         "origin": credit,
     }
     return template, objects

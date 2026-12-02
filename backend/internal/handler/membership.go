@@ -1,9 +1,13 @@
 package handler
 
 import (
-	"github.com/gin-gonic/gin"
-	"infinite-canvas/backend/internal/service"
+	"errors"
 	"net/http"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+	"infinite-canvas/backend/internal/model"
+	"infinite-canvas/backend/internal/service"
 )
 
 func registerMembershipRoutes(r *gin.RouterGroup, svc *service.Service) {
@@ -62,7 +66,23 @@ func registerMembershipRoutes(r *gin.RouterGroup, svc *service.Service) {
 			failService(c, err)
 			return
 		}
-		ok(c, gin.H{"products": packs})
+		ok(c, gin.H{"products": packs, "custom": gin.H{
+			"productId": model.CustomCreditPackID, "minCredits": model.MinCustomCredits, "maxCredits": model.MaxCustomCredits,
+			"stepCredits": 1, "amountFenPerCredit": 1, "currency": "CNY",
+		}})
+	})
+	r.GET("/public/credit-packs/quote", func(c *gin.Context) {
+		credits, err := strconv.ParseInt(c.Query("credits"), 10, 64)
+		if err != nil {
+			fail(c, http.StatusBadRequest, errors.New("请输入整数积分数量"))
+			return
+		}
+		quote, err := svc.QuoteCustomCredits(credits)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, quote)
 	})
 	r.POST("/membership/renewals/quote", func(c *gin.Context) {
 		user, err := currentUser(c, svc)
@@ -123,7 +143,12 @@ func registerMembershipRoutes(r *gin.RouterGroup, svc *service.Service) {
 			failService(c, err)
 			return
 		}
-		ok(c, gin.H{"plans": plans})
+		rate, err := svc.PublicDisplayUSDCNYRate()
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, gin.H{"plans": plans, "usdCnyRate": rate})
 	})
 	r.GET("/membership", func(c *gin.Context) {
 		user, err := currentUser(c, svc)

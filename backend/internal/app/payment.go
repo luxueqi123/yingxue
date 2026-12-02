@@ -87,6 +87,7 @@ type TopupProductRequest struct {
 }
 
 type CreatePaymentOrderRequest struct {
+	CustomCredits     int64               `json:"customCredits,omitempty"`
 	TeamID            string              `json:"teamId,omitempty"`
 	SeatCount         int                 `json:"seatCount,omitempty"`
 	SeatRenewalID     string              `json:"seatRenewalId,omitempty"`

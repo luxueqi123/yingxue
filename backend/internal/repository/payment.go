@@ -120,6 +120,12 @@ func (r *Repository) ReservePurchase(order *model.PaymentOrder, template *Templa
 				return err
 			}
 			product.Enabled = true
+		} else if order.ProductID == model.CustomCreditPackID {
+			var ok bool
+			product, ok = model.CustomCreditPack(order.AmountFen)
+			if !ok || order.ProductKind != model.TopupProductKindCredits {
+				return ErrTopupUnavailable
+			}
 		} else if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&product, "id = ?", order.ProductID).Error; err != nil {
 			return err
 		}

@@ -63,7 +63,7 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
                                 {teamTotal && <small>{teamTotal}</small>}
                             </button>
                         ) : (
-                            <button type="button" className="app-workspace-topbar-credit-pill" aria-label={t("shell.openWallet", { balance })} onClick={() => user ? openWorkspaceWallet() : navigate(`/login?next=${encodeURIComponent("/wallet")}`)}>
+                            <button type="button" className="app-workspace-topbar-credit-pill" aria-label={t("shell.openWallet", { balance })} onClick={() => (user ? openWorkspaceWallet() : navigate(`/login?next=${encodeURIComponent("/wallet")}`))}>
                                 <BalanceMark aria-hidden />
                                 <span>{t("shell.credits")}</span>
                                 <strong>{balance}</strong>
@@ -74,12 +74,14 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
                                 查看额度
                             </Link>
                         ) : (
-                            <button
-                                type="button" className="app-workspace-topbar-topup"
-                                onClick={() => user ? openWorkspaceWallet() : navigate(`/login?next=${encodeURIComponent("/wallet")}`)}
-                            >
-                                {t("account.wallet.shop.title")}
-                            </button>
+                            <>
+                                <Link className="app-workspace-topbar-topup" to="/pricing?purchase=credits">
+                                    {t("creator.creditShop")}
+                                </Link>
+                                <Link className="app-workspace-topbar-topup" to="/pricing">
+                                    {t("creator.joinMembership")}
+                                </Link>
+                            </>
                         )}
                     </div>
                 )}
