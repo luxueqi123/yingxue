@@ -24,6 +24,7 @@ type canvasGenerationInput struct {
 	TextHistory      []providerTextMessage  `json:"textHistory"`
 	Mask             *providerMedia         `json:"mask"`
 	Metadata         map[string]interface{} `json:"metadata"`
+	Director         *directorTaskSpec      `json:"director,omitempty"`
 	AgentRequests    *agentToolRequests     `json:"agentRequests"`
 	TextOptions      canvasTextOptions      `json:"textOptions"`
 	ImageCapability  *ImageCapabilityConfig `json:"-"`
@@ -301,6 +302,12 @@ func (s *Service) processCanvasGenerationTask(ctx context.Context, userID string
 		}
 		if taskErr == nil && promptTemplateOperation != "" {
 			taskErr = validatePromptTemplateResult(promptTemplateOperation, result)
+		}
+		if taskErr == nil && isDirectorOperation(task.Operation) {
+			result, taskErr = s.directorResult(ctx, task, input.Director, result)
+			if taskErr != nil {
+				taskErr = directorDeliveryError{taskErr}
+			}
 		}
 		return result, taskErr
 	case "video":

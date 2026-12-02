@@ -62,6 +62,15 @@ func registerTaskSubmissionRoutes(r *gin.RouterGroup, svc *service.Service) {
 			ok(c, result)
 			return
 		}
+		if strings.HasSuffix(c.FullPath(), "/director/quote") {
+			quote, err := svc.QuoteDirectorTask(user.ID, req)
+			if err != nil {
+				failService(c, err)
+				return
+			}
+			ok(c, gin.H{"quote": quote})
+			return
+		}
 		task, err := svc.CreateTask(user.ID, req)
 		if err != nil {
 			fail(c, http.StatusBadRequest, err)
@@ -72,6 +81,8 @@ func registerTaskSubmissionRoutes(r *gin.RouterGroup, svc *service.Service) {
 	r.POST("/tasks", submit)
 	if strings.Contains(r.BasePath(), ":teamId") {
 		r.POST("/tasks/quote", submit)
+	} else {
+		r.POST("/tasks/director/quote", submit)
 	}
 }
 

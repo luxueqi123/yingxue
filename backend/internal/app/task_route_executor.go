@@ -53,7 +53,8 @@ func (e *taskRouteExecutor) execute(ctx context.Context, task *model.Task, attem
 			return taskRouteExecutionResult{}, stateErr
 		}
 		var deliveryFailure *mediaRecoveryError
-		if errors.As(execution.err, &deliveryFailure) {
+		var invalidDirectorResult directorDeliveryError
+		if errors.As(execution.err, &deliveryFailure) || errors.As(execution.err, &invalidDirectorResult) {
 			// The provider succeeded. Delivery must never enter route failover.
 			e.port.finishTaskRouteAttempt(attempt, task, nil)
 			execution.providerSucceeded = true

@@ -49,6 +49,12 @@ func (s *Service) CreateTask(userID string, req CreateTaskRequest) (*model.Task,
 	if err := s.requireTaskGenerationFeatures(userID, req.ProjectID, taskType, req.Operation, req.workbenchKind, normalizedInput); err != nil {
 		return nil, err
 	}
+	if isDirectorOperation(req.Operation) {
+		normalizedInput, err = s.prepareDirectorTask(userID, req, normalizedInput)
+		if err != nil {
+			return nil, err
+		}
+	}
 	prompt, err = s.prepareEcommerceWorkbenchTask(userID, normalizedInput, prompt)
 	if err != nil {
 		return nil, err
@@ -233,6 +239,11 @@ func (s *Service) CreateTask(userID string, req CreateTaskRequest) (*model.Task,
 	billingOrder, err := s.taskBillingOrder(userID, &task, normalizedInput)
 	if err != nil {
 		return nil, err
+	}
+	if isDirectorOperation(req.Operation) && req.creationPrepare == nil {
+		if err := authorizeDirectorCharge(&task, billingOrder, req.MaxChargeMicrocredits); err != nil {
+			return nil, err
+		}
 	}
 	if req.admission != nil && billingOrder != nil {
 		if billingOrder.AmountMicrocredits > req.admission.MaxCharge {

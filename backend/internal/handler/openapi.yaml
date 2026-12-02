@@ -6409,6 +6409,21 @@ paths:
           $ref: '#/components/responses/Envelope'
         '400':
           $ref: '#/components/responses/Error'
+  /tasks/director/quote:
+    post:
+      tags: [tasks]
+      summary: 按当前画布、分镜与模型为导演台预演报价
+      description: 需要本人画布。operation 为 director_scene 或 director_plan。传入与正式任务相同的请求，返回 data.quote，包括 amountMicrocredits。正式 POST /tasks 另需确认的 maxChargeMicrocredits。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+      responses:
+        '200': { $ref: '#/components/responses/Envelope' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /tasks/{id}/recover-media:
     post:
       tags:
@@ -8063,10 +8078,14 @@ components:
       - type
       properties:
         idempotencyKey: { type: string, description: 团队提交必须提供的单次操作标识 }
-        maxChargeMicrocredits: { type: integer, format: int64, minimum: 0, description: 团队提交时确认的报价上限 }
+        maxChargeMicrocredits: { type: integer, format: int64, minimum: 0, description: 团队或导演台提交时确认的报价上限 }
         projectId: { type: string }
         type: { type: string }
         operation: { type: string }
+        prompt: { type: string }
+        model: { type: string }
+        logicalModelId: { type: string }
+        input: { type: object, additionalProperties: true }
     RequestProtocolBinding:
       type: object
       required: [channelId, modelId, modelKey]

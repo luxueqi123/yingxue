@@ -160,7 +160,11 @@ func (c *taskTerminalCoordinator) handleExecutionFailure(task *model.Task, err e
 	}
 	c.finalizeReplay(task, model.TaskStatusFailed, "文本回放草稿归并失败")
 	var billingErr error
-	if providerSucceeded || (!channelSlotFailedBeforeRequest && c.billing.BillingFailureRequiresReview(task.BillingOrderID, task.ID, err)) {
+	var undeliverable directorDeliveryError
+	if errors.As(err, &undeliverable) {
+		// A completed model response that the canvas cannot apply is not a delivered plan.
+		billingErr = c.billing.RefundBilling(task.BillingOrderID, task.Error)
+	} else if providerSucceeded || (!channelSlotFailedBeforeRequest && c.billing.BillingFailureRequiresReview(task.BillingOrderID, task.ID, err)) {
 		billingErr = c.billing.MarkBillingUncertain(task.BillingOrderID, task.Error)
 	} else {
 		billingErr = c.billing.RefundBilling(task.BillingOrderID, task.Error)

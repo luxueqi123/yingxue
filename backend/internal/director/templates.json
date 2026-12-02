@@ -1,0 +1,12 @@
+[
+  {
+    "id": "subway-platform-v1",
+    "anchors": {
+      "platform-west-entry": "ground",
+      "platform-east-entry": "ground",
+      "meeting-point-a": "ground",
+      "meeting-point-b": "ground",
+      "bench-seat": "seat"
+    }
+  }
+]
