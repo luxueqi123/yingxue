@@ -1,15 +1,17 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 
-import { getActiveBanners, type BannerAnnouncement } from "@/services/api/announcements";
+import { getActiveBanners } from "@/services/api/announcements";
+import { commerceBannerFeed, commerceBannerRoute, slideKey, type SliderBanner } from "@/lib/announcements/commerce-banner-feed";
+import { publicPlansQuery } from "@/pages/membership/catalog";
+import "./commerce-announcements.css";
 import { BannerAnnouncementLinkHint, BannerAnnouncementTitle, bannerAnnouncementBarStyle } from "@/components/layout/banner-announcement-content";
 import { useUserStore } from "@/stores/use-user-store";
 import type { InterfaceMessageKey } from "@/lib/interface-locale";
-import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 
 const BANNER_AUTO_SLIDE_MS = 4000;
 const BANNER_DISMISS_STORAGE_PREFIX = "yingce.banner-announcements.dismissed";
@@ -17,10 +19,14 @@ const BANNER_DISMISS_STORAGE_PREFIX = "yingce.banner-announcements.dismissed";
 export function BannerAnnouncementsSlider() {
     const { t } = useTranslation();
     const navigate = useNavigate();
+    const { pathname } = useLocation();
+    const commerce = commerceBannerRoute(pathname);
     const reducedMotion = useReducedMotion();
     const userId = useUserStore((state) => state.user?.id);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [dismissed, setDismissed] = useState(false);
+    const [hiddenState, setHiddenState] = useState<{ key: string; items: string[] }>();
+    const [paused, setPaused] = useState(false);
 
     const { data } = useQuery({
         queryKey: ["active-banner-announcements"],
@@ -29,17 +35,22 @@ export function BannerAnnouncementsSlider() {
         refetchInterval: 3 * 60_000,
     });
 
-    const banners = data?.banners || [];
-    const fingerprint = bannerFeedFingerprint(banners);
+    const hasCatalogPromos = commerce && Boolean(data && data.banners.length === 0);
+    const plans = useQuery({ ...publicPlansQuery, enabled: hasCatalogPromos });
+    const feed = hasCatalogPromos ? commerceBannerFeed(plans.data?.plans ?? [], t) : (data?.banners ?? []);
+    const fingerprint = bannerFeedFingerprint(feed);
+    const hiddenKey = bannerDismissalKey(userId) + ".items";
+    const hidden = commerce ? (hiddenState?.key === hiddenKey ? hiddenState.items : hiddenSlideKeys(hiddenKey)) : [];
+    const banners = feed.filter((item) => !hidden.includes(slideKey(item)));
     const hasLink = Boolean(banners[currentIndex % Math.max(banners.length, 1)]?.link);
 
     useEffect(() => {
-        if (banners.length <= 1) return;
+        if (banners.length <= 1 || (commerce && (paused || reducedMotion))) return;
         const timer = window.setInterval(() => {
             setCurrentIndex((prev) => (prev + 1) % banners.length);
         }, BANNER_AUTO_SLIDE_MS);
         return () => window.clearInterval(timer);
-    }, [banners.length]);
+    }, [banners.length, commerce, paused, reducedMotion]);
 
     const handleClick = () => {
         const current = banners[currentIndex % Math.max(banners.length, 1)];
@@ -64,6 +75,16 @@ export function BannerAnnouncementsSlider() {
     }, [fingerprint, userId]);
 
     const handleDismiss = () => {
+        if (commerce && banners.length) {
+            const items = [...new Set([...hidden, slideKey(banners[currentIndex % banners.length])])].slice(-100);
+            try {
+                localStorage.setItem(hiddenKey, JSON.stringify(items));
+            } catch {
+                /* Session state still applies. */
+            }
+            setHiddenState({ key: hiddenKey, items });
+            return;
+        }
         rememberBannerDismissal(userId, fingerprint);
         setDismissed(true);
     };
@@ -73,12 +94,21 @@ export function BannerAnnouncementsSlider() {
 
     // 底色随每条通知的类型切换：加过渡让不同风格的条目轮播时平滑换色，与标题动画节奏一致。
     return (
-        <div className="relative flex min-h-10 w-full shrink-0 items-center justify-center px-4 py-2 text-white transition-colors duration-300 ease-out" style={bannerAnnouncementBarStyle(currentBanner.noticeType)}>
+        <div
+            className={"relative flex min-h-10 w-full shrink-0 items-center justify-center px-4 py-2 text-white transition-colors duration-300 ease-out " + (commerce ? "commerce-banner" : "")}
+            style={hasCatalogPromos ? undefined : bannerAnnouncementBarStyle(currentBanner.noticeType)}
+            onMouseEnter={() => setPaused(true)}
+            onMouseLeave={() => setPaused(false)}
+            onFocusCapture={() => setPaused(true)}
+            onBlurCapture={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);
+            }}
+        >
             <button
                 type="button"
                 onClick={handleClick}
                 disabled={!hasLink}
-                className="group flex h-full w-full min-w-0 items-center justify-center px-8 transition-opacity enabled:hover:opacity-90 disabled:cursor-default"
+                className="commerce-banner-link group flex h-full w-full min-w-0 items-center justify-center px-8 transition-opacity enabled:hover:opacity-90 disabled:cursor-default"
                 title={hasLink ? t("layoutExtrasUi.bannerViewDetails" as InterfaceMessageKey) : undefined}
             >
                 <span className="flex min-w-0 items-center justify-center gap-2.5">
@@ -100,6 +130,26 @@ export function BannerAnnouncementsSlider() {
                     {hasLink ? <BannerAnnouncementLinkHint chevronClassName="size-3.5 transition-transform group-hover:translate-x-0.5" /> : null}
                 </span>
             </button>
+            {commerce && banners.length > 1 && (
+                <div className="commerce-banner-pages" aria-label={t("creator.bannerPages")} role="group">
+                    <button type="button" aria-label={t("creator.bannerPrev")} onClick={() => setCurrentIndex((i) => (i + banners.length - 1) % banners.length)}>
+                        <ChevronLeft size={14} />
+                    </button>
+                    {banners.map((banner, i) => (
+                        <button
+                            type="button"
+                            key={banner.id}
+                            className="commerce-banner-dot"
+                            aria-current={currentIndex % banners.length === i ? "true" : undefined}
+                            aria-label={t("creator.bannerPage", { number: i + 1, title: banner.title })}
+                            onClick={() => setCurrentIndex(i)}
+                        />
+                    ))}
+                    <button type="button" aria-label={t("creator.bannerNext")} onClick={() => setCurrentIndex((i) => (i + 1) % banners.length)}>
+                        <ChevronRight size={14} />
+                    </button>
+                </div>
+            )}
             <button
                 type="button"
                 onClick={handleDismiss}
@@ -113,11 +163,20 @@ export function BannerAnnouncementsSlider() {
     );
 }
 
-function bannerFeedFingerprint(banners: BannerAnnouncement[]) {
+function bannerFeedFingerprint(banners: SliderBanner[]) {
     return banners
         .map((banner) => `${banner.id}:${banner.updatedAt}`)
         .sort()
         .join("|");
+}
+
+function hiddenSlideKeys(key: string): string[] {
+    try {
+        const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+        return Array.isArray(saved) ? saved.filter((item): item is string => typeof item === "string") : [];
+    } catch {
+        return [];
+    }
 }
 
 function bannerDismissalKey(userId?: string) {
