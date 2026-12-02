@@ -15,11 +15,13 @@ async function prepareEntry(dev, pathname) {
             {
                 name: "entry-side-effects",
                 setup(builder) {
-                    builder.onResolve({ filter: /^(@fontsource-variable\/|@\/services\/appearance-bootstrap$|@\/layouts\/user-layout$|@\/pages\/(home|create)$|\.\/(welcome-)?application$)/ }, ({ path }) => ({ path, namespace: "entry-test" }));
+                    builder.onResolve({ filter: /^(@fontsource-variable\/|@\/services\/appearance-bootstrap$|@\/layouts\/user-layout$|@\/pages\/(home|create|membership(?:\/catalog)?)$|\.\/(welcome-)?application$)/ }, ({ path }) => ({ path, namespace: "entry-test" }));
                     builder.onLoad({ filter: /.*/, namespace: "entry-test" }, ({ path }) => {
                         if (path.startsWith("@fontsource-variable/")) return { contents: "", loader: "js" };
                         if (path === "@/layouts/user-layout" || path === "@/pages/home") return { contents: "", loader: "js" };
                         if (path === "@/pages/create") return { contents: 'events.push("creation");', loader: "js" };
+                        if (path === "@/pages/membership") return { contents: 'events.push("membership");', loader: "js" };
+                        if (path === "@/pages/membership/catalog") return { contents: 'export function prefetchPublicPlans() { events.push("plans"); }', loader: "js" };
                         if (path === "@/services/appearance-bootstrap") {
                             return { contents: 'export function bootstrapAppearance() { events.push("appearance"); return appearanceReady; }', loader: "js" };
                         }
@@ -103,6 +105,17 @@ for (const pathname of ["/", "/home"]) {
         await entry.loaded;
         expect(entry.events).toContain("creation");
         expect(entry.events).toContain("./application");
+        entry.resolveAppearance();
+    });
+}
+
+for (const pathname of ["/pricing", "/membership"]) {
+    test(`pricing starts its catalog and screen before appearance is ready: ${pathname}`, async () => {
+        const entry = await prepareEntry(false, pathname);
+        await entry.loaded;
+        expect(entry.events).toContain("membership");
+        expect(entry.events).toContain("plans");
+        expect(entry.events).not.toContain("creation");
         entry.resolveAppearance();
     });
 }
