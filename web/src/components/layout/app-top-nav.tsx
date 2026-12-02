@@ -1,21 +1,24 @@
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 
 import { BannerAnnouncementsSlider } from "@/components/layout/banner-announcements-slider";
-import { ModelSetupGuide } from "@/components/layout/model-setup-guide";
-import { WorkspaceCommandPalette } from "@/components/layout/workspace-command-palette";
 import { readWorkspaceSidebarCollapsed, writeWorkspaceSidebarCollapsed } from "@/components/layout/workspace-sidebar-state";
 import { WorkspaceSidebarNav } from "@/components/layout/workspace-sidebar-nav";
 import { WorkspaceTopBar } from "@/components/layout/workspace-top-bar";
 import { WorkspaceTopBarExtensionProvider } from "@/components/layout/workspace-top-bar-extension";
 import { WorkspaceWalletHost } from "@/components/layout/workspace-wallet-host";
-import { GenerationSuccessNotifier } from "@/components/layout/generation-success-notifier";
 import { useWorkspaceDocumentTitle } from "@/hooks/use-workspace-document-title";
 import { WorkspaceStorageLimitNotice } from "@/components/layout/workspace-storage-limit-notice";
 import { cn } from "@/lib/utils";
 import { isSpatialWorkbenchPath, workspacePagePath } from "@/lib/workspace-routes";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
+import { useUserStore } from "@/stores/use-user-store";
+import { installNotificationAudioUnlock } from "@/services/notification-sound";
+
+const ModelSetupGuide = lazy(() => import("./model-setup-guide").then(module => ({ default: module.ModelSetupGuide })));
+const GenerationSuccessNotifier = lazy(() => import("./generation-success-notifier").then(module => ({ default: module.GenerationSuccessNotifier })));
+const WorkspaceCommandPalette = lazy(() => import("./workspace-command-palette").then(module => ({ default: module.WorkspaceCommandPalette })));
 
 export function AppWorkspaceShell({ children }: { children: ReactNode }) {
     const { t } = useInterfaceTranslation();
@@ -26,6 +29,8 @@ export function AppWorkspaceShell({ children }: { children: ReactNode }) {
     const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(readWorkspaceSidebarCollapsed);
     const [mobileViewport, setMobileViewport] = useState(() => window.innerWidth < 1024);
     const [paletteOpen, setPaletteOpen] = useState(false);
+    const signedIn = useUserStore(state => Boolean(state.user));
+    useEffect(() => installNotificationAudioUnlock(), []);
     useWorkspaceDocumentTitle();
 
     const pagePath = workspacePagePath(pathname);
@@ -145,8 +150,12 @@ export function AppWorkspaceShell({ children }: { children: ReactNode }) {
             </WorkspaceTopBarExtensionProvider>
             <WorkspaceWalletHost />
             <WorkspaceStorageLimitNotice />
-            <GenerationSuccessNotifier />
-            <ModelSetupGuide hidden={episodeCut || pathname === "/login" || pathname === "/register" || pathname.startsWith("/admin") || teamWorkspace || pathname === "/projects/new" || pathname.startsWith("/dramas/")} />
+            {signedIn && (
+                <Suspense fallback={null}>
+                    <GenerationSuccessNotifier />
+                    {!episodeCut && !pathname.startsWith("/admin") && !teamWorkspace && pathname !== "/projects/new" && !pathname.startsWith("/dramas/") && <ModelSetupGuide />}
+                </Suspense>
+            )}
         </>
     );
 }

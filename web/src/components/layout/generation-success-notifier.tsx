@@ -7,7 +7,7 @@ import { generationNoticeKind, generationNoticePromptExcerpt, generationNoticeTh
 import { ApiError } from "@/services/api/request";
 import { queryGenerationTask, type GenerationTask } from "@/services/api/task-center";
 import { forgetGenerationTask, staleActiveGenerationTaskIds, subscribeGenerationTaskSuccess } from "@/services/generation-completion-tracker";
-import { installNotificationAudioUnlock, playGenerationSuccessSound } from "@/services/notification-sound";
+import { playGenerationSuccessSound } from "@/services/notification-sound";
 import { remindHiddenTab } from "@/services/tab-attention";
 import { useCanvasStore } from "@/stores/canvas/use-canvas-store";
 import { useNotificationPreferencesStore } from "@/stores/use-notification-preferences-store";
@@ -37,8 +37,6 @@ export function GenerationSuccessNotifier() {
     const taskCenterEnabled = useUserStore((state) => state.features.taskCenterEnabled);
     const taskCenterEnabledRef = useRef(taskCenterEnabled);
     taskCenterEnabledRef.current = taskCenterEnabled;
-
-    useEffect(() => installNotificationAudioUnlock(), []);
 
     useEffect(() => {
         if (!userId) return;
