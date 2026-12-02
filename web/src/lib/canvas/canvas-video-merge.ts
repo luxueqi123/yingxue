@@ -40,11 +40,12 @@ export function resetFFmpeg(ffmpeg: FFmpeg) {
 }
 
 /** 整个任务（包括输入读取和清理）独占虚拟文件系统，避免并发任务互相覆盖文件。 */
-export function runFFmpegTask<T>(work: (ffmpeg: FFmpeg) => Promise<T>, onProgress?: (progress: MergeVideoProgress) => void, signal?: AbortSignal): Promise<T> {
+export function runFFmpegTask<T>(work: (ffmpeg: FFmpeg) => Promise<T>, onProgress?: (progress: MergeVideoProgress) => void, signal?: AbortSignal, stopActiveWorker = false): Promise<T> {
     if (signal?.aborted) return Promise.reject(signal.reason ?? new DOMException("媒体处理已取消", "AbortError"));
     pendingTasks += 1;
     clearTimeout(idleTimer);
     idleTimer = undefined;
+    let activeWorker: FFmpeg | undefined;
     let rejectAborted: ((error: unknown) => void) | undefined;
     const aborted = signal
         ? new Promise<never>((_, reject) => {
@@ -52,6 +53,7 @@ export function runFFmpegTask<T>(work: (ffmpeg: FFmpeg) => Promise<T>, onProgres
           })
         : undefined;
     const cancel = () => {
+        if (activeWorker && stopActiveWorker) resetFFmpeg(activeWorker);
         rejectAborted?.(signal?.reason);
     };
     signal?.addEventListener("abort", cancel, { once: true });
@@ -60,11 +62,13 @@ export function runFFmpegTask<T>(work: (ffmpeg: FFmpeg) => Promise<T>, onProgres
             signal?.throwIfAborted();
             const ffmpeg = await loadFFmpeg(onProgress);
             signal?.throwIfAborted();
+            activeWorker = ffmpeg;
             const result = await work(ffmpeg);
             signal?.throwIfAborted();
             return result;
         } finally {
             signal?.removeEventListener("abort", cancel);
+            activeWorker = undefined;
             pendingTasks -= 1;
             if (!pendingTasks && ffmpegInstance) {
                 idleTimer = setTimeout(() => {
@@ -164,7 +168,10 @@ export function transcodeVideoToMp4(input: Blob, optionsOrProgress: TranscodeVid
     );
 }
 
-export const withFFmpeg = runFFmpegTask;
+// Timeline and frame exports can interrupt an encode. Clip operations clean their files before releasing the queue.
+export function withFFmpeg<T>(work: (ffmpeg: FFmpeg) => Promise<T>, onProgress?: (progress: MergeVideoProgress) => void, signal?: AbortSignal) {
+    return runFFmpegTask(work, onProgress, signal, true);
+}
 
 export async function mergeVideos(inputs: MergeVideoInput[], onProgress?: (progress: MergeVideoProgress) => void) {
     if (inputs.length < 2) throw new Error("至少选择 2 个视频才能合并");
