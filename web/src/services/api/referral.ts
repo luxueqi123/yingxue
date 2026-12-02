@@ -2,7 +2,30 @@ import { http } from "./request";
 
 export type ReferralMode = "all" | "assigned";
 
+export type ReferralRewardPolicy = {
+    registrationCredits: number;
+    welcomeCredits: number;
+    firstOrderRateBasisPoints: number;
+    firstOrderCapCredits: number;
+    holdDays: number;
+    tiers?: { paidFriends: number; rateBasisPoints: number }[];
+    effectiveAt?: string;
+};
+
+export type ReferralReward = {
+    id: string;
+    userId: string;
+    kind: "registration" | "welcome" | "first_order" | "tier";
+    status: "locked" | "granted" | "recovering" | "revoked";
+    amountMicrocredits: number;
+    recoveredMicrocredits: number;
+    availableAt: string;
+    createdAt: string;
+    revokeReason?: string;
+};
+
 export type ReferralSetting = {
+    rewards?: ReferralRewardPolicy | null;
     enabled: boolean;
     /** all：全民推广；assigned：仅后台指定的推广人。 */
     mode: ReferralMode;
@@ -19,6 +42,7 @@ export type ReferralStats = {
 };
 
 export type ReferralOverview = {
+    rewards?: ReferralRewardPolicy | null;
     code: string;
     mode: ReferralMode;
     commissionRateBasisPoints: number;
@@ -41,6 +65,14 @@ export type ReferralCommission = {
 
 type PageParams = { page?: number; pageSize?: number };
 type Paged = { total: number; page: number; pageSize: number };
+
+export function listReferralRewards(page: number, admin = false) {
+    return http.get<{ rewards: ReferralReward[]; total: number }>(admin ? "/admin/referral/rewards" : "/referral/rewards", { params: { page, pageSize: 20 } });
+}
+
+export function revokeReferralReward(id: string, reason: string) {
+    return http.post(`/admin/referral/rewards/${encodeURIComponent(id)}/revoke`, { reason });
+}
 
 export function getReferralOverview() {
     return http.get<ReferralOverview>("/referral");

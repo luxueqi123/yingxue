@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
 
 	"infinite-canvas/backend/internal/service"
@@ -10,6 +11,48 @@ import (
 
 // RegisterReferralRoutes 注册推广中心接口；开放资格和管理员权限都在 service 校验。
 func RegisterReferralRoutes(r *gin.RouterGroup, svc *service.Service) {
+	for _, route := range []struct {
+		path  string
+		admin bool
+	}{{"/referral/rewards", false}, {"/admin/referral/rewards", true}} {
+		r.GET(route.path, func(c *gin.Context) {
+			user, err := currentUser(c, svc)
+			if err != nil {
+				failService(c, err)
+				return
+			}
+			page, limit, err := parsePaginationQuery(c, 20)
+			if err != nil {
+				failService(c, err)
+				return
+			}
+			result, err := svc.ReferralActivityRewards(user, route.admin, page, limit)
+			if err != nil {
+				failService(c, err)
+				return
+			}
+			ok(c, result)
+		})
+	}
+	r.POST("/admin/referral/rewards/:id/revoke", func(c *gin.Context) {
+		user, err := currentUser(c, svc)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		var req struct {
+			Reason string `json:"reason"`
+		}
+		if err = c.ShouldBindJSON(&req); err != nil {
+			fail(c, http.StatusBadRequest, err)
+			return
+		}
+		if err = svc.RevokeReferralReward(user, c.Param("id"), req.Reason); err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, gin.H{})
+	})
 	r.GET("/referral", func(c *gin.Context) {
 		user, err := currentUser(c, svc)
 		if err != nil {
@@ -78,8 +121,25 @@ func RegisterReferralRoutes(r *gin.RouterGroup, svc *service.Service) {
 			failService(c, err)
 			return
 		}
-		var req service.ReferralSetting
-		if err := c.ShouldBindJSON(&req); err != nil {
+		var body struct {
+			Enabled                   bool            `json:"enabled"`
+			Mode                      string          `json:"mode"`
+			CommissionRateBasisPoints int64           `json:"commissionRateBasisPoints"`
+			Rewards                   json.RawMessage `json:"rewards"`
+		}
+		if err := c.ShouldBindJSON(&body); err != nil {
+			fail(c, http.StatusBadRequest, err)
+			return
+		}
+		req := service.ReferralSetting{Enabled: body.Enabled, Mode: body.Mode, CommissionRateBasisPoints: body.CommissionRateBasisPoints}
+		if body.Rewards == nil {
+			current, err := svc.AdminReferralSetting(user)
+			if err != nil {
+				failService(c, err)
+				return
+			}
+			req.Rewards = current.Rewards
+		} else if err := json.Unmarshal(body.Rewards, &req.Rewards); err != nil {
 			fail(c, http.StatusBadRequest, err)
 			return
 		}

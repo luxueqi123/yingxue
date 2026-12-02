@@ -833,6 +833,10 @@ operations 的结构化配额在提交事务内实时统计账号的素材/画�
 
 ## 推广中心
 
+推广设置的可选字段 `rewards` 配置额外奖励，省略保留当前规则，传 `null` 关闭。注册、欢迎及首单上限字段 `registrationCredits`、`welcomeCredits`、`firstOrderCapCredits` 的单位为积分，`firstOrderRateBasisPoints` 使用万分比，`holdDays` 指额外奖励冻结天数。每个阶梯由累计付费人数 `paidFriends` 和总返佣率 `rateBasisPoints` 组成。基础返点沿用原账本，阶梯差额另行入账。新的付款活动只适用于规则生效后入账的积分充值。
+
+登录用户从 `GET /referral/rewards` 读取本人的活动记录。管理员通过 `GET /admin/referral/rewards` 分页查询全站记录，通过 `POST /admin/referral/rewards/:id/revoke` 提交必填的 `reason` 撤销奖励。冻结中可直接撤销，已到账从可用普通余额收回，余额不足会记录待收回金额并在后续重试。旧基础返点及会员积分保持原有账务规则。
+
 推广设置保存在 `system_settings` 的 `referral` 键，管理员通过 `GET/PATCH /admin/settings/referral` 读写 `{ enabled, mode, commissionRateBasisPoints }`，保存记录管理员审计。`mode` 为 `all`（全民推广）或 `assigned`（指定推广人）；返佣比例为万分比，范围 0–5000。推广人标记通过 `PATCH /admin/users/:id` 的可选布尔字段 `isPromoter` 修改，省略表示不变。
 
 `GET /auth/session` 的 `data.referralAvailable` 表示当前账号能否进入推广中心：推广已开启、账号正常，并且是全民模式或账号为推广人。用户接口 `GET /referral`、`GET /referral/invitees`、`GET /referral/commissions`（`page`、`pageSize`）在无资格时返回 403 `forbidden`；被邀请用户名称只返回首字加 `**`。`GET /admin/referral/commissions` 返回全站返佣，名称不脱敏。

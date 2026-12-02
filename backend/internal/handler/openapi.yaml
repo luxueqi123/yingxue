@@ -5698,6 +5698,46 @@ paths:
           $ref: '#/components/responses/Envelope'
         '403':
           $ref: '#/components/responses/Error'
+  /referral/rewards:
+    get:
+      tags: [referral]
+      summary: 读取本人额外推广奖励和冻结、撤销状态
+      parameters:
+      - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+      - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { $ref: '#/components/responses/Envelope' }
+        '401': { $ref: '#/components/responses/Error' }
+  /admin/referral/rewards:
+    get:
+      tags: [admin]
+      summary: 分页查看全站额外推广奖励
+      parameters:
+      - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+      - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { $ref: '#/components/responses/Envelope' }
+        '403': { $ref: '#/components/responses/Error' }
+  /admin/referral/rewards/{id}/revoke:
+    post:
+      tags: [admin]
+      summary: 撤销一笔额外奖励并收回已到账的积分
+      parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 240 }
+      responses:
+        '200': { $ref: '#/components/responses/Envelope' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /admin/settings/referral:
     get:
       tags:
@@ -5735,6 +5775,25 @@ paths:
                   minimum: 0
                   maximum: 5000
                   description: 万分比，1000 表示 10%
+                rewards:
+                  type: object
+                  nullable: true
+                  description: 省略保留已经启用的活动，null 关闭额外奖励。
+                  properties:
+                    registrationCredits: { type: integer, minimum: 0, maximum: 1000000 }
+                    welcomeCredits: { type: integer, minimum: 0, maximum: 1000000 }
+                    firstOrderRateBasisPoints: { type: integer, minimum: 0, maximum: 5000 }
+                    firstOrderCapCredits: { type: integer, minimum: 0, maximum: 1000000 }
+                    holdDays: { type: integer, minimum: 0, maximum: 365 }
+                    effectiveAt: { type: string, format: date-time, readOnly: true }
+                    tiers:
+                      type: array
+                      items:
+                        type: object
+                        required: [paidFriends, rateBasisPoints]
+                        properties:
+                          paidFriends: { type: integer, minimum: 1, maximum: 1000000 }
+                          rateBasisPoints: { type: integer, minimum: 1, maximum: 5000 }
       responses:
         '200':
           $ref: '#/components/responses/Envelope'

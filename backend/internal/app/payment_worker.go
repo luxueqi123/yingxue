@@ -40,6 +40,9 @@ func (s *Service) startPaymentWorker(ctx context.Context) {
 			case <-orderTicker.C:
 				s.reconcileExpiredPaymentOrders(ctx)
 				s.queryPendingPaymentOrders(ctx)
+				if err := s.repo.WithContext(ctx).SettleDueReferralRewards(time.Now().UTC()); err != nil {
+					log.Printf("referral reward settlement failed: %v", err)
+				}
 			}
 		}
 	})

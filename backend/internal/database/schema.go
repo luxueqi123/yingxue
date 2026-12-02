@@ -86,6 +86,7 @@ func Models() []any {
 		&model.ReferralProfile{},
 		&model.ReferralBinding{},
 		&model.ReferralCommission{},
+		&model.ReferralReward{},
 		&model.UserStorageGrant{},
 		&model.UserStorageState{},
 		&model.BillingOrder{},

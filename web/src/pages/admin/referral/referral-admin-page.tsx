@@ -8,6 +8,8 @@ import { formatReferralCredits, formatReferralRate, formatReferralYuan, getAdmin
 import { AdminPageFrame } from "../components/admin-shell";
 import { AdminDataTable, AdminTableEmpty, SettingsSectionCard } from "../components/admin-ui";
 import { Switch } from "../ui/controls";
+import { ReferralCampaignEditor } from "./referral-campaign-editor";
+import { ReferralActivity } from "@/pages/referral/referral-activity";
 import { AdminFieldTag, AdminRecordCell, AdminRecordTime } from "../ui/record";
 
 const PAGE_SIZE = 20;
@@ -25,7 +27,7 @@ export default function AdminReferralPage() {
         if (setting.data) setDraft(setting.data);
     }, [setting.data]);
 
-    const dirty = Boolean(draft && setting.data && (draft.enabled !== setting.data.enabled || draft.mode !== setting.data.mode || draft.commissionRateBasisPoints !== setting.data.commissionRateBasisPoints));
+    const dirty = Boolean(draft && setting.data && JSON.stringify(draft) !== JSON.stringify(setting.data));
     const save = async () => {
         if (!draft) return;
         setSaving(true);
@@ -117,9 +119,11 @@ export default function AdminReferralPage() {
                                     onChange={(value) => setDraft({ ...draft, commissionRateBasisPoints: Math.round(Number(value ?? 0) * 100) })}
                                 />
                             </div>
+                            <ReferralCampaignEditor value={draft.rewards} onChange={(rewards) => setDraft({ ...draft, rewards })} />
                         </div>
                     )}
                 </SettingsSectionCard>
+                <ReferralActivity admin />
                 <SettingsSectionCard title="返佣记录" description="全站推广返佣明细，按入账时间倒序。" layout="stacked">
                     <AdminDataTable<ReferralCommission>
                         empty={<AdminTableEmpty title="暂无返佣记录" description="被邀请用户完成积分充值后会出现在这里。" />}

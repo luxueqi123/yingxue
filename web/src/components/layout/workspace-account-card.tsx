@@ -1,4 +1,6 @@
 import { Button } from "antd";
+import { useQuery } from "@tanstack/react-query";
+import { listReferralRewards } from "@/services/api/referral";
 import { ArrowUpRight, Coins, Gift, LogOut, RefreshCw, Send, Settings, ShieldCheck } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -19,6 +21,7 @@ export function WorkspaceAccountCard({ onWallet, onNavigate }: { onWallet: () =>
     const user = useUserStore((state) => state.user);
     const creditsEnabled = useUserStore((state) => state.features.creditsEnabled);
     const referralAvailable = useUserStore((state) => state.referralAvailable);
+    const ownRewards = useQuery({ queryKey: ["referral-activity", user?.id, false, 1], queryFn: () => listReferralRewards(1), enabled: Boolean(user) && !referralAvailable, staleTime: 60_000 });
     const { availableMicrocredits, account, refreshing, refresh } = useWalletBalance(user?.id, creditsEnabled);
     const { handleLogout, loggingOut } = useWorkspaceLogout();
 
@@ -60,7 +63,13 @@ export function WorkspaceAccountCard({ onWallet, onNavigate }: { onWallet: () =>
                 </div>
             ) : null}
             <nav className="workspace-account-card-actions" aria-label={t("shell.account.actions")}>
-                {creditsEnabled ? <Link to="/membership" onClick={onNavigate}><Gift /><span>{locale === "en-US" ? "Membership" : "会员中心"}</span><ArrowUpRight /></Link> : null}
+                {creditsEnabled ? (
+                    <Link to="/membership" onClick={onNavigate}>
+                        <Gift />
+                        <span>{locale === "en-US" ? "Membership" : "会员中心"}</span>
+                        <ArrowUpRight />
+                    </Link>
+                ) : null}
                 <Link to="/settings?section=profile" state={location.pathname === "/settings" ? location.state : { returnTo: location.pathname + location.search + location.hash, returnState: location.state }} onClick={onNavigate}>
                     <Settings />
                     <span>{t("shell.account.settings")}</span>
@@ -71,7 +80,7 @@ export function WorkspaceAccountCard({ onWallet, onNavigate }: { onWallet: () =>
                     <span>{translate("communityWorks.mine")}</span>
                     <ArrowUpRight />
                 </Link>
-                {referralAvailable ? (
+                {referralAvailable || Boolean(ownRewards.data?.total) ? (
                     <Link to="/referral" onClick={onNavigate}>
                         <Gift />
                         <span>{t("shell.account.referral")}</span>

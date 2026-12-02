@@ -436,6 +436,7 @@ func migrations() []tableMigration {
 		migrateTable[model.ReferralProfile]("referral_profiles"),
 		migrateTable[model.ReferralBinding]("referral_bindings"),
 		migrateTable[model.ReferralCommission]("referral_commissions"),
+		migrateTable[model.ReferralReward]("referral_rewards"),
 		migrateTable[model.UserStorageGrant]("user_storage_grants"),
 		migrateTable[model.UserStorageState]("user_storage_states"),
 		migrateTable[model.BillingOrder]("billing_orders"),

@@ -7,9 +7,10 @@ import { Navigate } from "react-router";
 import { PageHeader, PaginationBar, WorkspacePage } from "@/components/layout/workspace-page";
 import { SegmentedControl } from "@/components/ui/base/segmented-control";
 import { ApiError } from "@/services/api/request";
-import { formatReferralCredits, formatReferralRate, formatReferralYuan, getReferralOverview, listReferralCommissions, listReferralInvitees, referralLink } from "@/services/api/referral";
+import { formatReferralCredits, formatReferralRate, formatReferralYuan, getReferralOverview, listReferralCommissions, listReferralInvitees, listReferralRewards, referralLink } from "@/services/api/referral";
 import { useUserStore } from "@/stores/use-user-store";
 import "./referral-page.css";
+import { ReferralActivity } from "./referral-activity";
 
 type RecordTab = "invitees" | "commissions";
 
@@ -20,14 +21,30 @@ export default function ReferralPage() {
     const { message } = App.useApp();
     const referralAvailable = useUserStore((state) => state.referralAvailable);
     const hydrated = useUserStore((state) => state.hydrated);
+    const userId = useUserStore((state) => state.user?.id);
+    const personalRewards = useQuery({ queryKey: ["referral-activity", userId, false, 1], queryFn: () => listReferralRewards(1), enabled: hydrated && Boolean(userId) && !referralAvailable });
     const [tab, setTab] = useState<RecordTab>("invitees");
     const [page, setPage] = useState(1);
     const overview = useQuery({ queryKey: ["referral", "overview"], queryFn: getReferralOverview, enabled: referralAvailable });
     const invitees = useQuery({ queryKey: ["referral", "invitees", page], queryFn: () => listReferralInvitees({ page, pageSize: PAGE_SIZE }), enabled: referralAvailable && tab === "invitees" });
     const commissions = useQuery({ queryKey: ["referral", "commissions", page], queryFn: () => listReferralCommissions({ page, pageSize: PAGE_SIZE }), enabled: referralAvailable && tab === "commissions" });
 
-    // 入口不可见时直接访问 URL 也不展示页面；后端同样会拒绝。
-    if (hydrated && !referralAvailable) return <Navigate to="/home" replace />;
+    if (hydrated && !referralAvailable) {
+        if (!userId) return <Navigate to="/home" replace />;
+        if (personalRewards.isPending)
+            return (
+                <WorkspacePage>
+                    <Skeleton active />
+                </WorkspacePage>
+            );
+        if (personalRewards.error || personalRewards.data?.total)
+            return (
+                <WorkspacePage className="referral-page">
+                    <ReferralActivity />
+                </WorkspacePage>
+            );
+        return <Navigate to="/home" replace />;
+    }
     const forbidden = overview.error instanceof ApiError && overview.error.status === 403;
     if (forbidden) return <Navigate to="/home" replace />;
 
@@ -84,9 +101,13 @@ export default function ReferralPage() {
                                 <Button type="link" size="small" onClick={() => void copy(data.code, t("followupUi.referralCode"))}>
                                     {t("agentLocalUiCopy")}
                                 </Button>
-                                {" · "}{t("followupUi.referralRate", { rate: formatReferralRate(data.commissionRateBasisPoints) })}{" · "}{t("followupUi.referralRule")}
+                                {" · "}
+                                {t("followupUi.referralRate", { rate: formatReferralRate(data.commissionRateBasisPoints) })}
+                                {" · "}
+                                {t("followupUi.referralRule")}
                             </p>
                         </section>
+                        <ReferralActivity policy={data.rewards} />
                         <section className="referral-page-stats" aria-label={t("followupUi.referralEarnings")}>
                             <Stat label={t("followupUi.invitedRegistrations")} value={t("followupUi.peopleCount", { count: data.stats.inviteeCount })} />
                             <Stat label={t("followupUi.payingInvitees")} value={t("followupUi.peopleCount", { count: data.stats.paidInviteeCount })} />

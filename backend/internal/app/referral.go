@@ -12,6 +12,7 @@ import (
 	"errors"
 	stdlog "log"
 	"math/big"
+	"reflect"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -33,16 +34,18 @@ const (
 )
 
 type ReferralSetting struct {
-	Enabled                   bool   `json:"enabled"`
-	Mode                      string `json:"mode"`
-	CommissionRateBasisPoints int64  `json:"commissionRateBasisPoints"`
+	Rewards                   *model.ReferralRewardPolicy `json:"rewards,omitempty"`
+	Enabled                   bool                        `json:"enabled"`
+	Mode                      string                      `json:"mode"`
+	CommissionRateBasisPoints int64                       `json:"commissionRateBasisPoints"`
 }
 
 type ReferralOverview struct {
-	Code                      string                   `json:"code"`
-	Mode                      string                   `json:"mode"`
-	CommissionRateBasisPoints int64                    `json:"commissionRateBasisPoints"`
-	Stats                     repository.ReferralStats `json:"stats"`
+	Rewards                   *model.ReferralRewardPolicy `json:"rewards,omitempty"`
+	Code                      string                      `json:"code"`
+	Mode                      string                      `json:"mode"`
+	CommissionRateBasisPoints int64                       `json:"commissionRateBasisPoints"`
+	Stats                     repository.ReferralStats    `json:"stats"`
 }
 
 type ReferralInvitee struct {
@@ -87,7 +90,7 @@ func validateReferralSetting(setting ReferralSetting) error {
 	if setting.CommissionRateBasisPoints < 0 || setting.CommissionRateBasisPoints > referralMaxRateBasisPoints {
 		return BadAuthRequest("返佣比例需在 0%-50% 之间")
 	}
-	return nil
+	return validateReferralRewards(setting)
 }
 
 func (s *Service) referralSetting() (ReferralSetting, error) {
@@ -122,6 +125,22 @@ func (s *Service) UpdateReferralSetting(actor *model.User, setting ReferralSetti
 	setting.Mode = strings.TrimSpace(setting.Mode)
 	if err := validateReferralSetting(setting); err != nil {
 		return ReferralSetting{}, err
+	}
+	previous, err := s.referralSetting()
+	if err != nil {
+		return ReferralSetting{}, err
+	}
+	if setting.Rewards != nil {
+		setting.Rewards.EffectiveAt = time.Time{}
+		start := time.Now().UTC()
+		if previous.Rewards != nil && previous.Enabled == setting.Enabled && previous.CommissionRateBasisPoints == setting.CommissionRateBasisPoints {
+			before := *previous.Rewards
+			before.EffectiveAt = time.Time{}
+			if reflect.DeepEqual(before, *setting.Rewards) {
+				start = previous.Rewards.EffectiveAt
+			}
+		}
+		setting.Rewards.EffectiveAt = start
 	}
 	encoded, err := json.Marshal(setting)
 	if err != nil {
@@ -189,7 +208,7 @@ func (s *Service) ReferralOverview(user *model.User) (*ReferralOverview, error) 
 	if err != nil {
 		return nil, err
 	}
-	return &ReferralOverview{Code: profile.Code, Mode: setting.Mode, CommissionRateBasisPoints: setting.CommissionRateBasisPoints, Stats: stats}, nil
+	return &ReferralOverview{Code: profile.Code, Mode: setting.Mode, CommissionRateBasisPoints: setting.CommissionRateBasisPoints, Rewards: setting.Rewards, Stats: stats}, nil
 }
 
 func (s *Service) ReferralInvitees(user *model.User, page, limit int) (*ReferralInviteePage, error) {
@@ -330,8 +349,14 @@ func (s *Service) tryBindReferral(inviteeID, code string) error {
 	if !referralEligible(inviter, setting) {
 		return nil
 	}
-	_, err = s.repo.CreateReferralBinding(&model.ReferralBinding{InviteeUserID: inviteeID, InviterUserID: inviter.ID, Code: code, CreatedAt: time.Now()})
-	return err
+	binding := &model.ReferralBinding{InviteeUserID: inviteeID, InviterUserID: inviter.ID, Code: code, CreatedAt: time.Now().UTC()}
+	return s.repo.Transaction(func(tx *repository.Repository) error {
+		created, err := tx.CreateReferralBinding(binding)
+		if err != nil || !created || setting.Rewards == nil {
+			return err
+		}
+		return issueRegistrationRewards(tx, binding, setting.Rewards)
+	})
 }
 
 // grantReferralCommission 在积分充值订单入账后发放返佣。可对同一订单重复调用：
@@ -370,15 +395,17 @@ func (s *Service) tryGrantReferralCommission(order *model.PaymentOrder) error {
 		return nil
 	}
 	amount := referralCommissionAmount(order.CreditsMicrocredits, setting.CommissionRateBasisPoints)
-	if amount <= 0 {
-		return nil
-	}
-	_, err = s.repo.GrantReferralCommission(&model.ReferralCommission{
-		ID: newID(), InviterUserID: inviter.ID, InviteeUserID: order.UserID, PaymentOrderID: order.ID,
-		OrderAmountFen: order.AmountFen, OrderCreditsMicrocredits: order.CreditsMicrocredits,
-		RateBasisPoints: setting.CommissionRateBasisPoints, CommissionMicrocredits: amount,
-	}, "推广返佣 · 邀请用户充值")
-	return err
+	return s.repo.Transaction(func(tx *repository.Repository) error {
+		_, err := tx.GrantReferralCommission(&model.ReferralCommission{
+			ID: newID(), InviterUserID: inviter.ID, InviteeUserID: order.UserID, PaymentOrderID: order.ID,
+			OrderAmountFen: order.AmountFen, OrderCreditsMicrocredits: order.CreditsMicrocredits,
+			RateBasisPoints: setting.CommissionRateBasisPoints, CommissionMicrocredits: amount,
+		}, "推广返佣 · 邀请用户充值")
+		if err != nil || setting.Rewards == nil || order.ProductKind != model.TopupProductKindCredits || order.CreditedAt == nil || order.CreditedAt.Before(setting.Rewards.EffectiveAt) {
+			return err
+		}
+		return issuePaymentReferralRewards(tx, binding, order, setting)
+	})
 }
 
 // referralCommissionAmount 先除后乘避免大额积分与比例相乘溢出，结果向下取整到微积分。

@@ -445,6 +445,8 @@ SQLite 写事务与 PostgreSQL 行锁串行化同一对话的修订检查；读�
 
 ## 推广中心（Schema 72）
 
+Schema 134 新增 `referral_rewards`，按不可重复的 `event_key` 保存注册、欢迎、首单和阶梯奖励、冻结期及收回状态。奖励发放、撤销以及余额流水在同一事务提交。未启用额外政策时，迁移不创建奖励，不变动已有推广绑定、基础返点或余额。表内记录可通过 SQLite 到 PostgreSQL 迁移工具一并转移。
+
 版本 72 `referral_center` 为 `users` 增加 `is_promoter`（非空布尔，默认 `false`，带索引），并新增三张表。开放方式保存在 `system_settings` 的 `referral` 键：`enabled`、`mode`（`all` 全民推广 / `assigned` 指定推广人）、`commissionRateBasisPoints`（万分比，0–5000）。默认关闭。
 
 | 表 | 关键字段 | 边界 |
