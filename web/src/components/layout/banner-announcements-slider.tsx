@@ -120,7 +120,7 @@ export function BannerAnnouncementsSlider() {
                                 initial={reducedMotion ? { opacity: 0, y: 0 } : { opacity: 0, y: 10 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 exit={reducedMotion ? { opacity: 0, y: 0 } : { opacity: 0, y: -10 }}
-                                transition={{ duration: 0.3, ease: "easeOut" }}
+                                transition={{ duration: commerce && reducedMotion ? 0 : 0.3, ease: "easeOut" }}
                                 className="inline-flex items-center justify-center truncate font-semibold tracking-wide drop-shadow-sm"
                             >
                                 <BannerAnnouncementTitle runs={currentBanner.titleRuns} fallbackText={currentBanner.title} />

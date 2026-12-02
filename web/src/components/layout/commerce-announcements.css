@@ -42,6 +42,7 @@
     position: static;
     grid-column: 3;
     transform: none;
+    translate: none;
     background: transparent;
     color: #fff;
 }
