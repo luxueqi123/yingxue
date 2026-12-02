@@ -40,6 +40,9 @@ func TestReferralCampaignHTTPVisibilityTermsAndRevocation(t *testing.T) {
 	list := "/api/referral/rewards"
 	adminList := "/api/admin/referral/rewards"
 	revoke := adminList + "/" + r.ID + "/revoke"
+	for _, item := range []struct{ role, path string }{{"author", list + "?page=0"}, {"admin", adminList + "?pageSize=bad"}} {
+		communityHTTPData(t, f.request(t, http.MethodGet, item.path, nil, item.role, nil), http.StatusBadRequest, nil)
+	}
 	type page struct {
 		Rewards []model.ReferralReward
 		Total   int

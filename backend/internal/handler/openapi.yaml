@@ -5707,6 +5707,7 @@ paths:
       - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
       responses:
         '200': { $ref: '#/components/responses/Envelope' }
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
   /admin/referral/rewards:
     get:
@@ -5717,6 +5718,7 @@ paths:
       - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
       responses:
         '200': { $ref: '#/components/responses/Envelope' }
+        '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
   /admin/referral/rewards/{id}/revoke:
     post:

@@ -23,7 +23,7 @@ func RegisterReferralRoutes(r *gin.RouterGroup, svc *service.Service) {
 			}
 			page, limit, err := parsePaginationQuery(c, 20)
 			if err != nil {
-				failService(c, err)
+				fail(c, http.StatusBadRequest, err)
 				return
 			}
 			result, err := svc.ReferralActivityRewards(user, route.admin, page, limit)
