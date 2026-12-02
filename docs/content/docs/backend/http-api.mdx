@@ -5,6 +5,12 @@ description: 信封、错误码与 OpenAPI
 
 # HTTP API 合同
 
+## 导演台预演模型任务
+
+对本人画布调用 `POST /tasks/director/quote`，提交 `type: "canvas_text"`、画布 ID、描述和选定的系统文本模型。服务端读取已保存的演员、分镜及预演修订，返回 `quote.amountMicrocredits`、计价方式与预估标记。确认后向 `POST /tasks` 提交相同请求并携带 `maxChargeMicrocredits`。创建与结算均受确认额度约束。
+
+`operation: "director_scene"` 用 `input.protocol: "previs-v2"` 从描述制作新预演，`input.actors` 可选。`operation: "director_plan"` 使用已保存的 `directorSceneId`、`directorSnapshot` 和可选分镜来源。初次规划使用 `previs-v2`，修改已有预演使用 `previs-v2-edit`。结果包含 `sceneId` 与 `plan` 或 `edit`。模型返回的内容须通过画布使用的同一套编译、演员、镜头、时序与修订校验。结果无效或生成期间场景改变时，任务失败并退还预留积分。再次生成须按最新状态确认报价。
+
 ## 创作会员续费与创作主场
 
 游客通过 `GET /public/credit-packs` 查看已上架的积分包、价格、库存与时段判断结果。订单由服务端核对所选商品和客户端确认的 `expectedAmountFen`，充值比例为人民币 1 元对应 100 积分。
