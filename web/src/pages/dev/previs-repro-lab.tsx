@@ -3,6 +3,9 @@ import { Button, Table } from "antd";
 import { Switch } from "@/components/ui/base/switch";
 
 import { CanvasPrevisWorkbench } from "@/components/canvas/previs/canvas-previs-workbench";
+import { DirectorHost } from "@/components/canvas/director/director-host";
+import { directorCanvasDocument } from "@/lib/canvas/director/director-world-engine";
+import { createDirectorSceneFromTemplate } from "@/lib/canvas/director/director-templates";
 import { PREVIS_REPRO_MATRIX, createPrevisReproScene, previsReproSceneIsOffline, injectPrevisReproModel, type PrevisReproModelVariant } from "@/lib/canvas/previs/previs-repro-fixture";
 import { readPrevisReproSnapshot, type PrevisReproSnapshot } from "@/lib/canvas/previs/previs-repro-runtime";
 import { resetPrevisDiagnosticDedupe } from "@/lib/canvas/previs/previs-diagnostics-recorder";
@@ -63,6 +66,7 @@ export default function PrevisReproLab() {
         setScene((current) => injectPrevisReproModel(current, variant));
     }, []);
 
+    const Editor = scene.director ? DirectorHost : CanvasPrevisWorkbench;
     return (
         <div className="min-h-dvh overflow-y-auto p-5" style={{ background: "var(--bg)", color: "var(--fg)" }}>
             <header className="mb-4 flex flex-wrap items-center gap-3">
@@ -83,6 +87,16 @@ export default function PrevisReproLab() {
                     <Button size="small" data-testid="toggle-workbench" onClick={() => setWorkbenchOpen((open) => !open)}>
                         {workbenchOpen ? "关闭世界引擎" : "打开世界引擎"}
                     </Button>
+                    <Button
+                        size="small"
+                        data-testid="open-director"
+                        onClick={() => {
+                            setScene((current) => (current.director ? current : directorCanvasDocument(createDirectorSceneFromTemplate("empty"))));
+                            setWorkbenchOpen(true);
+                        }}
+                    >
+                        打开导演台
+                    </Button>
                     <Button size="small" data-testid="refresh-events" onClick={refreshEvents}>
                         刷新事件
                     </Button>
@@ -93,11 +107,27 @@ export default function PrevisReproLab() {
             </header>
 
             <EnvironmentSnapshot snapshot={snapshot} appliedCount={appliedCount} flushCount={flushCount} sceneRevisionHint={scene.updatedAt} />
+            {scene.director && (
+                <output hidden data-testid="director-state">
+                    {JSON.stringify({
+                        title: scene.title,
+                        activeShotId: scene.activeShotId,
+                        stages: scene.director.shots.map((shot) => ({
+                            id: shot.id,
+                            objects: (shot.id === scene.activeShotId ? scene.director!.objects : shot.stage?.objects || []).map((object) => object.name),
+                            camera: shot.cameraId,
+                            worldObjects: scene.director?.worldEngine?.[shot.id]?.objects.length,
+                        })),
+                        cameras: scene.director.cameras.length,
+                        outputs: appliedCount,
+                    })}
+                </output>
+            )}
             <DiagnosticEventList events={events} />
             <ReproMatrix />
 
             {workbenchOpen ? (
-                <CanvasPrevisWorkbench
+                <Editor
                     canvasId="previs-repro-lab"
                     open
                     scene={scene}

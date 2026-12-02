@@ -226,6 +226,8 @@ import { ART_CRITIQUE_NODE_TYPE } from "@/lib/art-critique/contracts";
 import { copyImageToSystemClipboard } from "./canvas-clipboard";
 
 const CanvasPrevisWorkbench = lazy(() => import("@/components/canvas/previs/canvas-previs-workbench").then((module) => ({ default: module.CanvasPrevisWorkbench })));
+const DirectorHost = lazy(() => import("@/components/canvas/director/director-host").then((module) => ({ default: module.DirectorHost })));
+const DirectorProjectTemplate = lazy(() => import("@/components/canvas/director/director-project-template").then((module) => ({ default: module.DirectorProjectTemplate })));
 const CanvasDrawingEditorModal = lazy(() => import("@/components/canvas/canvas-drawing-editor-modal").then((module) => ({ default: module.CanvasDrawingEditorModal })));
 
 const CanvasTextEditorModal = lazy(() => import("@/components/canvas/canvas-text-editor-modal").then((module) => ({ default: module.CanvasTextEditorModal })));
@@ -3264,6 +3266,7 @@ function InfiniteCanvasPage() {
         />
     );
 
+    const PrevisEditor = activePrevisScene?.director ? DirectorHost : CanvasPrevisWorkbench;
     return (
         <CanvasNodeResizeMotionProvider key={projectId} nodes={candidateNodes}>
             <a
@@ -3396,8 +3399,19 @@ function InfiniteCanvasPage() {
 
                             <CanvasStylePickerModal open={stylePickerOpen} value={activeStylePresetId} applying={styleApplying} onClose={() => setStylePickerOpen(false)} onSelect={selectCanvasStyle} />
 
+                            {previsTemplateRequest?.mode === "layout" && (
+                                <Suspense fallback={null}>
+                                    <DirectorProjectTemplate
+                                        onClose={() => setPrevisTemplateRequest(null)}
+                                        onCreate={(scene) => {
+                                            const nodeId = createPrevisShot("empty", previsTemplateRequest.position, scene);
+                                            setPrevisNodeId(nodeId);
+                                        }}
+                                    />
+                                </Suspense>
+                            )}
                             <CanvasPrevisTemplateModal
-                                open={Boolean(previsTemplateRequest)}
+                                open={Boolean(previsTemplateRequest && previsTemplateRequest.mode !== "layout")}
                                 onClose={() => setPrevisTemplateRequest(null)}
                                 onSelect={(templateId) => {
                                     const nodeId = createPrevisShot(templateId, previsTemplateRequest?.position);
@@ -4164,7 +4178,8 @@ function InfiniteCanvasPage() {
 
                             {previsNodeId && activePrevisScene ? (
                                 <Suspense fallback={null}>
-                                    <CanvasPrevisWorkbench
+                                    <PrevisEditor
+                                        {...(activePrevisScene.director ? { nodes, connections, nodeId: previsNodeId } : {})}
                                         open
                                         canvasId={projectId}
                                         scene={activePrevisScene}

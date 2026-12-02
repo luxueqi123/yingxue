@@ -17,7 +17,7 @@ export function PrevisMiniViewport({ scene }: { scene: PrevisScene }) {
 
     return (
         <div className="relative h-full w-full overflow-hidden rounded-[inherit] bg-[radial-gradient(circle_at_50%_35%,#2e3949_0%,#151b25_58%,#0d1118_100%)]">
-            <Canvas className="previs-mini-viewport-canvas" gl={{ alpha: true, antialias: true }} dpr={[1, 1.5]}>
+            <Canvas className="previs-mini-viewport-canvas" frameloop="demand" gl={{ alpha: true, antialias: true }} dpr={[1, 1.5]}>
                 <OrthographicCamera makeDefault position={[0, 10, 0]} zoom={46} up={[0, 0, -1]} />
                 <ambientLight intensity={0.72} />
                 <directionalLight position={[4, 8, 4]} intensity={1.1} />

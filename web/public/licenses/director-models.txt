@@ -1,0 +1,15 @@
+Director workbench
+
+The director workbench is adapted from DramaCanva, echoD886/dramacanva,
+revision 32f9e9fb3f6052750a7b1435ffe9216be601c1f9. See dramacanva-MIT.txt.
+
+The rig and motion resources in /canvas/models/mannequin were supplied by
+the reference site for authorized reuse on this installation. The original
+director renderer credits the humanoid skeleton to Quaternius (CC0).
+Resource source: https://dramacanva.com/canvas/models/mannequin/
+  Superhero_Male_FullBody.gltf
+  Superhero_Male_FullBody.bin
+  previs-animations.glb
+
+The authored scene props are assembled from geometry by the director editor.
+The runtime serves these three files from the same origin as the editor.

@@ -208,84 +208,26 @@ export async function captureFrame(source: PrevisCaptureSource | CaptureContext 
     }
 }
 
-/** 浏览器实时录制；独立求值镜头时间，不依赖播放头循环，也不修改工作台状态。 */
+/** 按镜头时码逐帧导出，避免后台节流或静止画面导致 MediaRecorder 丢帧或返回空文件。 */
 export async function recordCanvas(source: PrevisCaptureSource, duration: number, fps: number, mode: PrevisRenderMode = "clay", options: PrevisCaptureOptions = {}) {
-    if (!Number.isFinite(duration) || duration <= 0 || duration > 60 || !Number.isFinite(fps) || fps < 1 || fps > 60) throw new Error("录制时长或帧率无效");
-    if (typeof MediaRecorder === "undefined") throw new Error("当前浏览器不支持录屏，请使用 Chrome 或 Edge");
+    if (!Number.isFinite(duration) || duration <= 0 || duration > 60 || !Number.isInteger(fps) || fps < 1 || fps > 60) throw new Error("录制时长或帧率无效");
+    options.signal?.throwIfAborted();
+    const [{ encodeDirectorFrames }, { createPrevisSequenceEncoder }] = await Promise.all([import("@/lib/canvas/director/director-previs-export"), import("@/lib/canvas/director/director-encoder")]);
+    options.signal?.throwIfAborted();
     const surface = createPrevisShotSurface(source, options);
-    let stream: MediaStream | undefined;
-    let timer = 0;
-    let watchdog = 0;
-    let recorder: MediaRecorder | undefined;
-    let onAbort = () => {};
-    let onHidden = () => {};
     try {
-        surface.render(mode, 0);
-        if (!surface.canvas.captureStream) throw new Error("当前浏览器不支持画面录制");
-        stream = surface.canvas.captureStream(fps);
-        const mimeType = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/mp4", "video/webm"].find((type) => MediaRecorder.isTypeSupported(type));
-        if (!mimeType) throw new Error("当前浏览器没有可用的视频编码器");
-        recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000 });
-        const activeRecorder = recorder;
-        const chunks: Blob[] = [];
-        return await new Promise<Blob>((resolve, reject) => {
-            let failure: Error | null = null;
-            const stop = (error?: Error) => {
-                failure ||= error ?? null;
-                window.clearTimeout(timer);
-                if (activeRecorder.state !== "inactive") activeRecorder.stop();
-            };
-            onAbort = () => stop(new Error("录制已取消"));
-            onHidden = () => {
-                if (document.hidden) stop(new Error("录制已中止：请保持世界引擎标签页可见"));
-            };
-            activeRecorder.ondataavailable = (event) => {
-                if (event.data.size) chunks.push(event.data);
-            };
-            activeRecorder.onerror = () => {
-                reject(new Error("视频编码失败"));
-            };
-            activeRecorder.onstop = () => {
-                const blob = new Blob(chunks, { type: activeRecorder.mimeType });
-                if (failure) reject(failure);
-                else if (!blob.size) reject(new Error("录制没有产生视频数据"));
-                else resolve(blob);
-            };
-            options.signal?.addEventListener("abort", onAbort, { once: true });
-            document.addEventListener("visibilitychange", onHidden);
-            activeRecorder.start(250);
-            const start = performance.now();
-            const tick = () => {
-                try {
-                    const elapsed = (performance.now() - start) / 1000;
-                    if (elapsed >= duration) {
-                        stop();
-                        return;
-                    }
-                    surface.render(mode, Math.floor(elapsed * fps) / fps);
-                    timer = window.setTimeout(tick, 1000 / fps);
-                } catch (error) {
-                    stop(error instanceof Error ? error : new Error("录制期间渲染失败"));
-                }
-            };
-            timer = window.setTimeout(tick, 1000 / fps);
-            watchdog = window.setTimeout(
-                () => {
-                    stop(new Error("视频编码超时"));
-                    reject(new Error("视频编码超时"));
-                },
-                duration * 1000 + 10000,
-            );
-            if (options.signal?.aborted) onAbort();
-            if (document.hidden) onHidden();
+        const first = surface.render(mode, 0);
+        const { width, height } = first;
+        return await encodeDirectorFrames({
+            width,
+            height,
+            fps,
+            sequenceFrames: Math.max(1, Math.ceil(duration * fps - 1e-9)),
+            encoder: createPrevisSequenceEncoder({ width, height, fps }),
+            signal: options.signal,
+            renderFrame: (index) => canvasToBlob(index === 0 ? first : surface.render(mode, index / fps)),
         });
     } finally {
-        window.clearTimeout(timer);
-        window.clearTimeout(watchdog);
-        options.signal?.removeEventListener("abort", onAbort);
-        document.removeEventListener("visibilitychange", onHidden);
-        if (recorder && recorder.state !== "inactive") recorder.stop();
-        stream?.getTracks().forEach((track) => track.stop());
         surface.dispose();
     }
 }

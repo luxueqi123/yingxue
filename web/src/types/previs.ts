@@ -382,6 +382,7 @@ export type PrevisLight = {
 };
 
 export type PrevisShot = {
+    legacyCameraMove?: import("./director").DirectorCameraMove;
     id: string;
     name: string;
     cameraId: string;
@@ -392,6 +393,8 @@ export type PrevisShot = {
     cameraMove: PrevisCameraMove;
     prompt: string;
     previewNodeId?: string;
+    clayVideoNodeId?: string;
+    depthVideoNodeId?: string;
     depthNodeId?: string;
     normalNodeId?: string;
 };
@@ -409,6 +412,7 @@ export type PrevisEnvironment = {
 };
 
 export type PrevisScene = {
+    director?: import("./director").DirectorScene;
     id: string;
     version: 1;
     title: string;

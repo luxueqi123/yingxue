@@ -89,12 +89,12 @@ export function useCanvasPrevis({
      * 新场景默认开启世界环境（天空、太阳、地面），打开即是可拍的外景空地。
      */
     const createPrevisShot = useCallback(
-        (templateId: PrevisTemplateId, position?: Position) => {
+        (templateId: PrevisTemplateId, position?: Position, directorDocument?: PrevisScene) => {
             const shots = nodesRef.current.filter((node) => node.metadata?.workflowKind === "shot");
             const shotIndex = Math.max(0, ...shots.map((node) => node.metadata?.shotIndex || 0)) + 1;
-            let scene = createPrevisSceneFromTemplate(templateId, translate("canvasPage.previs.shot", { index: shotIndex }));
-            const shot = scene.shots[0];
-            scene = { ...scene, world: { ...PREVIS_DEFAULT_WORLD }, shots: [{ ...shot, name: translate("canvasPage.previs.shot", { index: shotIndex }) }] };
+            let scene = directorDocument ?? createPrevisSceneFromTemplate(templateId, translate("canvasPage.previs.shot", { index: shotIndex }));
+            const shot = scene.shots.find((item) => item.id === scene.activeShotId) || scene.shots[0];
+            if (!directorDocument) scene = { ...scene, world: { ...PREVIS_DEFAULT_WORLD }, shots: [{ ...shot, name: translate("canvasPage.previs.shot", { index: shotIndex }) }] };
             const node = createCanvasNode(CanvasNodeType.Video, position || getCanvasCenter(), {
                 workflowKind: "shot",
                 workflowTitle: translate("canvasPage.previs.shot", { index: shotIndex }),
@@ -173,9 +173,9 @@ export function useCanvasPrevis({
             const outputProject = useCanvasStore.getState().projects.find((item) => item.id === outputProjectId);
             const sourceNode = nodesRef.current.find((item) => item.id === sourceNodeId);
             const latestScene = outputProject?.previsScenes.find((item) => item.id === output.scene.id);
-            if (projectIdRef.current !== outputProjectId || !outputProject || !sourceNode || sourceNode.metadata?.previsSceneId !== output.scene.id || !latestScene || !latestScene.shots.some((shot) => shot.id === output.shot.id))
-                throw new Error(translate("canvasPage.previs.changedDuringOutput"));
-            const previewId = sourceNode.metadata?.previsPreviewNodeId || `image-previs-${Date.now()}`;
+            const storedShot = latestScene?.shots.find((shot) => shot.id === output.shot.id);
+            if (projectIdRef.current !== outputProjectId || !outputProject || !sourceNode || sourceNode.metadata?.previsSceneId !== output.scene.id || !latestScene || !storedShot) throw new Error(translate("canvasPage.previs.changedDuringOutput"));
+            const previewId = (latestScene.director ? storedShot.previewNodeId : sourceNode.metadata?.previsPreviewNodeId) || `image-previs-${nanoid()}`;
             const mergedScene = mergePrevisOutputPreview(latestScene, { sceneId: output.scene.id, shotId: output.shot.id, previewNodeId: previewId });
             if (!mergedScene) throw new Error(translate("canvasPage.previs.shotChangedDuringOutput"));
             const previewSize = fitImageNodeSize(image.width, image.height);
@@ -202,7 +202,7 @@ export function useCanvasPrevis({
             if (previewIndex >= 0) nextNodes[previewIndex] = previewNode;
             else nextNodes.push(previewNode);
 
-            let clayVideoId = sourceNode.metadata?.previsClayVideoNodeId;
+            let clayVideoId = latestScene.director ? storedShot.clayVideoNodeId : sourceNode.metadata?.previsClayVideoNodeId;
             if (videoUpload) {
                 clayVideoId ||= `video-previs-clay-${Date.now()}`;
                 const videoIndex = nextNodes.findIndex((item) => item.id === clayVideoId);
@@ -230,7 +230,7 @@ export function useCanvasPrevis({
 
             // 深度图 / 深度视频：放在镜头节点旁、不自动连线，也不进 referenceAssetNodeIds。
             // 不支持深度控制的视频模型会把它当普通参考图，用户需要时手动连到支持深度控制的节点。
-            let depthId = sourceNode.metadata?.previsDepthNodeId;
+            let depthId = latestScene.director ? storedShot.depthNodeId : sourceNode.metadata?.previsDepthNodeId;
             if (depthImage) {
                 depthId ||= `image-previs-depth-${Date.now()}`;
                 const depthSize = fitImageNodeSize(depthImage.width, depthImage.height);
@@ -256,7 +256,7 @@ export function useCanvasPrevis({
                 if (depthIndex >= 0) nextNodes[depthIndex] = depthNode;
                 else nextNodes.push(depthNode);
             }
-            let depthVideoId = sourceNode.metadata?.previsDepthVideoNodeId;
+            let depthVideoId = latestScene.director ? storedShot.depthVideoNodeId : sourceNode.metadata?.previsDepthVideoNodeId;
             if (depthVideoUpload) {
                 depthVideoId ||= `video-previs-depth-${Date.now()}`;
                 const depthVideoIndex = nextNodes.findIndex((item) => item.id === depthVideoId);
@@ -282,14 +282,15 @@ export function useCanvasPrevis({
                 else nextNodes.push(depthVideoNode);
             }
 
-            const nextConnections = [...connectionsRef.current];
+            const otherShotOutputs = new Set(latestScene.director ? latestScene.shots.filter((shot) => shot.id !== storedShot.id).flatMap((shot) => [shot.previewNodeId, shot.clayVideoNodeId]) : []);
+            const nextConnections = connectionsRef.current.filter((connection) => connection.toNodeId !== sourceNode.id || !otherShotOutputs.has(connection.fromNodeId));
             [previewId, videoUpload ? clayVideoId : null]
                 .filter((id): id is string => Boolean(id))
                 .forEach((id) => {
                     if (!nextConnections.some((connection) => connection.fromNodeId === id && connection.toNodeId === sourceNode.id)) nextConnections.push({ id: nanoid(), fromNodeId: id, toNodeId: sourceNode.id });
                 });
             // 深度/法线节点只作为控制素材保存，不作为普通参考进入生成；旧版本写入的引用一并剔除。
-            const retiredReferenceIds = new Set([sourceNode.metadata?.previsDepthNodeId, sourceNode.metadata?.previsDepthVideoNodeId, sourceNode.metadata?.previsNormalNodeId, depthId, depthVideoId].filter(Boolean));
+            const retiredReferenceIds = new Set([...otherShotOutputs, sourceNode.metadata?.previsDepthNodeId, sourceNode.metadata?.previsDepthVideoNodeId, sourceNode.metadata?.previsNormalNodeId, depthId, depthVideoId].filter(Boolean));
             const referenceAssetNodeIds = Array.from(new Set([...(sourceNode.metadata?.referenceAssetNodeIds || []).filter((id) => !retiredReferenceIds.has(id)), previewId, ...(clayVideoId ? [clayVideoId] : [])]));
             const previsMetadata: Partial<CanvasNodeMetadata> = {
                 previsSceneId: output.scene.id,
@@ -321,7 +322,9 @@ export function useCanvasPrevis({
             connectionsRef.current = nextConnections;
             setNodes(finalizedNodes);
             setConnections(nextConnections);
-            savePrevisScene(mergedScene);
+            savePrevisScene(
+                latestScene.director ? { ...mergedScene, shots: mergedScene.shots.map((shot) => (shot.id === storedShot.id ? { ...shot, clayVideoNodeId: clayVideoId, depthNodeId: depthId, depthVideoNodeId: depthVideoId } : shot)) } : mergedScene,
+            );
         },
         [connectionsRef, previsNodeId, domainProjectId, nodesRef, projectId, savePrevisScene, setConnections, setNodes],
     );
