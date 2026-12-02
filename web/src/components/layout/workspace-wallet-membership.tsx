@@ -40,7 +40,11 @@ export function WalletMembershipPanel({ onManage }: { onManage: () => void }) {
                                     <strong>{formatPaymentAmount(monthly ? plan.monthlyAmountFen : plan.annualAmountFen, "CNY")}</strong>
                                     {t(monthly ? "account.wallet.shop.perMonth" : "account.wallet.shop.perYear")}
                                 </p>
-                                <p className="wallet-shop-benefit">{plan.creditsAtPurchase ? t("creator.personalCredit", { amount: formatCredits((monthly ? plan.monthlyAmountFen : plan.annualAmountFen) * 1_000_000) }) : t("account.wallet.shop.creditPerMonth", { credits: formatCredits(plan.monthlyCreditsMicrocredits) })}</p>
+                                <p className="wallet-shop-benefit">
+                                    {plan.creditsAtPurchase
+                                        ? t("creator.personalCredit", { amount: formatCredits((monthly ? plan.monthlyAmountFen : plan.annualAmountFen) * 1_000_000) })
+                                        : t("account.wallet.shop.creditPerMonth", { credits: formatCredits(plan.monthlyCreditsMicrocredits) })}
+                                </p>
                                 {plan.description ? <p className="wallet-shop-description">{plan.description}</p> : null}
                             </article>
                         );
