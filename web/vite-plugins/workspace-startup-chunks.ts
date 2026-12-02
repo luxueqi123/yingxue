@@ -33,6 +33,8 @@ function sharedStaticModules(modules: Set<string>, root: string, context: Chunki
 export function workspaceStartupChunks(webDir: string) {
     let startup: Set<string> | undefined;
     let home: Set<string> | undefined;
+    let pricing: Set<string> | undefined;
+    let pricingShared: Set<string> | undefined;
     let session: Set<string> | undefined;
     let creation: Set<string> | undefined;
     let bootstrap: Set<string> | undefined;
@@ -44,6 +46,8 @@ export function workspaceStartupChunks(webDir: string) {
                 "src/application.tsx", "src/layouts/user-layout.tsx",
             ], context);
             home ??= staticModules(webDir, ["src/pages/home/index.tsx"], context);
+            pricing ??= staticModules(webDir, ["src/pages/membership/index.tsx"], context);
+            pricingShared ??= sharedStaticModules(pricing, resolve(webDir, "src/pages/membership/index.tsx").replace(/\\/g, "/"), context);
             session ??= staticModules(webDir, ["src/lib/user-session.ts"], context);
             creation ??= staticModules(webDir, ["src/pages/create/index.tsx"], context);
             agent ??= staticModules(webDir, ["src/components/canvas/canvas-cloud-agent-panel.tsx"], context);
@@ -53,6 +57,8 @@ export function workspaceStartupChunks(webDir: string) {
             // Session recovery is needed on every private route, including admin.
             // Shared stores must not make it import the lobby or creation page.
             if (session.has(id)) return id.includes("/node_modules/") ? "session-controls" : "workspace-session";
+            if (pricingShared.has(id)) return id.includes("/node_modules/") ? "pricing-shared-controls" : "pricing-shared";
+            if (pricing.has(id)) return id.includes("/node_modules/") ? "pricing-controls" : "pricing-screen";
             if (home.has(id)) return id.includes("/node_modules/") ? "home-controls" : "home-content";
             if (creation.has(id)) return id.includes("/node_modules/") ? "creation-controls" : "workspace-creation";
             if (agent.has(id)) return id.includes("/node_modules/") ? "agent-controls" : "workspace-agent";

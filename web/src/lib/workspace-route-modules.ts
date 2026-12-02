@@ -8,6 +8,7 @@ export const workspaceRoutePages = {
     creativeTool: preloadableLazy(() => import("@/pages/create/creative-tool-page")),
     prompts: preloadableLazy(() => import("@/pages/prompts")),
     wallet: preloadableLazy(() => import("@/pages/wallet")),
+    pricing: preloadableLazy(() => import("@/pages/membership")),
     dramaList: preloadableLazy(() => import("@/pages/drama")),
     dramaCreate: preloadableLazy(() => import("@/pages/drama/create")),
     dramaStudio: preloadableLazy(() => import("@/pages/drama/detail")),
@@ -46,6 +47,8 @@ home: "home", studio: "studio", prompts: "prompts", wallet: "wallet", dramas: "d
     plugins: "plugins",
     settings: "settings",
     referral: "referral",
+    pricing: "pricing",
+    membership: "pricing",
     ecommerce: "ecommerce",
 };
 

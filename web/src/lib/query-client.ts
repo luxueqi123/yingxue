@@ -11,7 +11,7 @@ export const appQueryClient = new QueryClient({
 });
 
 const publicCatalogKeys = new Set(["production-library", "ltv-home-catalog"]);
-const publicQueryKeys = new Set([...publicCatalogKeys, "public-legal-terms"]);
+const publicQueryKeys = new Set([...publicCatalogKeys, "public-legal-terms", "public-membership-plans"]);
 for (const key of publicCatalogKeys) {
     // Published metadata is shared and small; returning from an editor must not
     // download the full catalog again after the normal five-minute collection.

@@ -52,7 +52,7 @@ const AdminSkillWorkbenchPage = lazyAdminPage(() => import("@/pages/admin/skills
 const AdminPaymentsPage = lazyAdminPage(() => import("@/pages/admin/payments/payments-page"));
 const AdminMembershipPage = lazyAdminPage(() => import("@/pages/admin/membership"));
 const AdminMembershipPreviewPage = lazyAdminPage(() => import("@/pages/dev/membership-preview-lab"));
-const MembershipPage = lazy(() => import("@/pages/membership"));
+const MembershipPage = workspaceRoutePages.pricing;
 const CreatorCatalog = lazy(() => import("@/pages/workbench/creator-catalog"));
 const CreatorTemplateDetail = lazy(() => import("@/pages/workbench/creator-template-detail"));
 const GuidePage = lazy(() => import("@/pages/guide"));

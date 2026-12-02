@@ -9,6 +9,7 @@ import { ArrowUp, ChevronDown, FileText, ImagePlus, LayoutList, Link2, LoaderCir
 import { SegmentedControl } from "@/components/ui/base/segmented-control";
 
 import { ModelPicker } from "@/components/model-picker";
+import { StudioModelChoice } from "./studio-model-choice";
 import { modelOptionName, resolveModelChannel, useEffectiveConfig } from "@/stores/use-config-store";
 import { canonicalGenerationMetadata, nodeGenerationPrompt } from "@/lib/canvas/generation-contract";
 import { PROMPT_EDITOR_VIEWPORT_MARGIN } from "@/lib/canvas/canvas-prompt-editor-size";
@@ -587,9 +588,11 @@ export function CanvasNodePromptPanel({
         );
     };
 
+    const studioModelChoice = !mediaEnhancement && <StudioModelChoice projectId={projectId} config={config} requirements={resolvedRequirements} onSelect={(model) => onConfigChange(node.id, {model})} />;
     const renderComposerControls = (expanded: boolean) =>
         simpleMode ? (
             <div className="canvas-node-composer-footer">
+                {studioModelChoice}
                 <span className="min-w-0 truncate px-2 text-[var(--fs-tiny)]" style={{ color: theme.node.muted }}>
                     {activeReferenceCount ? t("canvasCompleteUi.connectedCount", { value0: activeReferenceCount }) : t("completeUi.163")}
                 </span>
@@ -599,6 +602,7 @@ export function CanvasNodePromptPanel({
         ) : (
             <div className="canvas-node-composer-footer">
                 <div className="canvas-node-composer-model">
+                    {studioModelChoice}
                     <ModelPicker
                         className="canvas-node-composer-model-trigger"
                         fullWidth

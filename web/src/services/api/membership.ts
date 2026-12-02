@@ -1,6 +1,7 @@
 import { http } from "./request";
 
 export type MembershipPlan = {
+    family?: "creator" | "home"; currency?: "CNY" | "USD";
     id: string; name: string; description: string; version: number; enabled: boolean; sortOrder: number;
     monthlyAmountFen: number; quarterlyAmountFen: number; annualAmountFen: number; monthlyCreditsMicrocredits: number; creditsAtPurchase: boolean;
     concurrentTasks: number; storageBytes: number; creditGraceDays: number;
@@ -13,7 +14,20 @@ export type MembershipSubscription = {
 export type MembershipLot = {
     id: string; name: string; availableMicrocredits: number; reservedMicrocredits: number; expiresAt: string;
 };
-export type Membership = { plans: MembershipPlan[]; active: MembershipPlan | null; subscriptions: MembershipSubscription[]; lots: MembershipLot[] };
+export type HomeEntitlement = { active: boolean; trialEligible: boolean; trialMonths: number; endsAt?: string; source?: string };
+export type ProjectHomeModel = { channelId: string; modelId: string };
+const homeProjectPath = (projectId: string) => "/membership/home/projects/" + encodeURIComponent(projectId);
+export const getProjectHomeModel = (id: string, signal?: AbortSignal) => http.get<{binding: ProjectHomeModel | null}>(homeProjectPath(id), {signal});
+export const setProjectHomeModel = (id: string, binding: ProjectHomeModel) => http.put<{binding: ProjectHomeModel}>(homeProjectPath(id), binding);
+export const clearProjectHomeModel = (id: string) => http.delete<{binding: null}>(homeProjectPath(id));
+export type RenewalQuote = { amountFen: number; currency: string; settlementAmountMinor: number; settlementCurrency: string; months: number };
+export type MembershipRenewal = { id: string; productId: string; planName: string; months: number; amountFen: number; currency: string; settlementAmountMinor: number; settlementCurrency: string; status: string; approvalUrl?: string; nextBillingAt?: string };
+export type Membership = { plans: MembershipPlan[]; active: MembershipPlan | null; subscriptions: MembershipSubscription[]; lots: MembershipLot[]; home?: HomeEntitlement; renewal?: MembershipRenewal | null; renewalProvider?: { id: string } | null };
+export const startHomeTrial = () => http.post<{home: HomeEntitlement}>("/membership/home/trial");
+export const quoteMembershipRenewal = (productId: string, signal?: AbortSignal) => http.post<RenewalQuote>("/membership/renewals/quote", { productId }, { signal });
+export const createMembershipRenewal = (productId: string, quote: RenewalQuote, idempotencyKey: string) => http.post<{renewal: MembershipRenewal}>("/membership/renewals", { productId, expectedAmountFen: quote.amountFen, expectedSettlementAmountMinor: quote.settlementAmountMinor, currency: quote.settlementCurrency, idempotencyKey });
+export const syncMembershipRenewal = (id: string, signal?: AbortSignal) => http.get<{renewal: MembershipRenewal}>("/membership/renewals/" + encodeURIComponent(id), {signal});
+export const cancelMembershipRenewal = (id: string) => http.delete<{renewal: MembershipRenewal}>("/membership/renewals/" + encodeURIComponent(id));
 export type MembershipPlanInput = Omit<MembershipPlan, "id" | "monthlyProductId" | "quarterlyProductId" | "annualProductId">;
 export const getPublicPlans = (signal?: AbortSignal) => http.get<{plans: MembershipPlan[]}>("/public/membership-plans", {signal});
 export const getMembership = (signal?: AbortSignal) => http.get<Membership>("/membership", { signal });

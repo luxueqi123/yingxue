@@ -68,7 +68,7 @@ export type PaymentOrder = {
     merchantOrderNo: string;
     productId: string;
     productName: string;
-    productKind: TopupProductKind | "membership" | "team_seats" | "template_video";
+    productKind: TopupProductKind | "membership" | "team_seats" | "template_video" | "studio_pass";
     teamId?: string;
     seatCount?: number;
     membershipMonths?: number;
@@ -148,6 +148,11 @@ export async function listPaymentProviders(signal?: AbortSignal) {
 
 export function listTopupProducts(signal?: AbortSignal) {
     return http.get<{ products: TopupProduct[] }>("/payments/products", { signal });
+}
+
+export type CreditPack = Pick<TopupProduct, "id" | "name" | "description" | "amountFen" | "currency" | "creditsMicrocredits" | "canPurchase">;
+export function listPublicCreditPacks(signal?: AbortSignal) {
+    return http.get<{ products: CreditPack[] }>("/public/credit-packs", { signal });
 }
 
 export type PurchaseDetails = { teamId?: string; seatCount?: number; seatRenewalId?: string; template?: CreateWorkbenchTaskInput; expectedAmountFen?: number };

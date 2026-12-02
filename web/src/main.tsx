@@ -32,6 +32,11 @@ runLocalRuntimeBootstrap(
                 void import("@/pages/home").catch(handleEntryLoadError);
                 void import("@/pages/create").catch(console.warn);
             }
+            if (/^\/(?:pricing|membership)\/?$/.test(window.location.pathname)) {
+                void import("@/layouts/user-layout").catch(handleEntryLoadError);
+                void import("@/pages/membership").catch(handleEntryLoadError);
+                void import("@/pages/membership/catalog").then(({ prefetchPublicPlans }) => prefetchPublicPlans()).catch(console.warn);
+            }
             const applicationReady = import("./application");
             void applicationReady.then(module => module?.mountApplication()).catch(handleEntryLoadError);
         }

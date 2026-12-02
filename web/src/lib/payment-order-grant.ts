@@ -5,6 +5,7 @@ import type { PaymentOrder } from "@/services/api/payments";
 /** 订单发放的权益描述：积分数量或扩容容量与有效期。 */
 export function paymentOrderGrantLabel(order: Pick<PaymentOrder, "productKind" | "creditsMicrocredits" | "storageBytes" | "storageDurationDays" | "creditsAtPurchase" | "seatCount" | "membershipMonths">) {
     const points = formatCredits(order.creditsMicrocredits, 6);
+    if (order.productKind === "studio_pass") return `创作主场 · ${order.membershipMonths} 个月`;
     if (order.productKind === "team_seats") return `${order.seatCount} 席 · ${order.membershipMonths} 个月 · 团队积分 ${points}`;
     if (order.productKind === "template_video") return "生成 1 条视频";
     if (order.productKind === "membership") return order.creditsAtPurchase ? `${order.membershipMonths} 个月 · ${points} 积分一次到账` : `每月 ${points} 积分`;
@@ -14,6 +15,8 @@ export function paymentOrderGrantLabel(order: Pick<PaymentOrder, "productKind" |
 
 export function creatorGrantStatus(order: PaymentOrder, closed = false) {
     switch (order.productKind) {
+        case "studio_pass":
+            return closed ? "订单已关闭，未开通创作主场" : "创作主场已开通或续期";
         case "team_seats":
             return closed ? "订单已关闭，未发放席位" : "团队席位已发放，积分已入团队资金池";
         case "membership":
@@ -25,6 +28,7 @@ export function creatorGrantStatus(order: PaymentOrder, closed = false) {
 
 export function purchaseReturnPath(order: PaymentOrder) {
     const id = encodeURIComponent(order.id);
+    if (order.productKind === "studio_pass") return `/membership?audience=home&paymentOrder=${id}`;
     if (order.productKind === "membership") return `/membership?paymentOrder=${id}`;
     if (order.productKind === "team_seats" && order.teamId) return `/membership?audience=team&teamId=${encodeURIComponent(order.teamId)}&paymentOrder=${id}`;
     if (order.productKind === "template_video") return `/toolbox/video?tool=${encodeURIComponent(order.productId)}&paymentOrder=${id}`;
