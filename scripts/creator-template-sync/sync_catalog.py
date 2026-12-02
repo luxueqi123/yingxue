@@ -30,7 +30,7 @@ def refresh(state_dir=None):
     summary["publication"] = publish_catalog(templates, receipts, apply=True)
     summary["completedAt"] = datetime.now(timezone.utc).isoformat()
     groups = [
-        {"slug": row["key"], "clips": [
+        {"slug": row["key"], "ranks": row["selection"]["charts"], "clips": [
             {"id": clip["key"], **{role: clip[role] for role in ("cover", "preview", "full")}}
             for clip in row["clips"]
         ]}

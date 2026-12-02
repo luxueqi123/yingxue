@@ -23,12 +23,13 @@ class CatalogTest(unittest.TestCase):
             order, charts, period = catalog.ranked_groups()
         self.assertEqual([("hot", "week"), ("new", "all")], [call.args for call in read.call_args_list])
         self.assertEqual(["a", "b", "d", "c"], order)
-        self.assertCountEqual(["hot", "new"], charts["b"])
+        self.assertEqual({"hot": 2, "new": 1}, charts["b"])
+        self.assertEqual({"hot": 1, "new": 3}, charts["a"])
         self.assertEqual("week", period)
 
     def test_only_empty_week_falls_back_to_all_time(self):
         with patch.object(catalog, "ranking", side_effect=[[], ["hot"], ["recent"]]) as read:
-            self.assertEqual((["hot", "recent"], {"hot": ["hot"], "recent": ["new"]}, "all"), catalog.ranked_groups())
+            self.assertEqual((["hot", "recent"], {"hot": {"hot": 1}, "recent": {"new": 1}}, "all"), catalog.ranked_groups())
         self.assertEqual([("hot", "week"), ("hot", "all"), ("new", "all")], [call.args for call in read.call_args_list])
         with patch.object(catalog, "ranking", side_effect=ValueError("upstream")) as read:
             with self.assertRaisesRegex(ValueError, "upstream"):

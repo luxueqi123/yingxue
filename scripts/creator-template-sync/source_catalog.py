@@ -57,10 +57,10 @@ def ranked_groups():
     if not hot or not new:
         raise ValueError("cannot refresh catalog without both source rankings")
     groups = {}
-    for pair in zip_longest(hot, new):
+    for position, pair in enumerate(zip_longest(hot, new), 1):
         for slug, chart in zip(pair, ("hot", "new")):
             if slug is not None:
-                groups.setdefault(slug, []).append(chart)
+                groups.setdefault(slug, {})[chart] = position
     return list(groups), groups, hot_period
 
 

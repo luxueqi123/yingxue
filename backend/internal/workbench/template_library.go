@@ -26,6 +26,7 @@ type TemplateClip struct {
 }
 
 type TemplateLibrary struct {
+	Ranks      map[string]int `json:"ranks,omitempty"`
 	Slug       string         `json:"slug"`
 	Title      string         `json:"title"`
 	Categories []string       `json:"categories"`

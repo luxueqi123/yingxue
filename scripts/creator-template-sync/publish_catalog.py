@@ -132,6 +132,8 @@ def catalog_rows(templates, receipts):
                 "creator": origin.get("creator", ""), "originUrl": origin.get("url", ""),
                 "sound": origin.get("sound", ""), "soundUrl": origin.get("soundUrl", ""),
                 "sourceUrl": item["source"]}
+        if "selection" in item:
+            info["ranks"] = item["selection"]["charts"]
         prompt = item["prompt"]["text"]
         if not isinstance(prompt, str):
             raise ValueError("invalid source prompt for " + slug)

@@ -78,6 +78,8 @@ export type WorkbenchToolDirectory = {
 };
 
 export type CreatorTool = Pick<WorkbenchTool, "id" | "kind" | "categoryId" | "name" | "subtitle" | "coverUrl"> & {
+    sourceSlug?: string;
+    ranks?: Partial<Record<"hot" | "new", number>>;
     videoUrl?: string;
     author?: string;
     previewUrl?: string;
@@ -91,6 +93,7 @@ export type CreatorClip = { id: string; name: string; coverUrl: string; previewU
 export type CreatorClipLibrary = { slug: string; title: string; creator?: string; originUrl?: string; sourceUrl?: string; sound?: string; soundUrl?: string; clips: CreatorClip[] };
 export const getCreatorTools = (signal?: AbortSignal, videoOnly = false) => http.get<{ tools: CreatorTool[] }>("/public/creator-tools", { params: videoOnly ? { surface: "video-templates" } : undefined, signal });
 export const getCreatorClips = (toolId: string, signal: AbortSignal) => http.get<CreatorClipLibrary>(`/public/video-templates/${encodeURIComponent(toolId)}/clips`, { signal });
+export const getVideoTemplateRankings = (signal: AbortSignal) => http.get<{ hot: string[]; new: string[]; hotPeriod: string; checkedAt: string }>("/public/video-template-rankings", { signal });
 export type WorkbenchTemplateReference = { resourceId: string; width?: number; height?: number; durationMs?: number };
 export const importTemplateReference = (toolId: string, clip?: string) => http.post<WorkbenchTemplateReference>(`/workbench/tools/${encodeURIComponent(toolId)}/template-reference`, {}, { params: clip ? { clip } : undefined, timeout: 180_000 });
 

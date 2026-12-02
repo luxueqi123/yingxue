@@ -23,6 +23,8 @@ type ShowcasePreset struct {
 }
 
 type ShowcaseTool struct {
+	SourceSlug string           `json:"sourceSlug,omitempty"`
+	Ranks      map[string]int   `json:"ranks,omitempty"`
 	ID         string           `json:"id"`
 	Kind       string           `json:"kind"`
 	CategoryID string           `json:"categoryId"`
@@ -92,6 +94,8 @@ func (s *Service) Showcase(kind string, templatesOnly bool) ([]ShowcaseTool, err
 			}
 			card.VideoURL, card.CoverURL = lib.Clips[0].VideoURL, lib.Clips[0].CoverURL
 			card.PreviewURL = lib.Clips[0].PreviewURL
+			card.SourceSlug = lib.Slug
+			card.Ranks = lib.Ranks
 			card.Width, card.Height = lib.Clips[0].Width, lib.Clips[0].Height
 			card.Author, card.ClipCount, card.Categories = lib.Creator, len(lib.Clips), lib.Categories
 			result = append(result, card)

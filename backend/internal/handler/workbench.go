@@ -13,6 +13,15 @@ import (
 )
 
 func RegisterWorkbenchRoutes(r *gin.RouterGroup, svc *service.Service) {
+	r.GET("/public/video-template-rankings", func(c *gin.Context) {
+		ranks, err := svc.PublicVideoTemplateRankings(c.Request.Context())
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		c.Header("Cache-Control", "public, max-age=60")
+		ok(c, ranks)
+	})
 	r.GET("/public/creator-tools", func(c *gin.Context) {
 		tools, err := svc.WorkbenchShowcaseForSurface(c.Query("surface"))
 		if err != nil {

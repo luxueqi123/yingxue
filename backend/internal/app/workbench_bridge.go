@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+	"net/http"
 	"strings"
 
 	"infinite-canvas/backend/internal/assets"
@@ -73,6 +75,21 @@ func (s *Service) EnsureBuiltinWorkbenchCatalog() error {
 
 func (s *Service) WorkbenchShowcase() ([]workbench.ShowcaseTool, error) {
 	return s.WorkbenchShowcaseForSurface("")
+}
+
+func (s *Service) PublicVideoTemplateRankings(ctx context.Context) (workbench.TemplateRankings, error) {
+	enabled, err := s.FeatureEnabled(FeatureVideoWorkbench)
+	if err != nil {
+		return workbench.TemplateRankings{}, err
+	}
+	if !enabled {
+		return workbench.TemplateRankings{}, NotFound("视频工作台未开放")
+	}
+	rankings, err := workbench.CurrentTemplateRankings(ctx)
+	if err != nil {
+		return workbench.TemplateRankings{}, NewAppError(http.StatusServiceUnavailable, "暂时无法读取视频模板榜单")
+	}
+	return rankings, nil
 }
 
 func (s *Service) WorkbenchShowcaseForSurface(surface string) ([]workbench.ShowcaseTool, error) {

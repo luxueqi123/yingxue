@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { PageHeader, WorkspacePage } from "@/components/layout/workspace-page";
 import { EmptyState } from "@/components/ui/product/empty-state";
-import { getCreatorClips, getCreatorTools, type CreatorTool } from "@/services/api/workbench";
+import { getCreatorClips, getCreatorTools, getVideoTemplateRankings, type CreatorTool } from "@/services/api/workbench";
 import { canvasToolLaunchPath } from "@/lib/canvas/canvas-tool-launch";
 import { workbenchCategoryLabel } from "./workbench-catalog";
 import { creatorTemplatePath, creatorWorkbenchPath } from "./creator-template-links";
@@ -124,13 +124,21 @@ export default function CreatorCatalog({ videoOnly = false }: { videoOnly?: bool
         setPreview("");
     };
     const rows = (result.data?.tools ?? []).filter((t) => !videoOnly || (t.kind === "video" && t.presets.length && t.videoUrl));
+    const chartParam = params.get("chart");
+    const chart = videoOnly && (chartParam === "hot" || chartParam === "new") ? chartParam : undefined;
+    const fetchRankings = videoOnly && rows.some((tool) => tool.sourceSlug && !tool.ranks);
+    const needsRankings = !!chart && fetchRankings;
+    const rankings = useQuery({ queryKey: ["video-template-rankings"], queryFn: ({ signal }) => getVideoTemplateRankings(signal), enabled: fetchRankings, staleTime: 600_000, retry: false });
+    const positions = new Map((chart && needsRankings ? rankings.data?.[chart] : [])?.map((slug, index) => [slug, index + 1]));
+    const rank = (tool: CreatorTool) => chart ? needsRankings ? positions.get(tool.sourceSlug ?? "") : tool.ranks?.[chart] : undefined;
+    const rankedRows = chart ? rows.filter((tool) => rank(tool) !== undefined).sort((a, b) => rank(a)! - rank(b)!) : rows;
     const groups = [
         { id: "drama", label: t("creator.drama") },
         { id: "shop", label: t("creator.shop") },
         { id: "more", label: t("creator.more") },
     ].filter((g) => rows.some((t) => toolGroup(t.categoryId) === g.id));
     const group = groups.find((g) => g.id === params.get("group"))?.id ?? groups[0]?.id;
-    const kinds = videoOnly ? rows : rows.filter((t) => toolGroup(t.categoryId) === group);
+    const kinds = videoOnly ? rankedRows : rows.filter((t) => toolGroup(t.categoryId) === group);
     const items = kinds.filter((t) => videoOnly || !params.get("kind") || t.kind === params.get("kind"));
     const categories = Array.from(new Set(items.flatMap((t) => (videoOnly ? (t.categories ?? []) : [t.categoryId]))));
     const category = categories.find((c) => c === params.get("category"));
@@ -152,6 +160,11 @@ export default function CreatorCatalog({ videoOnly = false }: { videoOnly?: bool
                     }
                 />
                 <div className="flex flex-wrap items-center gap-3">
+                    {videoOnly && (["", "hot", "new"] as const).map((value) => (
+                        <Button key={value} aria-pressed={(chart ?? "") === value} type={(chart ?? "") === value ? "primary" : "default"} onClick={() => edit({ chart: value, category: "" })}>
+                            {t(value === "hot" ? "creator.hotChart" : value === "new" ? "creator.newChart" : "creator.all")}
+                        </Button>
+                    ))}
                     {!videoOnly &&
                         groups.map((g) => (
                             <Button key={g.id} type={group === g.id ? "primary" : "default"} aria-pressed={group === g.id} onClick={() => edit({ group: g.id, category: "" })}>
@@ -191,7 +204,9 @@ export default function CreatorCatalog({ videoOnly = false }: { videoOnly?: bool
                         ))}
                     </div>
                 )}
-                {result.isLoading ? (
+                {needsRankings && rankings.isError ? (
+                    <Alert type="error" title={t("creator.chartUnavailable")} action={<Button onClick={() => void rankings.refetch()}>{t("common.retry")}</Button>} />
+                ) : result.isLoading || (needsRankings && rankings.isLoading) ? (
                     <Spin />
                 ) : result.error ? (
                     <Alert type="error" title={result.error.message} action={<Button onClick={() => void result.refetch()}>{t("common.retry")}</Button>} />
