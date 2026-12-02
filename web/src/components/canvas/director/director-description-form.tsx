@@ -10,7 +10,7 @@ import { listDirectorTextModels, type DirectorTextModel } from "@/services/direc
 import type { CanvasNodeData } from "@/types/canvas";
 import type { DirectorScene } from "@/types/director";
 
-export function DirectorDescriptionForm({ canvasId, nodes, scene, onGenerated }: { canvasId?: string; nodes: CanvasNodeData[]; scene?: DirectorScene; onGenerated: (scene: DirectorScene) => void }) {
+export function DirectorDescriptionForm({ canvasId, nodes, scene, onGenerated }: { canvasId?: string; nodes: CanvasNodeData[]; scene?: DirectorScene; onGenerated: (scene: DirectorScene) => Promise<void> }) {
     useI18n();
     const previsV2 = useDirectorPrevisV2();
     const { modal, message } = App.useApp();
@@ -100,7 +100,7 @@ export function DirectorDescriptionForm({ canvasId, nodes, scene, onGenerated }:
             const currentNodes = latest.current.nodes;
             const generated = bindDirectorDescriptionReferences(result || (description.trim() ? deriveDirectorDescription(description, currentNodes) : emptyDirectorDescription("", currentNodes)), currentNodes);
             const next = scene ? mergeDirectorDescription(scene, generated, mode) : generated;
-            onGenerated(!previsV2 && scene?.previs ? { ...next, previs: scene.previs } : next);
+            await onGenerated(!previsV2 && scene?.previs ? { ...next, previs: scene.previs } : next);
             setDescription("");
         } catch (error) {
             if (!signal.aborted) message.error(error instanceof Error ? error.message : t("previs.ai.failed"));

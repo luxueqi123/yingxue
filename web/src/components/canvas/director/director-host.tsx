@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState, type ComponentProps } from "react";
+import { canonicalize } from "json-canonicalize";
+import { getRemoteCanvasProject } from "@/services/api/user-data";
 import { CanvasDirectorWorkbench } from "./canvas-director-workbench";
 import { CanvasPrevisWorkbench } from "../previs/canvas-previs-workbench";
 import { directorToWorldEngine, worldEngineToDirector, directorCanvasDocument } from "@/lib/canvas/director/director-world-engine";
@@ -25,6 +27,18 @@ export function DirectorHost(props: HostProps) {
         if (!shot) throw new Error("镜头已移除");
         await props.onApply({ ...output, scene, shot });
     };
+    const flush = async () => {
+        const expected = latest.current;
+        try {
+            await props.onFlush?.();
+        } catch (error) {
+            if (!expected || !props.canvasId) throw error;
+            // A busy global sync can time out after this canvas write already reached the server.
+            const { project } = await getRemoteCanvasProject(props.canvasId);
+            const stored = project.previsScenes.find((item) => item.id === expected.id)?.director;
+            if (!stored || canonicalize(stored) !== canonicalize(expected)) throw error;
+        }
+    };
 
     if (worldOpen && world) {
         return (
@@ -49,6 +63,7 @@ export function DirectorHost(props: HostProps) {
         <CanvasDirectorWorkbench
             {...props}
             scene={director}
+            onFlush={flush}
             onChange={publish}
             onApply={apply}
             onOpenWorld={(document) => {

@@ -27,7 +27,7 @@ function slice(source: string, from: string, to: string) {
 describe("新建场景的模板参数显式传入", () => {
     test("createPrevisShot 第一个参数是 templateId，没有默认值", () => {
         // 归一化空白：Prettier 会把长 useCallback 拆行，断言只关心签名本身。
-        expect(hook.replace(/\s+/g, " ")).toContain("const createPrevisShot = useCallback( (templateId: PrevisTemplateId, position?: Position) => {");
+        expect(hook.replace(/\s+/g, " ")).toContain("const createPrevisShot = useCallback( (templateId: PrevisTemplateId, position?: Position, directorDocument?: PrevisScene) => {");
         // 有默认模板等于又回到「无条件塞演员」。
         expect(hook).not.toContain("templateId: PrevisTemplateId = ");
     });
@@ -42,8 +42,8 @@ describe("新建场景的模板参数显式传入", () => {
         expect(project).toContain('onOpenPrevis: () => createPrevisShot("empty")');
         expect(project).toContain('onOpenPrevis={() => createPrevisShot("empty")}');
         expect(project).toContain('onOpenPrevis={(position) => createPrevisShot("empty", position)}');
-        expect(project).not.toContain("setPrevisTemplateRequest");
-        expect(project).not.toContain("CanvasPrevisTemplateModal");
+        expect(project).toContain('previsTemplateRequest?.mode === "layout"');
+        expect(project).toContain("<DirectorProjectTemplate");
         expect(project).not.toContain("onOpenPrevis={createPrevisShot}");
     });
 
@@ -209,7 +209,9 @@ describe("异步世界引擎输出使用最新权威状态", () => {
         expect(hook).toContain("const sourceNode = nodesRef.current.find((item) => item.id === sourceNodeId);");
         expect(hook).toContain("const latestScene = outputProject?.previsScenes.find");
         expect(hook).toContain("mergePrevisOutputPreview(latestScene");
-        expect(hook).toContain("savePrevisScene(mergedScene);");
+        expect(hook).toContain("latestScene.director ? { ...mergedScene, shots: mergedScene.shots.map");
+        expect(hook).toContain("shot.id === storedShot.id ? { ...shot, clayVideoNodeId: clayVideoId, depthNodeId: depthId, depthVideoNodeId: depthVideoId }");
+        expect(hook).toMatch(/savePrevisScene\(\s*latestScene\.director[^;]+:\s*mergedScene,?\s*\);/);
         expect(hook).not.toContain("savePrevisScene({ ...output.scene");
     });
 });

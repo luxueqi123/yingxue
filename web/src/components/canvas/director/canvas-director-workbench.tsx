@@ -315,6 +315,7 @@ export function CanvasDirectorWorkbench({
     const recoveryPromptedRef = useRef<string | null>(null);
     const [retrying, setRetrying] = useState(false);
     const handledPreviewRequestsRef = useRef(new Set<string>());
+    const savingGeneratedScene = useRef<Promise<void> | null>(null);
 
     // 按 scene.id 持有唯一 coordinator：flush 先把 request.scene 写回项目，再等持久化完成。
     const saveController = useDirectorSaveCoordinator({
@@ -1530,6 +1531,20 @@ export function CanvasDirectorWorkbench({
         return () => window.removeEventListener("director:preview-requested", onPreviewRequested);
     }, [activeShot?.id, draft?.id, effectiveCanvasId, exportClayVideo]);
 
+    const acceptGeneratedScene = async (next: DirectorScene) => {
+        setPlaying(false);
+        commit(() => next);
+        setPlayhead(0);
+        const saving = saveController.retry().then((confirmed) => {
+            if (!confirmed) throw new Error(t("previs.ai.saveFirst"));
+        });
+        savingGeneratedScene.current = saving;
+        try {
+            await saving;
+        } finally {
+            if (savingGeneratedScene.current === saving) savingGeneratedScene.current = null;
+        }
+    };
     if (!open || !draft || !activeShot) return null;
 
     // 位于 early return 之后，不能使用 Hook；每次渲染直接派生主题变量。
@@ -1653,18 +1668,7 @@ export function CanvasDirectorWorkbench({
             />
             {assistOpen && (
                 <div className="director-assist-panel" id="director-assist-panel">
-                    <DirectorDescriptionForm
-                        canvasId={effectiveCanvasId}
-                        nodes={imageNodes}
-                        scene={draft}
-                        onGenerated={(next) => {
-                            setHistory((items) => [...items, structuredClone(draft)]);
-                            setFuture([]);
-                            setPlaying(false);
-                            setPlayhead(0);
-                            writeAndPublish(next);
-                        }}
-                    />
+                    <DirectorDescriptionForm canvasId={effectiveCanvasId} nodes={imageNodes} scene={draft} onGenerated={acceptGeneratedScene} />
                     <DirectorPlanForm
                         key={draft.id}
                         canvasId={effectiveCanvasId}
@@ -1673,19 +1677,15 @@ export function CanvasDirectorWorkbench({
                         connections={connections}
                         scene={draft}
                         prepare={async () => {
+                            await savingGeneratedScene.current;
                             setPlaying(false);
                             stagedTransaction.end("commit");
                             const current = draftRef.current;
                             if (!current || recording) throw new Error(t("previs.ai.saveFirst"));
-                            writeAndPublish(current);
                             if (!(await saveController.retry()) || !draftRef.current) throw new Error(t("previs.ai.saveFirst"));
                             return structuredClone(draftRef.current);
                         }}
-                        onGenerated={(next) => {
-                            setPlaying(false);
-                            commit(() => next);
-                            setPlayhead(0);
-                        }}
+                        onGenerated={acceptGeneratedScene}
                     />
                 </div>
             )}

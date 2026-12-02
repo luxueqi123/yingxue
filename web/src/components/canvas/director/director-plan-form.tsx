@@ -25,7 +25,7 @@ export function DirectorPlanForm({
     connections: CanvasConnection[];
     scene: DirectorScene;
     prepare: () => Promise<DirectorScene>;
-    onGenerated: (scene: DirectorScene) => void;
+    onGenerated: (scene: DirectorScene) => Promise<void>;
 }) {
     useI18n();
     const previsV2 = useDirectorPrevisV2();
@@ -96,7 +96,7 @@ export function DirectorPlanForm({
                 },
             );
             if (result) {
-                onGenerated("scene" in result ? result.scene : result);
+                await onGenerated("scene" in result ? result.scene : result);
                 setPrompt("");
                 if ("warnings" in result && result.warnings.length) message.warning(result.warnings.join("\n"));
                 else message.success(t("previs.ai.applied"));
