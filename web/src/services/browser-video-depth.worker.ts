@@ -5,7 +5,10 @@ import { depthModelAsset } from "@/lib/canvas/browser-depth-model";
 
 // Single-threaded WASM also works on non-cross-origin-isolated pages.
 env.wasm.numThreads = 1;
-env.wasm.wasmPaths = { mjs: new URL(runtime, self.location.origin).href, wasm: new URL(wasm, self.location.origin).href };
+const moduleURL = new URL(runtime, self.location.origin);
+// The original immutable URL was served as octet-stream before the module MIME fix.
+moduleURL.searchParams.set("format", "esm");
+env.wasm.wasmPaths = { mjs: moduleURL.href, wasm: new URL(wasm, self.location.origin).href };
 let session: InferenceSession;
 let range: { low: number; high: number } | undefined;
 const mean = [0.485, 0.456, 0.406];

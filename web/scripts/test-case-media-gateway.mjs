@@ -39,6 +39,9 @@ await mkdir(dirname(resolve(roots[1], nestedFilename)), { recursive: true });
 await writeFile(resolve(roots[1], nestedFilename), nestedBytes);
 await writeFile(resolve(work, "primary/manifest.json"), manifest);
 await writeFile(resolve(work, "site/index.html"), "<html>fixture-spa</html>");
+await mkdir(resolve(work, "site/assets"));
+await writeFile(resolve(work, "site/assets/worker-runtime.mjs"), "export const ready = true;");
+await writeFile(resolve(work, "site/assets/layout.css"), "body {}");
 const outsideMarker = "outside-media-root-must-not-be-served";
 await writeFile(resolve(work, "private.txt"), outsideMarker);
 
@@ -163,6 +166,19 @@ try {
                 assert.equal(res.headers["content-range"], `bytes */${expected.length}`);
             });
         }
+        await check("worker modules have a JavaScript MIME type and keep hashed asset caching", async () => {
+            const module = await request(port, "/assets/worker-runtime.mjs");
+            assert.equal(module.status, 200);
+            assert.equal(module.headers["content-type"], "application/javascript");
+            assert.equal(module.headers["cache-control"], "public, max-age=31536000, immutable");
+            const css = await request(port, "/assets/layout.css");
+            assert.equal(css.headers["content-type"], "text/css");
+        });
+        await check("missing worker modules remain uncached 404s", async () => {
+            const module = await request(port, "/assets/missing-module.mjs");
+            assert.equal(module.status, 404);
+            assert.equal(module.headers["cache-control"], "no-store");
+        });
         await check("manifest stays on primary", async () => {
             const res = await request(port, "/production-library/case-media-manifest.json");
             assert.equal(res.status, 200); assert.deepEqual(res.body, manifest);
