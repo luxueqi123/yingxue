@@ -10,6 +10,33 @@ import (
 	"infinite-canvas/backend/internal/model"
 )
 
+type PublicCreditPack struct {
+	ID                  string `json:"id"`
+	Name                string `json:"name"`
+	Description         string `json:"description,omitempty"`
+	AmountFen           int64  `json:"amountFen"`
+	Currency            string `json:"currency"`
+	CreditsMicrocredits int64  `json:"creditsMicrocredits"`
+	CanPurchase         bool   `json:"canPurchase"`
+}
+
+func (s *Service) PublicCreditPacks() ([]PublicCreditPack, error) {
+	if err := s.RequireFeature(FeatureCredits); err != nil {
+		return nil, err
+	}
+	products, err := s.repo.TopupProducts(false)
+	if err != nil {
+		return nil, err
+	}
+	result := []PublicCreditPack{}
+	for _, p := range decorateTopupProducts(products, time.Now()) {
+		if topupProductKind(p.Kind) == model.TopupProductKindCredits {
+			result = append(result, PublicCreditPack{p.ID, p.Name, p.Description, p.AmountFen, p.Currency, p.CreditsMicrocredits, p.CanPurchase})
+		}
+	}
+	return result, nil
+}
+
 func (s *Service) TopupProducts(actor *model.User) ([]model.TopupProduct, error) {
 	if actor == nil {
 		return nil, Unauthorized("请先登录")
@@ -24,7 +51,7 @@ func (s *Service) TopupProducts(actor *model.User) ([]model.TopupProduct, error)
 	}
 	visible := make([]model.TopupProduct, 0, len(products))
 	for _, product := range products {
-		if product.Kind == model.TopupProductKindMembership || product.Kind == model.TopupProductKindTeamSeats {
+		if product.Kind == model.TopupProductKindMembership || product.Kind == model.TopupProductKindTeamSeats || product.Kind == model.TopupProductKindStudioPass {
 			continue
 		}
 		if topupProductKind(product.Kind) == model.TopupProductKindCredits && !creditsEnabled {

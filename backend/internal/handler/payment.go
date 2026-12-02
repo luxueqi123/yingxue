@@ -173,7 +173,11 @@ func RegisterPaymentRoutes(r *gin.RouterGroup, svc *service.Service) {
 		if len(rawBody) == 0 && c.Request.URL.RawQuery != "" {
 			rawBody = []byte(c.Request.URL.RawQuery)
 		}
-		err = svc.AcceptPaymentNotification(c.Request.Context(), c.Param("providerId"), c.Param("configId"), c.Request.Header.Clone(), rawBody)
+		if c.Param("providerId") == "paypal-subscriptions" && c.Param("configId") == "" {
+			err = svc.AcceptMembershipRenewalNotification(c.Request.Context(), c.Request.Header.Clone(), rawBody)
+		} else {
+			err = svc.AcceptPaymentNotification(c.Request.Context(), c.Param("providerId"), c.Param("configId"), c.Request.Header.Clone(), rawBody)
+		}
 		if err != nil {
 			status := http.StatusInternalServerError
 			var appErr *service.AppError

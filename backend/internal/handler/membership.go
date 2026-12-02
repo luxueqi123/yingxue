@@ -7,6 +7,116 @@ import (
 )
 
 func registerMembershipRoutes(r *gin.RouterGroup, svc *service.Service) {
+	r.POST("/membership/home/trial", func(c *gin.Context) {
+		user, err := currentUser(c, svc)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		home, err := svc.StartStudioTrial(user)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, gin.H{"home": home})
+	})
+	r.GET("/membership/home/projects/:id", func(c *gin.Context) {
+		user, err := currentUser(c, svc)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		binding, err := svc.StudioBinding(user, c.Param("id"))
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, gin.H{"binding": binding})
+	})
+	setBinding := func(c *gin.Context) {
+		user, err := currentUser(c, svc)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		var binding *service.StudioBindingRequest
+		if c.Request.Method == http.MethodPut {
+			binding = &service.StudioBindingRequest{}
+			if err := c.ShouldBindJSON(binding); err != nil {
+				fail(c, http.StatusBadRequest, err)
+				return
+			}
+		}
+		link, err := svc.SaveStudioBinding(user, c.Param("id"), binding)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, gin.H{"binding": link})
+	}
+	r.PUT("/membership/home/projects/:id", setBinding)
+	r.DELETE("/membership/home/projects/:id", setBinding)
+	r.GET("/public/credit-packs", func(c *gin.Context) {
+		packs, err := svc.PublicCreditPacks()
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, gin.H{"products": packs})
+	})
+	r.POST("/membership/renewals/quote", func(c *gin.Context) {
+		user, err := currentUser(c, svc)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		var req struct {
+			ProductID string `json:"productId"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			fail(c, http.StatusBadRequest, err)
+			return
+		}
+		q, err := svc.MembershipRenewalQuote(user, req.ProductID)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, q)
+	})
+	r.POST("/membership/renewals", func(c *gin.Context) {
+		user, err := currentUser(c, svc)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		var req service.RenewalRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			fail(c, http.StatusBadRequest, err)
+			return
+		}
+		row, err := svc.StartMembershipRenewal(c.Request.Context(), user, req)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, gin.H{"renewal": row})
+	})
+	renewal := func(c *gin.Context) {
+		user, err := currentUser(c, svc)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		row, err := svc.RefreshMembershipRenewal(c.Request.Context(), user, c.Param("id"), c.Request.Method == http.MethodDelete)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, gin.H{"renewal": row})
+	}
+	r.GET("/membership/renewals/:id", renewal)
+	r.DELETE("/membership/renewals/:id", renewal)
 	r.GET("/public/membership-plans", func(c *gin.Context) {
 		plans, err := svc.PublicMembershipPlans()
 		if err != nil {

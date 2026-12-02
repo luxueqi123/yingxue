@@ -5,6 +5,14 @@ description: 信封、错误码与 OpenAPI
 
 # HTTP API 合同
 
+## 创作会员续费与创作主场
+
+游客通过 `GET /public/credit-packs` 查看已上架的积分包、价格、库存与时段判断结果。订单由服务端核对所选商品和客户端确认的 `expectedAmountFen`，充值比例为人民币 1 元对应 100 积分。
+
+`GET /membership` 返回本人的会员权益、`home` 主场有效期、`renewal` 续费协议和可用的 `renewalProvider`。当 PayPal 商户已开通订阅并配置订阅 Webhook 时，用户通过 `POST /membership/renewals/quote` 取得美元周期报价，再向 `POST /membership/renewals` 提交 `productId`、`expectedAmountFen`、`expectedSettlementAmountMinor`、`currency`（实收币种）和 `idempotencyKey`。在响应的 `renewal.approvalUrl` 内由买家授权。`GET /membership/renewals/:id` 向渠道查单，`DELETE /membership/renewals/:id` 取消后续扣款。已付期间保留。PayPal 向 `POST /payments/notify/paypal-subscriptions` 发送签名订阅事件。服务端复核渠道交易后发放权益并定期补查。
+
+公开套餐的 `family` 可为 `creator` 或 `home`，`currency` 是对应商品原始币种。本人通过 `POST /membership/home/trial` 开通首次试用。季度主场使用现有支付订单，以 `productKind=studio_pass` 结算并延长使用期，不发模型生成积分。`GET/PUT/DELETE /membership/home/projects/:id` 查询、保存或删除本人的画布绑定。PUT 正文只包含 `channelId` 和 `modelId`，需有有效主场权益。无绑定或权益到期时 GET 返回 `binding: null`。客户端仅在本机已有该渠道、模型和密钥时使用该配置。
+
 ## 外部创作客户端
 
 在 `/mcp` 页面创建个人密钥，客户端通过 `POST /api/mcp` 与服务进行 MCP Streamable HTTP 握手和工具调用。请求使用 `Authorization: Bearer <key>`。只读工具可列出工作台目录、账号可用模型、本人画布与任务，并询价。编辑画布和提交生成任务须分别授权。生成请求带幂等键与可接受的最高积分，按原任务账单结算。1 积分为 1,000,000 微积分。
@@ -20,6 +28,8 @@ description: 信封、错误码与 OpenAPI
 以下路径均相对于 `/api`。访客通过 `GET /public/membership-plans` 和 `GET /public/creator-tools` 读取已上架的套餐、工作台预设和示例。登录后，`GET /teams/:teamId/seats` 返回当前公司的席位使用情况。团队所有者向 `POST /payments/topup-orders` 提供会员商品、团队 ID、席位数、预期总价及幂等键，可选已有席位订单用于续订。
 
 访客通过 `GET /public/creator-tools?surface=video-templates` 读取视频模板。多片段模板可通过 `GET /public/video-templates/:id/clips` 读取各条原片、预览、封面和时长。工作台通过 `GET /workbench/tools?kind=video&tool=:id` 加载当前模板的上传槽位与制作预设。
+
+来源模板的 `sourceSlug` 标识原模板，`ranks.hot` 和 `ranks.new` 分别记录发布时在两张榜单的名次。对于尚未记录名次的目录，`GET /public/video-template-rankings` 提供来源热门和最新榜的有序 slug 及实际读取时间。列表只展示映雪当前已发布并有素材的模板。
 
 模板若提供 `templateControls`，报价和创建任务可提交同一份 `templateSelection`，包含所选替换方式 `mode` 和选项 `options`。服务端按选中的方式检查照片槽位、服装选项互斥性，并将选项写入模型指令及任务快照。
 

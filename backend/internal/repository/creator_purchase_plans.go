@@ -39,5 +39,6 @@ func insertMissingCreatorPlans(tx *gorm.DB) error {
 			return err
 		}
 	}
-	return nil
+	studio := model.TopupProduct{ID: model.StudioPassProductID, Name: "创作主场 · 季付", Kind: model.TopupProductKindStudioPass, Currency: "USD", AmountFen: 2550, MembershipMonths: 3, Enabled: true, SaleStrategy: model.TopupSaleStrategyUnlimited}
+	return tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&studio).Error
 }

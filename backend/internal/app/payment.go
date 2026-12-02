@@ -210,7 +210,7 @@ func (s *Service) CreatePaymentOrder(ctx context.Context, actor *model.User, req
 		return nil, err
 	}
 	// 积分功能关闭时积分商品不可购买；存储空间商品不依赖积分功能。
-	if topupProductKind(product.Kind) != model.TopupProductKindStorage {
+	if topupProductKind(product.Kind) != model.TopupProductKindStorage && product.Kind != model.TopupProductKindStudioPass {
 		if err := s.RequireFeature(FeatureCredits); err != nil {
 			return nil, err
 		}
@@ -768,7 +768,7 @@ func (s *Service) paymentRuntimeForOrder(order *model.PaymentOrder) (payment.Pro
 
 // topupProductKind 把迁移前或未填写的类型视为积分商品。
 func topupProductKind(kind model.TopupProductKind) model.TopupProductKind {
-	if kind == model.TopupProductKindMembership || kind == model.TopupProductKindTeamSeats || kind == model.TopupProductKindTemplateVideo {
+	if kind == model.TopupProductKindMembership || kind == model.TopupProductKindTeamSeats || kind == model.TopupProductKindTemplateVideo || kind == model.TopupProductKindStudioPass {
 		return kind
 	}
 	if kind == model.TopupProductKindStorage {

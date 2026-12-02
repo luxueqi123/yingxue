@@ -209,6 +209,11 @@ func (s *Service) purchaseProduct(actor *model.User, id string, req CreatePaymen
 	} else if req.SeatCount != 0 || req.SeatRenewalID != "" {
 		return nil, nil, BadAuthRequest("请选择要购买席位的团队")
 	}
+	if product.Kind == model.TopupProductKindStudioPass {
+		if err := s.RequireFeature(FeatureCustomChannels); err != nil {
+			return nil, nil, err
+		}
+	}
 	if (req.TeamID != "" || req.ExpectedAmountFen != 0) && product.AmountFen != req.ExpectedAmountFen {
 		return nil, nil, NewAppError(http.StatusConflict, "套餐价格已变更，请重新确认")
 	}

@@ -8,22 +8,29 @@ import (
 	"strings"
 	"time"
 
+	"gorm.io/gorm"
+
 	"infinite-canvas/backend/internal/model"
 	"infinite-canvas/backend/internal/repository"
 )
 
 type MembershipPlanView struct {
 	model.MembershipPlan
+	Family             string `json:"family"`
+	Currency           string `json:"currency"`
 	MonthlyProductID   string `json:"monthlyProductId"`
 	QuarterlyProductID string `json:"quarterlyProductId"`
 	AnnualProductID    string `json:"annualProductId"`
 }
 
 type MembershipView struct {
-	Plans         []MembershipPlanView           `json:"plans"`
-	Active        *model.MembershipPlan          `json:"active"`
-	Subscriptions []model.MembershipSubscription `json:"subscriptions"`
-	Lots          []model.MembershipCreditLot    `json:"lots"`
+	Home            repository.StudioHome          `json:"home"`
+	Renewal         *model.MembershipRenewal       `json:"renewal"`
+	RenewalProvider map[string]string              `json:"renewalProvider"`
+	Plans           []MembershipPlanView           `json:"plans"`
+	Active          *model.MembershipPlan          `json:"active"`
+	Subscriptions   []model.MembershipSubscription `json:"subscriptions"`
+	Lots            []model.MembershipCreditLot    `json:"lots"`
 }
 
 type MembershipPlanRequest struct {
@@ -43,15 +50,12 @@ type MembershipPlanRequest struct {
 }
 
 func membershipPlanView(plan model.MembershipPlan) MembershipPlanView {
-	return MembershipPlanView{MembershipPlan: plan, MonthlyProductID: model.MembershipProductID(plan.ID, 1), QuarterlyProductID: model.MembershipProductID(plan.ID, 3), AnnualProductID: model.MembershipProductID(plan.ID, 12)}
+	return MembershipPlanView{MembershipPlan: plan, Family: "creator", Currency: "CNY", MonthlyProductID: model.MembershipProductID(plan.ID, 1), QuarterlyProductID: model.MembershipProductID(plan.ID, 3), AnnualProductID: model.MembershipProductID(plan.ID, 12)}
 }
 
 func (s *Service) Membership(actor *model.User) (*MembershipView, error) {
 	if actor == nil || actor.ID == "" {
 		return nil, Unauthorized("请先登录")
-	}
-	if err := s.RequireFeature(FeatureCredits); err != nil {
-		return nil, err
 	}
 	if err := s.repo.SyncMembership(actor.ID, time.Now().UTC()); err != nil {
 		return nil, err
@@ -61,6 +65,21 @@ func (s *Service) Membership(actor *model.User) (*MembershipView, error) {
 		return nil, err
 	}
 	view := &MembershipView{Plans: plans}
+	view.Home, err = s.repo.StudioHome(actor.ID, time.Now().UTC())
+	if err != nil {
+		return nil, err
+	}
+	view.Renewal, err = s.repo.LatestRenewal(actor.ID)
+	if err != nil {
+		return nil, err
+	}
+	renewalChannel, err := s.renewalChannel("")
+	if err != nil {
+		return nil, err
+	}
+	if renewalChannel != nil {
+		view.RenewalProvider = map[string]string{"id": renewalProviderID}
+	}
 	view.Active, err = s.repo.MembershipBenefits(actor.ID, time.Now().UTC())
 	if err != nil {
 		return nil, err
@@ -84,20 +103,44 @@ func (s *Service) AdminMembershipPlans(actor *model.User) ([]MembershipPlanView,
 }
 
 func (s *Service) PublicMembershipPlans() ([]MembershipPlanView, error) {
-	if err := s.RequireFeature(FeatureCredits); err != nil {
-		return nil, err
-	}
 	return s.membershipPlans(false)
 }
 
 func (s *Service) membershipPlans(all bool) ([]MembershipPlanView, error) {
-	plans, err := s.repo.MembershipPlans(all)
-	if err != nil {
-		return nil, err
-	}
 	views := []MembershipPlanView{}
-	for _, plan := range plans {
-		views = append(views, membershipPlanView(plan))
+	showCreators := all
+	if !all {
+		var err error
+		showCreators, err = s.FeatureEnabled(FeatureCredits)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if showCreators {
+		plans, err := s.repo.MembershipPlans(all)
+		if err != nil {
+			return nil, err
+		}
+		for _, plan := range plans {
+			views = append(views, membershipPlanView(plan))
+		}
+	}
+	if !all {
+		available, err := s.FeatureEnabled(FeatureCustomChannels)
+		if err != nil {
+			return nil, err
+		}
+		if available {
+			p, err := s.repo.TopupProduct(model.StudioPassProductID)
+			if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, err
+			}
+			if err == nil && p.Enabled && p.Kind == model.TopupProductKindStudioPass {
+				views = append(views, MembershipPlanView{MembershipPlan: model.MembershipPlan{ID: p.ID, Name: "创作主场", Enabled: true, QuarterlyAmountFen: p.AmountFen}, Family: "home", Currency: p.Currency, QuarterlyProductID: p.ID})
+			}
+		} else if !showCreators {
+			return nil, s.RequireFeature(FeatureCredits)
+		}
 	}
 	return views, nil
 }
@@ -180,6 +223,7 @@ func (s *Service) RunMembershipWorker(ctx context.Context) {
 			}
 			after = users[len(users)-1]
 		}
+		s.syncDueMembershipRenewals(ctx)
 		select {
 		case <-ctx.Done():
 			return

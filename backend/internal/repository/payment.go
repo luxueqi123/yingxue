@@ -138,6 +138,14 @@ func (r *Repository) ReservePurchase(order *model.PaymentOrder, template *Templa
 		if !product.Enabled {
 			return ErrTopupUnavailable
 		}
+		if template == nil && (product.Kind == model.TopupProductKindStudioPass || product.Kind == model.TopupProductKindCredits || product.Kind == "") {
+			if product.AmountFen != order.AmountFen || product.Currency != order.Currency || product.CreditsMicrocredits != order.CreditsMicrocredits {
+				return ErrTopupUnavailable
+			}
+			if product.Kind == model.TopupProductKindStudioPass {
+				order.MembershipMonths = product.MembershipMonths
+			}
+		}
 		if product.Kind == model.TopupProductKindMembership {
 			quantity := int64(1)
 			if order.ProductKind == model.TopupProductKindTeamSeats {
@@ -375,7 +383,8 @@ func (r *Repository) SettleVerifiedPurchase(providerID, merchantOrderNo string, 
 			return ErrPaymentEvidenceMismatch
 		}
 		storageOrder := order.ProductKind == model.TopupProductKindStorage
-		if order.AmountFen <= 0 || (storageOrder && order.StorageBytes <= 0) || (!storageOrder && order.CreditsMicrocredits <= 0) {
+		studioOrder := order.ProductKind == model.TopupProductKindStudioPass
+		if order.AmountFen <= 0 || (storageOrder && order.StorageBytes <= 0) || (studioOrder && (order.ProductID != model.StudioPassProductID || order.CreditsMicrocredits != 0)) || (!storageOrder && !studioOrder && order.CreditsMicrocredits <= 0) {
 			return ErrPaymentOrderStateConflict
 		}
 		if order.Status == model.PaymentOrderCredited {
@@ -393,7 +402,11 @@ func (r *Repository) SettleVerifiedPurchase(providerID, merchantOrderNo string, 
 		}
 		referenceKey := "payment:" + providerID + ":" + merchantOrderNo
 		now := time.Now()
-		if order.ProductKind == model.TopupProductKindMembership {
+		if studioOrder {
+			if err := grantStudioTerm(tx, order.UserID, "payment:"+order.ID, "purchase", 3, now); err != nil {
+				return err
+			}
+		} else if order.ProductKind == model.TopupProductKindMembership {
 			if err := activateMembership(tx, &order, now); err != nil {
 				return err
 			}

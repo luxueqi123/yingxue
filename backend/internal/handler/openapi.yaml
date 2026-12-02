@@ -6872,6 +6872,94 @@ paths:
           description: 当前版本或素材状态已变化，恢复未执行
         '428':
           description: 缺少当前 revision
+  /public/credit-packs:
+    get:
+      security: []
+      summary: 公开积分商品的币种、金额、积分数和可售状态
+      responses:
+        '200': { description: 'data.products' }
+  /membership/renewals/quote:
+    post:
+      summary: 取得会员订阅原价和 PayPal 每期实收报价
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId]
+              properties: { productId: { type: string } }
+      responses:
+        '200': { description: 'data 包含 amountFen、currency、settlementAmountMinor、settlementCurrency、months' }
+        '403': { description: '该商户未启用订阅' }
+  /membership/renewals:
+    post:
+      summary: 创建待本人授权的周期扣款协议
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId, expectedAmountFen, expectedSettlementAmountMinor, currency, idempotencyKey]
+              properties:
+                productId: { type: string }
+                expectedAmountFen: { type: integer, format: int64 }
+                expectedSettlementAmountMinor: { type: integer, format: int64 }
+                currency: { type: string, example: USD }
+                idempotencyKey: { type: string }
+      responses:
+        '200': { description: 'data.renewal，含首次授权使用的 approvalUrl' }
+        '409': { description: '报价已变更或已有续费协议' }
+  /membership/renewals/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    get:
+      summary: 同步本人协议与实收记录
+      responses:
+        '200': { description: 'data.renewal' }
+    delete:
+      summary: 在渠道取消后续扣款并同步本人协议
+      responses:
+        '200': { description: 'data.renewal' }
+  /payments/notify/paypal-subscriptions:
+    post:
+      security: []
+      summary: 验签并核对 PayPal 订阅实收或撤销通知
+      responses:
+        '204': { description: '已处理' }
+        '400': { description: '签名或协议标识无效' }
+  /membership/home/trial:
+    post:
+      summary: 用户自行领取首次创作主场试用
+      responses:
+        '200': { description: 'data.home' }
+  /membership/home/projects/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    get:
+      summary: 读取本人画布的自带模型选择
+      responses:
+        '200': { description: 'data.binding，有效期外或没有设置时为 null' }
+    put:
+      summary: 保存本人画布的自带渠道及模型标识
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channelId, modelId]
+              properties:
+                channelId: { type: string }
+                modelId: { type: string }
+      responses:
+        '200': { description: 'data.binding' }
+        '403': { description: '主场已到期' }
+    delete:
+      summary: 清除本人画布的自带模型选择
+      responses:
+        '200': { description: 'data.binding 为 null' }
   /public/membership-plans:
     get:
       tags: [membership]
@@ -6930,6 +7018,13 @@ paths:
       summary: 公开内容工具、已上架预设和示例
       responses:
         '200': {description: data.tools 仅包含当前已开放工作台的内容}
+  /public/video-template-rankings:
+    get:
+      security: []
+      summary: 视频模板来源的热门和最新排名
+      responses:
+        '200': {description: data.hot 与 data.new 为各自排好序的 slug，checkedAt 为成功读取来源的时间，hotPeriod 为 week 或 all}
+        '503': {description: 暂时没有可用的榜单}
   /teams/{teamId}/seats:
     get:
       summary: 当前团队的席位使用及已购周期
