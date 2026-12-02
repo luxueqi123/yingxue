@@ -38,7 +38,7 @@ func NewPayPalProvider(client *http.Client) *PayPalProvider {
 }
 
 func (p *PayPalProvider) Descriptor() Descriptor {
-	return Descriptor{ID: ProviderPayPalCheckout, PluginID: PluginPayPal, PluginVersion: "1.0.0",
+	return Descriptor{ID: ProviderPayPalCheckout, PluginID: PluginPayPal, PluginVersion: "1.1.0",
 		Name: "PayPal", Icon: "brand:paypal", CheckoutMode: "redirect", IdentityFields: []string{"merchantId", "clientId"},
 		NotificationSuccess: NotificationResponse{Status: 200, ContentType: "text/plain; charset=utf-8", Body: "ok"},
 		NotificationFailure: NotificationResponse{Status: 400, ContentType: "text/plain; charset=utf-8", Body: "invalid notification"}}
@@ -63,6 +63,20 @@ func (p *PayPalProvider) ValidateConfig(c Config) error {
 	if err != nil {
 		return fmt.Errorf("PayPal Live 应用凭据校验失败：%w", err)
 	}
+	base := strings.TrimRight(c["publicBaseUrl"], "/") + "/api/payments/notify/"
+	if err := p.validateWebhook(ctx, token, c["webhookId"], base+ProviderPayPalCheckout, []string{"CHECKOUT.ORDER.APPROVED", "PAYMENT.CAPTURE.COMPLETED"}); err != nil {
+		return err
+	}
+	if c["subscriptionsEnabled"] == "true" {
+		if !paypalID.MatchString(c["subscriptionWebhookId"]) || c["subscriptionWebhookId"] == c["webhookId"] {
+			return errors.New("自动续费需要独立的订阅 Webhook ID")
+		}
+		return p.validateWebhook(ctx, token, c["subscriptionWebhookId"], base+"paypal-subscriptions", subscriptionWebhookEvents)
+	}
+	return nil
+}
+
+func (p *PayPalProvider) validateWebhook(ctx context.Context, token, id, wantURL string, required []string) error {
 	var webhook struct {
 		ID     string `json:"id"`
 		URL    string `json:"url"`
@@ -71,11 +85,10 @@ func (p *PayPalProvider) ValidateConfig(c Config) error {
 			Status string `json:"status"`
 		} `json:"event_types"`
 	}
-	if err := p.api(ctx, token, http.MethodGet, "/v1/notifications/webhooks/"+c["webhookId"], "", nil, &webhook); err != nil {
+	if err := p.api(ctx, token, http.MethodGet, "/v1/notifications/webhooks/"+id, "", nil, &webhook); err != nil {
 		return fmt.Errorf("PayPal Live 应用无法读取这个 Webhook：%w", err)
 	}
-	wantURL := strings.TrimRight(c["publicBaseUrl"], "/") + "/api/payments/notify/" + ProviderPayPalCheckout
-	if webhook.ID != c["webhookId"] || webhook.URL != wantURL {
+	if webhook.ID != id || webhook.URL != wantURL {
 		return errors.New("PayPal Live 应用中的 Webhook ID 或通知地址与站点配置不一致")
 	}
 	events := make(map[string]bool)
@@ -84,8 +97,10 @@ func (p *PayPalProvider) ValidateConfig(c Config) error {
 			events[event.Name] = true
 		}
 	}
-	if !events["*"] && !(events["CHECKOUT.ORDER.APPROVED"] && events["PAYMENT.CAPTURE.COMPLETED"]) {
-		return errors.New("PayPal Webhook 需要订阅 CHECKOUT.ORDER.APPROVED 和 PAYMENT.CAPTURE.COMPLETED")
+	for _, name := range required {
+		if !events["*"] && !events[name] {
+			return fmt.Errorf("PayPal Webhook 尚未订阅 %s", name)
+		}
 	}
 	return nil
 }
@@ -116,6 +131,9 @@ func (p *PayPalProvider) send(req *http.Request, output any) error {
 	}
 	if len(raw) > 4<<20 {
 		return errors.New("PayPal 响应超过大小限制")
+	}
+	if resp.StatusCode == http.StatusNoContent && output == nil {
+		return nil
 	}
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		var envelope struct {

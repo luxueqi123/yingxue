@@ -51,6 +51,13 @@ func RunRPC(provider Provider, input io.Reader, output io.Writer) error {
 	switch request.Operation {
 	case "validate_config":
 		err = provider.ValidateConfig(request.Config)
+	case "create_subscription", "query_subscription", "cancel_subscription", "verify_subscription_notification", "subscription_transactions":
+		subscriptions, ok := provider.(paymentsdk.SubscriptionProvider)
+		if !ok {
+			err = errors.New("该支付渠道不支持自动续费")
+		} else {
+			value, err = runSubscriptionRPC(ctx, subscriptions, request)
+		}
 	case "create_order":
 		var valueRequest CreateRequest
 		err = json.Unmarshal(request.Request, &valueRequest)

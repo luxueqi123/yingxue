@@ -10,6 +10,12 @@
 
 日账单使用 PayPal Transaction Search。对账前须为同一应用开通交易搜索权限，交易可能在数小时后出现在报表中。
 
+## 会员自动续费
+
+在同一 Live 应用另设通知地址 `/api/payments/notify/paypal-subscriptions`，订阅 `BILLING.SUBSCRIPTION.ACTIVATED`、`UPDATED`、`SUSPENDED`、`CANCELLED`、`EXPIRED`、`PAYMENT.FAILED`（均使用 `BILLING.SUBSCRIPTION.` 前缀），以及 `PAYMENT.SALE.COMPLETED`、`PAYMENT.SALE.REFUNDED`、`PAYMENT.SALE.REVERSED`。将该通知编号填入订阅专用配置，再启用自动续费。
+
+买家在 PayPal 确认本站显示的美元价格与周期，可以在映雪会员页取消后续扣款。有已付费的个人会员周期时，从该周期结束后开始新协议。映雪以正式交易明细核对签约归属、币种和实付金额，按唯一交易号发放权益。
+
 <!-- YINGCE_MANIFEST_CONTRACT_START -->
 ## Manifest 完整接口定义
 
@@ -20,7 +26,7 @@
   "apiVersion": "yingce.plugin/v1",
   "id": "yingxue-payment-paypal",
   "name": "PayPal Checkout",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "映雪",
   "description": "美元收款，通过 PayPal 收银台完成支付。",
   "enabled": true,
@@ -74,6 +80,22 @@
         "label": "Live Webhook ID",
         "required": true,
         "description": "选择同一 Live 应用的 Webhook，订阅 CHECKOUT.ORDER.APPROVED 和 PAYMENT.CAPTURE.COMPLETED。"
+      },
+      {
+        "name": "subscriptionsEnabled",
+        "type": "string",
+        "label": "允许会员签约自动续费",
+        "default": "false",
+        "values": [
+          "false",
+          "true"
+        ]
+      },
+      {
+        "name": "subscriptionWebhookId",
+        "type": "string",
+        "label": "订阅专用 Live Webhook ID",
+        "description": "启用自动续费时，填写 /api/payments/notify/paypal-subscriptions 的通知编号。"
       },
       {
         "name": "settlementCurrency",

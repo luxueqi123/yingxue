@@ -29,46 +29,9 @@ func (p *PayPalProvider) VerifyNotification(ctx context.Context, c Config, heade
 	if err := json.Unmarshal(raw, &event); err != nil || event.ID == "" || event.Type == "" {
 		return Notification{}, errors.New("PayPal 回调正文无效")
 	}
-	fields := map[string]string{"webhook_id": c["webhookId"]}
-	for field, header := range map[string]string{"auth_algo": "Paypal-Auth-Algo", "cert_url": "Paypal-Cert-Url",
-		"transmission_id": "Paypal-Transmission-Id", "transmission_time": "Paypal-Transmission-Time", "transmission_sig": "Paypal-Transmission-Sig"} {
-		values := headers.Values(header)
-		if len(values) != 1 || strings.TrimSpace(values[0]) == "" {
-			return Notification{}, errors.New("PayPal 回调验签请求头无效")
-		}
-		fields[field] = values[0]
-	}
-	cert, err := url.Parse(fields["cert_url"])
-	if err != nil || cert.Scheme != "https" || (cert.Host != "api.paypal.com" && cert.Host != "api-m.paypal.com") ||
-		cert.User != nil || !strings.HasPrefix(cert.Path, "/v1/notifications/certs/") {
-		return Notification{}, errors.New("PayPal 回调证书地址不属于正式环境")
-	}
-	token, err := p.token(ctx, c)
+	token, err := p.verifyWebhookSignature(ctx, c, c["webhookId"], headers, raw)
 	if err != nil {
 		return Notification{}, err
-	}
-	// Post the original event bytes inside the verifier envelope. Reserializing can change PayPal's signed JSON.
-	wrapper, err := json.Marshal(fields)
-	if err != nil {
-		return Notification{}, err
-	}
-	body := append(wrapper[:len(wrapper)-1], `,"webhook_event":`...)
-	body = append(body, raw...)
-	body = append(body, '}')
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, paypalAPI+"/v1/notifications/verify-webhook-signature", bytes.NewReader(body))
-	if err != nil {
-		return Notification{}, err
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Content-Type", "application/json")
-	var verified struct {
-		Status string `json:"verification_status"`
-	}
-	if err := p.send(req, &verified); err != nil {
-		return Notification{}, err
-	}
-	if verified.Status != "SUCCESS" {
-		return Notification{}, errors.New("PayPal 官方验签失败")
 	}
 	var orderID string
 	switch event.Type {
@@ -103,4 +66,52 @@ func (p *PayPalProvider) VerifyNotification(ctx context.Context, c Config, heade
 		return Notification{}, errors.New("PayPal 订单尚未确认批准或完成捕获")
 	}
 	return Notification{EventID: event.ID, Result: result, RequiresQuery: !result.Paid}, nil
+}
+
+func (p *PayPalProvider) verifyWebhookSignature(ctx context.Context, c Config, hookID string, headers http.Header, raw []byte) (string, error) {
+	if !paypalID.MatchString(hookID) {
+		return "", errors.New("PayPal 回调未登记")
+	}
+	fields := map[string]string{"webhook_id": hookID}
+	for field, header := range map[string]string{"auth_algo": "Paypal-Auth-Algo", "cert_url": "Paypal-Cert-Url",
+		"transmission_id": "Paypal-Transmission-Id", "transmission_time": "Paypal-Transmission-Time", "transmission_sig": "Paypal-Transmission-Sig"} {
+		values := headers.Values(header)
+		if len(values) != 1 || strings.TrimSpace(values[0]) == "" {
+			return "", errors.New("PayPal 回调验签请求头无效")
+		}
+		fields[field] = values[0]
+	}
+	cert, err := url.Parse(fields["cert_url"])
+	if err != nil || cert.Scheme != "https" || (cert.Host != "api.paypal.com" && cert.Host != "api-m.paypal.com") ||
+		cert.User != nil || !strings.HasPrefix(cert.Path, "/v1/notifications/certs/") {
+		return "", errors.New("PayPal 回调证书地址不属于正式环境")
+	}
+	token, err := p.token(ctx, c)
+	if err != nil {
+		return "", err
+	}
+	// Post the original event bytes inside the verifier envelope. Reserializing can change PayPal's signed JSON.
+	wrapper, err := json.Marshal(fields)
+	if err != nil {
+		return "", err
+	}
+	body := append(wrapper[:len(wrapper)-1], `,"webhook_event":`...)
+	body = append(body, raw...)
+	body = append(body, '}')
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, paypalAPI+"/v1/notifications/verify-webhook-signature", bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	var verified struct {
+		Status string `json:"verification_status"`
+	}
+	if err := p.send(req, &verified); err != nil {
+		return "", err
+	}
+	if verified.Status != "SUCCESS" {
+		return "", errors.New("PayPal 官方验签失败")
+	}
+	return token, nil
 }
