@@ -5,6 +5,8 @@
     "author": "江意深",
     "sha256": "1400f0c8bdc7b7f8f68ca90bb16337dacca14b29faec1cc481ddd5ba2dba89f1",
     "bytes": 1271824,
+    "width": 1280,
+    "height": 720,
     "durationMs": 5062,
     "cover": "/production-library/yingxue-covers/v2/case-911241862b984510a78ba0de6be590e2.webp"
   },
@@ -14,6 +16,8 @@
     "author": "Emery Dale",
     "sha256": "b47c37b5cead3ed2cbaf5876f0941c7b1ce4e4aa4401615b1ba3bcdad2199b55",
     "bytes": 7454166,
+    "width": 720,
+    "height": 1280,
     "durationMs": 14187,
     "cover": "/production-library/yingxue-covers/v2/case-0ba4270c12d0449cac8c0ca972910ed2.webp"
   }

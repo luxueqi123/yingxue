@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -38,15 +39,18 @@ func TestWorkbenchImportedMaterialRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := svc.UseVideoTemplateReference(t.Context(), viewer.ID, tool.ID, "")
-	if err != nil || id == source.ID {
-		t.Fatalf("选用模板返回的用户资源为 %q，错误为 %v", id, err)
+	reference, err := svc.UseVideoTemplateReference(t.Context(), viewer.ID, tool.ID, "")
+	if err != nil || reference.ResourceID == source.ID || reference.DurationMs != source.DurationMs || reference.Width != source.Width || reference.Height != source.Height {
+		t.Fatalf("选用模板返回的原片信息为 %+v，错误为 %v", reference, err)
+	}
+	if err := db.Model(&model.Resource{}).Where("id = ?", reference.ResourceID).Updates(map[string]any{"width": 0, "height": 0, "duration_ms": 0}).Error; err != nil {
+		t.Fatal(err)
 	}
 	again, err := svc.UseVideoTemplateReference(t.Context(), viewer.ID, tool.ID, "")
-	if err != nil || again != id {
-		t.Fatalf("重复选用返回 %q，期望 %q，错误为 %v", again, id, err)
+	if err != nil || *again != *reference {
+		t.Fatalf("重复选用返回 %+v，期望 %+v，错误为 %v", again, reference, err)
 	}
-	resource, body, err := svc.OpenResource(viewer.ID, id)
+	resource, body, err := svc.OpenResource(viewer.ID, reference.ResourceID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +90,8 @@ func TestPublishedVideoTemplateSelectsOriginalClip(t *testing.T) {
 		if err := db.Model(&model.Resource{}).Where("id = ?", r.ID).Update("user_id", workbench.CatalogOwner).Error; err != nil {
 			t.Fatal(err)
 		}
-		lib.Clips = append(lib.Clips, workbench.TemplateClip{ID: []string{"opening", "ending"}[i], ResourceID: r.ID, VideoURL: "/public/" + r.ID, CoverURL: "/public/cover"})
+		lib.Clips = append(lib.Clips, workbench.TemplateClip{ID: []string{"opening", "ending"}[i], ResourceID: r.ID, VideoURL: "/public/" + r.ID, CoverURL: "/public/cover",
+			Width: []int{1080, 1280}[i], Height: []int{1920, 720}[i], DurationMs: []int64{5062, 9130}[i]})
 	}
 	guide, err := json.Marshal(map[string]any{"videoTemplate": lib, "resultExample": workbench.ResultExample{VideoResourceID: lib.Clips[0].ResourceID}})
 	if err != nil {
@@ -121,10 +126,15 @@ func TestPublishedVideoTemplateSelectsOriginalClip(t *testing.T) {
 	if _, err := svc.UseVideoTemplateReference(t.Context(), viewer.ID, item.ID, "from-another-group"); err == nil {
 		t.Fatal("unpublished clip accepted")
 	}
-	id, err := svc.UseVideoTemplateReference(t.Context(), viewer.ID, item.ID, "ending")
-	if err != nil {
-		t.Fatal(err)
+	opening, err := svc.UseVideoTemplateReference(t.Context(), viewer.ID, item.ID, "")
+	if err != nil || opening.Width != 1080 || opening.Height != 1920 || opening.DurationMs != 5062 {
+		t.Fatalf("default reference: %+v, %v", opening, err)
 	}
+	ending, err := svc.UseVideoTemplateReference(t.Context(), viewer.ID, item.ID, "ending")
+	if err != nil || opening.ResourceID == ending.ResourceID || ending.Width != 1280 || ending.Height != 720 || ending.DurationMs != 9130 {
+		t.Fatalf("selected reference: %+v, %v", ending, err)
+	}
+	id := ending.ResourceID
 	resource, reader, err := svc.OpenResource(viewer.ID, id)
 	if err != nil {
 		t.Fatal(err)
@@ -134,9 +144,16 @@ func TestPublishedVideoTemplateSelectsOriginalClip(t *testing.T) {
 	if err != nil || !bytes.Equal(original, second) || resource.UserID != viewer.ID {
 		t.Fatalf("wrong clip for viewer: %v", err)
 	}
+	if err := db.Model(&model.Resource{}).Where("id = ?", id).Updates(map[string]any{"width": 0, "height": 0, "duration_ms": 0}).Error; err != nil {
+		t.Fatal(err)
+	}
 	again, err := svc.UseVideoTemplateReference(t.Context(), viewer.ID, item.ID, "ending")
-	if err != nil || id != again {
-		t.Fatalf("selected clip imported twice: %q, %v", again, err)
+	if err != nil || *again != *ending {
+		t.Fatalf("reused clip lost its published metadata: %+v, %v", again, err)
+	}
+	restored, err := svc.repo.ResourceForUser(viewer.ID, id)
+	if err != nil || restored.Width != ending.Width || restored.Height != ending.Height || restored.DurationMs != ending.DurationMs {
+		t.Fatalf("missing facts were not restored in the viewer's resource row: %+v, %v", restored, err)
 	}
 	request := workbench.TaskInput{Kind: WorkbenchKindVideo, ToolID: item.ID, Prompt: "Film", Model: "video", LogicalModelID: "logical",
 		TemplateSelection: &workbench.TemplateSelection{Mode: "background", Options: []string{"keep-light"}},
@@ -153,6 +170,10 @@ func TestPublishedVideoTemplateSelectsOriginalClip(t *testing.T) {
 	resolved, err := svc.workbenchDomain().ResolveTask(viewer.ID, request)
 	if err != nil || resolved.Prompt != "Film\n\nReplace only the setting.\nPreserve lighting." {
 		t.Fatalf("template selection was not applied to the generation request: %v", err)
+	}
+	videos, ok := resolved.Input["referenceVideos"].([]map[string]any)
+	if !ok || len(videos) != 1 || videos[0]["resourceId"] != ending.ResourceID || videos[0]["durationMs"] != ending.DurationMs {
+		t.Fatalf("selected clip metadata missing in generation request: %v", videos)
 	}
 	request.TemplateSelection.Mode = "unpublished-mode"
 	if _, err := svc.workbenchDomain().ResolveTask(viewer.ID, request); err == nil {
@@ -182,7 +203,7 @@ func TestCreatorPurchasePublishedVideoQuoteAndAdmission(t *testing.T) {
 	for _, row := range []any{
 		&model.SystemSetting{Key: featureAvailabilitySettingKey, ValueJSON: `{"videoWorkbenchEnabled":true,"creditsEnabled":true}`},
 		&model.ChannelModel{ID: "clip-model", ChannelID: "channel", ModelKey: "MiniMax-H3", Capability: "video", Protocol: model.ChannelInterfaceMiniMaxVideo, Enabled: true, CapabilityConfigJSON: mustEncodeModelCapabilityConfig(t, profile)},
-		&model.ChannelModelPriceTier{ID: "clip-ref", ChannelModelID: "clip-model", SelectorKey: "{}", SelectorJSON: "{}", BillingMode: "fixed_request", UnitPriceMicrocredits: price, PriceConfigured: true, Enabled: true},
+		&model.ChannelModelPriceTier{ID: "clip-ref", ChannelModelID: "clip-model", SelectorKey: "{}", SelectorJSON: "{}", BillingMode: "per_second", UnitPriceMicrocredits: price / 10, PriceConfigured: true, Enabled: true},
 		&model.Resource{ID: "product-photo", UserID: "user", Kind: "image", Status: model.ResourceStatusReady},
 		&model.Resource{ID: "sample-movie", UserID: "user", Kind: "video", Status: model.ResourceStatusReady, DurationMs: 5062},
 	} {
@@ -205,6 +226,7 @@ func TestCreatorPurchasePublishedVideoQuoteAndAdmission(t *testing.T) {
 		t.Fatalf("template missing: %+v", template)
 	}
 	input := WorkbenchTaskInput{Kind: "video", ToolID: template.ID, PresetID: template.Presets[0].ID, Prompt: "Rotate the product.", Model: "MiniMax-H3", ChannelID: "channel", References: []workbench.TaskReference{{ResourceID: "product-photo", Kind: "image", Role: "reference", SlotKey: "reference-main"}, {ResourceID: "sample-movie", Kind: "video", Role: "reference", SlotKey: workbench.TemplateVideoSlot}}}
+	input.Parameters = map[string]any{"seconds": 10, "ratio": "9:16", "resolution": "480P"}
 	quote, err := s.VideoTemplateQuote("user", input)
 	if err != nil || quote["amountFen"] != 15 || quote["microcredits"] != price {
 		t.Fatalf("quote=%v err=%v", quote, err)
@@ -226,6 +248,15 @@ func TestCreatorPurchasePublishedVideoQuoteAndAdmission(t *testing.T) {
 	var task model.Task
 	if err := db.First(&task, "id = ?", spec.Task.ID).Error; err != nil || task.Operation != "reference_to_video" || task.BillingOrderID != spec.Billing.ID || !strings.Contains(task.InputJSON, "sample-movie") {
 		t.Fatalf("admitted task=%s err=%v", task.Operation, err)
+	}
+	var admitted struct {
+		Config map[string]any `json:"config"`
+	}
+	if err := json.Unmarshal([]byte(task.InputJSON), &admitted); err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(admitted.Config["videoSeconds"]) != "10" || admitted.Config["size"] != "9:16" || !strings.EqualFold(fmt.Sprint(admitted.Config["vquality"]), "480P") || spec.Billing.Quantity != 10 || spec.Billing.AmountMicrocredits != price {
+		t.Fatalf("paid task parameters or charge differ from quote: config=%v quantity=%d amount=%d", admitted.Config, spec.Billing.Quantity, spec.Billing.AmountMicrocredits)
 	}
 }
 

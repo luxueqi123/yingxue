@@ -62,12 +62,12 @@ func RegisterWorkbenchRoutes(r *gin.RouterGroup, svc *service.Service) {
 		if !enforceRateLimit(c, "use-template:"+user.ID, 12, time.Minute) {
 			return
 		}
-		id, err := svc.UseVideoTemplateReference(c.Request.Context(), user.ID, c.Param("id"), c.Query("clip"))
+		reference, err := svc.UseVideoTemplateReference(c.Request.Context(), user.ID, c.Param("id"), c.Query("clip"))
 		if err != nil {
 			failService(c, err)
 			return
 		}
-		ok(c, gin.H{"resourceId": id})
+		ok(c, reference)
 	})
 	r.GET("/workbench/tools", func(c *gin.Context) {
 		if _, err := currentUser(c, svc); err != nil {

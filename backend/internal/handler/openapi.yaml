@@ -6957,8 +6957,23 @@ paths:
       summary: 为当前账号载入该工具的正式参考视频
       parameters:
         - {in: path, name: id, required: true, schema: {type: string}}
+        - {in: query, name: clip, required: false, schema: {type: string}, description: 片段标识；留空使用已发布的默认原片}
       responses:
-        '200': {description: data.resourceId 为当前用户拥有的资源}
+        '200':
+          description: data.resourceId 为当前用户拥有的资源，媒体规格来自导入的同一原片
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    required: [resourceId]
+                    properties:
+                      resourceId: {type: string}
+                      width: {type: integer, description: 已知原片宽度（像素）}
+                      height: {type: integer, description: 已知原片高度（像素）}
+                      durationMs: {type: integer, format: int64, description: 已知原片时长（毫秒）}
         '401': {description: 需要登录}
         '404': {description: 工具未发布参考片}
   /membership:

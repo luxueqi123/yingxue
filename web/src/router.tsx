@@ -54,6 +54,7 @@ const AdminMembershipPage = lazyAdminPage(() => import("@/pages/admin/membership
 const AdminMembershipPreviewPage = lazyAdminPage(() => import("@/pages/dev/membership-preview-lab"));
 const MembershipPage = lazy(() => import("@/pages/membership"));
 const CreatorCatalog = lazy(() => import("@/pages/workbench/creator-catalog"));
+const CreatorTemplateDetail = lazy(() => import("@/pages/workbench/creator-template-detail"));
 const GuidePage = lazy(() => import("@/pages/guide"));
 const CreatorAccessPage = lazy(() => import("@/pages/settings/creator-access-page"));
 const LogsPage = lazyAdminPage(() => import("@/pages/admin/logs/logs-page"));
@@ -201,6 +202,7 @@ const routes: RouteObject[] = [
             { path: "/about", element: deferred(<GuidePage />) },
             { path: "/toolbox", element: deferred(<CreatorCatalog />) },
             { path: "/video-templates", element: deferred(<CreatorCatalog videoOnly />) },
+            { path: "/video-templates/:templateId", element: deferred(<CreatorTemplateDetail />) },
             { path: "/mcp", element: deferred(<CreatorAccessPage />) },
             { path: "/ecommerce", element: <RequireAuth>{deferred(<EcommercePage />)}</RequireAuth> },
             {

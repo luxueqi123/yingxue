@@ -7,6 +7,8 @@ describe("guest workspace route access", () => {
         expect(isGuestWorkspacePath("/")).toBe(true);
         expect(isGuestWorkspacePath("/home")).toBe(true);
         expect(isGuestWorkspacePath("/create")).toBe(true);
+        expect(isGuestWorkspacePath("/video-templates/a8d41d03-63f7-4390-abf9-041b716791c2")).toBe(true);
+        expect(isGuestWorkspacePath("/video-templates/a8d41d03-63f7-4390-abf9-041b716791c2/edit")).toBe(false);
         expect(isGuestWorkspacePath("/assets")).toBe(false);
         expect(isGuestWorkspacePath("/admin")).toBe(false);
         expect(isGuestWorkspacePath("/create/anything")).toBe(false);

@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/product/empty-state";
 import { getCreatorClips, getCreatorTools, type CreatorTool } from "@/services/api/workbench";
 import { canvasToolLaunchPath } from "@/lib/canvas/canvas-tool-launch";
 import { workbenchCategoryLabel } from "./workbench-catalog";
+import { creatorTemplatePath, creatorWorkbenchPath } from "./creator-template-links";
 
 const drama = ["drama-character", "drama-scene", "storyboard", "short-video", "enhancement", "people", "scene"];
 const shop = ["product", "ecommerce"];
@@ -17,7 +18,7 @@ function toolGroup(category: string) {
 
 const nativeDirections = { image: ["standard", "composition", "detail"], video: ["standard", "emotion", "continuity"] } as const;
 
-function CatalogCard({ tool, direction, preview, onPreview }: { tool: CreatorTool; direction: string; preview: boolean; onPreview: () => void }) {
+function CatalogCard({ tool, direction, preview, onPreview, listSearch }: { tool: CreatorTool; direction: string; preview: boolean; onPreview: () => void; listSearch?: string }) {
     const { t } = useTranslation();
     const [presetId, setPresetId] = useState("");
     const [clipId, setClipId] = useState("");
@@ -28,33 +29,46 @@ function CatalogCard({ tool, direction, preview, onPreview }: { tool: CreatorToo
     const height = clip?.height || tool.height;
     const mediaStyle = { aspectRatio: width && height ? `${width}/${height}` : "3/2", maxHeight: "min(60vh, 28rem)" };
     const preset = tool.presets.find((p) => p.id === presetId) ?? tool.presets.find((p) => p.direction === direction) ?? tool.presets[0];
-    const query = new URLSearchParams({ tool: tool.id });
-    if (preset) query.set("preset", preset.id);
-    if (tool.videoUrl && tool.kind === "video") query.set("remix", "1");
-    if (clip) query.set("clip", clip.id);
+    const detailPath = creatorTemplatePath(tool.id, preset?.id);
+    const mediaCover = (
+        <>
+            {tool.coverUrl && <img loading="lazy" alt="" src={tool.coverUrl} className="absolute inset-0 size-full object-contain" />}
+            {hoverPreview && tool.previewUrl && <video aria-hidden="true" muted autoPlay loop playsInline src={tool.previewUrl} className="absolute inset-0 size-full object-contain" />}
+            <span className="relative rounded-full bg-black/70 px-4 py-2">{t("creator.play")}</span>
+        </>
+    );
+    const coverProps = {
+        "aria-label": `${t("creator.play")} · ${tool.name}`,
+        onPointerEnter: (event: React.PointerEvent) => setHoverPreview(event.pointerType === "mouse" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches),
+        onPointerLeave: () => setHoverPreview(false),
+        className: "relative grid w-full place-items-center bg-black text-white",
+        style: mediaStyle,
+    };
     return (
         <article className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface">
-            {tool.videoUrl && preview ? (
+            {tool.videoUrl && listSearch !== undefined ? (
+                <Link to={detailPath} state={{ listSearch }} {...coverProps}>
+                    {mediaCover}
+                </Link>
+            ) : tool.videoUrl && preview ? (
                 <video key={clip?.videoUrl ?? tool.videoUrl} autoPlay controls playsInline preload="metadata" className="w-full bg-black object-contain" style={mediaStyle} poster={clip?.coverUrl ?? tool.coverUrl} src={clip?.videoUrl ?? tool.videoUrl} />
             ) : tool.videoUrl ? (
-                <button
-                    type="button"
-                    aria-label={`${t("creator.play")} · ${tool.name}`}
-                    onClick={onPreview}
-                    onPointerEnter={(e) => setHoverPreview(e.pointerType === "mouse" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches)}
-                    onPointerLeave={() => setHoverPreview(false)}
-                    className="relative grid w-full place-items-center bg-black text-white"
-                    style={mediaStyle}
-                >
-                    {tool.coverUrl && <img loading="lazy" alt="" src={tool.coverUrl} className="absolute inset-0 size-full object-contain" />}
-                    {hoverPreview && tool.previewUrl && <video aria-hidden="true" muted autoPlay loop playsInline src={tool.previewUrl} className="absolute inset-0 size-full object-contain" />}
-                    <span className="relative rounded-full bg-black/70 px-4 py-2">{t("creator.play")}</span>
+                <button type="button" onClick={onPreview} {...coverProps}>
+                    {mediaCover}
                 </button>
             ) : tool.coverUrl ? (
                 <img loading="lazy" alt="" src={tool.coverUrl} className="aspect-[3/2] w-full object-contain" />
             ) : null}
             <div className="flex flex-1 flex-col gap-3 p-4">
-                <h2 className="font-semibold">{tool.name}</h2>
+                <h2 className="font-semibold">
+                    {listSearch !== undefined ? (
+                        <Link to={detailPath} state={{ listSearch }}>
+                            {tool.name}
+                        </Link>
+                    ) : (
+                        tool.name
+                    )}
+                </h2>
                 {tool.subtitle && <p className="text-sm text-foreground/75">{tool.subtitle}</p>}
                 {preview && library.error && <Alert type="error" title={library.error.message} action={<Button onClick={() => void library.refetch()}>{t("common.retry")}</Button>} />}
                 {preview && library.data && (
@@ -87,7 +101,7 @@ function CatalogCard({ tool, direction, preview, onPreview }: { tool: CreatorToo
                 )}
                 <div className="mt-auto flex flex-wrap items-center gap-2">
                     {tool.presets.length > 1 && <Select aria-label={`${tool.name} · ${t("creator.preset")}`} size="small" value={preset?.id} onChange={setPresetId} options={tool.presets.map((p) => ({ value: p.id, label: p.name }))} />}
-                    {!(preview && !!tool.clipCount && !clip) && <Link to={`/toolbox/${tool.kind}?${query}`}>{tool.kind === "video" && tool.videoUrl ? t("creator.remix") : t("creator.use")} →</Link>}
+                    {!(preview && !!tool.clipCount && !clip) && <Link to={creatorWorkbenchPath(tool, preset?.id, clip?.id)}>{tool.kind === "video" && tool.videoUrl ? t("creator.remix") : t("creator.use")} →</Link>}
                 </div>
             </div>
         </article>
@@ -99,7 +113,7 @@ export default function CreatorCatalog({ videoOnly = false }: { videoOnly?: bool
     const result = useQuery({ queryKey: ["creator-tool-catalog", videoOnly], queryFn: ({ signal }) => getCreatorTools(signal, videoOnly), staleTime: 60_000 });
     const [params, setParams] = useSearchParams();
     const [preview, setPreview] = useState("");
-    const [query, setQuery] = useState("");
+    const query = params.get("q") ?? "";
     const edit = (fields: Record<string, string>) => {
         const next = new URLSearchParams(params);
         for (const [k, v] of Object.entries(fields)) {
@@ -156,7 +170,7 @@ export default function CreatorCatalog({ videoOnly = false }: { videoOnly?: bool
                             ]}
                         />
                     )}
-                    <Input.Search aria-label={t("creator.search")} className="!max-w-64" placeholder={t("creator.search")} allowClear value={query} onChange={(e) => setQuery(e.target.value)} />
+                    <Input.Search aria-label={t("creator.search")} className="!max-w-64" placeholder={t("creator.search")} allowClear value={query} onChange={(e) => edit({ q: e.target.value })} />
                 </div>
                 {categories.length > 0 && (
                     <div className="flex flex-wrap gap-2">
@@ -185,7 +199,7 @@ export default function CreatorCatalog({ videoOnly = false }: { videoOnly?: bool
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                         {visible.map((tool) => {
                             const direction = tool.kind === directionKind ? activeDirection : (params.get(tool.kind + "Style") ?? "");
-                            return <CatalogCard key={tool.id + direction} tool={tool} direction={direction} preview={preview === tool.id} onPreview={() => setPreview(tool.id)} />;
+                            return <CatalogCard key={tool.id + direction} tool={tool} direction={direction} listSearch={videoOnly ? params.toString() : undefined} preview={preview === tool.id} onPreview={() => setPreview(tool.id)} />;
                         })}
                     </div>
                 ) : (

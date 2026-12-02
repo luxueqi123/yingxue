@@ -22,6 +22,8 @@ type TemplateReference struct {
 	SHA256     string `json:"sha256"`
 	Bytes      int64  `json:"bytes"`
 	DurationMs int64  `json:"durationMs"`
+	Width      int    `json:"width,omitempty"`
+	Height     int    `json:"height,omitempty"`
 	Cover      string `json:"cover"`
 	ResourceID string `json:"-"`
 }
@@ -56,7 +58,7 @@ func PublishedReferenceClip(tool model.WorkbenchTool, clipID string) (*TemplateR
 		}
 		for _, clip := range lib.Clips {
 			if clip.ID == clipID && clip.ResourceID != "" {
-				return &TemplateReference{ResourceID: clip.ResourceID}, nil
+				return &TemplateReference{ResourceID: clip.ResourceID, Width: clip.Width, Height: clip.Height, DurationMs: clip.DurationMs}, nil
 			}
 		}
 		return nil, kernel.NotFound("所选参考片段未在这个模板发布")

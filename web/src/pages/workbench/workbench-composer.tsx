@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { AntTooltip as Tooltip } from "@/components/ui/base/tooltip/ant-tooltip";
 import { promptHasPhrase } from "@/lib/prompt-phrases";
 import { cn } from "@/lib/utils";
-import type { WorkbenchKind, WorkbenchPromptPreset, WorkbenchReferenceSlot, WorkbenchTool } from "@/services/api/workbench";
+import type { WorkbenchKind, WorkbenchPromptPreset, WorkbenchReferenceSlot, WorkbenchTemplateReference, WorkbenchTool } from "@/services/api/workbench";
 
 import { workbenchMediaLabel } from "./workbench-catalog";
 import { workbenchRatioUsage, workbenchSceneTone, workbenchToolSubtitle, type InspirationGroup, type SceneTone } from "./workbench-presets";
@@ -22,6 +22,7 @@ export type WorkbenchReference = {
     error?: string;
     role: "reference" | "first_frame" | "last_frame";
     slotKey?: string;
+    templateClip?: Omit<WorkbenchTemplateReference, "resourceId"> & { key: string };
 };
 
 const TONE_ICONS: Record<SceneTone, typeof ShoppingBag> = {
@@ -212,6 +213,7 @@ function ReferenceGroup({
     limit,
     label,
     detail,
+    readOnly,
     onPick,
     onDrop,
     onOpenLibrary,
@@ -223,6 +225,7 @@ function ReferenceGroup({
     limit: number;
     label: string;
     detail: string;
+    readOnly?: boolean;
     onPick: () => void;
     onDrop: (files: File[]) => void;
     onOpenLibrary: () => void;
@@ -230,7 +233,7 @@ function ReferenceGroup({
     onRoleChange: (reference: WorkbenchReference, role: WorkbenchReference["role"]) => void;
 }) {
     const [dragging, setDragging] = useState(false);
-    const full = items.length >= limit;
+    const full = readOnly || items.length >= limit;
     return (
         <div
             className={cn("wb-ref-row", dragging && "is-dragging")}
@@ -269,10 +272,12 @@ function ReferenceGroup({
                     </span>
                 </button>
             )}
-            <button type="button" className="wb-ref-library" aria-label="从素材库选择" title={full ? "已达到数量上限" : "从素材库选择"} disabled={full} onClick={onOpenLibrary}>
-                <FolderOpen />
-                <small>素材库</small>
-            </button>
+            {!readOnly && (
+                <button type="button" className="wb-ref-library" aria-label="从素材库选择" title={full ? "已达到数量上限" : "从素材库选择"} disabled={full} onClick={onOpenLibrary}>
+                    <FolderOpen />
+                    <small>素材库</small>
+                </button>
+            )}
         </div>
     );
 }
@@ -280,6 +285,7 @@ function ReferenceGroup({
 export function ReferenceSection({
     kind,
     tool,
+    templateSourceSlot,
     references,
     unslottedLimit,
     onPick,
@@ -291,6 +297,7 @@ export function ReferenceSection({
 }: {
     kind: WorkbenchKind;
     tool: WorkbenchTool | null;
+    templateSourceSlot?: string;
     references: WorkbenchReference[];
     unslottedLimit: number;
     onPick: (slotKey?: string) => void;
@@ -315,6 +322,7 @@ export function ReferenceSection({
             limit={options.limit}
             label={options.label}
             detail={options.detail}
+            readOnly={Boolean(templateSourceSlot && options.slotKey === templateSourceSlot)}
             onPick={() => onPick(options.slotKey)}
             onDrop={(files) => onDropFiles(files, options.slotKey)}
             onOpenLibrary={() => onOpenLibrary(options.slotKey)}

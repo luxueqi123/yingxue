@@ -1,7 +1,7 @@
 import { App, Button, Select } from "antd";
-import { Clapperboard, Image as ImageIcon, RotateCcw } from "lucide-react";
+import { ChevronLeft, Clapperboard, Image as ImageIcon, RotateCcw } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 
 import { CanvasResourceMentionTextarea } from "@/components/canvas/canvas-resource-mention-textarea";
@@ -20,9 +20,10 @@ import { normalizeCanvasNodeMentionTokens, type CanvasResourceReference } from "
 import { audioUploadTitleFromFileName } from "@/lib/audio-upload-title";
 import { createClientUUID } from "@/lib/client-id";
 import { togglePromptPhrase } from "@/lib/prompt-phrases";
+import { workspaceBackTarget } from "@/lib/workspace-navigation";
 import { imageQualityLabel } from "@/lib/image-quality";
 import { imageResolutionUsesQuality } from "@/lib/image-size-presets";
-import { modelCapabilityConfigFor } from "@/lib/model-capabilities";
+import { modelCapabilityConfigFor, videoDurationOptions } from "@/lib/model-capabilities";
 import { preserveImageSettings as normalizeImageValue, preserveVideoSettings as normalizeVideoValue, mediaSettingIssues } from "@/lib/media-settings";
 import { MediaSettingsNotice } from "@/components/media-settings-notice";
 import { modelQuoteRequest, requestCreditCost } from "@/lib/model-pricing";
@@ -56,6 +57,7 @@ import { missingWorkbenchInput, workbenchPromptRequired, workbenchVideoOperation
 import { isModelIdLike, WORKBENCH_INSPIRATIONS, WORKBENCH_SPEC_TIPS, workbenchQuickTools, workbenchRatioUsage } from "./workbench-presets";
 import { SceneLibraryModal } from "./workbench-scene-library";
 import { WorkbenchViewer } from "./workbench-viewer";
+import { templateVideoFormat } from "./workbench-template-format";
 import "./workbench.css";
 
 export { filterWorkbenchTools } from "./workbench-presets";
@@ -174,6 +176,8 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
     const { t } = useTranslation();
     const { message, modal } = App.useApp();
     const navigate = useNavigate();
+    const location = useLocation();
+    const templateReturn = workspaceBackTarget(location.state, "/video-templates");
     const config = useEffectiveConfig();
     const updateConfig = useConfigStore((state) => state.updateConfig);
     const isAiConfigReady = useConfigStore((state) => state.isAiConfigReady);
@@ -183,6 +187,8 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
     const [searchParams, setSearchParams] = useSearchParams();
     const requestedTool = searchParams.get("tool") ?? "";
     const requestedClip = searchParams.get("clip") ?? "";
+    const remix = searchParams.get("remix") === "1" && kind === "video";
+    const remixKey = remix && requestedTool ? requestedTool + "/" + requestedClip : "";
 
     const [tools, setTools] = useState<WorkbenchTool[]>([]);
     const [directoryLoading, setDirectoryLoading] = useState(true);
@@ -197,6 +203,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
         if (!mode || !baseTool?.inputContract) return baseTool;
         return { ...baseTool, inputContract: { ...baseTool.inputContract, slots: [...mode.slots, ...baseTool.inputContract.slots.filter((slot) => slot.key === "template-reference-video")] } };
     }, [baseTool, mode]);
+    const sampleKey = tool?.id === requestedTool ? remixKey : "";
     const [preset, setPreset] = useState<WorkbenchPromptPreset | null>(null);
     const [presetPending, setPresetPending] = useState<WorkbenchPromptPreset | null>(null);
     const [purchase, setPurchase] = useState<{ input: CreateWorkbenchTaskInput; amountFen: number; microcredits: number } | null>(null);
@@ -205,7 +212,6 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
     const [clipError, setClipError] = useState("");
     const attemptedClip = useRef("");
     const currentSample = useRef("");
-    const importedSample = useRef("");
     const checkout = usePurchaseMethod(Boolean(purchase));
     const [prompt, setPrompt] = useState("");
     const [references, setReferencesState] = useState<WorkbenchReference[]>([]);
@@ -224,11 +230,15 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
     const rememberImageSettings = useCreationPreferencesStore((state) => state.rememberImageSettings);
     const rememberVideoSettings = useCreationPreferencesStore((state) => state.rememberVideoSettings);
     const [settingsReady, setSettingsReady] = useState(false);
-    const [ratio, setRatio] = useState(kind === "image" ? "1:1" : "16:9");
+    const [savedRatio, setRatio] = useState(kind === "image" ? "1:1" : "16:9");
     const [quality, setQuality] = useState("auto");
     const [imageResolution, setImageResolution] = useState("auto");
     const [count, setCount] = useState(1);
-    const [seconds, setSeconds] = useState("6");
+    const [savedSeconds, setSeconds] = useState("6");
+    const [manualFormat, setManualFormat] = useState<{ key: string; ratio?: string; seconds?: string }>({ key: remixKey });
+    useEffect(() => {
+        setManualFormat((previous) => (previous.key === remixKey ? previous : { key: remixKey }));
+    }, [remixKey]);
     const [videoQuality, setVideoQuality] = useState("720");
 
     const [tasks, setTasks] = useState<GenerationTask[]>([]);
@@ -264,6 +274,14 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
     const profile = useMemo(() => modelCapabilityConfigFor(config, selectedModel), [config, selectedModel]);
     const imageProfile = profile.image;
     const videoProfile = profile.video;
+    const sample = references.find((ref) => ref.slotKey === "template-reference-video" && ref.resourceId);
+    const hasSample = Boolean(sampleKey && sample?.templateClip?.key === sampleKey);
+    const clipFormat = useMemo(() => {
+        if (!remixKey || !videoProfile) return {};
+        return templateVideoFormat(videoProfile, sample?.templateClip?.key === remixKey ? sample.templateClip : undefined, manualFormat.key === remixKey ? manualFormat : undefined);
+    }, [remixKey, videoProfile, sample, manualFormat]);
+    const seconds = clipFormat.seconds ?? savedSeconds;
+    const ratio = clipFormat.ratio ?? savedRatio;
     const maxOutputsPerTask = kind === "image" ? Math.max(1, imageProfile?.maxOutputs || 1) : 1;
     const batchLimit = workbenchBatchLimit(kind, maxOutputsPerTask, activeTaskLimit);
     const requestedCount = Math.min(batchLimit, Math.max(1, Math.floor(count) || 1));
@@ -403,6 +421,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
                 imageCount: references.filter((reference) => reference.kind === "image").length,
                 referenceImageCount: references.filter((reference) => reference.kind === "image" && reference.role !== "first_frame" && reference.role !== "last_frame").length,
                 videoCount: references.filter((reference) => reference.kind === "video").length,
+                videoDurationsMs: references.flatMap((reference) => (reference.kind === "video" && reference.templateClip?.durationMs ? [reference.templateClip.durationMs] : [])),
                 audioCount: references.filter((reference) => reference.kind === "audio").length,
                 characterCount: 0,
             },
@@ -488,8 +507,8 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
         void payment.showOrder(id);
         const next = new URLSearchParams(searchParams);
         next.delete("paymentOrder");
-        setSearchParams(next, { replace: true });
-    }, [searchParams, setSearchParams, payment.showOrder]);
+        setSearchParams(next, { replace: true, state: location.state });
+    }, [searchParams, setSearchParams, location.state, payment.showOrder]);
     const taskIds = useMemo(() => new Set(tasks.map((task) => task.id)), [tasks]);
     const hasActiveWork = tasks.some(isActiveWorkbenchTask) || localBatches.some((batch) => batch.submitting || Object.values(batch.receipts).some((receipt) => !taskIds.has(receipt.id) && isActiveWorkbenchTask(receipt)));
     const hasActiveWorkRef = useRef(hasActiveWork);
@@ -803,16 +822,16 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
     };
 
     // ---------- 参考素材 ----------
-    const slotFor = (mediaKind: MediaKind, preferredKey: string | undefined, pending: WorkbenchReference[]) => {
+    const slotFor = (mediaKind: MediaKind, preferredKey: string | undefined, pending: WorkbenchReference[], templateClip?: WorkbenchReference["templateClip"]) => {
         const slots = tool?.inputContract?.slots || [];
         const occupancy = (key: string) => [...referencesRef.current, ...pending].filter((item) => item.slotKey === key).length;
-        const fits = (slot: WorkbenchReferenceSlot) => slot.mediaTypes.includes(mediaKind) && occupancy(slot.key) < slot.maxCount;
+        const fits = (slot: WorkbenchReferenceSlot) => (!sampleKey || slot.key !== "template-reference-video" || templateClip?.key === sampleKey) && slot.mediaTypes.includes(mediaKind) && occupancy(slot.key) < slot.maxCount;
         const preferred = slots.find((slot) => slot.key === preferredKey);
         if (preferred) return fits(preferred) ? preferred : null;
         return slots.find(fits) || null;
     };
 
-    const appendReferences = (items: Array<{ kind: MediaKind; name: string; previewUrl: string; resourceId?: string; file?: File }>, preferredSlotKey?: string) => {
+    const appendReferences = (items: Array<{ kind: MediaKind; name: string; previewUrl: string; resourceId?: string; file?: File; templateClip?: WorkbenchReference["templateClip"] }>, preferredSlotKey?: string) => {
         const slots = tool?.inputContract?.slots || [];
         const accepted: Array<{ reference: WorkbenchReference; file?: File }> = [];
         const rejected = new Set<string>();
@@ -821,7 +840,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
             let slotKey: string | undefined;
             let slot: WorkbenchReferenceSlot | undefined;
             if (slots.length) {
-                const target = slotFor(item.kind, preferredSlotKey, pending);
+                const target = slotFor(item.kind, preferredSlotKey, pending, item.templateClip);
                 if (!target) {
                     rejected.add(
                         preferredSlotKey
@@ -851,6 +870,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
                     kind: item.kind,
                     previewUrl: item.previewUrl,
                     ...(item.resourceId ? { resourceId: item.resourceId } : {}),
+                    ...(item.templateClip ? { templateClip: item.templateClip } : {}),
                     progress: item.file ? 0 : 100,
                     uploading: Boolean(item.file),
                     role,
@@ -902,23 +922,20 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
         revokeReferencePreview(reference);
         setReferences((current) => current.filter((item) => item.id !== reference.id));
     };
-    const remix = searchParams.get("remix") === "1" && kind === "video";
-    const hasSample = references.some((ref) => ref.slotKey === "template-reference-video" && ref.resourceId);
     const supportsReferenceVideo = referenceLimitFor("video") > 0;
-    const sampleKey = remix && tool?.id === requestedTool ? requestedTool + "/" + requestedClip : "";
     currentSample.current = sampleKey;
     const loadSample = async () => {
         if (!tool || !sampleKey || importingClip || !supportsReferenceVideo) return;
         setClipError("");
         setImportingClip(true);
         try {
-            const { resourceId } = await importTemplateReference(tool.id, requestedClip);
+            const { resourceId, ...metadata } = await importTemplateReference(tool.id, requestedClip);
+            if (currentSample.current !== sampleKey) return;
             const previewUrl = await resolveWorkbenchResourceURL(resourceId, "original");
             if (currentSample.current !== sampleKey) return;
             if (!previewUrl) throw new Error("参考视频暂时无法读取");
-            const added = appendReferences([{ resourceId, kind: "video", name: tool.name, previewUrl }], "template-reference-video");
-            if (added.length) importedSample.current = sampleKey;
-            else setClipError("参考视频未添加，请检查模型支持的素材数量");
+            const added = appendReferences([{ resourceId, kind: "video", name: tool.name, previewUrl, templateClip: { key: sampleKey, ...metadata } }], "template-reference-video");
+            if (!added.length) setClipError("参考视频未添加，请检查模型支持的素材数量");
         } catch (error) {
             if (currentSample.current === sampleKey) setClipError(errorMessage(error, "参考视频加载失败"));
         } finally {
@@ -930,15 +947,15 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
             attemptedClip.current = "";
             return;
         }
-        if (importedSample.current && importedSample.current !== sampleKey && hasSample) {
-            importedSample.current = "";
-            setReferences((previous) => previous.filter((item) => item.slotKey !== "template-reference-video"));
+        if (sample && sample.templateClip?.key !== sampleKey) {
+            attemptedClip.current = "";
+            setReferences((previous) => previous.filter((item) => item.id !== sample.id));
             return;
         }
         if (!tool?.resultExample?.videoUrl || !supportsReferenceVideo || hasSample || attemptedClip.current === sampleKey || importingClip) return;
         attemptedClip.current = sampleKey;
         void loadSample();
-    }, [sampleKey, tool?.resultExample?.videoUrl, supportsReferenceVideo, hasSample, importingClip]);
+    }, [sampleKey, tool?.resultExample?.videoUrl, supportsReferenceVideo, sample, hasSample, importingClip]);
 
     const clearReferences = () => {
         referencesRef.current.forEach(revokeReferencePreview);
@@ -965,7 +982,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
         handoffRef.current = true;
         const params = new URLSearchParams(searchParams);
         params.delete("ref");
-        setSearchParams(params, { replace: true });
+        setSearchParams(params, { replace: true, state: location.state });
         if (!/^[A-Za-z0-9_-]{1,80}$/.test(resourceId)) return;
         void addResourceReferences([{ resourceId, kind: "image", name: "商品图" }]).then((accepted) => {
             if (accepted.length) message.success("已放入商品首帧，描述镜头后即可生成视频");
@@ -974,6 +991,12 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
     }, [directoryLoading, kind, searchParams, tool]);
 
     // ---------- 参数 ----------
+    const updateVideoFormat = (field: "seconds" | "ratio", value: string) => {
+        if (remixKey) setManualFormat((previous) => ({ ...(previous.key === remixKey ? previous : { key: remixKey }), [field]: value }));
+        if (field === "seconds") setSeconds(value);
+        else setRatio(value);
+        rememberVideoSettings({ [field]: value });
+    };
     const updateImageSettings = (size: string, nextQuality?: string, nextResolution?: string) => {
         setRatio(size);
         rememberImageSettings({ ratio: size });
@@ -1010,6 +1033,8 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
         const params = new URLSearchParams(searchParams);
         params.delete("tool");
         params.delete("preset");
+        params.delete("remix");
+        params.delete("clip");
         setSearchParams(params, { replace: true });
         message.success("创作面板已重置，作品不受影响");
     };
@@ -1034,7 +1059,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
 
     const buildBatchRequest = (): BatchRequest | string => {
         if (settingsError) return settingsError;
-        if (remix && !hasSample) return t(supportsReferenceVideo ? "creator.loadSample" : "creator.selectModel");
+        if (remix && (!supportsReferenceVideo || !hasSample)) return t(supportsReferenceVideo ? "creator.loadSample" : "creator.selectModel");
         const submittedPrompt = normalizeCanvasNodeMentionTokens(prompt.trim(), promptReferences);
         if (promptRequired && !submittedPrompt) return "请填写画面描述";
         const missing = missingWorkbenchInput(tool, references);
@@ -1345,6 +1370,8 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
         const params = new URLSearchParams(searchParams);
         if (restoredTool) params.set("tool", restoredTool.id);
         else params.delete("tool");
+        params.delete("remix");
+        params.delete("clip");
         if (restoredPreset) params.set("preset", restoredPreset.id);
         else params.delete("preset");
         setSearchParams(params, { replace: true });
@@ -1506,12 +1533,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
               ? `并行提交 ${requestedCount} 个任务，每条独立生成`
               : `最多 ${batchLimit} 条`;
     const limitHint = requestedCount >= batchLimit && batchLimit < (kind === "image" ? 12 : 8) ? `账号同时最多 ${activeTaskLimit} 个任务` : "";
-    const durationOptions = videoProfile
-        ? (videoProfile.duration.selection === "enum"
-              ? videoProfile.duration.values || []
-              : Array.from({ length: Math.floor(((videoProfile.duration.max || 15) - (videoProfile.duration.min || 1)) / (videoProfile.duration.step || 1)) + 1 }, (_, index) => (videoProfile.duration.min || 1) + index * (videoProfile.duration.step || 1))
-          ).map((value) => ({ value: String(value), label: `${value} 秒` }))
-        : [];
+    const durationOptions = videoProfile ? videoDurationOptions(videoProfile).map((value) => ({ value: String(value), label: `${value} 秒` })) : [];
     const bothKinds = features.imageWorkbenchEnabled && features.videoWorkbenchEnabled;
     const galleryCount = galleryBatches.reduce((sum, batch) => sum + batch.outputs.length, 0);
 
@@ -1533,28 +1555,9 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
             </>
         ) : videoProfile ? (
             <>
-                {videoProfile.durationSupported !== false && durationOptions.length ? (
-                    <ChoiceChips
-                        label="时长"
-                        value={seconds}
-                        options={durationOptions}
-                        onChange={(value) => {
-                            setSeconds(value);
-                            rememberVideoSettings({ seconds: value });
-                        }}
-                    />
-                ) : null}
+                {videoProfile.durationSupported !== false && durationOptions.length ? <ChoiceChips label="时长" value={seconds} options={durationOptions} onChange={(value) => updateVideoFormat("seconds", value)} /> : null}
                 {videoProfile.ratios.length ? (
-                    <ChoiceChips
-                        label="画幅"
-                        value={ratio}
-                        options={videoRatioOptions(videoProfile.ratios)}
-                        columns={videoProfile.ratios.length <= 4 ? videoProfile.ratios.length : 3}
-                        onChange={(value) => {
-                            setRatio(value);
-                            rememberVideoSettings({ ratio: value });
-                        }}
-                    />
+                    <ChoiceChips label="画幅" value={ratio} options={videoRatioOptions(videoProfile.ratios)} columns={videoProfile.ratios.length <= 4 ? videoProfile.ratios.length : 3} onChange={(value) => updateVideoFormat("ratio", value)} />
                 ) : null}
                 {videoProfile.resolutions.length ? (
                     <ChoiceChips
@@ -1598,6 +1601,13 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
                 <aside className="wb-composer" aria-label={`${kindLabel}创作面板`} onPasteCapture={handlePaste}>
                     <header className="wb-composer-head">
                         <h1 className="sr-only">{kindLabel}生成</h1>
+                        {remix && (
+                            <Tooltip title={t("communityWorks.back")}>
+                                <Link className="wb-icon-button" to={templateReturn.to} state={templateReturn.state} replace aria-label={t("communityWorks.back")}>
+                                    <ChevronLeft aria-hidden />
+                                </Link>
+                            </Tooltip>
+                        )}
                         {bothKinds ? (
                             <nav className="wb-kind-switch" aria-label="切换生成类型">
                                 <button type="button" aria-pressed={kind === "image"} className={kind === "image" ? "is-active" : ""} onClick={() => kind !== "image" && navigate("/toolbox/image")}>
@@ -1654,7 +1664,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
                                 </div>
                             </div>
                         )}
-                        {remix && !hasSample && (
+                        {remix && (!hasSample || !supportsReferenceVideo) && (
                             <div className="space-y-2 p-3">
                                 {clipError && <p role="alert">{clipError}</p>}
                                 {supportsReferenceVideo ? (
@@ -1667,6 +1677,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
                             </div>
                         )}
                         <ReferenceSection
+                            templateSourceSlot={sampleKey ? "template-reference-video" : undefined}
                             kind={kind}
                             tool={tool}
                             references={references}
@@ -1743,8 +1754,8 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
                                         capability={kind}
                                         onChange={(field, value) => {
                                             if (field === "size") {
-                                                setRatio(value);
-                                                kind === "image" ? rememberImageSettings({ ratio: value }) : rememberVideoSettings({ ratio: value });
+                                                if (kind === "image") updateImageSettings(value);
+                                                else updateVideoFormat("ratio", value);
                                             } else if (field === "quality") {
                                                 setQuality(value);
                                                 rememberImageSettings({ quality: value });
@@ -1752,8 +1763,7 @@ export function WorkbenchPage({ kind }: { kind: WorkbenchKind }) {
                                                 setImageResolution(value);
                                                 rememberImageSettings({ imageResolution: value });
                                             } else if (field === "videoSeconds") {
-                                                setSeconds(value);
-                                                rememberVideoSettings({ seconds: value });
+                                                updateVideoFormat("seconds", value);
                                             } else if (field === "vquality") {
                                                 setVideoQuality(value);
                                                 rememberVideoSettings({ videoQuality: value });

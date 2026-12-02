@@ -12,9 +12,15 @@ import (
 // UpdateUnknownResourceDimensions 只为尺寸仍未知（≤0）的就绪资源写入探测到的宽高。
 func (r *Repository) UpdateUnknownResourceDimensions(userID string, id string, width int, height int) (bool, error) {
 	result := r.db.Model(&model.Resource{}).
-		Where("id = ? AND user_id = ? AND status = ? AND (width <= 0 OR height <= 0)", id, userID, model.ResourceStatusReady).
+		Where("id = ? AND user_id = ? AND status = ? AND (COALESCE(width, 0) <= 0 OR COALESCE(height, 0) <= 0)", id, userID, model.ResourceStatusReady).
 		Updates(map[string]any{"width": width, "height": height})
 	return result.RowsAffected == 1, result.Error
+}
+
+func (r *Repository) UpdateUnknownVideoDuration(userID string, id string, durationMs int64) error {
+	return r.db.Model(&model.Resource{}).
+		Where("id = ? AND user_id = ? AND kind = ? AND status = ? AND COALESCE(duration_ms, 0) <= 0", id, userID, "video", model.ResourceStatusReady).
+		Update("duration_ms", durationMs).Error
 }
 
 // UnknownDimensionLocalVideoResources 按 ID 游标返回本地存储中尺寸未知的就绪视频资源，供有界回填分批处理。

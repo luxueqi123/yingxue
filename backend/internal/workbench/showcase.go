@@ -114,6 +114,7 @@ func (s *Service) Showcase(kind string, templatesOnly bool) ([]ShowcaseTool, err
 		}
 		if reference != nil && reference.Path != "" {
 			card.VideoURL, card.Author = reference.Path, reference.Author
+			card.Width, card.Height = reference.Width, reference.Height
 			if card.CoverURL == "" {
 				card.CoverURL = reference.Cover
 			}

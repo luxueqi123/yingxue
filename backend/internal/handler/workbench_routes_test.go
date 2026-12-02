@@ -13,9 +13,39 @@ import (
 	"infinite-canvas/backend/internal/model"
 	"infinite-canvas/backend/internal/repository"
 	"infinite-canvas/backend/internal/service"
+	"infinite-canvas/backend/internal/workbench"
 
 	"github.com/gin-gonic/gin"
 )
+
+func TestWorkbenchTemplateReferenceHTTPReturnsSelectedMetadata(t *testing.T) {
+	f := newCommunityHTTPFixture(t, "../app/testdata/rotation-90.mp4")
+	if err := f.db.Save(&model.SystemSetting{Key: "feature_availability", ValueJSON: `{"videoWorkbenchEnabled":true}`}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Model(&model.Resource{}).Where("id = ?", "fixture-video").Update("user_id", workbench.CatalogOwner).Error; err != nil {
+		t.Fatal(err)
+	}
+	guide := `{"videoTemplate":{"slug":"selected","clips":[{"id":"other","resourceId":"unused"},{"id":"vertical","resourceId":"fixture-video","width":720,"height":1280,"durationMs":9130}]}}`
+	tool := model.WorkbenchTool{ID: "selected-template", Name: "参照片", Kind: workbench.KindVideo, CreatedBy: workbench.CatalogOwner, Enabled: true, GuideJSON: guide}
+	if err := f.db.Create(&tool).Error; err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/workbench/tools/selected-template/template-reference?clip=vertical"
+	var result struct {
+		ResourceID string `json:"resourceId"`
+		Width      int    `json:"width"`
+		Height     int    `json:"height"`
+		DurationMs int64  `json:"durationMs"`
+	}
+	communityHTTPData(t, f.request(t, http.MethodPost, path, nil, "viewer", nil), http.StatusOK, &result)
+	if result.ResourceID == "fixture-video" || result.Width != 720 || result.Height != 1280 || result.DurationMs != 9130 {
+		t.Fatalf("template reference returned %+v", result)
+	}
+	if _, err := repository.New(f.db).ResourceForUser("community-viewer", result.ResourceID); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestWorkbenchAPIRoutesEnforceSessionFeatureAndTaskOwnership(t *testing.T) {
 	gin.SetMode(gin.TestMode)

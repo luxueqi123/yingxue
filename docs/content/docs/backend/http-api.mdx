@@ -23,7 +23,7 @@ description: 信封、错误码与 OpenAPI
 
 模板若提供 `templateControls`，报价和创建任务可提交同一份 `templateSelection`，包含所选替换方式 `mode` 和选项 `options`。服务端按选中的方式检查照片槽位、服装选项互斥性，并将选项写入模型指令及任务快照。
 
-做同款时，`POST /workbench/tools/:id/template-reference` 返回当前用户有权使用的参考视频资源 ID。传入 `?clip=片段标识` 可使用同一模板下选中的原片。省略时使用默认参考视频。重复选择同一条原片复用已有资源。`POST /workbench/template-quote` 按模型、参考素材和输出参数报价。`POST /payments/topup-orders` 使用相同的模板任务参数和预期金额创建一条视频的订单。支付回调或主动查单完成验签、金额、币种及方式核对后提交任务，查询本人订单可见任务 ID 或款项转为钱包积分的结果。
+做同款时，`POST /workbench/tools/:id/template-reference` 返回当前用户拥有的 `resourceId`，以及所选原片已知的 `durationMs`（毫秒）、`width`、`height`（像素）。传入 `?clip=片段标识` 可选取同一模板下的原片，省略时使用默认参考视频。重复选择同一原片复用已有资源，并按原片记录补齐该资源缺失的规格。原片缺少某项规格且资源自身也无记录时，响应省略该字段。`POST /workbench/template-quote` 按模型、参考素材和输出参数报价。`POST /payments/topup-orders` 使用相同的模板任务参数和预期金额创建一条视频的订单。支付回调或主动查单完成验签、金额、币种及方式核对后提交任务，查询本人订单可见任务 ID 或款项转为钱包积分的结果。
 
 ## 会员
 

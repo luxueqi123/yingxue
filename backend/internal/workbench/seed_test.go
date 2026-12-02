@@ -98,3 +98,31 @@ func TestEnsureBuiltinCatalogIsRepeatableAndPreservesAdminState(t *testing.T) {
 		t.Fatalf("admin preset changed: %#v", gotPreset)
 	}
 }
+
+func TestBuiltinVideoCardsPublishOriginalDimensions(t *testing.T) {
+	svc, _, _ := newWorkbenchTest(t)
+	if err := svc.EnsureBuiltinCatalog(); err != nil {
+		t.Fatal(err)
+	}
+	cards, err := svc.Showcase(KindVideo, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][2]int{
+		builtinCatalogID("tool/product-hero-motion"):   {1280, 720},
+		builtinCatalogID("tool/drama-single-dialogue"): {720, 1280},
+	}
+	for _, card := range cards {
+		size, ok := want[card.ID]
+		if !ok {
+			continue
+		}
+		if card.VideoURL == "" || [2]int{card.Width, card.Height} != size {
+			t.Errorf("%s: published video %q at %dx%d, want %v", card.Name, card.VideoURL, card.Width, card.Height, size)
+		}
+		delete(want, card.ID)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing published templates: %v", want)
+	}
+}
