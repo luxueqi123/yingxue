@@ -89,9 +89,14 @@ jobs:
             runner: ubuntu-24.04-arm
           - image: open-ai-canvas-yingce-agent
             dockerfile: yingce-agent/Dockerfile
-            arch: multi
-            platforms: linux/amd64,linux/arm64
+            arch: amd64
+            platforms: linux/amd64
             runner: ubuntu-24.04
+          - image: open-ai-canvas-yingce-agent
+            dockerfile: yingce-agent/Dockerfile
+            arch: arm64
+            platforms: linux/arm64
+            runner: ubuntu-24.04-arm
     env:
       IMAGE: ghcr.io/${{ needs.prepare.outputs.owner }}/${{ matrix.image }}
     steps:
@@ -131,7 +136,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.arch }}
       - name: Record image digest
         env:
-          DIGEST: ${{ steps.existing.outputs.digest || steps.build.outputs.digest }}
+          DIGEST: ${{ steps.build.outputs.digest || steps.existing.outputs.digest }}
         shell: bash
         run: |
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Invalid image digest" >&2; exit 1; }
@@ -212,7 +217,7 @@ jobs:
           IMAGE: ghcr.io/${{ needs.prepare.outputs.owner }}/${{ matrix.image }}
           VERSION_TAG: ${{ needs.prepare.outputs.image_tag }}
           DIGEST_DIR: ${{ runner.temp }}/digests
-          EXPECTED_DIGESTS: ${{ matrix.image == 'open-ai-canvas-backend' && '2' || '1' }}
+          EXPECTED_DIGESTS: ${{ matrix.image == 'open-ai-canvas-web' && '1' || '2' }}
         run: bash .github/scripts/promote-image.sh
 
   release:
