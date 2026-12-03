@@ -17,6 +17,11 @@ def refresh(state_dir=None):
     summary = {
         "selectedGroups": len(templates),
         "selectedClips": sum(len(row["clips"]) for row in templates),
+        "latestGroups": sum("new" in row["selection"]["charts"] for row in templates),
+        "latestClips": sum("latestRank" in clip for row in templates for clip in row["clips"]),
+        "datedLatestClips": sum("latestRank" in clip and "uploadDate" in clip
+                                 for row in templates for clip in row["clips"]),
+        "hotGroups": sum("hot" in row["selection"]["charts"] for row in templates),
         "objects": len(objects),
         "hotPeriod": templates[0]["selection"]["hotPeriod"],
     }
@@ -31,7 +36,8 @@ def refresh(state_dir=None):
     summary["completedAt"] = datetime.now(timezone.utc).isoformat()
     groups = [
         {"slug": row["key"], "ranks": row["selection"]["charts"], "clips": [
-            {"id": clip["key"], **{role: clip[role] for role in ("cover", "preview", "full")}}
+            {"id": clip["key"], **{field: clip[field] for field in
+                                  ("cover", "preview", "full", "latestRank", "uploadDate") if field in clip}}
             for clip in row["clips"]
         ]}
         for row in templates

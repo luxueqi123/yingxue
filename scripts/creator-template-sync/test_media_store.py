@@ -134,9 +134,9 @@ class MediaStoreTests(unittest.TestCase):
         self.open.assert_not_called()
 
     def test_full_rankings_allow_distinct_directory_artwork(self):
-        roles_per_group = ("cover", "preview", "full") * 3 + ("cover", "preview")
         selected = []
-        for group in range(24):
+        for group, clips in enumerate([3] * 12 + [1] * 200):
+            roles_per_group = ("cover", "preview", "full") * clips + ("cover", "preview")
             for position, role in enumerate(roles_per_group):
                 content = f"group-{group}-media-{position}".encode()
                 item = obj_for(content, role)
@@ -145,7 +145,7 @@ class MediaStoreTests(unittest.TestCase):
                 self.storage.rows[key] = {"ContentLength": len(content), "Metadata": {"sha256": digest}}
                 selected.append(item)
 
-        self.assertEqual(264, len(store.ensure_media(selected)))
+        self.assertEqual(1132, len(store.ensure_media(selected)))
         self.get.assert_not_called()
         self.assertFalse(self.storage.uploads)
 

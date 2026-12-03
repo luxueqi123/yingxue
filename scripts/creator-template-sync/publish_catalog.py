@@ -8,6 +8,8 @@ import re
 import subprocess
 import uuid
 
+from source_catalog import MAX_CATALOG_CLIPS, MAX_CATALOG_GROUPS
+
 
 CDN = "https://img.tianyayingxue.cn"
 SOURCE = "https://dramacanva.com/zh/ai-video-templates/"
@@ -93,8 +95,10 @@ def capability_for(item):
 
 
 def catalog_rows(templates, receipts):
-    if not 1 <= len(templates) <= 24:
-        raise ValueError("expected 1 to 24 selected templates")
+    if not 1 <= len(templates) <= MAX_CATALOG_GROUPS:
+        raise ValueError("selected template group count out of range")
+    if not 1 <= sum(len(item["clips"]) for item in templates) <= MAX_CATALOG_CLIPS:
+        raise ValueError("selected clip count out of range")
     media = {}
     tools = {}
     for index, item in enumerate(templates):
@@ -104,7 +108,7 @@ def catalog_rows(templates, receipts):
             raise ValueError("invalid or duplicate template source: " + slug)
         name = required_text(item["name"])
         title = required_text(item.get("title") or name)
-        if len(title) > 120 or not 1 <= len(item["clips"]) <= 3:
+        if len(title) > 120 or not item["clips"]:
             raise ValueError("invalid title or clip count for " + slug)
         cover = verified_object(receipts, item["cover"], "image")
         directory_preview = verified_object(receipts, item["preview"], "video")
@@ -126,7 +130,8 @@ def catalog_rows(templates, receipts):
             clips.append({"id": clip_id, "name": required_text(clip["name"]), "resourceId": full["id"],
                           "coverUrl": CDN + "/" + image["key"], "previewUrl": CDN + "/" + preview["key"],
                           "videoUrl": CDN + "/" + full["key"], "durationMs": duration,
-                          "width": width, "height": height})
+                          "width": width, "height": height,
+                          **{field: clip[field] for field in ("uploadDate", "latestRank") if field in clip}})
         origin = item["origin"]
         info = {"slug": slug, "title": name, "categories": item["categories"], "clips": clips,
                 "coverUrl": CDN + "/" + cover["key"], "previewUrl": CDN + "/" + directory_preview["key"],

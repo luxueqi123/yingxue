@@ -53,6 +53,18 @@ class ManifestTests(unittest.TestCase):
         for k, field in (("coverUrl", "cover"), ("previewUrl", "preview"), ("videoUrl", "full")):
             self.assertEqual(clip[k], catalog.CDN + "/" + receipts[v["clips"][0][field]]["objectKey"])
 
+    def test_publishes_more_than_three_latest_clips_with_source_order(self):
+        receipts = {}
+        template = sample("recent", receipts)
+        template["clips"] = [
+            dict(sample("recent-" + str(rank), receipts)["clips"][0], latestRank=rank)
+            for rank in range(1, 6)
+        ]
+        tools, _ = catalog.catalog_rows([template], receipts)
+        clips = tools[0]["guide"]["videoTemplate"]["clips"]
+        self.assertEqual([1, 2, 3, 4, 5], [clip["latestRank"] for clip in clips])
+        self.assertTrue(all("uploadDate" not in clip for clip in clips))
+
     def test_invalid_snapshots_fail_before_any_db_access(self):
         receipts = {}
         v = sample("first", receipts)

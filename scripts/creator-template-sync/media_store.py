@@ -11,13 +11,13 @@ from urllib.parse import urlsplit
 
 import requests
 
-from source_catalog import CLIP_LIMIT, CLIP_MEDIA_ROLES, DIRECTORY_MEDIA_ROLES, RANK_LIMIT, media_object
+from source_catalog import CLIP_MEDIA_ROLES, DIRECTORY_MEDIA_ROLES, MAX_CATALOG_CLIPS, MAX_CATALOG_GROUPS, media_object
 
 
 BUCKET = "yingxue-canvas"
 PREFIX = "creator-materials/v1/"
 WORKERS = 4
-MAX_OBJECTS = 2 * RANK_LIMIT * (CLIP_LIMIT * len(CLIP_MEDIA_ROLES) + len(DIRECTORY_MEDIA_ROLES))
+MAX_OBJECTS = MAX_CATALOG_CLIPS * len(CLIP_MEDIA_ROLES) + MAX_CATALOG_GROUPS * len(DIRECTORY_MEDIA_ROLES)
 CONTENT_TYPES = {"webp": "image/webp", "jpg": "image/jpeg", "png": "image/png",
                  "mp4": "video/mp4", "webm": "video/webm"}
 BACKENDS = {"open-ai-canvas-backend-1", "open-ai-canvas-blue-slot-backend-1",
