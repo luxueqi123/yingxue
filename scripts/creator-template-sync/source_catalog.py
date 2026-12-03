@@ -18,6 +18,8 @@ API = SITE + "/api/ai-video-templates"
 LOCALE = "zh-CN"
 RANK_LIMIT = 12
 CLIP_LIMIT = 3
+CLIP_MEDIA_ROLES = ("cover", "preview", "full")
+DIRECTORY_MEDIA_ROLES = ("cover", "preview")
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 MEDIA_PATH = re.compile(
     r"/templates/([a-z0-9-]+)/v[1-9][0-9]*/([0-9a-f]{64})-(cover|preview|full)\.(webp|jpg|png|mp4|webm)"
@@ -125,7 +127,7 @@ def read_template(slug):
             if type(clip[field]) is not int or clip[field] <= 0:
                 raise ValueError("missing {} for {}".format(field, slug))
             row[field] = clip[field]
-        for role in ("cover", "preview", "full"):
+        for role in CLIP_MEDIA_ROLES:
             obj = media_object(slug, role, clip[role + "Url"])
             objects.append(obj)
             row[role] = obj["sha256"]
@@ -133,7 +135,7 @@ def read_template(slug):
     # The directory artwork is selected by the publisher; it can differ from
     # the most-played clip that we select for generation.
     directory_media = {}
-    for role in ("cover", "preview"):
+    for role in DIRECTORY_MEDIA_ROLES:
         obj = media_object(slug, role, detail[role + "Url"])
         directory_media[role] = obj["sha256"]
         objects.append(obj)
