@@ -112,7 +112,7 @@ export default function MembershipPage() {
         <WorkspacePage fluid className="pricing-page">
             <div className="pricing-layout">
                 <div className="pricing-tools">
-                    <span>{t("creator.pricing")}</span>
+                    <span>{t("creator.pricingDisplay")}</span>
                     <div className="pricing-tools-controls">
                         {displayCurrency && (
                             <select aria-label={t("creator.displayCurrency")} value={displayCurrency} onChange={(e) => setParam({ currency: e.target.value })}>
@@ -120,7 +120,7 @@ export default function MembershipPage() {
                                 <option value="USD">USD $</option>
                             </select>
                         )}
-                        <InterfaceLanguageSelect />
+                        <InterfaceLanguageSelect showLabel />
                         {userId && (
                             <Link to="/wallet" aria-label={t("creator.wallet")} title={t("creator.wallet")}>
                                 <Wallet size={18} />
@@ -129,37 +129,41 @@ export default function MembershipPage() {
                     </div>
                 </div>
                 <header className="pricing-banner">
-                    <h1>{t("creator.pricingTitle")}</h1>
-                    <strong>{t("creator.rate")}</strong>
-                    {standard && (
-                        <span>
-                            {standard.name} · {t("creator.month")} {money(standard.monthlyAmountFen, standard.currency)} · {t("creator.year")} {money(standard.annualAmountFen, standard.currency)}
-                        </span>
-                    )}
+                    <div>
+                        <h1>{t("creator.pricingTitle")}</h1>
+                        <strong>{t("creator.rate")}</strong>
+                        {standard && (
+                            <p>
+                                {standard.name} · {t("creator.month")} {money(standard.monthlyAmountFen, standard.currency)} · {t("creator.year")} {money(standard.annualAmountFen, standard.currency)}
+                            </p>
+                        )}
+                    </div>
                 </header>
                 <nav aria-label={t("creator.pricing")} className="pricing-audiences">
                     {(["personal", "team", "home"] as const).map((view) => (
                         <button key={view} type="button" aria-pressed={view === (teamMode ? "team" : homeMode ? "home" : "personal")} onClick={() => setParam({ audience: view, purchase: "", teamId: "" })}>
-                            {t("creator." + (view === "home" ? "studioPass" : view))}
+                            {t("creator." + (view === "home" ? "studioPass" : view === "personal" ? "creatorMembership" : view))}
                         </button>
                     ))}
                 </nav>
-                <div className="pricing-switches">
-                    <div aria-label={t("creator.pricing")} role="group" className="pricing-periods">
-                        {(homeMode ? periods.filter((p) => p.months === 3) : periods).map((p) => {
-                            const savings = Math.max(0, ...plans.map((plan) => discountPercent(plan, p.months)));
-                            return (
-                                <button key={p.months} type="button" aria-pressed={!shopMode && p.months === months} onClick={() => setParam({ months: String(p.months), purchase: "" })}>
-                                    {savings > 0 && <small>{t("creator.savePercent", { percent: savings })}</small>}
-                                    {t(p.label)}
-                                </button>
-                            );
-                        })}
+                {!homeMode && (
+                    <div className="pricing-switches">
+                        <div aria-label={t("creator.billingPeriod")} role="group" className="pricing-periods">
+                            {periods.map((p) => {
+                                const savings = Math.max(0, ...plans.map((plan) => discountPercent(plan, p.months)));
+                                return (
+                                    <button key={p.months} type="button" aria-pressed={!shopMode && p.months === months} onClick={() => setParam({ months: String(p.months), purchase: "" })}>
+                                        {savings > 0 && <small>{t("creator.savePercent", { percent: savings })}</small>}
+                                        {t(p.label)}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        <button type="button" className="pricing-pack-link" aria-pressed={shopMode} onClick={() => setParam({ purchase: "credits", teamId: "", audience: "" })}>
+                            {t("creator.packLink")} <ChevronRight aria-hidden size={16} />
+                        </button>
                     </div>
-                    <button type="button" className="pricing-pack-link" aria-pressed={shopMode} onClick={() => setParam({ purchase: "credits", teamId: "", audience: "" })}>
-                        {t("creator.packLink")} <ChevronRight size={16} />
-                    </button>
-                </div>
+                )}
                 {shopMode ? (
                     <Suspense fallback={<Spin />}>
                         <CreditShop displayCurrency={displayCurrency} exchangeRate={exchangeRate} />
@@ -167,7 +171,7 @@ export default function MembershipPage() {
                 ) : (
                     <>
                         {teamMode && (
-                            <section className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-4">
+                            <section className="pricing-team-settings">
                                 {userId &&
                                     teamsEnabled &&
                                     (companies.length ? (
@@ -206,17 +210,23 @@ export default function MembershipPage() {
                                 {(teams.error || seats.error) && <Alert type="error" title={(teams.error || seats.error)?.message} />}
                             </section>
                         )}
-                        <div className="pricing-notice">
-                            <span>{t(homeMode ? "creator.homeModelBilling" : "creator.rate")}</span>
-                            {userId && picker}
-                        </div>
+                        {!homeMode && userId && <div className="pricing-method">{picker}</div>}
                         {userId && member.isError && <Alert type="error" title={member.error.message} action={<Button onClick={() => void member.refetch()}>{t("common.retry")}</Button>} />}
                         {!catalogPlans && catalog.isPending ? (
                             <Spin />
                         ) : !catalogPlans && catalog.isError ? (
                             <Alert type="error" title={catalog.error.message} action={<Button onClick={() => void catalog.refetch()}>{t("common.retry")}</Button>} />
                         ) : plans.length ? (
-                            <div className="pricing-grid pricing-plans">
+                            <div className={homeMode ? "pricing-studio" : "pricing-grid pricing-plans"}>
+                                {homeMode && (
+                                    <div className="pricing-studio-intro">
+                                        <h2>{t("creator.byok")}</h2>
+                                        <p>{t("creator.homeModelBilling")}</p>
+                                        <Link to="/settings?section=channels" className="pricing-pack-link">
+                                            {t("creator.projectModel")} <ChevronRight aria-hidden size={16} />
+                                        </Link>
+                                    </div>
+                                )}
                                 {plans.map((plan) => {
                                     const { price, id } = offer(plan, months);
                                     const total = price * count;
@@ -226,7 +236,7 @@ export default function MembershipPage() {
                                         ? t(teamMode ? "creator.teamCredit" : "creator.personalCredit", { amount: total.toLocaleString(i18n.language) })
                                         : t("creator.monthlyCredit", { amount: formatCredits(plan.monthlyCreditsMicrocredits) });
                                     const benefits = homeMode
-                                        ? [t("creator.projectModel"), t("creator.homeModelBilling")]
+                                        ? [t("creator.projectModel")]
                                         : [
                                               t(teamMode ? "creator.sharedWallet" : "creator.accountWallet"),
                                               ...(teamMode ? [t("creator.perSeat", { price: money(price, currency), count })] : []),
@@ -234,27 +244,40 @@ export default function MembershipPage() {
                                               ...(!teamMode && plan.storageBytes > 0 ? [formatStorageCapacity(plan.storageBytes) + " " + t("creator.storage")] : []),
                                           ];
                                     return (
-                                        <article key={plan.id} className="pricing-card">
-                                            <h2>{plan.name}</h2>
+                                        <article key={plan.id} className="pricing-card" data-plan={plan.id}>
+                                            <div className="pricing-card-name">
+                                                <h2>{plan.name}</h2>
+                                                {savings > 0 && <span className="pricing-saving">{t("creator.savePercent", { percent: savings })}</span>}
+                                            </div>
                                             {plan.description && <p>{plan.description}</p>}
-                                            <strong className="pricing-amount">{money(total, currency)}</strong>
-                                            {savings > 0 && <span className="pricing-saving">{t("creator.savePercent", { percent: savings })}</span>}
-                                            <span>{t("creator.perPeriod", { months })}</span>
+                                            <div className="pricing-price-row">
+                                                <strong className="pricing-amount">{money(total, currency)}</strong>
+                                                <span title={t("creator.perPeriod", { months })}>/ {t(months === 12 ? "creator.yearUnit" : months === 3 ? "creator.quarterUnit" : "creator.monthUnit")}</span>
+                                            </div>
                                             {months > 1 && <p>{t("creator.monthlyEquivalent", { amount: money(Math.round(total / months), currency) })}</p>}
                                             {!homeMode && <b className="pricing-credits">{creditBenefit}</b>}
                                             {displayCurrency && displayCurrency !== currency && <small>{t("creator.billingAmount", { amount: formatPaymentAmount(total, currency) })}</small>}
-                                            {quoteHint(total)}
-                                            <Button type="primary" loading={payment.creating} disabled={!id || Boolean(userId && (!quote(total) || (teamMode && (!company || !seats.data || !teamsEnabled))))} onClick={() => buy(plan)}>
-                                                {t(!userId ? "creator.login" : teamMode ? (selectedGrant ? "creator.renew" : "creator.buySeats") : member.data?.renewalProvider && !homeMode ? "creator.oneTimePurchase" : "creator.buy")}
-                                            </Button>
-                                            {!homeMode && !teamMode && userId && member.data?.renewalProvider && (!member.data.renewal || ["CANCELLED", "EXPIRED"].includes(member.data.renewal.status)) && (
-                                                <Button onClick={() => setRenewPlan(plan)}>{t("creator.automaticRenewal")}</Button>
-                                            )}
-                                            {homeMode && userId && member.data?.home?.trialEligible && (
-                                                <Button loading={homeTrial.isPending} onClick={() => homeTrial.mutate()}>
-                                                    {t("creator.startTrial")} · {t("creator.trialMonths", { months: member.data.home.trialMonths })}
+                                            <div className="pricing-card-actions">
+                                                {homeMode && userId && picker}
+                                                {quoteHint(total)}
+                                                <Button
+                                                    className="pricing-primary"
+                                                    type="primary"
+                                                    loading={payment.creating}
+                                                    disabled={!id || Boolean(userId && (!quote(total) || (teamMode && (!company || !seats.data || !teamsEnabled))))}
+                                                    onClick={() => buy(plan)}
+                                                >
+                                                    {t(!userId ? "creator.login" : teamMode ? (selectedGrant ? "creator.renew" : "creator.buySeats") : member.data?.renewalProvider && !homeMode ? "creator.oneTimePurchase" : "creator.buy")}
                                                 </Button>
-                                            )}
+                                                {!homeMode && !teamMode && userId && member.data?.renewalProvider && (!member.data.renewal || ["CANCELLED", "EXPIRED"].includes(member.data.renewal.status)) && (
+                                                    <Button onClick={() => setRenewPlan(plan)}>{t("creator.automaticRenewal")}</Button>
+                                                )}
+                                                {homeMode && userId && member.data?.home?.trialEligible && (
+                                                    <Button loading={homeTrial.isPending} onClick={() => homeTrial.mutate()}>
+                                                        {t("creator.startTrial")} · {t("creator.trialMonths", { months: member.data.home.trialMonths })}
+                                                    </Button>
+                                                )}
+                                            </div>
                                             <div className="pricing-benefits">
                                                 <h3>{t("creator.entitlements")}</h3>
                                                 <ul>

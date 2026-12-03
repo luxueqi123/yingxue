@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, InputNumber, Spin } from "antd";
-import { useState } from "react";
+import { Alert, Button, Spin } from "antd";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
 import { EmptyState } from "@/components/ui/product/empty-state";
@@ -23,6 +23,7 @@ export default function CreditShop({ displayCurrency, exchangeRate }: { displayC
     const products = account.data?.products.filter((p) => p.kind === "credits") ?? catalog.data?.products ?? [];
     const [selection, setSelection] = useState("");
     const [customQuantity, setCustomQuantity] = useState<number | null>(null);
+    const checkout = useRef<HTMLDivElement>(null);
     const custom = catalog.data?.custom;
     const customActive = Boolean(custom && selection === custom.productId);
     const validQuantity =
@@ -62,9 +63,9 @@ export default function CreditShop({ displayCurrency, exchangeRate }: { displayC
             {catalog.isError && <Alert type="error" title={catalog.error.message} action={<Button onClick={() => void catalog.refetch()}>{t("common.retry")}</Button>} />}
             {account.isError && <Alert type="error" title={account.error.message} action={<Button onClick={() => void account.refetch()}>{t("common.retry")}</Button>} />}
             {catalog.isSuccess && !products.length && !custom && <EmptyState description={t("creator.noCreditPacks")} />}
-            <div role="group" aria-label={t("creator.packTitle")} className="pricing-grid pricing-packs">
+            <div className="pricing-grid pricing-packs">
                 {products.map((p) => (
-                    <button type="button" key={p.id} className="pricing-card pricing-pack" aria-pressed={!customActive && p.id === fixed?.id} disabled={!p.canPurchase} onClick={() => setSelection(p.id)}>
+                    <article key={p.id} className="pricing-card pricing-pack">
                         <small>{t("creator.payOnce")}</small>
                         <h3>{p.name}</h3>
                         <strong className="pricing-amount">{retail(p)}</strong>
@@ -72,51 +73,68 @@ export default function CreditShop({ displayCurrency, exchangeRate }: { displayC
                         {p.creditsMicrocredits > 0 && <span>{t("creator.pricePerCredit", { amount: formatPaymentAmount(p.amountFen / (p.creditsMicrocredits / 1_000_000), p.currency) })}</span>}
                         {displayCurrency && displayCurrency !== p.currency && <span>{t("creator.billingAmount", { amount: formatPaymentAmount(p.amountFen, p.currency) })}</span>}
                         {p.description && <p>{p.description}</p>}
-                        {!p.canPurchase && <span>{t("creator.saleUnavailable")}</span>}
-                    </button>
+                        <button
+                            className="pricing-primary"
+                            type="button"
+                            aria-pressed={!customActive && p.id === fixed?.id}
+                            aria-controls="pricing-credit-checkout"
+                            disabled={!p.canPurchase}
+                            onClick={() => {
+                                setSelection(p.id);
+                                checkout.current?.focus({ preventScroll: true });
+                                checkout.current?.scrollIntoView({ block: "center" });
+                            }}
+                        >
+                            {t(p.canPurchase ? "creator.choosePack" : "creator.saleUnavailable")}
+                        </button>
+                    </article>
                 ))}
             </div>
-            {custom && (
-                <div className="pricing-custom">
-                    <label htmlFor="pricing-custom-credits">{t("creator.customCredits")}</label>
-                    <InputNumber
-                        id="pricing-custom-credits"
-                        aria-label={t("creator.customCredits")}
-                        min={custom.minCredits}
-                        max={custom.maxCredits}
-                        step={custom.stepCredits}
-                        value={customQuantity}
-                        placeholder={custom.minCredits.toLocaleString(i18n.language)}
-                        controls={true}
-                        changeOnBlur={false}
-                        status={customActive && customQuantity !== null && validQuantity === null ? "error" : undefined}
-                        onFocus={() => {
-                            setSelection(custom.productId);
-                            if (customQuantity === null) setCustomQuantity(custom.minCredits);
-                        }}
-                        onChange={(n) => {
-                            setSelection(custom.productId);
-                            setCustomQuantity(n);
-                        }}
-                    />
-                    <span>{t("creator.quantityRange", { min: custom.minCredits.toLocaleString(i18n.language), max: custom.maxCredits.toLocaleString(i18n.language), step: custom.stepCredits })}</span>
-                </div>
-            )}
-            {customActive && customQuote.isError && <Alert type="error" title={customQuote.error.message} action={<Button onClick={() => void customQuote.refetch()}>{t("common.retry")}</Button>} />}
             {(fixed || custom) && (
-                <div className="pricing-checkout">
-                    <div aria-live="polite">
-                        <small>{t("creator.totalAtCheckout")}</small>
-                        <strong>{amount !== undefined && currency ? displayPrice(amount, currency, displayCurrency, exchangeRate) : "—"}</strong>
-                        <span>{customActive ? currentQuote && t("account.wallet.topup.creditsValue", { amount: formatCredits(currentQuote.creditsMicrocredits) }) : fixed?.name}</span>
-                    </div>
-                    <div className="pricing-checkout-actions">
-                        {userId && picker}
-                        {amount !== undefined && quoteHint(amount)}
-                        {amount !== undefined && displayCurrency && currency && displayCurrency !== currency && <small>{t("creator.billingAmount", { amount: formatPaymentAmount(amount, currency) })}</small>}
-                        <Button type="primary" loading={payment.creating} disabled={!purchasable || amount === undefined || Boolean(userId && !quote(amount))} onClick={buy}>
-                            {t(userId ? "creator.packBuy" : "creator.login")}
-                        </Button>
+                <div className="pricing-custom" data-custom={Boolean(custom)}>
+                    {custom && (
+                        <div className="pricing-custom-entry">
+                            <h3>
+                                <label htmlFor="pricing-custom-credits">{t("creator.customCredits")}</label>
+                            </h3>
+                            <input
+                                id="pricing-custom-credits"
+                                type="number"
+                                inputMode="numeric"
+                                min={custom.minCredits}
+                                max={custom.maxCredits}
+                                step={custom.stepCredits}
+                                value={customQuantity ?? ""}
+                                placeholder={custom.minCredits.toLocaleString(i18n.language)}
+                                aria-invalid={customActive && customQuantity !== null && validQuantity === null}
+                                onFocus={() => {
+                                    setSelection(custom.productId);
+                                    if (customQuantity === null) setCustomQuantity(custom.minCredits);
+                                }}
+                                onChange={(event) => {
+                                    setSelection(custom.productId);
+                                    const quantity = event.currentTarget.valueAsNumber;
+                                    setCustomQuantity(Number.isNaN(quantity) ? null : quantity);
+                                }}
+                            />
+                            <p>{t("creator.quantityRange", { min: custom.minCredits.toLocaleString(i18n.language), max: custom.maxCredits.toLocaleString(i18n.language), step: custom.stepCredits })}</p>
+                            {customActive && customQuote.isError && <Alert type="error" title={customQuote.error.message} action={<Button onClick={() => void customQuote.refetch()}>{t("common.retry")}</Button>} />}
+                        </div>
+                    )}
+                    <div className="pricing-checkout" id="pricing-credit-checkout" tabIndex={-1} ref={checkout}>
+                        <div className="pricing-checkout-total" aria-live="polite">
+                            <span>{t("creator.totalAtCheckout")}</span>
+                            <strong>{amount !== undefined && currency ? displayPrice(amount, currency, displayCurrency, exchangeRate) : "—"}</strong>
+                            <small>{customActive ? currentQuote && t("account.wallet.topup.creditsValue", { amount: formatCredits(currentQuote.creditsMicrocredits) }) : fixed?.name}</small>
+                        </div>
+                        <div className="pricing-checkout-actions">
+                            {userId && picker}
+                            {amount !== undefined && quoteHint(amount)}
+                            {amount !== undefined && displayCurrency && currency && displayCurrency !== currency && <small>{t("creator.billingAmount", { amount: formatPaymentAmount(amount, currency) })}</small>}
+                            <Button className="pricing-primary" type="primary" loading={payment.creating} disabled={!purchasable || amount === undefined || Boolean(userId && !quote(amount))} onClick={buy}>
+                                {t(userId ? "creator.packBuy" : "creator.login")}
+                            </Button>
+                        </div>
                     </div>
                 </div>
             )}
