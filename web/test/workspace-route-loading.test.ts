@@ -76,7 +76,10 @@ describe("workspace route loading", () => {
         expect(router).not.toContain("<CanvasRefreshShell");
         expect(router).toContain('path: "/home"');
         expect(router).toContain("HomePage");
-        expect(navigation).toContain('{ ...toolItem("create", "/", t), id: "home", title: t("nav.sidebar.home") }');
+        const homeItem = navigation.match(/\{\s*id: "home",[^}]+\}/)?.[0];
+        expect(homeItem).toContain('title: t("nav.sidebar.home")');
+        expect(homeItem).toContain('to: "/"');
+        expect(navigation).not.toContain("WorkspaceSidebarHistory");
         expect(navigation).not.toContain('to: "/create"');
         expect(navigation).not.toContain('to: "/home"');
     });
