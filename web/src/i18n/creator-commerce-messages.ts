@@ -650,6 +650,18 @@ const labels = {
         "Plattform und Kontaktmöglichkeiten kennenlernen.",
     ],
     followCommunity: ["关注社区", "關注社群", "關注社群", "Follow the community", "コミュニティ", "커뮤니티 팔로우", "Sigue la comunidad", "Siga a comunidade", "Suivre la communauté", "Community folgen"],
+    communityQr: [
+        "{{brand}} 微信群二维码",
+        "{{brand}} 微信群二維碼",
+        "{{brand}} 微信群 QR Code",
+        "{{brand}} WeChat group QR code",
+        "{{brand}} WeChat グループの QR コード",
+        "{{brand}} 위챗 그룹 QR 코드",
+        "Código QR del grupo de WeChat de {{brand}}",
+        "Código QR do grupo de WeChat de {{brand}}",
+        "Code QR du groupe WeChat de {{brand}}",
+        "QR-Code der {{brand}}-WeChat-Gruppe",
+    ],
     joinUs: ["加入我们", "加入我們", "加入我們", "Join us", "参加する", "함께하기", "Únete", "Junte-se a nós", "Nous rejoindre", "Mitmachen"],
     accountRights: [
         "账号与数据权利",
