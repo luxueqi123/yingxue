@@ -1,53 +1,53 @@
 {
-  "headings": [
-    {
-      "id": "article-takeaways",
-      "title": "核心要点"
-    },
-    {
-      "id": "question-1",
-      "title": "Claude 能做哪种视频，不能做哪种？"
-    },
-    {
-      "id": "question-2",
-      "title": "MCP 怎样让 Claude 调用视频模型？"
-    },
-    {
-      "id": "question-2-step-1",
-      "title": "你用自然语言告诉 Claude Code 要做什么，比如“做一个 15 秒的猫咪短片，三个镜头”。"
-    },
-    {
-      "id": "question-2-step-2",
-      "title": "Claude 规划镜头、写提示词，通过 MCP 调用平台提供的工具，比如“创建画布”“生成图片或视频”。"
-    },
-    {
-      "id": "question-2-step-3",
-      "title": "平台用你选定的视频模型生成画面，按模型价格扣你账户的积分。"
-    },
-    {
-      "id": "question-2-step-4",
-      "title": "结果保存在平台上，Claude 把画布链接或结果交给你。"
-    },
-    {
-      "id": "question-3",
-      "title": "Higgsfield MCP 怎么接，免费和无限额度能用吗？"
-    },
-    {
-      "id": "question-4",
-      "title": "在 DramaCanvas 怎样把 Claude Code 接上视频模型？"
-    },
-    {
-      "id": "question-5",
-      "title": "生成要扣多少积分，怎么避免多扣？"
-    },
-    {
-      "id": "question-6",
-      "title": "Claude 网页版、桌面版、Cursor 和 Codex 怎么接？"
-    },
-    {
-      "id": "article-faq",
-      "title": "常见问题"
-    }
-  ],
-  "html": "<p>Claude 能不能生成视频，要看你说的“视频”是哪一种。Claude 本身不调用视频生成模型，生成不了 Seedance、Kling 那种写实镜头；但它能写剧本、拆分镜，接上 MCP 之后，还能在 Claude Code 里替你调用这些视频模型，把镜头生成到画布上。</p><p>下面讲清 Claude 能做和不能做的部分、MCP 是怎么让 Claude 调用视频模型的、Higgsfield MCP 的接入和计费规则、在 DramaCanvas 怎么接入并设消费上限，以及各个 Claude 客户端的接入差别。</p><aside id=\"article-takeaways\"><h2>核心要点<span></span></h2><ul><li><strong>Claude 本身不生成写实视频</strong>：画面由接入的视频模型生成，Claude 负责写提示词、安排镜头、调用工具。</li><li><strong>MCP 是连接方式，不是免费额度</strong>：通过 MCP 生成照样扣对方平台的积分。</li><li><strong>Higgsfield MCP 用账号登录授权</strong>：可以接 Claude 网页版和桌面版，但免费生成和无限模型只在它的网站上有效，官方也说明连接器没有内建消费上限。</li><li><strong>DramaCanvas MCP 用 API 密钥</strong>：适合 Claude Code、Codex、Cursor；密钥可以设累计消费上限，默认不限，需要自己设。</li><li><strong>调用会直接扣积分</strong>：不会逐次确认，先设上限再让 Claude 动手。</li></ul></aside><section id=\"question-1\"><h2>Claude 能做哪种视频，不能做哪种？<span></span></h2><p>“用 Claude 做视频”其实有三条路，结果完全不同：</p><div><div><table><thead><tr><th>方式</th><th>能得到什么</th><th>画面由谁生成</th></tr></thead><tbody><tr><th>让 Claude 写代码做动画</th><td>解说动画、数据动画、文字动效</td><td>代码渲染出来，不是视频模型</td></tr><tr><th>让 Claude Code 写剪辑或渲染脚本</th><td>把已有素材剪成片、批量加字幕</td><td>你已有的素材</td></tr><tr><th>通过 MCP 调用视频模型</th><td>写实或风格化的镜头，比如人物、场景、运镜</td><td>Seedance、Kling 等视频模型</td></tr></tbody></table></div></div><p>Anthropic 对 Claude 自带的动画功能说得很清楚：它用代码做讲解类动画，不使用视频生成模型，也不生成写实人物镜头。想要短剧、广告这类真实镜头，走的是第三条路。</p></section><section id=\"question-2\"><h2>MCP 怎样让 Claude 调用视频模型？<span></span></h2><p>MCP（模型上下文协议）是一种让 AI 助手调用外部工具的标准接口。接上之后，过程大致是这样：</p><ol><li id=\"question-2-step-1\"><h3>你用自然语言告诉 Claude Code 要做什么，比如“做一个 15 秒的猫咪短片，三个镜头”。</h3></li><li id=\"question-2-step-2\"><h3>Claude 规划镜头、写提示词，通过 MCP 调用平台提供的工具，比如“创建画布”“生成图片或视频”。</h3></li><li id=\"question-2-step-3\"><h3>平台用你选定的视频模型生成画面，按模型价格扣你账户的积分。</h3></li><li id=\"question-2-step-4\"><h3>结果保存在平台上，Claude 把画布链接或结果交给你。</h3></li></ol><p>所以，用 MCP 做视频的成本和画质，取决于你接的平台和选的模型，跟 Claude 本身无关。</p></section><section id=\"question-3\"><h2>Higgsfield MCP 怎么接，免费和无限额度能用吗？<span></span></h2><p>“higgsfield mcp”是这一类里搜索量最大的词。按 Higgsfield 官方帮助和 2026 年 10 月的官方教程：</p><div><div><table><thead><tr><th>项目</th><th>Higgsfield MCP 的情况</th></tr></thead><tbody><tr><th>接入地址</th><td><code>https://mcp.higgsfield.ai/mcp</code></td></tr><tr><th>鉴权方式</th><td>用 Higgsfield 账号登录授权，不需要另外的 API 密钥</td></tr><tr><th>支持的客户端</th><td>Claude 网页版、桌面版的连接器；Cursor；Claude Code 官方推荐用它的命令行工具加技能包</td></tr><tr><th>计费</th><td>用你现有套餐的积分，按标准费率扣</td></tr><tr><th>免费生成、无限模型</th><td>只在 higgsfield.ai 网站上适用，MCP 和命令行照常扣积分</td></tr><tr><th>消费上限</th><td>官方教程说明连接器没有内建消费上限</td></tr></tbody></table></div></div><p>网上还能搜到“24 小时无限 MCP”的文章，那是 Higgsfield 2026 年 7 月的限时活动，7 月 31 日就截止了，不是现在的规则。Higgsfield 的套餐价格见 <a href=\"/blog/higgsfield-pricing-2026\">Higgsfield 价格详解</a>。</p></section><section id=\"question-4\"><h2>在 DramaCanvas 怎样把 Claude Code 接上视频模型？<span></span></h2><p>DramaCanvas 的 MCP 用 API 密钥鉴权，接入地址是 <code>https://dramacanva.com/api/mcp</code>（Streamable HTTP）。在 Claude Code 里接入分三步：</p><p><strong>第 1 步：创建密钥并设消费上限。</strong> 打开 DramaCanvas 的密钥管理页，新建一把密钥，名字写清用途，比如“Claude Code”。创建时就选一个消费上限，比如 200 积分。</p><figure><a data-guide-figure=\"\" href=\"https://img.tianyayingxue.cn/creator-guides/v1/b9/b998d9b2c044ebfe9daaeb7f86e406ea391be4ae8c2f818ffae588895351e7aa.jpg\" rel=\"noopener noreferrer\" target=\"_blank\"><img alt=\"创建密钥时选择消费上限：200 积分，达到后这把密钥不能再发起付费调用\" decoding=\"async\" height=\"2681\" loading=\"lazy\" referrerpolicy=\"no-referrer\" src=\"https://img.tianyayingxue.cn/creator-guides/v1/b9/b998d9b2c044ebfe9daaeb7f86e406ea391be4ae8c2f818ffae588895351e7aa.jpg\" width=\"1920\"/></a><figcaption>创建密钥时选择消费上限：200 积分，达到后这把密钥不能再发起付费调用</figcaption></figure><p>在“权限”里勾选“创建和编辑画布”和“创建和操作生成任务”，否则 Claude 建不了画布、提交不了生成；也可以直接点“全选 MCP 所需权限”。</p><p><strong>第 2 步：在终端设好环境变量，再添加服务器。</strong> 密钥只放在本机环境变量里，不要写进提示词或截图。</p><div><div><div><span></span><strong>Claude Code</strong></div><div><span></span></div></div><pre><code>export DRAMACANVA_API_KEY=\"你的密钥\"\nclaude mcp add --transport http dramacanva https://dramacanva.com/api/mcp --header \"Authorization: Bearer $DRAMACANVA_API_KEY\"</code></pre></div><p>Windows 用 PowerShell 设环境变量，命令里的 <code>$DRAMACANVA_API_KEY</code> 改成 <code>$env:DRAMACANVA_API_KEY</code>。</p><p><strong>第 3 步：重启 Claude Code，让它使用 dramacanva。</strong> 重启后可以直接说“用 dramacanva 帮我建一个画布，写三个镜头的分镜，再用 Seedance 2.0 Mini 生成第一个镜头”。</p><figure><a data-guide-figure=\"\" href=\"https://img.tianyayingxue.cn/creator-guides/v1/fc/fcde5a39bfa24ebb2f89ae114312bd7d41088072789265a62efcd0ae263e26a5.jpg\" rel=\"noopener noreferrer\" target=\"_blank\"><img alt=\"DramaCanvas 的 MCP 页面：接入地址和 Claude Code、Codex、Cursor 的接入命令\" decoding=\"async\" height=\"1100\" loading=\"lazy\" referrerpolicy=\"no-referrer\" src=\"https://img.tianyayingxue.cn/creator-guides/v1/fc/fcde5a39bfa24ebb2f89ae114312bd7d41088072789265a62efcd0ae263e26a5.jpg\" width=\"1920\"/></a><figcaption>DramaCanvas 的 MCP 页面：接入地址和 Claude Code、Codex、Cursor 的接入命令</figcaption></figure><p>默认接入的是常用工具（22 个），包括建画布、写分镜、查模型、生成图片和视频、查任务、取画布链接。需要剧本拆集、站内 Agent、拼接成片这些进阶工具，在地址后加 <code>?profile=expert</code> 重新连接，并给密钥授予对应权限，完整工具共 83 个。</p></section><section id=\"question-5\"><h2>生成要扣多少积分，怎么避免多扣？<span></span></h2><p>通过 MCP 生成和在画布上生成用同一套模型目录和计价规则，同一个模型、同样参数，价格一样。例如 Seedance 2.0 Mini 生成 480p 视频每秒 7 积分，一条 5 秒的镜头是 35 积分。具体价格以 Claude 调用“查模型”工具返回的结果和画布上的报价为准。</p><p>几条规则要记住：</p><ul><li><strong>调用直接执行，不逐次确认</strong>：Claude 一调用生成工具，任务就提交，积分就扣。想先看价格，先让 Claude 查模型，再决定。</li><li><strong>消费上限按密钥累计，不是每月重置</strong>：设 200 积分，就是这把密钥总共最多花 200 积分。设为 0 会阻止所有付费调用；留空表示不限，新密钥默认不限。</li><li><strong>换新密钥不会重置额度</strong>：轮换密钥会继承原来的上限和已用额度。</li><li><strong>重试要用同一个幂等键</strong>：付费调用要带一个 8 到 128 位的幂等键。网络中断后重试时用同一个键和同样的参数，平台就不会重复扣费。</li><li><strong>生成失败会退回积分</strong>：结果不满意重新生成，按新任务扣费。</li></ul><figure><a data-guide-figure=\"\" href=\"https://img.tianyayingxue.cn/creator-guides/v1/99/995ec06298d0d8e2e393bc4671b8e440e47d4ebded17b729beac773fde0e1d67.jpg\" rel=\"noopener noreferrer\" target=\"_blank\"><img alt=\"随时可以在密钥页修改上限；上限是这把密钥的累计总额\" decoding=\"async\" height=\"1111\" loading=\"lazy\" referrerpolicy=\"no-referrer\" src=\"https://img.tianyayingxue.cn/creator-guides/v1/99/995ec06298d0d8e2e393bc4671b8e440e47d4ebded17b729beac773fde0e1d67.jpg\" width=\"1920\"/></a><figcaption>随时可以在密钥页修改上限；上限是这把密钥的累计总额</figcaption></figure></section><section id=\"question-6\"><h2>Claude 网页版、桌面版、Cursor 和 Codex 怎么接？<span></span></h2><div><div><table><thead><tr><th>客户端</th><th>接 DramaCanvas MCP</th><th>说明</th></tr></thead><tbody><tr><th>Claude Code</th><td>可以</td><td>用上面的命令，推荐</td></tr><tr><th>Codex</th><td>可以</td><td><code>codex mcp add dramacanva --url https://dramacanva.com/api/mcp --bearer-token-env-var DRAMACANVA_API_KEY</code></td></tr><tr><th>Cursor</th><td>可以</td><td>在 MCP 页面一键添加，或把配置 JSON 粘到 Cursor</td></tr><tr><th>Claude 网页版、桌面版</th><td>部分账号可以</td><td>需要“用请求头鉴权的自定义连接器”，Anthropic 目前只对部分组织开放</td></tr></tbody></table></div></div><p>Claude 网页版和桌面版添加自定义连接器时，如果你的组织已开放请求头设置，可以选择不登录，在请求头里填 <code>Authorization: Bearer 你的密钥</code>（要带上 Bearer）。没有这个设置的账号，目前只能用 Claude Code、Codex 或 Cursor。</p></section><section id=\"article-faq\"><h2>常见问题<span></span></h2><details><summary>Claude 能直接生成视频吗？</summary><p>Claude 本身不调用视频生成模型，不能像 Seedance、Kling 那样直接生成写实画面。它可以写剧本、拆分镜、写渲染代码；接上 MCP 之后，Claude Code 可以替你调用外部视频模型，生成结果保存在对方的服务里。</p></details><details><summary>通过 MCP 生成视频要付费吗？</summary><p>要。MCP 只是连接方式，生成用的是对方平台的积分。在 DramaCanvas，MCP 生成和在画布上生成用同一套模型和价格，调用会直接扣积分，不会逐次弹窗确认，所以建议先给密钥设消费上限。</p></details><details><summary>Higgsfield MCP 能用免费额度或无限模型吗？</summary><p>不能。Higgsfield 官方说明，免费生成和无限模型只在 higgsfield.ai 网站上适用，通过 MCP、命令行等自动化方式生成会照常扣积分。网上搜到的“24 小时无限 MCP”是 2026 年 7 月的限时活动，已经结束。</p></details><details><summary>Claude 网页版能接 DramaCanvas 的 MCP 吗？</summary><p>DramaCanvas 的 MCP 用 API 密钥放在请求头里鉴权。Claude 网页版和桌面版的“用请求头鉴权的自定义连接器”目前是只对部分组织开放的测试功能，大多数账号还不能这样接。推荐用 Claude Code、Codex 或 Cursor。</p></details></section>"
+    "headings": [
+        {
+            "id": "article-takeaways",
+            "title": "核心要点"
+        },
+        {
+            "id": "question-1",
+            "title": "Claude 能做哪种视频，不能做哪种？"
+        },
+        {
+            "id": "question-2",
+            "title": "MCP 怎样让 Claude 调用视频模型？"
+        },
+        {
+            "id": "question-2-step-1",
+            "title": "你用自然语言告诉 Claude Code 要做什么，比如“做一个 15 秒的猫咪短片，三个镜头”。"
+        },
+        {
+            "id": "question-2-step-2",
+            "title": "Claude 规划镜头、写提示词，通过 MCP 调用平台提供的工具，比如“创建画布”“生成图片或视频”。"
+        },
+        {
+            "id": "question-2-step-3",
+            "title": "平台用你选定的视频模型生成画面，按模型价格扣你账户的积分。"
+        },
+        {
+            "id": "question-2-step-4",
+            "title": "结果保存在平台上，Claude 把画布链接或结果交给你。"
+        },
+        {
+            "id": "question-3",
+            "title": "Higgsfield MCP 怎么接，免费和无限额度能用吗？"
+        },
+        {
+            "id": "question-4",
+            "title": "在 DramaCanvas 怎样把 Claude Code 接上视频模型？"
+        },
+        {
+            "id": "question-5",
+            "title": "生成要扣多少积分，怎么避免多扣？"
+        },
+        {
+            "id": "question-6",
+            "title": "Claude 网页版、桌面版、Cursor 和 Codex 怎么接？"
+        },
+        {
+            "id": "article-faq",
+            "title": "常见问题"
+        }
+    ],
+    "html": "<p>Claude 能不能生成视频，要看你说的“视频”是哪一种。Claude 本身不调用视频生成模型，生成不了 Seedance、Kling 那种写实镜头；但它能写剧本、拆分镜，接上 MCP 之后，还能在 Claude Code 里替你调用这些视频模型，把镜头生成到画布上。</p><p>下面讲清 Claude 能做和不能做的部分、MCP 是怎么让 Claude 调用视频模型的、Higgsfield MCP 的接入和计费规则、在 DramaCanvas 怎么接入并设消费上限，以及各个 Claude 客户端的接入差别。</p><aside id=\"article-takeaways\"><h2>核心要点<span></span></h2><ul><li><strong>Claude 本身不生成写实视频</strong>：画面由接入的视频模型生成，Claude 负责写提示词、安排镜头、调用工具。</li><li><strong>MCP 是连接方式，不是免费额度</strong>：通过 MCP 生成照样扣对方平台的积分。</li><li><strong>Higgsfield MCP 用账号登录授权</strong>：可以接 Claude 网页版和桌面版，但免费生成和无限模型只在它的网站上有效，官方也说明连接器没有内建消费上限。</li><li><strong>DramaCanvas MCP 用 API 密钥</strong>：适合 Claude Code、Codex、Cursor；密钥可以设累计消费上限，默认不限，需要自己设。</li><li><strong>调用会直接扣积分</strong>：不会逐次确认，先设上限再让 Claude 动手。</li></ul></aside><section id=\"question-1\"><h2>Claude 能做哪种视频，不能做哪种？<span></span></h2><p>“用 Claude 做视频”其实有三条路，结果完全不同：</p><div><div><table><thead><tr><th>方式</th><th>能得到什么</th><th>画面由谁生成</th></tr></thead><tbody><tr><th>让 Claude 写代码做动画</th><td>解说动画、数据动画、文字动效</td><td>代码渲染出来，不是视频模型</td></tr><tr><th>让 Claude Code 写剪辑或渲染脚本</th><td>把已有素材剪成片、批量加字幕</td><td>你已有的素材</td></tr><tr><th>通过 MCP 调用视频模型</th><td>写实或风格化的镜头，比如人物、场景、运镜</td><td>Seedance、Kling 等视频模型</td></tr></tbody></table></div></div><p>Anthropic 对 Claude 自带的动画功能说得很清楚：它用代码做讲解类动画，不使用视频生成模型，也不生成写实人物镜头。想要短剧、广告这类真实镜头，走的是第三条路。</p></section><section id=\"question-2\"><h2>MCP 怎样让 Claude 调用视频模型？<span></span></h2><p>MCP（模型上下文协议）是一种让 AI 助手调用外部工具的标准接口。接上之后，过程大致是这样：</p><ol><li id=\"question-2-step-1\"><h3>你用自然语言告诉 Claude Code 要做什么，比如“做一个 15 秒的猫咪短片，三个镜头”。</h3></li><li id=\"question-2-step-2\"><h3>Claude 规划镜头、写提示词，通过 MCP 调用平台提供的工具，比如“创建画布”“生成图片或视频”。</h3></li><li id=\"question-2-step-3\"><h3>平台用你选定的视频模型生成画面，按模型价格扣你账户的积分。</h3></li><li id=\"question-2-step-4\"><h3>结果保存在平台上，Claude 把画布链接或结果交给你。</h3></li></ol><p>所以，用 MCP 做视频的成本和画质，取决于你接的平台和选的模型，跟 Claude 本身无关。</p></section><section id=\"question-3\"><h2>Higgsfield MCP 怎么接，免费和无限额度能用吗？<span></span></h2><p>“higgsfield mcp”是这一类里搜索量最大的词。按 Higgsfield 官方帮助和 2026 年 10 月的官方教程：</p><div><div><table><thead><tr><th>项目</th><th>Higgsfield MCP 的情况</th></tr></thead><tbody><tr><th>接入地址</th><td><code>https://mcp.higgsfield.ai/mcp</code></td></tr><tr><th>鉴权方式</th><td>用 Higgsfield 账号登录授权，不需要另外的 API 密钥</td></tr><tr><th>支持的客户端</th><td>Claude 网页版、桌面版的连接器；Cursor；Claude Code 官方推荐用它的命令行工具加技能包</td></tr><tr><th>计费</th><td>用你现有套餐的积分，按标准费率扣</td></tr><tr><th>免费生成、无限模型</th><td>只在 higgsfield.ai 网站上适用，MCP 和命令行照常扣积分</td></tr><tr><th>消费上限</th><td>官方教程说明连接器没有内建消费上限</td></tr></tbody></table></div></div><p>网上还能搜到“24 小时无限 MCP”的文章，那是 Higgsfield 2026 年 7 月的限时活动，7 月 31 日就截止了，不是现在的规则。Higgsfield 的套餐价格见 <a href=\"/blog/higgsfield-pricing-2026\">Higgsfield 价格详解</a>。</p></section><section id=\"question-4\"><h2>在 DramaCanvas 怎样把 Claude Code 接上视频模型？<span></span></h2><p>DramaCanvas 的 MCP 用 API 密钥鉴权，接入地址是 <code>https://dramacanva.com/api/mcp</code>（Streamable HTTP）。在 Claude Code 里接入分三步：</p><p><strong>第 1 步：创建密钥并设消费上限。</strong> 打开 DramaCanvas 的密钥管理页，新建一把密钥，名字写清用途，比如“Claude Code”。创建时就选一个消费上限，比如 200 积分。</p><figure><a data-guide-figure=\"\" href=\"https://img.tianyayingxue.cn/creator-guides/v1/b9/b998d9b2c044ebfe9daaeb7f86e406ea391be4ae8c2f818ffae588895351e7aa.jpg\" rel=\"noopener noreferrer\" target=\"_blank\"><img alt=\"创建密钥时选择消费上限：200 积分，达到后这把密钥不能再发起付费调用\" decoding=\"async\" height=\"2681\" loading=\"lazy\" referrerpolicy=\"no-referrer\" src=\"https://img.tianyayingxue.cn/creator-guides/v1/b9/b998d9b2c044ebfe9daaeb7f86e406ea391be4ae8c2f818ffae588895351e7aa.jpg\" width=\"1920\"/></a><figcaption>创建密钥时选择消费上限：200 积分，达到后这把密钥不能再发起付费调用</figcaption></figure><p>在“权限”里勾选“创建和编辑画布”和“创建和操作生成任务”，否则 Claude 建不了画布、提交不了生成；也可以直接点“全选 MCP 所需权限”。</p><p><strong>第 2 步：在终端设好环境变量，再添加服务器。</strong> 密钥只放在本机环境变量里，不要写进提示词或截图。</p><div><div><div><span></span><strong>Claude Code</strong></div><div><span></span></div></div><pre><code>export DRAMACANVA_API_KEY=\"你的密钥\"\nclaude mcp add --transport http dramacanva https://dramacanva.com/api/mcp --header \"Authorization: Bearer $DRAMACANVA_API_KEY\"</code></pre></div><p>Windows 用 PowerShell 设环境变量，命令里的 <code>$DRAMACANVA_API_KEY</code> 改成 <code>$env:DRAMACANVA_API_KEY</code>。</p><p><strong>第 3 步：重启 Claude Code，让它使用 dramacanva。</strong> 重启后可以直接说“用 dramacanva 帮我建一个画布，写三个镜头的分镜，再用 Seedance 2.0 Mini 生成第一个镜头”。</p><figure><a data-guide-figure=\"\" href=\"https://img.tianyayingxue.cn/creator-guides/v1/fc/fcde5a39bfa24ebb2f89ae114312bd7d41088072789265a62efcd0ae263e26a5.jpg\" rel=\"noopener noreferrer\" target=\"_blank\"><img alt=\"DramaCanvas 的 MCP 页面：接入地址和 Claude Code、Codex、Cursor 的接入命令\" decoding=\"async\" height=\"1100\" loading=\"lazy\" referrerpolicy=\"no-referrer\" src=\"https://img.tianyayingxue.cn/creator-guides/v1/fc/fcde5a39bfa24ebb2f89ae114312bd7d41088072789265a62efcd0ae263e26a5.jpg\" width=\"1920\"/></a><figcaption>DramaCanvas 的 MCP 页面：接入地址和 Claude Code、Codex、Cursor 的接入命令</figcaption></figure><p>默认接入的是常用工具（22 个），包括建画布、写分镜、查模型、生成图片和视频、查任务、取画布链接。需要剧本拆集、站内 Agent、拼接成片这些进阶工具，在地址后加 <code>?profile=expert</code> 重新连接，并给密钥授予对应权限，完整工具共 83 个。</p></section><section id=\"question-5\"><h2>生成要扣多少积分，怎么避免多扣？<span></span></h2><p>通过 MCP 生成和在画布上生成用同一套模型目录和计价规则，同一个模型、同样参数，价格一样。例如 Seedance 2.0 Mini 生成 480p 视频每秒 7 积分，一条 5 秒的镜头是 35 积分。具体价格以 Claude 调用“查模型”工具返回的结果和画布上的报价为准。</p><p>几条规则要记住：</p><ul><li><strong>调用直接执行，不逐次确认</strong>：Claude 一调用生成工具，任务就提交，积分就扣。想先看价格，先让 Claude 查模型，再决定。</li><li><strong>消费上限按密钥累计，不是每月重置</strong>：设 200 积分，就是这把密钥总共最多花 200 积分。设为 0 会阻止所有付费调用；留空表示不限，新密钥默认不限。</li><li><strong>换新密钥不会重置额度</strong>：轮换密钥会继承原来的上限和已用额度。</li><li><strong>重试要用同一个幂等键</strong>：付费调用要带一个 8 到 128 位的幂等键。网络中断后重试时用同一个键和同样的参数，平台就不会重复扣费。</li><li><strong>生成失败会退回积分</strong>：结果不满意重新生成，按新任务扣费。</li></ul><figure><a data-guide-figure=\"\" href=\"https://img.tianyayingxue.cn/creator-guides/v1/99/995ec06298d0d8e2e393bc4671b8e440e47d4ebded17b729beac773fde0e1d67.jpg\" rel=\"noopener noreferrer\" target=\"_blank\"><img alt=\"随时可以在密钥页修改上限；上限是这把密钥的累计总额\" decoding=\"async\" height=\"1111\" loading=\"lazy\" referrerpolicy=\"no-referrer\" src=\"https://img.tianyayingxue.cn/creator-guides/v1/99/995ec06298d0d8e2e393bc4671b8e440e47d4ebded17b729beac773fde0e1d67.jpg\" width=\"1920\"/></a><figcaption>随时可以在密钥页修改上限；上限是这把密钥的累计总额</figcaption></figure></section><section id=\"question-6\"><h2>Claude 网页版、桌面版、Cursor 和 Codex 怎么接？<span></span></h2><div><div><table><thead><tr><th>客户端</th><th>接 DramaCanvas MCP</th><th>说明</th></tr></thead><tbody><tr><th>Claude Code</th><td>可以</td><td>用上面的命令，推荐</td></tr><tr><th>Codex</th><td>可以</td><td><code>codex mcp add dramacanva --url https://dramacanva.com/api/mcp --bearer-token-env-var DRAMACANVA_API_KEY</code></td></tr><tr><th>Cursor</th><td>可以</td><td>在 MCP 页面一键添加，或把配置 JSON 粘到 Cursor</td></tr><tr><th>Claude 网页版、桌面版</th><td>部分账号可以</td><td>需要“用请求头鉴权的自定义连接器”，Anthropic 目前只对部分组织开放</td></tr></tbody></table></div></div><p>Claude 网页版和桌面版添加自定义连接器时，如果你的组织已开放请求头设置，可以选择不登录，在请求头里填 <code>Authorization: Bearer 你的密钥</code>（要带上 Bearer）。没有这个设置的账号，目前只能用 Claude Code、Codex 或 Cursor。</p></section><section id=\"article-faq\"><h2>常见问题<span></span></h2><details><summary>Claude 能直接生成视频吗？</summary><p>Claude 本身不调用视频生成模型，不能像 Seedance、Kling 那样直接生成写实画面。它可以写剧本、拆分镜、写渲染代码；接上 MCP 之后，Claude Code 可以替你调用外部视频模型，生成结果保存在对方的服务里。</p></details><details><summary>通过 MCP 生成视频要付费吗？</summary><p>要。MCP 只是连接方式，生成用的是对方平台的积分。在 DramaCanvas，MCP 生成和在画布上生成用同一套模型和价格，调用会直接扣积分，不会逐次弹窗确认，所以建议先给密钥设消费上限。</p></details><details><summary>Higgsfield MCP 能用免费额度或无限模型吗？</summary><p>不能。Higgsfield 官方说明，免费生成和无限模型只在 higgsfield.ai 网站上适用，通过 MCP、命令行等自动化方式生成会照常扣积分。网上搜到的“24 小时无限 MCP”是 2026 年 7 月的限时活动，已经结束。</p></details><details><summary>Claude 网页版能接 DramaCanvas 的 MCP 吗？</summary><p>DramaCanvas 的 MCP 用 API 密钥放在请求头里鉴权。Claude 网页版和桌面版的“用请求头鉴权的自定义连接器”目前是只对部分组织开放的测试功能，大多数账号还不能这样接。推荐用 Claude Code、Codex 或 Cursor。</p></details></section>"
 }

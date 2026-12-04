@@ -5,6 +5,7 @@ import concurrent.futures
 import hashlib
 import json
 import re
+import subprocess
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, urlopen
@@ -13,7 +14,8 @@ from bs4 import BeautifulSoup
 
 
 ORIGIN = "https://dramacanva.com"
-DESTINATION = Path(__file__).resolve().parents[1] / "web/src/pages/guide/reference-blog"
+WEB = Path(__file__).resolve().parents[1] / "web"
+DESTINATION = WEB / "src/pages/guide/reference-blog"
 MEDIA_PREFIX = "creator-guides/v1/"
 PUBLIC_MEDIA = "https://img.tianyayingxue.cn/"
 MEDIA_TYPES = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif", "mp4": "video/mp4", "webm": "video/webm"}
@@ -225,6 +227,8 @@ def main():
         "articles": [card for card, _ in results],
     })
     write_json(DESTINATION / "page-media.json", page_media)
+    files = [DESTINATION / "index.json", DESTINATION / "page-media.json", *(DESTINATION / "articles" / (card["slug"] + ".json") for card, _ in results)]
+    subprocess.run(["bun", str(WEB / "node_modules/prettier/bin/prettier.cjs"), "--write", *map(str, files)], cwd=WEB, check=True, stdout=subprocess.DEVNULL)
     print(f"Imported {len(results)} articles and staged {len(objects)} media sources in {args.media_stage}")
 
 
