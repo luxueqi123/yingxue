@@ -10,14 +10,15 @@ import { EmptyState } from "@/components/ui/product/empty-state";
 import { usePaymentOrderFlow } from "@/components/payment/use-payment-order-flow";
 import { usePurchaseMethod } from "@/components/payment/purchase-method-picker";
 import { formatCredits } from "@/constant/credits";
-import { formatStorageCapacity } from "@/lib/account-storage-usage";
 import { getMembership, startHomeTrial, syncMembershipRenewal, type MembershipPlan } from "@/services/api/membership";
 import { publicPlansQuery } from "./catalog";
-import { discountPercent, displayPrice, offer, periods, type DisplayCurrency } from "./pricing-offers";
+import { discountPercent, displayPrice, offer, periodCredits, periods, type DisplayCurrency } from "./pricing-offers";
+import { usePricingScenario } from "./pricing-models";
+import { PlanCard } from "./plan-card";
 import { parsePaymentRateMicros } from "@/lib/payment-options";
 import "./pricing.css";
 const CreditShop = lazy(() => import("./credit-shop"));
-const PricingReference = lazy(() => import("./pricing-reference"));
+const PricingReferencePanel = lazy(() => import("./pricing-reference").then((module) => ({ default: module.PricingReferencePanel })));
 const StudioProjects = lazy(() => import("./studio-projects"));
 const ExistingRenewal = lazy(() => import("./renewal").then((m) => ({ default: m.ExistingRenewal })));
 const RenewalOffer = lazy(() => import("./renewal").then((m) => ({ default: m.RenewalOffer })));
@@ -64,7 +65,8 @@ export default function MembershipPage() {
     const catalogPlans = catalog.data?.plans ?? member.data?.plans;
     const plans = (catalogPlans ?? []).filter((plan) => (plan.family === "home") === homeMode && (!teamMode || plan.creditsAtPurchase) && offer(plan, months).price > 0);
     const standard = catalogPlans?.find((plan) => plan.family !== "home" && plan.monthlyAmountFen > 0 && plan.annualAmountFen > 0);
-    const { method, picker, quote, quoteHint } = usePurchaseMethod(Boolean(userId && !shopMode), homeMode ? plans[0]?.currency || "USD" : "CNY");
+    const { method, methods, picker, quote, quoteHint } = usePurchaseMethod(Boolean(userId && !shopMode), homeMode ? plans[0]?.currency || "USD" : "CNY");
+    const scenario = usePricingScenario(!shopMode && !homeMode);
     const [renewPlan, setRenewPlan] = useState<MembershipPlan | null>(null);
     const homeTrial = useMutation({ mutationFn: startHomeTrial, onSuccess: () => client.invalidateQueries({ queryKey: ["membership", userId] }) });
     const returnRenewalId = params.get("renewal");
@@ -170,7 +172,7 @@ export default function MembershipPage() {
                     </Suspense>
                 ) : (
                     <>
-                        {teamMode && (
+                        {teamMode && userId && (
                             <section className="pricing-team-settings">
                                 {userId &&
                                     teamsEnabled &&
@@ -204,9 +206,6 @@ export default function MembershipPage() {
                                         }}
                                     />
                                 )}
-                                <label>
-                                    {t("creator.seatCount")} <InputNumber aria-label={t("creator.seatCount")} precision={0} min={min} max={1000} value={count} onChange={setQuantity} />
-                                </label>
                                 {(teams.error || seats.error) && <Alert type="error" title={(teams.error || seats.error)?.message} />}
                             </section>
                         )}
@@ -231,23 +230,52 @@ export default function MembershipPage() {
                                     const { price, id } = offer(plan, months);
                                     const total = price * count;
                                     const currency = plan.currency ?? "CNY";
-                                    const savings = discountPercent(plan, months);
-                                    const creditBenefit = plan.creditsAtPurchase
-                                        ? t(teamMode ? "creator.teamCredit" : "creator.personalCredit", { amount: total.toLocaleString(i18n.language) })
-                                        : t("creator.monthlyCredit", { amount: formatCredits(plan.monthlyCreditsMicrocredits) });
-                                    const benefits = homeMode
-                                        ? [t("creator.projectModel")]
-                                        : [
-                                              t(teamMode ? "creator.sharedWallet" : "creator.accountWallet"),
-                                              ...(teamMode ? [t("creator.perSeat", { price: money(price, currency), count })] : []),
-                                              ...(!teamMode && plan.concurrentTasks > 0 ? [t("creator.concurrent", { count: plan.concurrentTasks })] : []),
-                                              ...(!teamMode && plan.storageBytes > 0 ? [formatStorageCapacity(plan.storageBytes) + " " + t("creator.storage")] : []),
-                                          ];
+                                    const settlement = userId ? quote(total) : { amountFen: total, currency };
+                                    const checkout = (
+                                        <>
+                                            <Button
+                                                className="pricing-primary"
+                                                type="primary"
+                                                loading={payment.creating}
+                                                disabled={!id || Boolean(userId && (!settlement || (teamMode && (!company || !seats.data || !teamsEnabled))))}
+                                                onClick={() => buy(plan)}
+                                            >
+                                                {t(!userId ? "creator.login" : teamMode ? (selectedGrant ? "creator.renew" : "creator.buySeats") : member.data?.renewalProvider && !homeMode ? "creator.oneTimePurchase" : "creator.buy")}
+                                            </Button>
+                                            {!homeMode && !teamMode && userId && member.data?.renewalProvider && (!member.data.renewal || ["CANCELLED", "EXPIRED"].includes(member.data.renewal.status)) && (
+                                                <Button onClick={() => setRenewPlan(plan)}>{t("creator.automaticRenewal")}</Button>
+                                            )}
+                                        </>
+                                    );
+                                    if (!homeMode) {
+                                        return (
+                                            <PlanCard
+                                                key={plan.id}
+                                                plan={plan}
+                                                months={months}
+                                                seats={teamMode ? count : undefined}
+                                                seatControl={
+                                                    teamMode && (
+                                                        <label>
+                                                            {t("creator.seatCount")} <InputNumber aria-label={t("creator.seatCount")} precision={0} min={min} max={1000} value={count} onChange={setQuantity} />
+                                                        </label>
+                                                    )
+                                                }
+                                                displayCurrency={displayCurrency}
+                                                exchangeRate={exchangeRate}
+                                                scenario={scenario}
+                                                settlement={settlement}
+                                                methods={methods}
+                                                quoteHint={quoteHint(total)}
+                                            >
+                                                {checkout}
+                                            </PlanCard>
+                                        );
+                                    }
                                     return (
                                         <article key={plan.id} className="pricing-card" data-plan={plan.id}>
                                             <div className="pricing-card-name">
                                                 <h2>{plan.name}</h2>
-                                                {savings > 0 && <span className="pricing-saving">{t("creator.savePercent", { percent: savings })}</span>}
                                             </div>
                                             {plan.description && <p>{plan.description}</p>}
                                             <div className="pricing-price-row">
@@ -255,24 +283,12 @@ export default function MembershipPage() {
                                                 <span title={t("creator.perPeriod", { months })}>/ {t(months === 12 ? "creator.yearUnit" : months === 3 ? "creator.quarterUnit" : "creator.monthUnit")}</span>
                                             </div>
                                             {months > 1 && <p>{t("creator.monthlyEquivalent", { amount: money(Math.round(total / months), currency) })}</p>}
-                                            {!homeMode && <b className="pricing-credits">{creditBenefit}</b>}
                                             {displayCurrency && displayCurrency !== currency && <small>{t("creator.billingAmount", { amount: formatPaymentAmount(total, currency) })}</small>}
                                             <div className="pricing-card-actions">
-                                                {homeMode && userId && picker}
+                                                {userId && picker}
                                                 {quoteHint(total)}
-                                                <Button
-                                                    className="pricing-primary"
-                                                    type="primary"
-                                                    loading={payment.creating}
-                                                    disabled={!id || Boolean(userId && (!quote(total) || (teamMode && (!company || !seats.data || !teamsEnabled))))}
-                                                    onClick={() => buy(plan)}
-                                                >
-                                                    {t(!userId ? "creator.login" : teamMode ? (selectedGrant ? "creator.renew" : "creator.buySeats") : member.data?.renewalProvider && !homeMode ? "creator.oneTimePurchase" : "creator.buy")}
-                                                </Button>
-                                                {!homeMode && !teamMode && userId && member.data?.renewalProvider && (!member.data.renewal || ["CANCELLED", "EXPIRED"].includes(member.data.renewal.status)) && (
-                                                    <Button onClick={() => setRenewPlan(plan)}>{t("creator.automaticRenewal")}</Button>
-                                                )}
-                                                {homeMode && userId && member.data?.home?.trialEligible && (
+                                                {checkout}
+                                                {userId && member.data?.home?.trialEligible && (
                                                     <Button loading={homeTrial.isPending} onClick={() => homeTrial.mutate()}>
                                                         {t("creator.startTrial")} · {t("creator.trialMonths", { months: member.data.home.trialMonths })}
                                                     </Button>
@@ -281,12 +297,10 @@ export default function MembershipPage() {
                                             <div className="pricing-benefits">
                                                 <h3>{t("creator.entitlements")}</h3>
                                                 <ul>
-                                                    {benefits.map((benefit) => (
-                                                        <li key={benefit}>
-                                                            <Check aria-hidden size={15} />
-                                                            {benefit}
-                                                        </li>
-                                                    ))}
+                                                    <li>
+                                                        <Check aria-hidden size={15} />
+                                                        {t("creator.projectModel")}
+                                                    </li>
                                                 </ul>
                                             </div>
                                         </article>
@@ -345,7 +359,7 @@ export default function MembershipPage() {
                 )}
                 {!shopMode && !homeMode && plans.length > 0 && (
                     <Suspense fallback={null}>
-                        <PricingReference initialCredits={plans[0].creditsAtPurchase ? offer(plans[0], months).price * count : plans[0].monthlyCreditsMicrocredits / 1_000_000} />
+                        <PricingReferencePanel initialCredits={periodCredits(plans[0], months, count)} scenario={scenario} />
                     </Suspense>
                 )}
                 <section className="pricing-faq">

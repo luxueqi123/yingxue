@@ -60,5 +60,5 @@ export function usePurchaseMethod(enabled: boolean, currency = "CNY") {
             )}
         </div>
     );
-    return { method, picker, quote, quoteHint };
+    return { method, methods: query.isError ? [] : options, picker, quote, quoteHint };
 }

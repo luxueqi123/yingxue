@@ -16,6 +16,10 @@ export function offer(plan: MembershipPlan, months: number) {
     return { price: plan.monthlyAmountFen, id: plan.monthlyProductId };
 }
 
+export function periodCredits(plan: MembershipPlan, months: number, seats: number) {
+    return plan.creditsAtPurchase ? offer(plan, months).price * seats : (plan.monthlyCreditsMicrocredits * months) / 1_000_000;
+}
+
 /** A lower invoice that also delivers fewer credits is not a discount on equivalent benefits. */
 export function discountPercent(plan: MembershipPlan, months: number) {
     const reference = plan.monthlyAmountFen * months;

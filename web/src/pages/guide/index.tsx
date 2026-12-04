@@ -7,7 +7,7 @@ import { PageHeader, WorkspacePage } from "@/components/layout/workspace-page";
 import { canvasToolLaunchPath } from "@/lib/canvas/canvas-tool-launch";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
-import { legalCopy } from "@/pages/legal/privacy-content";
+import { legalCopy, PRIVACY_CONTACT } from "@/pages/legal/privacy-content";
 import videoCover from "@/assets/home-tools/portrait-studio.webp";
 import previsCover from "@/assets/home-tools/director-guide.webp";
 import studioCover from "@/assets/home-tools/script-creation.webp";
@@ -30,14 +30,15 @@ export default function GuidePage() {
     const { t } = useTranslation();
     const { locale } = useInterfaceTranslation();
     const copy = guideCopy[locale];
-    const { pathname } = useLocation();
+    const { pathname, hash } = useLocation();
     const { slug } = useParams();
     const brand = useAppearanceStore((s) => s.appearance.brandName);
     const [query, setQuery] = useState("");
     const index = articles.findIndex((a) => a.slug === slug);
     const active = index >= 0 ? articles[index] : undefined;
     const section = pathname === "/about" ? "about" : pathname === "/help" ? "help" : "blog";
-    const title = active ? copy.guides[index][0] : copy[section];
+    const navigation = { blog: t("creator.blog"), help: t("creator.tutorials"), about: t("creator.aboutUs") };
+    const title = active ? copy.guides[index][0] : navigation[section];
     const search = section === "help" ? query.trim().toLocaleLowerCase() : "";
     const visible = articles.map((article, i) => ({ ...article, words: copy.guides[i] })).filter((a) => a.words.some((part) => part.toLocaleLowerCase().includes(search)));
 
@@ -49,21 +50,52 @@ export default function GuidePage() {
         };
     }, [brand, title]);
 
+    useEffect(() => {
+        if (hash === "#contact") document.getElementById("contact")?.scrollIntoView();
+    }, [hash, section]);
+
     return (
         <WorkspacePage>
-            <div className="mx-auto max-w-5xl space-y-6 pb-10">
+            <div className="mx-auto max-w-6xl space-y-6 pb-10">
                 <nav className="flex flex-wrap items-center gap-4 border-b border-border pb-3">
                     {(["blog", "help", "about"] as const).map((id) => (
                         <NavLink key={id} to={`/${id}`} className={({ isActive }) => (isActive ? "font-semibold text-foreground underline underline-offset-8" : "text-foreground/75 hover:text-foreground")}>
-                            {copy[id]}
+                            {navigation[id]}
                         </NavLink>
                     ))}
                     <AppChangelogButton showLabel className="inline-flex items-center gap-1.5 text-foreground/75 hover:text-foreground" />
                 </nav>
                 <PageHeader title={title} />
                 {section === "about" ? (
-                    <section className="max-w-2xl space-y-5 leading-7">
-                        <p>{copy.intro}</p>
+                    <div className="space-y-12">
+                        <section className="grid gap-6 rounded-2xl border border-border bg-surface p-6 md:grid-cols-[2fr_3fr] md:p-12">
+                            <h2 className="text-3xl font-semibold leading-tight">{t("creator.aboutWhy", { brand })}</h2>
+                            <div className="space-y-5 text-base leading-8">
+                                <p>{copy.intro}</p>
+                                <div className="flex flex-wrap gap-5">
+                                    <Link className="underline underline-offset-4" to="/help">
+                                        {navigation.help}
+                                    </Link>
+                                    <Link className="underline underline-offset-4" to="/help#contact">
+                                        {legalCopy[locale].contact}
+                                    </Link>
+                                </div>
+                            </div>
+                        </section>
+                        <section className="grid gap-6 rounded-2xl border border-border bg-surface p-6 md:grid-cols-[2fr_3fr] md:p-12">
+                            <h2 className="text-3xl font-semibold leading-tight">{t("creator.aboutCanvas")}</h2>
+                            <div className="space-y-5 text-base leading-8">
+                                <p>{t("creator.aboutCanvasBody")}</p>
+                                <div className="flex flex-wrap gap-5">
+                                    <Link className="underline underline-offset-4" to="/canvas">
+                                        {t("nav.sidebar.canvas")}
+                                    </Link>
+                                    <Link className="underline underline-offset-4" to="/blog/stage-a-shot">
+                                        {copy.guides[1][0]}
+                                    </Link>
+                                </div>
+                            </div>
+                        </section>
                         <div className="flex flex-wrap gap-5">
                             <Link className="underline underline-offset-4" to="/privacy">
                                 {legalCopy[locale].privacy}
@@ -72,7 +104,7 @@ export default function GuidePage() {
                                 {legalCopy[locale].terms}
                             </Link>
                         </div>
-                    </section>
+                    </div>
                 ) : active ? (
                     <article className="max-w-3xl space-y-5 leading-7">
                         <img className="max-h-64 w-full rounded-xl object-cover" src={active.cover} alt="" />
@@ -91,7 +123,7 @@ export default function GuidePage() {
                     <p>
                         {copy.empty} ·{" "}
                         <Link to="/blog" className="underline">
-                            {copy.blog}
+                            {navigation.blog}
                         </Link>
                     </p>
                 ) : (
@@ -130,6 +162,14 @@ export default function GuidePage() {
                             </div>
                         )}
                     </>
+                )}
+                {section === "help" && (
+                    <section id="contact" className="space-y-2 rounded-xl border border-border bg-surface p-5">
+                        <h2 className="font-semibold">{legalCopy[locale].contact}</h2>
+                        <a className="break-all underline underline-offset-4" href={`mailto:${PRIVACY_CONTACT}`}>
+                            {PRIVACY_CONTACT}
+                        </a>
+                    </section>
                 )}
             </div>
         </WorkspacePage>

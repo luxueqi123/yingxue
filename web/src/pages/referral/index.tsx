@@ -1,4 +1,5 @@
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
+import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { App, Button, Input, Skeleton } from "antd";
 import { Copy, RefreshCw } from "lucide-react";
@@ -18,6 +19,7 @@ const PAGE_SIZE = 20;
 
 export default function ReferralPage() {
     const { t, locale } = useInterfaceTranslation();
+    const { t: translate } = useTranslation();
     const { message } = App.useApp();
     const referralAvailable = useUserStore((state) => state.referralAvailable);
     const hydrated = useUserStore((state) => state.hydrated);
@@ -68,7 +70,7 @@ export default function ReferralPage() {
     return (
         <WorkspacePage className="referral-page">
             <PageHeader
-                title={t("referralCenter")}
+                title={translate("creator.inviteCredits")}
                 description={t("followupUi.referralDescription")}
                 actions={
                     <Button icon={<RefreshCw className="size-3.5" />} loading={overview.isFetching} onClick={refresh}>

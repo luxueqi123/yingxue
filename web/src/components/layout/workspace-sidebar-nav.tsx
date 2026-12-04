@@ -1,5 +1,5 @@
 import { YingxueBrandLockup } from "@/components/brand/yingxue-brand-lockup";
-import { BookOpen, BriefcaseBusiness, Clapperboard, CodeXml, KeyRound, SlidersHorizontal, Tickets } from "lucide-react";
+import { Bell, BookOpen, BriefcaseBusiness, Clapperboard, CodeXml, Gift, KeyRound, Newspaper, SlidersHorizontal, Tickets } from "lucide-react";
 import { Popover } from "antd";
 import { ChevronRight, ChevronsUpDown, CircleUserRound, History as HistoryIcon, Image as ImageIcon, PanelLeftClose, PanelLeftOpen, ShoppingBag, Users, Video, Wallet, FileText } from "lucide-react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
@@ -22,6 +22,8 @@ import { useSkillLibraryAccess } from "@/lib/skill-access";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useAppearancePreferencesStore } from "@/stores/use-appearance-preferences-store";
 import { WorkspaceAccountCard } from "./workspace-account-card";
+import { AppChangelogButton } from "./app-changelog-modal";
+import { WorkspaceHelpMenu } from "./workspace-help-menu";
 import { WorkspaceSidebarCheckin } from "./workspace-sidebar-checkin";
 import { WorkspaceSidebarStorageMeter } from "./workspace-sidebar-storage-meter";
 import { openWorkspaceWallet } from "@/lib/workspace-wallet";
@@ -63,7 +65,7 @@ function toolItem(slug: NavigationToolSlug, to: string, t: TFunction): Workspace
     return { id: slug, title: tool ? t(tool.labelKey) : slug, icon: tool?.icon, to };
 }
 
-function buildNav(features: FeatureAvailability, t: TFunction, canUseSkills: boolean): { groups: WorkspaceNavGroup[]; footer: WorkspaceNavItem[] } {
+function buildNav(features: FeatureAvailability, t: TFunction, canUseSkills: boolean, referralAvailable: boolean): { groups: WorkspaceNavGroup[]; footer: WorkspaceNavItem[] } {
     const groups: WorkspaceNavGroup[] = [
         {
             items: [
@@ -87,7 +89,9 @@ function buildNav(features: FeatureAvailability, t: TFunction, canUseSkills: boo
                 ...(features.videoWorkbenchEnabled ? [{ id: "toolbox-video", title: t("nav.sidebar.toolboxVideo"), icon: Video, to: "/toolbox/video" }] : []),
                 ...(canUseSkills ? [{ ...toolItem("skills", "/skills", t), title: t("nav.sidebar.skills") }] : []),
                 ...(features.taskCenterEnabled ? [{ id: "tasks", title: t("nav.sidebar.history"), icon: HistoryIcon, to: "/tasks" }] : []),
-                { id: "blog", title: t("creator.journal"), icon: BookOpen, to: "/blog" },
+                ...(referralAvailable ? [{ id: "referral", title: t("creator.inviteCredits"), icon: Gift, to: "/referral" }] : []),
+                { id: "blog", title: t("creator.blog"), icon: Newspaper, to: "/blog" },
+                { id: "about", title: t("creator.aboutUs"), icon: BookOpen, to: "/about" },
             ],
         },
     ];
@@ -163,16 +167,11 @@ function WorkspaceSwitcher({ collapsed, onNavigate, onCollapse }: { collapsed: b
                     <YingxueBrandLockup variant="adaptive" className="aspect-[184/47] w-full" />
                 </Link>
             )}
-            {!collapsed ? <button
-                type="button"
-                className="product-icon-button app-workspace-brand-toggle"
-                aria-label={t("shell.collapseSidebar")}
-                title={t("shell.collapseSidebar")}
-                aria-expanded="true"
-                onClick={onCollapse}
-            >
-                <PanelLeftClose aria-hidden />
-            </button> : null}
+            {!collapsed ? (
+                <button type="button" className="product-icon-button app-workspace-brand-toggle" aria-label={t("shell.collapseSidebar")} title={t("shell.collapseSidebar")} aria-expanded="true" onClick={onCollapse}>
+                    <PanelLeftClose aria-hidden />
+                </button>
+            ) : null}
         </div>
     );
 }
@@ -350,7 +349,6 @@ export function workspaceNavActiveId(pathname: string, section?: string | null) 
     if (segments[0] === "toolbox" && segments[1]) return `toolbox-${segments[1]}`;
     const slug = segments[0] || "home";
     if (slug === "create") return "home";
-    if (slug === "help" || slug === "about") return "blog";
     return slug === "settings" && section ? `settings:${section}` : slug;
 }
 
@@ -359,10 +357,11 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
     const [searchParams] = useSearchParams();
     const features = useUserStore((state) => state.features);
     const user = useUserStore((state) => state.user);
+    const referralAvailable = useUserStore((state) => state.referralAvailable);
     const { handleLogout } = useWorkspaceLogout();
     const { t, i18n } = useTranslation();
     const canUseSkills = useSkillLibraryAccess();
-    const personalNav = useMemo(() => buildNav(features, t, canUseSkills), [features, t, i18n.language, canUseSkills]);
+    const personalNav = useMemo(() => buildNav(features, t, canUseSkills, Boolean(user && referralAvailable)), [features, t, i18n.language, canUseSkills, user, referralAvailable]);
     const preferenceOwner = user?.id || "guest";
     const hiddenNav = useAppearancePreferencesStore((state) => state.byUser[preferenceOwner]?.hiddenNavItems);
     const savePreferences = useAppearancePreferencesStore((state) => state.update);
@@ -386,6 +385,7 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
         : { ...personalNav, groups: personalNav.groups.map((group) => ({ ...group, items: group.items.filter((item) => !hiddenNav?.includes(item.id)) })).filter((group) => group.items.length) };
     const section = pathname.slice(base.length).split("/")[1];
     const activeId = teamId && (section === "members" || section === "wallet") ? `team-${section}` : pathname === "/teams" ? "teams" : workspaceNavActiveId(pathname.slice(base.length) || "/canvas", searchParams.get("section"));
+    const footerActionClass = cn("flex min-h-9 w-full items-center gap-2 rounded-md p-2 text-sm text-foreground/75 hover:bg-muted hover:text-foreground", collapsed && "justify-center");
 
     const scrollRef = useRef<HTMLDivElement>(null);
     const sectionsRef = useRef<HTMLDivElement>(null);
@@ -410,15 +410,20 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
     }, []);
 
     return (
-        <div className={cn("app-workspace-sidebar-nav flex h-full shrink-0 flex-col", collapsed && "is-collapsed")} onClick={(event) => {
-            const target = event.target;
-            if (!collapsed || event.defaultPrevented || !(target instanceof Element) || !event.currentTarget.contains(target)) return;
-            if (target.closest('a, button, input, textarea, select, [role="button"], [role="menu"], [role="dialog"]')) return;
-            onExpand();
-        }}>
-            {collapsed ? <button type="button" className="sr-only focus:not-sr-only" aria-expanded="false" onClick={onExpand}>
-                {t("shell.expandSidebarMenu")}
-            </button> : null}
+        <div
+            className={cn("app-workspace-sidebar-nav flex h-full shrink-0 flex-col", collapsed && "is-collapsed")}
+            onClick={(event) => {
+                const target = event.target;
+                if (!collapsed || event.defaultPrevented || !(target instanceof Element) || !event.currentTarget.contains(target)) return;
+                if (target.closest('a, button, input, textarea, select, [role="button"], [role="menu"], [role="dialog"]')) return;
+                onExpand();
+            }}
+        >
+            {collapsed ? (
+                <button type="button" className="sr-only focus:not-sr-only" aria-expanded="false" onClick={onExpand}>
+                    {t("shell.expandSidebarMenu")}
+                </button>
+            ) : null}
             <WorkspaceSwitcher collapsed={collapsed} onNavigate={onNavigate} onCollapse={onCollapse} />
 
             <LayoutGroup id="workspace-sidebar-nav">
@@ -444,26 +449,41 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
             </LayoutGroup>
 
             <div className="app-workspace-sidebar-footer shrink-0 px-3 py-3">
+                {!teamId && <AppChangelogButton showLabel={!collapsed} icon={<Bell aria-hidden size={16} />} className={footerActionClass} />}
                 {!teamId && (
-                    <Popover trigger="click" placement="rightBottom" title={t("creator.navigation")} content={
-                        <div className="grid max-h-72 gap-2 overflow-auto pr-2">
-                            {personalNav.groups.flatMap((group) => group.items).filter((item) => item.id !== "home").map((item) => (
-                                <label key={item.id} className="flex cursor-pointer items-center gap-2">
-                                    <input type="checkbox" checked={!hiddenNav?.includes(item.id)} onChange={(event) => {
-                                        const next = (hiddenNav || []).filter((id) => id !== item.id);
-                                        if (!event.target.checked) next.push(item.id);
-                                        savePreferences(preferenceOwner, { hiddenNavItems: next });
-                                    }} />
-                                    {item.title}
-                                </label>
-                            ))}
-                        </div>
-                    }>
-                        <button type="button" aria-label={t("creator.navigation")} title={t("creator.navigation")} className="mb-2 inline-flex w-full items-center justify-center gap-2 rounded-md p-2 text-sm text-foreground/75 hover:bg-muted hover:text-foreground">
-                            <SlidersHorizontal className="size-4" />{!collapsed && t("creator.navigation")}
+                    <Popover
+                        trigger="click"
+                        placement="rightBottom"
+                        title={t("creator.navigation")}
+                        content={
+                            <div className="grid max-h-72 gap-2 overflow-auto pr-2">
+                                {personalNav.groups
+                                    .flatMap((group) => group.items)
+                                    .filter((item) => item.id !== "home")
+                                    .map((item) => (
+                                        <label key={item.id} className="flex cursor-pointer items-center gap-2">
+                                            <input
+                                                type="checkbox"
+                                                checked={!hiddenNav?.includes(item.id)}
+                                                onChange={(event) => {
+                                                    const next = (hiddenNav || []).filter((id) => id !== item.id);
+                                                    if (!event.target.checked) next.push(item.id);
+                                                    savePreferences(preferenceOwner, { hiddenNavItems: next });
+                                                }}
+                                            />
+                                            {item.title}
+                                        </label>
+                                    ))}
+                            </div>
+                        }
+                    >
+                        <button type="button" aria-label={t("creator.navigation")} title={t("creator.navigation")} className={footerActionClass}>
+                            <SlidersHorizontal className="size-4" />
+                            {!collapsed && t("creator.navigation")}
                         </button>
                     </Popover>
                 )}
+                {!teamId && <WorkspaceHelpMenu collapsed={collapsed} onNavigate={onNavigate} className={footerActionClass} />}
                 <WorkspaceSidebarProfile collapsed={collapsed} user={user} />
                 {footer.length ? (
                     <div className="mt-2 flex flex-col gap-0.5">

@@ -18,6 +18,7 @@ interface FeedbackModalProps {
     open: boolean;
     onClose: () => void;
     initialTab?: "submit" | "inbox";
+    initialSubject?: string;
 }
 
 const MAX_ATTACHMENTS = 5;
@@ -68,7 +69,7 @@ const FEEDBACK_TYPES: FeedbackTypeOption[] = [
     },
 ];
 
-export function FeedbackModal({ open, onClose, initialTab = "submit" }: FeedbackModalProps) {
+export function FeedbackModal({ open, onClose, initialTab = "submit", initialSubject }: FeedbackModalProps) {
     const { t } = useTranslation();
     const { message } = App.useApp();
     const user = useUserStore((state) => state.user);
@@ -79,8 +80,8 @@ export function FeedbackModal({ open, onClose, initialTab = "submit" }: Feedback
     const [myFeedbacks, setMyFeedbacks] = useState<FeedbackItem[]>([]);
 
     // Form fields
-    const [type, setType] = useState<FeedbackType>("bug");
-    const [title, setTitle] = useState("");
+    const [type, setType] = useState<FeedbackType>(initialSubject ? "other" : "bug");
+    const [title, setTitle] = useState(initialSubject ?? "");
     const [content, setContent] = useState("");
     const [contact, setContact] = useState("");
     const [includeEnv, setIncludeEnv] = useState(true);

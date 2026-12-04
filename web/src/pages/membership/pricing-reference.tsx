@@ -1,29 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, InputNumber, Spin } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatCredits } from "@/constant/credits";
-import { videoDurationOptions } from "@/lib/model-capabilities";
-import { getModelCatalog, type PublicChannelModelPriceTier } from "@/services/api/logical-models";
-import { useUserStore } from "@/stores/use-user-store";
-import { exampleCost } from "./pricing-offers";
-
-function tierLabel(tier: PublicChannelModelPriceTier, fallback: string) {
-    const selectors = Object.entries(tier.selector ?? {})
-        .filter(([, v]) => v && v !== "*")
-        .map(([k, v]) => (k === "videoSeconds" ? v + " s" : v));
-    if (!selectors.length && tier.resolution && tier.resolution !== "*") selectors.push(tier.resolution);
-    if (!tier.selector?.videoSeconds && tier.videoSeconds > 0) selectors.push(tier.videoSeconds + " s");
-    return selectors.join(" · ") || fallback;
-}
+import { tierLabel, usePricingScenario, type PricingScenario } from "./pricing-models";
 
 export default function PricingReference({ initialCredits }: { initialCredits: number }) {
-    const { t } = useTranslation();
-    const userId = useUserStore((s) => s.user?.id);
-    const section = useRef<HTMLElement>(null);
+    const anchor = useRef<HTMLDivElement>(null);
     const [visible, setVisible] = useState(false);
     useEffect(() => {
-        if (!section.current) return;
+        if (!anchor.current) return;
         const observer = new IntersectionObserver(
             ([entry]) => {
                 if (entry.isIntersecting) {
@@ -33,48 +18,39 @@ export default function PricingReference({ initialCredits }: { initialCredits: n
             },
             { rootMargin: "250px" },
         );
-        observer.observe(section.current);
+        observer.observe(anchor.current);
         return () => observer.disconnect();
     }, []);
-    const catalog = useQuery({ queryKey: ["pricing-model-catalog", userId || "guest"], queryFn: getModelCatalog, enabled: visible, staleTime: 60_000 });
-    const models = (catalog.data?.channels ?? []).flatMap((ch) =>
-        ch.models.filter((m) => m.available && (m.capability === "image" || m.capability === "video") && m.priceTiers.length).map((m) => ({ ...m, label: [m.displayName || m.modelKey, ch.displayName || ch.name].filter(Boolean).join(" · ") })),
+    const scenario = usePricingScenario(visible);
+    return (
+        <div ref={anchor}>
+            <PricingReferencePanel initialCredits={initialCredits} scenario={scenario} />
+        </div>
     );
-    const [modelId, setModelId] = useState("");
-    const [tierId, setTierId] = useState("");
-    const [duration, setDuration] = useState<number>();
+}
+
+export function PricingReferencePanel({ initialCredits, scenario }: { initialCredits: number; scenario: PricingScenario }) {
+    const { t } = useTranslation();
+    const { catalog, models, model, tier, example, setSelection } = scenario;
     const [budget, setBudget] = useState<number | null>();
-    const model = models.find((m) => m.id === modelId) ?? models[0];
-    const tier = model?.priceTiers.find((p) => p.id === tierId) ?? model?.priceTiers[0];
-    const profile = model?.capabilityConfig?.video;
-    const fixedSeconds = Number(tier?.selector?.videoSeconds || tier?.videoSeconds) || undefined;
-    const durations = fixedSeconds ? [fixedSeconds] : profile?.duration ? videoDurationOptions(profile) : [];
-    const seconds = duration && durations.includes(duration) ? duration : durations.includes(profile?.duration?.default) ? Number(profile.duration.default) : durations[0];
     const credits = budget === undefined ? initialCredits : budget;
-    const unit = tier ? exampleCost(tier, seconds) : undefined;
+    const unit = example?.unit;
     const genericTier = t("creator.specification");
     return (
-        <section className="pricing-reference" ref={section}>
+        <section className="pricing-reference">
             <h2>{t("creator.calculator")}</h2>
             {catalog.isError ? (
                 <Alert type="error" title={catalog.error.message} action={<Button onClick={() => void catalog.refetch()}>{t("common.retry")}</Button>} />
             ) : catalog.isPending ? (
                 <Spin />
-            ) : !model || !tier ? (
+            ) : !model || !tier || !example ? (
                 <p>{t("creator.noModels")}</p>
             ) : (
                 <>
                     <div className="pricing-reference-fields">
                         <label>
                             {t("creator.exampleModel")}
-                            <select
-                                value={model.id}
-                                onChange={(e) => {
-                                    setModelId(e.target.value);
-                                    setTierId("");
-                                    setDuration(undefined);
-                                }}
-                            >
+                            <select value={model.id} onChange={(e) => setSelection({ modelId: e.target.value })}>
                                 {models.map((m) => (
                                     <option key={m.id} value={m.id}>
                                         {m.label}
@@ -84,7 +60,7 @@ export default function PricingReference({ initialCredits }: { initialCredits: n
                         </label>
                         <label>
                             {t("creator.specification")}
-                            <select value={tier.id} onChange={(e) => setTierId(e.target.value)}>
+                            <select value={tier.id} onChange={(e) => setSelection({ modelId: model.id, tierId: e.target.value })}>
                                 {model.priceTiers.map((p) => (
                                     <option key={p.id} value={p.id}>
                                         {tierLabel(p, genericTier)}
@@ -92,11 +68,11 @@ export default function PricingReference({ initialCredits }: { initialCredits: n
                                 ))}
                             </select>
                         </label>
-                        {model.capability === "video" && durations.length > 0 && (
+                        {model.capability === "video" && example.durations.length > 0 && (
                             <label>
                                 {t("creator.duration")}
-                                <select value={seconds} onChange={(e) => setDuration(Number(e.target.value))}>
-                                    {durations.map((n) => (
+                                <select value={example.seconds} onChange={(e) => setSelection({ modelId: model.id, tierId: tier.id, seconds: Number(e.target.value) })}>
+                                    {example.durations.map((n) => (
                                         <option key={n} value={n}>
                                             {n} s
                                         </option>
@@ -105,7 +81,7 @@ export default function PricingReference({ initialCredits }: { initialCredits: n
                             </label>
                         )}
                         <label>
-                            {t("creator.creditAmount")}
+                            {t("creator.budgetCredits")}
                             <InputNumber value={credits} min={0} precision={0} onChange={setBudget} />
                         </label>
                     </div>
@@ -132,7 +108,7 @@ export default function PricingReference({ initialCredits }: { initialCredits: n
                                     <tr>
                                         <th>{t("creator.exampleModel")}</th>
                                         <th>{t("creator.specification")}</th>
-                                        <th>{t("creator.creditAmount")}</th>
+                                        <th>{t("creator.budgetCredits")}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
