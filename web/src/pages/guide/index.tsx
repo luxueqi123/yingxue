@@ -1,46 +1,154 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, useLocation, useParams } from "react-router";
-import { Input } from "antd";
+import { Link, useLocation, useParams } from "react-router";
 import { AppChangelogButton } from "@/components/layout/app-changelog-modal";
-import { PageHeader, WorkspacePage } from "@/components/layout/workspace-page";
+import { WorkspacePage } from "@/components/layout/workspace-page";
 import { canvasToolLaunchPath } from "@/lib/canvas/canvas-tool-launch";
+import { authPageURL } from "@/lib/auth-entry";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
+import { useUserStore } from "@/stores/use-user-store";
 import { legalCopy, PRIVACY_CONTACT } from "@/pages/legal/privacy-content";
-import videoCover from "@/assets/home-tools/portrait-studio.webp";
-import previsCover from "@/assets/home-tools/director-guide.webp";
-import studioCover from "@/assets/home-tools/script-creation.webp";
+import { GuideHelp, GuideSection } from "./guide-help";
 import { guideCopy } from "./content";
+import { ReferenceBlog, referenceArticleTitle } from "./reference-blog";
+import "./guide.css";
 
-const articles = [
-    { slug: "video-remix", cover: videoCover, links: [["creator.templates", "/video-templates"]] },
+const existingGuides = [
+    { slug: "video-remix", links: [["creator.templates", "/video-templates"]] },
     {
         slug: "stage-a-shot",
-        cover: previsCover,
         links: [
             ["creator.director", canvasToolLaunchPath("director")],
             ["creator.world", canvasToolLaunchPath("world")],
         ],
     },
-    { slug: "team-seats", cover: studioCover, links: [["creator.pricing", "/pricing?audience=team"]] },
+    { slug: "team-seats", links: [["creator.pricing", "/pricing?audience=team"]] },
 ] as const;
+
+function GuideAbout({ brand }: { brand: string }) {
+    const { t } = useTranslation();
+    const { locale } = useInterfaceTranslation();
+    const signedIn = useUserStore((state) => Boolean(state.user));
+    const link = "font-medium underline underline-offset-4";
+    return (
+        <div className="space-y-12 pb-8 md:space-y-20">
+            <div className="guide-blog-intro">
+                <h1 className="guide-title">{t("creator.aboutTitle", { brand })}</h1>
+            </div>
+            <GuideSection title={t("creator.aboutWhy", { brand })}>
+                <p>{guideCopy[locale].intro}</p>
+                <p>
+                    {t("creator.navProjectsHint")} {t("creator.navAssetsHint")}
+                </p>
+            </GuideSection>
+            <GuideSection title={t("creator.aboutCanvas")}>
+                <p>{t("creator.aboutCanvasBody")}</p>
+                <Link className={link} to="/canvas">
+                    {t("nav.tools.canvas")}
+                </Link>
+            </GuideSection>
+            <GuideSection title={t("creator.aboutWorkflow")}>
+                <ol className="list-decimal space-y-3 pl-5">
+                    <li>
+                        <Link className={link} to="/projects">
+                            {t("nav.tools.projects")}
+                        </Link>
+                    </li>
+                    <li>
+                        <Link className={link} to={signedIn ? "/canvas?mode=new" : authPageURL("login", "/canvas?mode=new")}>
+                            {t("creator.newProject")}
+                        </Link>
+                    </li>
+                    <li>
+                        <Link className={link} to="/assets">
+                            {t("nav.tools.assets")}
+                        </Link>
+                    </li>
+                    <li>
+                        <Link className={link} to="/blog/infinite-canvas-guide">
+                            {t("creator.tutorials")}
+                        </Link>
+                    </li>
+                </ol>
+            </GuideSection>
+            <GuideSection title={t("creator.aboutCapabilities")}>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    {(
+                        [
+                            ["nav.tools.canvas", "/canvas", "creator.navCanvasHint"],
+                            ["creator.templates", "/video-templates", "creator.navTemplatesHint"],
+                            ["creator.toolbox", "/toolbox", "creator.navToolboxHint"],
+                            ["MCP / API", "/mcp", "creator.navMcpHint"],
+                        ] as const
+                    ).map(([label, to, hint]) => (
+                        <Link key={to} to={to} className="rounded-lg border border-border p-4 hover:bg-surface-hover">
+                            <strong>{label === "MCP / API" ? label : t(label)}</strong>
+                            <p className="text-sm text-muted-foreground">{t(hint)}</p>
+                        </Link>
+                    ))}
+                </div>
+            </GuideSection>
+            <GuideSection title={t("creator.aboutModels")}>
+                <Link className={link} to="/settings?section=channels">
+                    {t("creator.byok")}
+                </Link>
+            </GuideSection>
+            <GuideSection title={t("creator.pricing")}>
+                <Link className={link} to="/pricing">
+                    {t("creator.navPricingHint")}
+                </Link>
+            </GuideSection>
+            <GuideSection title={t("creator.aboutUpdates")}>
+                <AppChangelogButton showLabel className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 hover:bg-surface-hover" />
+            </GuideSection>
+            <GuideSection title={t("creator.aboutEditorial")}>
+                <p>{t("creator.blogSource")}</p>
+                <Link className={link} to="/blog">
+                    {t("creator.blog")}
+                </Link>
+            </GuideSection>
+            <GuideSection title={t("creator.aboutContact")}>
+                <a className={`${link} break-all`} href={`mailto:${PRIVACY_CONTACT}`}>
+                    {PRIVACY_CONTACT}
+                </a>
+                <div className="flex flex-wrap gap-4">
+                    <Link className={link} to="/help#support">
+                        {t("creator.contactSupport")}
+                    </Link>
+                    <Link className={link} to="/pricing">
+                        {t("creator.contactSales")}
+                    </Link>
+                </div>
+            </GuideSection>
+            <GuideSection title={t("creator.aboutFaq")}>
+                <Link className={link} to="/help">
+                    {t("creator.tutorials")}
+                </Link>
+                <div className="flex flex-wrap gap-4">
+                    <Link className={link} to="/privacy">
+                        {legalCopy[locale].privacy}
+                    </Link>
+                    <Link className={link} to="/terms">
+                        {legalCopy[locale].terms}
+                    </Link>
+                </div>
+            </GuideSection>
+        </div>
+    );
+}
 
 export default function GuidePage() {
     const { t } = useTranslation();
     const { locale } = useInterfaceTranslation();
-    const copy = guideCopy[locale];
     const { pathname, hash } = useLocation();
     const { slug } = useParams();
     const brand = useAppearanceStore((s) => s.appearance.brandName);
-    const [query, setQuery] = useState("");
-    const index = articles.findIndex((a) => a.slug === slug);
-    const active = index >= 0 ? articles[index] : undefined;
+    const legacy = existingGuides.findIndex((article) => article.slug === slug);
+    const legacyCopy = guideCopy[locale].guides[legacy];
+    const importedTitle = referenceArticleTitle(slug);
     const section = pathname === "/about" ? "about" : pathname === "/help" ? "help" : "blog";
-    const navigation = { blog: t("creator.blog"), help: t("creator.tutorials"), about: t("creator.aboutUs") };
-    const title = active ? copy.guides[index][0] : navigation[section];
-    const search = section === "help" ? query.trim().toLocaleLowerCase() : "";
-    const visible = articles.map((article, i) => ({ ...article, words: copy.guides[i] })).filter((a) => a.words.some((part) => part.toLocaleLowerCase().includes(search)));
+    const title = legacyCopy?.[0] || importedTitle || t(section === "blog" ? "creator.blog" : section === "about" ? "creator.aboutUs" : "creator.helpCenter");
 
     useEffect(() => {
         const previous = document.title;
@@ -51,125 +159,40 @@ export default function GuidePage() {
     }, [brand, title]);
 
     useEffect(() => {
-        if (hash === "#contact") document.getElementById("contact")?.scrollIntoView();
-    }, [hash, section]);
+        if (hash && !importedTitle) document.getElementById(hash.slice(1))?.scrollIntoView();
+    }, [hash, importedTitle, pathname]);
 
     return (
         <WorkspacePage>
-            <div className="mx-auto max-w-6xl space-y-6 pb-10">
-                <nav className="flex flex-wrap items-center gap-4 border-b border-border pb-3">
-                    {(["blog", "help", "about"] as const).map((id) => (
-                        <NavLink key={id} to={`/${id}`} className={({ isActive }) => (isActive ? "font-semibold text-foreground underline underline-offset-8" : "text-foreground/75 hover:text-foreground")}>
-                            {navigation[id]}
-                        </NavLink>
-                    ))}
-                    <AppChangelogButton showLabel className="inline-flex items-center gap-1.5 text-foreground/75 hover:text-foreground" />
-                </nav>
-                <PageHeader title={title} />
+            <div className="mx-auto max-w-6xl pb-10">
                 {section === "about" ? (
-                    <div className="space-y-12">
-                        <section className="grid gap-6 rounded-2xl border border-border bg-surface p-6 md:grid-cols-[2fr_3fr] md:p-12">
-                            <h2 className="text-3xl font-semibold leading-tight">{t("creator.aboutWhy", { brand })}</h2>
-                            <div className="space-y-5 text-base leading-8">
-                                <p>{copy.intro}</p>
-                                <div className="flex flex-wrap gap-5">
-                                    <Link className="underline underline-offset-4" to="/help">
-                                        {navigation.help}
-                                    </Link>
-                                    <Link className="underline underline-offset-4" to="/help#contact">
-                                        {legalCopy[locale].contact}
-                                    </Link>
-                                </div>
-                            </div>
-                        </section>
-                        <section className="grid gap-6 rounded-2xl border border-border bg-surface p-6 md:grid-cols-[2fr_3fr] md:p-12">
-                            <h2 className="text-3xl font-semibold leading-tight">{t("creator.aboutCanvas")}</h2>
-                            <div className="space-y-5 text-base leading-8">
-                                <p>{t("creator.aboutCanvasBody")}</p>
-                                <div className="flex flex-wrap gap-5">
-                                    <Link className="underline underline-offset-4" to="/canvas">
-                                        {t("nav.sidebar.canvas")}
-                                    </Link>
-                                    <Link className="underline underline-offset-4" to="/blog/stage-a-shot">
-                                        {copy.guides[1][0]}
-                                    </Link>
-                                </div>
-                            </div>
-                        </section>
-                        <div className="flex flex-wrap gap-5">
-                            <Link className="underline underline-offset-4" to="/privacy">
-                                {legalCopy[locale].privacy}
-                            </Link>
-                            <Link className="underline underline-offset-4" to="/terms">
-                                {legalCopy[locale].terms}
-                            </Link>
-                        </div>
-                    </div>
-                ) : active ? (
-                    <article className="max-w-3xl space-y-5 leading-7">
-                        <img className="max-h-64 w-full rounded-xl object-cover" src={active.cover} alt="" />
-                        {copy.guides[index].slice(1).map((paragraph) => (
-                            <p key={paragraph}>{paragraph}</p>
-                        ))}
-                        <div className="flex flex-wrap gap-5">
-                            {active.links.map(([label, to]) => (
-                                <Link key={to} className="font-medium underline underline-offset-4" to={to}>
-                                    {t(label)}
-                                </Link>
-                            ))}
-                        </div>
-                    </article>
-                ) : slug ? (
-                    <p>
-                        {copy.empty} ·{" "}
+                    <GuideAbout brand={brand} />
+                ) : section === "help" ? (
+                    <GuideHelp />
+                ) : legacyCopy ? (
+                    <article className="max-w-3xl space-y-5 py-8 leading-7">
                         <Link to="/blog" className="underline">
-                            {navigation.blog}
+                            {t("creator.blog")}
                         </Link>
-                    </p>
+                        <h1 className="guide-title">{legacyCopy[0]}</h1>
+                        {legacyCopy.slice(1).map((part) => (
+                            <p key={part}>{part}</p>
+                        ))}
+                        {existingGuides[legacy].links.map(([label, to]) => (
+                            <Link key={to} className="mr-4 underline" to={to}>
+                                {t(label)}
+                            </Link>
+                        ))}
+                    </article>
+                ) : slug && !importedTitle ? (
+                    <div className="space-y-3 py-8">
+                        <p>{guideCopy[locale].empty}</p>
+                        <Link to="/blog" className="underline">
+                            {t("creator.blog")}
+                        </Link>
+                    </div>
                 ) : (
-                    <>
-                        {section === "help" && <Input.Search aria-label={copy.search} placeholder={copy.search} allowClear value={query} onChange={(event) => setQuery(event.target.value)} className="max-w-md" />}
-                        {section === "help" ? (
-                            <div className="max-w-3xl divide-y divide-border">
-                                {visible.map((article) => (
-                                    <details key={article.slug} className="py-3">
-                                        <summary className="cursor-pointer font-medium">{article.words[0]}</summary>
-                                        <p className="my-3 leading-7">{article.words[1]}</p>
-                                        <p className="mb-3 leading-7">{article.words[2]}</p>
-                                        <div className="flex flex-wrap gap-5">
-                                            {article.links.map(([label, to]) => (
-                                                <Link key={to} className="underline underline-offset-4" to={to}>
-                                                    {t(label)}
-                                                </Link>
-                                            ))}
-                                        </div>
-                                    </details>
-                                ))}
-                                {!visible.length && (
-                                    <p role="status" className="py-3">
-                                        {copy.empty}
-                                    </p>
-                                )}
-                            </div>
-                        ) : (
-                            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                                {visible.map((article) => (
-                                    <Link key={article.slug} to={`/blog/${article.slug}`} className="group overflow-hidden rounded-xl border border-border bg-surface hover:border-foreground/40">
-                                        <img className="aspect-video w-full object-cover" src={article.cover} alt="" loading="lazy" />
-                                        <h2 className="p-4 font-semibold group-hover:underline">{article.words[0]}</h2>
-                                    </Link>
-                                ))}
-                            </div>
-                        )}
-                    </>
-                )}
-                {section === "help" && (
-                    <section id="contact" className="space-y-2 rounded-xl border border-border bg-surface p-5">
-                        <h2 className="font-semibold">{legalCopy[locale].contact}</h2>
-                        <a className="break-all underline underline-offset-4" href={`mailto:${PRIVACY_CONTACT}`}>
-                            {PRIVACY_CONTACT}
-                        </a>
-                    </section>
+                    <ReferenceBlog slug={slug} hash={hash} />
                 )}
             </div>
         </WorkspacePage>

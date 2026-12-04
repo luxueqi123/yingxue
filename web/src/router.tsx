@@ -58,6 +58,7 @@ const CreatorVideoTemplates = lazy(() => import("@/pages/workbench/creator-video
 const CreatorTemplateDetail = lazy(() => import("@/pages/workbench/creator-template-detail"));
 const GuidePage = lazy(() => import("@/pages/guide"));
 const CreatorAccessPage = lazy(() => import("@/pages/settings/creator-access-page"));
+const CreatorByokPage = lazy(() => import("@/pages/settings/creator-byok-page"));
 const LogsPage = lazyAdminPage(() => import("@/pages/admin/logs/logs-page"));
 const LoginLogsPage = lazyAdminPage(() => import("@/pages/admin/login-logs/login-logs-page"));
 const EmailLogsPage = lazyAdminPage(() => import("@/pages/admin/email-logs/email-logs-page"));
@@ -205,6 +206,7 @@ const routes: RouteObject[] = [
             { path: "/video-templates", element: deferred(<CreatorVideoTemplates />) },
             { path: "/video-templates/:templateId", element: deferred(<CreatorTemplateDetail />) },
             { path: "/mcp", element: deferred(<CreatorAccessPage />) },
+            { path: "/api-keys", element: <RequireAuth>{deferred(<CreatorByokPage />)}</RequireAuth> },
             { path: "/ecommerce", element: <RequireAuth>{deferred(<EcommercePage />)}</RequireAuth> },
             {
                 path: "/toolbox/image",

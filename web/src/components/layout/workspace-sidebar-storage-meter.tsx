@@ -16,7 +16,7 @@ function StorageGlyph() {
     );
 }
 
-export function WorkspaceSidebarStorageMeter({ collapsed }: { collapsed: boolean }) {
+export function WorkspaceSidebarStorageMeter({ collapsed, onOpen }: { collapsed: boolean; onOpen?: () => void }) {
     const { locale, t } = useInterfaceTranslation();
     const query = useAccountFileStorageUsage();
     const meter = accountStorageMeter(query.data, locale);
@@ -71,6 +71,7 @@ export function WorkspaceSidebarStorageMeter({ collapsed }: { collapsed: boolean
     return (
         <Link
             to="/assets"
+            onClick={onOpen}
             className={cn(
                 "app-workspace-sidebar-storage",
                 collapsed && "is-collapsed",

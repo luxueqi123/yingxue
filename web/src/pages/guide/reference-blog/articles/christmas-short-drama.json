@@ -1,0 +1,41 @@
+{
+    "headings": [
+        {
+            "id": "article-takeaways",
+            "title": "核心要点"
+        },
+        {
+            "id": "question-1",
+            "title": "15 秒的圣诞短剧怎么讲出起承转合？"
+        },
+        {
+            "id": "question-2",
+            "title": "怎样在画布里建分镜并先做首帧？"
+        },
+        {
+            "id": "question-3",
+            "title": "《给你留一盏灯》3 镜提示词"
+        },
+        {
+            "id": "question-4",
+            "title": "怎样先设好视频参数，再生成视频？"
+        },
+        {
+            "id": "question-5",
+            "title": "怎样在时间线里检查并导出成片？"
+        },
+        {
+            "id": "question-6",
+            "title": "做一条圣诞短剧要多少积分？"
+        },
+        {
+            "id": "question-7",
+            "title": "这套做法有哪些局限？"
+        },
+        {
+            "id": "article-faq",
+            "title": "常见问题"
+        }
+    ],
+    "html": "<p>圣诞节想发一条有故事的短片，不一定要真人出镜。用一把空椅子、一双冬靴和一份礼物，3 个 5 秒镜头就能讲完“我一直在等你回家”。没有人物，也就不用担心前后镜头的脸对不上。下面是完整的 3 镜分镜、可复制的首帧和运动提示词，以及在 DramaCanvas 画布里从分镜到导出成片的每一步。</p><p>想看更复杂的多镜头叙事，可以参考 <!-- -->万圣节 60 秒恐怖短片<!-- -->。第一次用画布，先看 <a href=\"/blog/infinite-canvas-guide\">无限画布入门</a>。</p><aside id=\"article-takeaways\"><h2>核心要点<span></span></h2><ul><li><strong>3 镜 × 5 秒，靠道具讲故事</strong>：等待（空椅）、归来（冬靴）、回应（礼物），全程不出现人物。</li><li><strong>先做首帧，再出视频</strong>：静态首帧便宜好检查，确认没问题再花积分做视频。</li><li><strong>后两镜用第一镜当参考</strong>：同一个玄关、同一把椅子、同一条围巾，场景才连得上。</li><li><strong>视频参数要先设好</strong>：“确认首帧并生成”点下去就会直接提交。</li><li><strong>整条 111 积分起</strong>：3 张首帧 6 积分 + Seedance 2.0 Mini 480p 15 秒 105 积分。</li></ul></aside><section id=\"question-1\"><h2>15 秒的圣诞短剧怎么讲出起承转合？<span></span></h2><p>一镜一个意思：等待、归来、回应。</p><div><div><table><thead><tr><th>镜号</th><th>时间</th><th>画面</th><th>想表达的</th></tr></thead><tbody><tr><th>01 等待</th><td>0–5 秒</td><td>暖色玄关，一把空椅子搭着深红围巾，台灯从暗到亮</td><td>有人在等</td></tr><tr><th>02 归来</th><td>5–10 秒</td><td>门半开，门口多了一双冬靴，门外飘雪</td><td>那个人回来了</td></tr><tr><th>03 回应</th><td>10–15 秒</td><td>门关好，围巾叠好放在椅子上，旁边一个小礼物盒</td><td>我也记得你</td></tr></tbody></table></div></div><p>观众不需要看到人，看到道具的变化就能自己补全故事。片尾的字幕“给你留一盏灯”和背景音乐，在剪辑软件里加。</p></section><section id=\"question-2\"><h2>怎样在画布里建分镜并先做首帧？<span></span></h2><p>建分镜脚本、录入 3 镜，选“先做首帧”，生成并检查 3 张首帧。</p><p><strong>第 1 步：建分镜脚本，录入 3 镜</strong></p><p>点击画布底栏的“添加节点”，选择“分镜脚本”，再点节点右上角的“全屏编辑”。点“新增镜头”录入 3 镜，时长都填 5 秒。在列设置里勾选图片提示词和视频提示词两列，把下文的首帧提示词填进图片提示词、运动提示词填进视频提示词。</p><figure><figcaption>在全屏编辑里录入 3 镜，每镜 5 秒，图片提示词和视频提示词分开填</figcaption></figure><p><strong>第 2 步：选“先做首帧”，创建 3 个图片节点</strong></p><p>点分镜脚本的“更多操作”，在“视频输入模式”里选“先做首帧”，再点“创建 3 个图片节点”。新建的图片节点会沿用上一次的图片设置，逐个选中，模型选 GPT Image 2.5，比例选 16:9，分辨率选 1K。</p><p><strong>第 3 步：先生成第 1 镜，再把它连给后两镜</strong></p><p>回到全屏编辑，只勾选第 1 镜，点“生成首帧”。满意后，从第 1 镜的图片节点右侧连接点分别拖线到第 2、3 镜的图片节点，第 2 镜的图片也连给第 3 镜。这样后两镜提示词里的 @图片1、@图片2 就有了参考，玄关、椅子和围巾才能保持一致。再分别生成第 2、3 镜。</p><figure><figcaption>第 1 镜首帧连到第 2、3 镜做参考，3 张首帧逐镜生成后检查</figcaption></figure><p>每张首帧出来后检查：墙色、椅子、围巾颜色有没有变，画面里有没有冒出人或文字。哪一镜不对，只改那一镜的提示词重新生成。</p></section><section id=\"question-3\"><h2>《给你留一盏灯》3 镜提示词<span></span></h2><p>图片提示词填首帧，视频提示词填运动。@图片1、@图片2 需要先连好参考图，再在输入框输入 @ 从菜单插入。</p><p><strong>01 · 等待（0–5 秒）</strong></p><div><div><div><span></span><strong>01 首帧</strong></div><div><span></span></div></div><pre><code>暖色调的家里玄关，一把空的木椅子，椅背上搭着一条深红色围巾，旁边一盏小台灯还没亮，门关着。平视固定构图，16:9。画面里没有人，没有文字和商标。</code></pre></div><div><div><div><span></span><strong>01 运动</strong></div><div><span></span></div></div><pre><code>一个连续的 5 秒镜头，固定机位。只有小台灯从暗慢慢变亮，围巾、门和家具都不动。不出现人，不切镜，不生成文字。</code></pre></div><p><strong>02 · 归来（5–10 秒）</strong></p><div><div><div><span></span><strong>02 首帧</strong></div><div><span></span></div></div><pre><code>@图片1 是同一个玄关的参考，保持墙色、椅子和深红色围巾不变。门半开着，门口地毯上多了一双普通的冬靴，台灯亮着。16:9，画面里没有人，没有文字。</code></pre></div><div><div><div><span></span><strong>02 运动</strong></div><div><span></span></div></div><pre><code>一个连续的 5 秒镜头，固定机位。门保持半开，灯光稳定，门外有少量雪花飘落。不出现人，不增加新的鞋子，不切镜，不生成文字。</code></pre></div><p><strong>03 · 回应（10–15 秒）</strong></p><div><div><div><span></span><strong>03 首帧</strong></div><div><span></span></div></div><pre><code>@图片1 是同一个玄关的参考，@图片2 是门口冬靴摆放的参考。门已经关好，同一把椅子上的深红色围巾叠得整整齐齐，旁边放着一个没有文字的小礼物盒，台灯亮着。16:9，画面里没有人，没有文字。</code></pre></div><div><div><div><span></span><strong>03 运动</strong></div><div><span></span></div></div><pre><code>一个连续的 5 秒镜头，镜头缓慢推近椅子和礼物盒。门、围巾和礼物盒始终不动，不打开礼物盒，不出现人，不切镜，不生成文字。</code></pre></div><figure><figcaption>3 镜首帧：空椅等待、冬靴归来、围巾与礼物回应</figcaption></figure></section><section id=\"question-4\"><h2>怎样先设好视频参数，再生成视频？<span></span></h2><p>先建 3 个视频节点设好参数，再回分镜确认首帧并生成。</p><p>点“更多操作”→“创建 3 个视频节点”，逐个选中视频节点，模型选 Seedance 2.0 Mini，点输入框下方的参数按钮，“分辨率”选 480P，“比例”选 16:9，“时长”填 5。每镜 5 秒是 35 积分，生成前看一眼按钮。设好后回到全屏编辑，勾选 3 镜，点“确认首帧并生成”。</p><figure><figcaption>在视频节点里先设好 480P、16:9、5 秒，每镜 35 积分</figcaption></figure><p>想了解首帧和尾帧的区别，可以看 <a href=\"/blog/kling-ai-guide-2026\">Kling AI 使用指南</a>。</p></section><section id=\"question-5\"><h2>怎样在时间线里检查并导出成片？<span></span></h2><p>3 段视频都生成后，选中任意一个视频节点，在节点上方的工具栏点“进入剪辑”。时间线会导入这 3 段，检查顺序是不是 01、02、03，衔接处有没有黑帧，总长是不是 15 秒左右，再点“导出成片”下载 MP4。</p><figure><figcaption>进入剪辑后核对 3 段顺序和总时长，再导出成片</figcaption></figure><p>字幕和音乐在剪辑软件里加：片尾一行“给你留一盏灯”就够了，音乐用有授权的素材。同样的分镜到时间线流程，<!-- -->黑五 15 秒广告视频<!-- -->也有详细讲解。</p></section><section id=\"question-6\"><h2>做一条圣诞短剧要多少积分？<span></span></h2><p>3 张首帧加 3 段 5 秒视频，用 Seedance 2.0 Mini 480p 一共 111 积分。下表按 2026-10-29 线上价格计算：</p><div><div><table><thead><tr><th>方案</th><th>首帧（3 张）</th><th>视频（3 × 5 秒）</th><th>合计</th></tr></thead><tbody><tr><th>Seedance 2.0 Mini 480p</th><td>6 积分</td><td>105 积分</td><td>111 积分</td></tr><tr><th>Seedance 2.0 Mini 720p</th><td>6 积分</td><td>150 积分</td><td>156 积分</td></tr></tbody></table></div></div><p>首帧用 GPT Image 2.5 的 1K，每张 2 积分。重做一镜 480p 视频是 35 积分，连首帧一起重做是 37 积分。生成前以按钮上显示的数值为准。</p></section><section id=\"question-7\"><h2>这套做法有哪些局限？<span></span></h2><ul><li><strong>道具颜色可能漂移</strong>：后两镜要和第一镜对照，围巾颜色、椅子形状变了就重做那一镜首帧。</li><li><strong>视频里没有声音</strong>：字幕、音乐和音效都在剪辑软件里加。</li><li><strong>总长不一定刚好 15 秒</strong>：每段实际长度可能有细微出入，以时间线显示为准。</li><li><strong>复杂动作不适合</strong>：开门、走路这类动作容易变形，这个故事特意只用灯光、雪花和推镜。</li></ul></section><section id=\"article-faq\"><h2>常见问题<span></span></h2><details><summary>圣诞短剧一定要有人物出镜吗？</summary><p>不一定。用道具的变化也能讲故事：空椅子代表等待，门口多出的冬靴代表有人回来，叠好的围巾和礼物代表回应。没有人物，就不用担心前后镜头的脸和衣服对不上。</p></details><details><summary>为什么要先做首帧？</summary><p>首帧是一张静态图，便宜也好检查。先确认场景、道具和颜色都对了，再花积分生成视频，能少重做很多次。</p></details><details><summary>点了“确认首帧并生成”之后还能改参数吗？</summary><p>不能。这个按钮点下去就会直接提交。分辨率、比例和时长要先在视频节点里设好，再回分镜里确认。</p></details><details><summary>做一条 15 秒的圣诞短剧要多少积分？</summary><p>3 张首帧用 GPT Image 2.5 的 1K 共 6 积分；视频用 Seedance 2.0 Mini 480p 每秒 7 积分，3 镜 × 5 秒 105 积分，合计 111 积分。换 720p 合计 156 积分。以按钮上显示的数值为准。</p></details></section><section><p>先照着分镜做第 1 镜的首帧，满意了再连给后两镜。3 张首帧都对了，再一起生成视频，进入剪辑导出，最后在剪辑软件里加上“给你留一盏灯”。</p></section>"
+}

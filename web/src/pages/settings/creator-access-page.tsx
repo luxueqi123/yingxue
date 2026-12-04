@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { Alert, App, Button, Checkbox, Input, InputNumber, Popconfirm, Select } from "antd";
+import { Alert, App, Button, Checkbox, Input, InputNumber, Popconfirm, Segmented } from "antd";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { PageHeader, WorkspacePage } from "@/components/layout/workspace-page";
+import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { createCreatorKey, listCreatorKeys, revokeCreatorKey, updateCreatorKey, type CreatorKeyPermissions, type CreatorKey } from "@/services/api/creator-access";
 
@@ -137,23 +138,62 @@ function AccessKeys({ userId }: { userId: string }) {
 
 export default function CreatorAccessPage() {
     const { t } = useTranslation();
+    const brand = useAppearanceStore((s) => s.appearance.brandName);
     const userId = useUserStore((s) => s.user?.id);
     const byok = useUserStore((s) => s.features.customChannelsEnabled);
-    const [client, setClient] = useState("Codex");
+    const [client, setClient] = useState("Claude Code");
     const { message } = App.useApp();
     const endpoint = window.location.origin + "/api/mcp";
     const commands: Record<string, string> = {
+        "Claude Code": `claude mcp add --transport http yingxue ${endpoint} --header "Authorization: Bearer ${navigator.userAgent.includes("Windows") ? "$env:YINGXUE_API_KEY" : "$YINGXUE_API_KEY"}"`,
         Codex: `codex mcp add yingxue --url ${endpoint} --bearer-token-env-var YINGXUE_API_KEY`,
-        "Claude Code": `claude mcp add --transport http yingxue ${endpoint} --header "Authorization: Bearer $YINGXUE_API_KEY"`,
-        "Claude Code (PowerShell)": `claude mcp add --transport http yingxue ${endpoint} --header "Authorization: Bearer $env:YINGXUE_API_KEY"`,
         Cursor: JSON.stringify({ mcpServers: { yingxue: { url: endpoint, headers: { Authorization: "Bearer ${env:YINGXUE_API_KEY}" } } } }, null, 2),
+        other: JSON.stringify({ transport: "streamable-http", url: endpoint, headers: { Authorization: "Bearer <YINGXUE_API_KEY>" } }, null, 2),
     };
+    const toolGroups = [
+        ["creator.mcpScript", "create_project"],
+        ["creator.mcpStoryboard", "apply_canvas_operations", "agent_start"],
+        ["creator.mcpCharacters", "list_models", "quote_media", "generate_media"],
+        ["creator.mcpBatch", "list_tools_catalog", "generate_media", "get_task"],
+        ["creator.mcpWorkflow", "list_canvases", "get_canvas", "apply_canvas_operations"],
+        ["creator.mcpRender", "render_timeline", "get_task"],
+    ] as const;
     return (
         <WorkspacePage>
-            <div className="mx-auto max-w-4xl space-y-6 pb-8">
-                <PageHeader title="MCP / API" actions={byok && <Link to="/settings?section=channels">{t("creator.byok")}</Link>} />
-                <section className="space-y-3">
-                    <Select aria-label="MCP client" value={client} onChange={setClient} options={Object.keys(commands).map((value) => ({ value, label: value }))} />
+            <div className="mx-auto max-w-6xl space-y-8 pb-8">
+                <PageHeader title={t("creator.mcpTitle", { brand })} actions={byok && <Link to="/api-keys">{t("creator.byok")}</Link>} />
+                <section className="space-y-4">
+                    <h2 className="text-xl font-semibold">{t("creator.mcpCapabilities")}</h2>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {toolGroups.map(([label, ...names]) => (
+                            <section key={label} className="rounded-xl border border-border bg-surface p-4">
+                                <h3 className="font-semibold">{t(label)}</h3>
+                                <div className="mt-2 flex flex-wrap gap-2">
+                                    {names.map((name) => (
+                                        <code key={name} className="break-all rounded bg-muted px-2 py-1 text-xs">
+                                            {name}
+                                        </code>
+                                    ))}
+                                </div>
+                            </section>
+                        ))}
+                    </div>
+                    <div className="rounded-xl border border-border bg-surface p-4">
+                        <h3 className="font-semibold">{t("creator.mcpDelegate")}</h3>
+                        <code className="mt-2 inline-flex flex-wrap gap-2">agent_start → agent_status</code>
+                    </div>
+                </section>
+                <section className="space-y-3 rounded-xl border border-border bg-surface p-5">
+                    <h2 className="text-xl font-semibold">{t("creator.mcpConfiguration")}</h2>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <code className="break-all">{endpoint}</code>
+                        <a className="underline underline-offset-4" href="#creator-api-keys">
+                            {t("creator.signInKeys")}
+                        </a>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <Segmented value={client} onChange={setClient} options={Object.keys(commands).map((value) => ({ value, label: value === "other" ? t("creator.mcpOther") : value }))} aria-label="MCP client" />
+                    </div>
                     <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-xl border border-border bg-surface p-4">{commands[client]}</pre>
                     <Button
                         onClick={async () => {
@@ -169,13 +209,15 @@ export default function CreatorAccessPage() {
                     </Button>
                     <p>{t("creator.keySetup")}</p>
                 </section>
-                {userId ? (
-                    <AccessKeys key={userId} userId={userId} />
-                ) : (
-                    <Link to="/login?next=%2Fmcp">
-                        <Button type="primary">{t("creator.signInKeys")}</Button>
-                    </Link>
-                )}
+                <section id="creator-api-keys" className="scroll-mt-6">
+                    {userId ? (
+                        <AccessKeys key={userId} userId={userId} />
+                    ) : (
+                        <Link className="rounded-lg bg-primary px-4 py-2 text-primary-foreground" to="/login?next=%2Fmcp">
+                            {t("creator.signInKeys")}
+                        </Link>
+                    )}
+                </section>
             </div>
         </WorkspacePage>
     );

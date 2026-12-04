@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import { InterfaceLanguageSelect } from "@/components/layout/interface-language-select";
 import { getAuthSettings } from "@/services/api/auth";
@@ -15,6 +15,7 @@ export default function LegalPage({ kind }: { kind: "privacy" | "terms" }) {
     const copy = legalCopy[locale];
     const brand = useAppearanceStore(state => state.appearance.brandName);
     const scroll = useRef<HTMLElement>(null);
+    const { hash } = useLocation();
     const terms = useQuery({ queryKey: ["public-legal-terms"], queryFn: getAuthSettings, enabled: kind === "terms", staleTime: 0, retry: 1 });
     const title = kind === "privacy" ? copy.privacy : terms.data?.agreementTitle?.trim().replace(/^《|》$/g, "") || copy.terms;
 
@@ -25,6 +26,9 @@ export default function LegalPage({ kind }: { kind: "privacy" | "terms" }) {
     }, [brand, title]);
 
     useEffect(() => { scroll.current?.scrollTo(0, 0); }, [kind]);
+    useEffect(() => {
+        if (hash === "#acceptable-use" && terms.data) document.getElementById("acceptable-use")?.scrollIntoView();
+    }, [hash, terms.data]);
 
     return <main ref={scroll} lang={locale} className="h-dvh overflow-y-auto bg-[var(--bg-page)] font-sans text-[var(--fg-default)]">
         <div className="mx-auto max-w-4xl px-5 py-7 sm:px-10 sm:py-10">
@@ -45,7 +49,11 @@ export default function LegalPage({ kind }: { kind: "privacy" | "terms" }) {
                     <section className="mt-8"><h2 className="mb-3 text-xl font-semibold">{copy.contact}</h2><a className="break-all underline underline-offset-4" href={`mailto:${PRIVACY_CONTACT}`}>{PRIVACY_CONTACT}</a></section>
                 </> : terms.isError ? <div role="alert"><p>{copy.unavailable}</p><button type="button" className="mt-4 underline underline-offset-4" onClick={() => void terms.refetch()}>{copy.retry}</button></div>
                     : terms.isPending ? <p role="status">{copy.loading}</p>
-                        : terms.data?.agreementContent?.trim() ? <div data-testid="legal-terms-content" className="whitespace-pre-wrap break-words">{terms.data.agreementContent}</div>
+                        : terms.data?.agreementContent?.trim() ? <div data-testid="legal-terms-content" className="whitespace-pre-wrap break-words">
+                            {terms.data.agreementContent.split(/(\r?\n\r?\n)/).map((part, index) => (
+                                <span key={index} id={/^三、内容合规与用户承诺/.test(part) ? "acceptable-use" : undefined}>{part}</span>
+                            ))}
+                        </div>
                             : <p role="status">{copy.empty}</p>}
             </article>
         </div>

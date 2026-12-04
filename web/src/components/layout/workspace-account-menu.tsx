@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next";
 import { AuthLoginLink } from "@/components/auth/auth-login-link";
 import { AppChangelogButton } from "@/components/layout/app-changelog-modal";
 import { WorkspaceAccountCard } from "./workspace-account-card";
+import { WorkspaceSidebarCheckin } from "./workspace-sidebar-checkin";
+import { WorkspaceSidebarStorageMeter } from "./workspace-sidebar-storage-meter";
 import { UserAvatar } from "./user-avatar";
 import { UserGroupAvatarRing } from "./user-group-badge";
 import { openWorkspaceWallet } from "@/lib/workspace-wallet";
@@ -14,7 +16,6 @@ import { useThemeStore } from "@/stores/use-theme-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 
-/** 顶部与侧栏复用同一账户卡片；顶部额外保留版本和主题偏好。 */
 export function WorkspaceAccountMenu() {
     const { t } = useInterfaceTranslation();
     const theme = useThemeStore((state) => state.theme);
@@ -33,11 +34,16 @@ export function WorkspaceAccountMenu() {
             placement="bottomRight"
             arrow={false}
             rootClassName="workspace-account-popover"
+            getPopupContainer={(trigger) => trigger.closest<HTMLElement>(".app-user-workspace") ?? document.body}
             open={menuOpen}
             onOpenChange={setMenuOpen}
             content={(
                 <div className="workspace-topbar-account-menu">
                     <WorkspaceAccountCard onNavigate={() => setMenuOpen(false)} onWallet={() => { setMenuOpen(false); openWorkspaceWallet(); }} />
+                    <div className="grid gap-2">
+                        <WorkspaceSidebarCheckin collapsed={false} />
+                        <WorkspaceSidebarStorageMeter collapsed={false} onOpen={() => setMenuOpen(false)} />
+                    </div>
 
                     <div className="workspace-topbar-account-section">
                         <AppChangelogButton className="flex h-8 w-full items-center gap-2 rounded px-2 text-[var(--fs-label)] text-foreground/58 hover:bg-surface-hover hover:text-foreground [&_svg]:size-3.5" showLabel showVersion versionClassName="ml-auto text-[var(--fs-micro)] tabular-nums text-foreground/32" />

@@ -1,0 +1,57 @@
+{
+    "headings": [
+        {
+            "id": "article-takeaways",
+            "title": "核心要点"
+        },
+        {
+            "id": "question-1",
+            "title": "为什么在 DramaCanvas 付款会跳转到 Stripe？"
+        },
+        {
+            "id": "question-2",
+            "title": "结账页支持哪些付款方式？"
+        },
+        {
+            "id": "question-3",
+            "title": "订阅和积分包有什么区别？"
+        },
+        {
+            "id": "question-4",
+            "title": "为什么按美元扣款？"
+        },
+        {
+            "id": "question-5",
+            "title": "生成失败或者不满意，积分怎么处理？"
+        },
+        {
+            "id": "question-6",
+            "title": "付款前要核对哪几件事？"
+        },
+        {
+            "id": "question-6-step-1",
+            "title": "地址栏"
+        },
+        {
+            "id": "question-6-step-2",
+            "title": "买的是什么"
+        },
+        {
+            "id": "question-6-step-3",
+            "title": "金额和周期"
+        },
+        {
+            "id": "question-6-step-4",
+            "title": "付款方式"
+        },
+        {
+            "id": "question-6-step-5",
+            "title": "用的账号"
+        },
+        {
+            "id": "article-faq",
+            "title": "常见问题"
+        }
+    ],
+    "html": "<p>在 DramaCanvas 买积分或订阅时，页面会跳转到 Stripe 的结账页完成付款。你可以用信用卡、Apple Pay、Google Pay 或 Link 付款，统一按美元扣款。下面讲清 Stripe 付款为什么安全、订阅和积分包怎么选、为什么是美元、生成失败积分怎么退，以及付款前要核对的几件事。</p><p>Stripe 是 DramaCanvas 使用的支付服务商。DramaCanvas 和 Stripe 之间是普通的商户与支付服务关系，不代表 Stripe 为本站做任何背书。</p><aside id=\"article-takeaways\"><h2>核心要点<span></span></h2><ul><li><strong>付款在 Stripe 的页面完成</strong>：卡号填在 Stripe 托管的结账页上，DramaCanvas 不会接收或保存你的卡号。</li><li><strong>四种付款方式</strong>：信用卡、Apple Pay、Google Pay、Link。Apple Pay 和 Google Pay 要在支持的设备和浏览器上才会出现。</li><li><strong>统一按美元扣款</strong>：页面上的其他币种只是估算，不改变实际扣款和到账积分。</li><li><strong>订阅自动续费，积分包一次性</strong>：订阅按月、季或年续费，积分包买一次就是一次。</li><li><strong>生成失败退积分</strong>：失败时扣掉的积分会退回账户余额。</li></ul></aside><section id=\"question-1\"><h2>为什么在 DramaCanvas 付款会跳转到 Stripe？<span></span></h2><p>因为 DramaCanvas 用 Stripe 处理付款，跳转后你填写的卡号由 Stripe 接收和处理。</p><p>Stripe 是全球大量网站在用的在线支付服务，通过了支付卡行业数据安全标准（PCI DSS）最高级别的 1 级认证。点击购买后，浏览器会打开 Stripe 托管的结账页，地址以 checkout.stripe.com 开头。付款完成后会自动回到 DramaCanvas。</p><p><strong>怎么确认自己在正确的页面上</strong>：看浏览器地址栏是不是 checkout.stripe.com 开头，结账页上的商户名称和金额是不是和你在定价页选的一致。</p></section><section id=\"question-2\"><h2>结账页支持哪些付款方式？<span></span></h2><p>信用卡、Apple Pay、Google Pay 和 Link 都已开启。</p><div><div><table><thead><tr><th>付款方式</th><th>什么时候会出现</th><th>适合</th></tr></thead><tbody><tr><th>信用卡 / 借记卡</th><td>一直可用</td><td>大多数人</td></tr><tr><th>Apple Pay</th><td>在 Safari 或 iPhone、iPad、Mac 上，并且钱包里已添加卡</td><td>苹果设备用户，不用手动输卡号</td></tr><tr><th>Google Pay</th><td>在 Chrome 等支持的浏览器里，并且 Google 账号里保存了卡</td><td>安卓和 Chrome 用户</td></tr><tr><th>Link</th><td>在 Stripe Link 里保存过付款信息时</td><td>在其他用 Stripe 的网站付过款的人</td></tr></tbody></table></div></div><p>没看到 Apple Pay 或 Google Pay，通常是当前浏览器或设备不满足条件，换一个浏览器，或直接用卡付款即可。</p></section><section id=\"question-3\"><h2>订阅和积分包有什么区别？<span></span></h2><p>订阅会按周期自动续费并按期发放积分，积分包是一次性购买。</p><p>在定价页可以看到月度、季度、年度订阅和“积分包”几个选项。以标准版为例，按月是每月 29.90 美元、1,100 积分，按年是每年 299.00 美元、13,200 积分。订阅需要时可以和积分包一起用，图片和视频共用同一个积分余额。具体档位以定价页为准。</p><figure><figcaption>在定价页选择订阅周期或积分包</figcaption></figure></section><section id=\"question-4\"><h2>为什么按美元扣款？<span></span></h2><p>DramaCanvas 统一用美元结账，页面上切换的其他币种只是参考汇率下的估算。</p><p>定价页写明：页面按人民币显示参考价，实际按美元结账，换算金额只是估值。切换币种不会改变你拿到的积分，也不会改变美元金额。如果你的卡是人民币、日元等其他币种，最终入账金额以发卡行的汇率为准，部分银行可能收取外币交易手续费。</p><figure><figcaption>定价页说明：按美元结账，其他币种为估算</figcaption></figure></section><section id=\"question-5\"><h2>生成失败或者不满意，积分怎么处理？<span></span></h2><p>生成失败时扣掉的积分会自动退回余额；生成成功但效果不满意，积分不会退。</p><p>生成前，画布上的生成按钮会显示这次要扣的积分，这就是最终扣费。同一个模型、同样的规格，在不同线路上价格一样。所以付款前可以先算清楚：想做的视频大约要多少秒、哪个模型，乘以每秒积分就是要花的积分。</p><figure><figcaption>生成前按钮上显示的积分就是本次最终扣费</figcaption></figure><p>购买积分本身的退款，按购买页上的说明和用户协议处理，法律另有规定的从其规定。积分只能在 DramaCanvas 内使用，不能提现、兑换现金或转给其他账号。</p></section><section id=\"question-6\"><h2>付款前要核对哪几件事？<span></span></h2><p>付款前花一分钟核对这五点，能避免大部分问题。</p><ol><li id=\"question-6-step-1\"><h3>地址栏</h3><p>结账页是 checkout.stripe.com 开头。</p></li><li id=\"question-6-step-2\"><h3>买的是什么</h3><p>是会自动续费的订阅，还是一次性的积分包。</p></li><li id=\"question-6-step-3\"><h3>金额和周期</h3><p>美元金额、按月还是按年，和定价页一致。</p></li><li id=\"question-6-step-4\"><h3>付款方式</h3><p>想用 Apple Pay 或 Google Pay，确认设备和浏览器支持。</p></li><li id=\"question-6-step-5\"><h3>用的账号</h3><p>结账前登录的是你要充值的 DramaCanvas 账号。</p></li></ol></section><section id=\"article-faq\"><h2>常见问题<span></span></h2><details><summary>在 DramaCanvas 用 Stripe 付款安全吗？</summary><p>付款在 Stripe 托管的结账页完成，卡号直接填在 Stripe 的页面上，DramaCanvas 不会接收或保存你的卡号。Stripe 是全球大量网站使用的支付服务，通过了支付卡行业最高级别的 PCI DSS 1 级认证。</p></details><details><summary>可以用 Apple Pay 或 Google Pay 吗？</summary><p>可以。结账页支持信用卡、Apple Pay、Google Pay 和 Link。Apple Pay 一般在 Safari 或苹果设备上、并且已在钱包里添加了卡时才会显示；Google Pay 一般在 Chrome 等浏览器里、并且 Google 账号里保存了卡时才会显示。</p></details><details><summary>为什么按美元扣款？页面上显示的人民币或其他币种是什么？</summary><p>结账统一按美元扣款。定价页切换的其他币种只是按参考汇率换算的估算，方便你比较。实际到账多少积分、扣多少美元，都以结账页为准，切换币种不会改变积分和美元金额。</p></details><details><summary>生成失败了，积分会退吗？</summary><p>会。生成失败时扣掉的积分会退回你的账户余额。购买积分本身的退款按购买页说明和用户协议处理，法律另有规定的从其规定。</p></details></section><section><p>还没想好买哪一档，可以先用注册送的积分试一两个模型，看清每次生成要花多少，再决定订阅还是买积分包。</p><p>Stripe、Apple Pay、Google Pay 和 Link 是其各自权利人的商标。</p></section>"
+}

@@ -118,6 +118,12 @@ export function PlanCard({ plan, months, seats, seatControl, displayCurrency, ex
                         {t("creator.packLink")}
                         <ChevronRight aria-hidden size={12} />
                     </Link>
+                    {plan.id === "yingxue-creator-ultimate" && (
+                        <Link className="pricing-extra-credits" to="/help#sales">
+                            {t("creator.contactSales")}
+                            <ChevronRight aria-hidden size={12} />
+                        </Link>
+                    )}
                 </div>
             </div>
             <section className="pricing-benefits" aria-label={t("creator.coreBenefits")}>

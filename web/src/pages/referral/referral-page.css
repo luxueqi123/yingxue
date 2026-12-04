@@ -98,3 +98,44 @@
     font-size: var(--text-caption);
     text-align: center;
 }
+.referral-invitation-hero {
+    display: grid;
+    gap: 1.5rem;
+    padding: clamp(1rem, 3vw, 2.5rem);
+    border: 1px solid var(--user-border);
+    border-radius: var(--r-xl);
+    background: radial-gradient(ellipse at 44% 0%, color-mix(in srgb, var(--user-accent) 9%, var(--user-surface)), var(--user-surface));
+}
+
+.referral-invitation-hero h2 {
+    text-align: center;
+    font-size: clamp(1.35rem, 3vw, 2.25rem);
+    font-weight: 650;
+}
+
+.referral-invitation-rewards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 1rem;
+}
+
+.referral-invitation-reward {
+    display: grid;
+    gap: 0.6rem;
+    padding: 1.25rem;
+    border-radius: var(--r-lg);
+    border: 1px solid var(--user-border);
+    background: var(--user-surface);
+}
+
+.referral-invitation-reward :is(span, p) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.referral-invitation-reward strong {
+    color: var(--user-ink);
+    font-size: 2rem;
+    font-weight: 700;
+}

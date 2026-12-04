@@ -1,13 +1,13 @@
 import { motion, useReducedMotion } from "motion/react";
 import { ScrollText } from "lucide-react";
 import ReactMarkdown from "react-markdown";
-import { useTranslation } from "react-i18next";
 
 import { AppModal } from "@/components/ui/product/app-modal/app-modal";
 import { aceternityMotion } from "@/lib/aceternity-motion";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { updateAnnouncementVersion } from "@/lib/update-announcement";
 import { UpdateAnnouncementContent } from "./update-announcement-content";
+import { CreatorCommunityCard } from "./creator-community-card";
 import type { InterfaceMessageKey } from "@/lib/interface-locale";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 
@@ -46,6 +46,7 @@ export function AppChangelogDialog({ open, onClose }: { open: boolean; onClose: 
             )}
         >
             <div className="app-changelog-scroll thin-scrollbar">
+                <CreatorCommunityCard />
                 {custom && updates ? (
                     <UpdateAnnouncementContent value={updates} />
                 ) : (

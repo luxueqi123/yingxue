@@ -1,0 +1,295 @@
+{
+    "title": "AI视频生成与短剧创作指南",
+    "excerpt": "这里整理了实用的 AI 短剧与视频制作技巧。你可以跟着教程从写剧本开始，练习文生视频、图生视频与首尾帧控制，做出节奏连贯的镜头片段。",
+    "categories": ["产品教程", "工具对比", "行业与模型", "官方动态"],
+    "articles": [
+        {
+            "slug": "infinite-canvas-guide",
+            "title": "无限画布官方教程：从零做出你的第一个AI视频镜头",
+            "category": "产品教程",
+            "cover": "https://dramacanva.com/blog-media/covers/infinite-canvas-guide.jpg",
+            "date": "2026-10-19",
+            "excerpt": "唯一一篇讲透 DramaCanvas 无限画布的保姆级教程。从新建画布、添加与连接节点，到选模型生成《雨夜便利店》第 1 镜，手把手带你跑通全流程。",
+            "author": "管理团队"
+        },
+        {
+            "slug": "remotion-code-to-video",
+            "title": "代码生成视频：Remotion + Claude Code 上手教程（含 Codex、Gemini）",
+            "category": "产品教程",
+            "cover": "https://dramacanva.com/blog-media/covers/remotion-code-to-video.jpg",
+            "date": "2026-12-04",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "seedance-3",
+            "title": "Seedance 3.0 什么时候发布？官方状态、传言核查与接入计划",
+            "category": "行业与模型",
+            "cover": "https://dramacanva.com/blog-media/covers/seedance-3.jpg",
+            "date": "2026-12-02",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "claude-fable-5-2-review",
+            "title": "Claude Fable 5.2 评测：20 个代码做的视频，能做什么、花多少",
+            "category": "行业与模型",
+            "cover": "https://dramacanva.com/blog-media/covers/claude-fable-5-2-review.jpg",
+            "date": "2026-11-11",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "gemini-4-carbon-review",
+            "title": "Gemini 4 Carbon 评测：用代码做 3D 视频的 19 个案例与价格",
+            "category": "行业与模型",
+            "cover": "https://dramacanva.com/blog-media/covers/gemini-4-carbon-review.jpg",
+            "date": "2026-11-11",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "gpt-image-2-6",
+            "title": "GPT Image 2.6新在哪：GIF动图生成实测",
+            "category": "行业与模型",
+            "cover": "https://dramacanva.com/blog-media/covers/gpt-image-2-6.jpg",
+            "date": "2026-11-05",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "image-to-gif",
+            "title": "图片转GIF怎么做？用 GPT Image 2.6 制作循环动图",
+            "category": "产品教程",
+            "cover": "https://dramacanva.com/blog-media/covers/image-to-gif.jpg",
+            "date": "2026-11-05",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "ai-character-generator",
+            "title": "AI角色生成器：换镜头就变脸？让角色长相前后一致",
+            "category": "产品教程",
+            "cover": "https://dramacanva.com/blog-media/covers/ai-character-generator.jpg",
+            "date": "2026-11-04",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "ai-music-video-generator",
+            "title": "如何用AI制作MV：用一首歌做出一支完整音乐短片",
+            "category": "产品教程",
+            "cover": "https://dramacanva.com/blog-media/covers/ai-music-video-generator.jpg",
+            "date": "2026-11-04",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "ai-short-drama-workflow",
+            "title": "AI短剧怎么做：从剧本分镜到一集完整竖屏成片",
+            "category": "产品教程",
+            "cover": "https://dramacanva.com/blog-media/covers/ai-short-drama-workflow.jpg",
+            "date": "2026-11-04",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "best-ai-video-generator-2026",
+            "title": "2026年7款AI视频生成工具对比：适合什么、怎么选",
+            "category": "工具对比",
+            "cover": "https://dramacanva.com/blog-media/covers/best-ai-video-generator-2026.jpg",
+            "date": "2026-11-04",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "dreamina-alternative",
+            "title": "即梦AI替代方案：多镜头制作流程与真实价格对比",
+            "category": "工具对比",
+            "cover": "https://dramacanva.com/blog-media/covers/dreamina-alternative.jpg",
+            "date": "2026-11-04",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "free-ai-video-generator",
+            "title": "免费AI视频生成器横评：时长、水印与每日额度实测",
+            "category": "工具对比",
+            "cover": "https://dramacanva.com/blog-media/covers/free-ai-video-generator.jpg",
+            "date": "2026-11-04",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "higgsfield-ai-review",
+            "title": "Higgsfield实测：速度、真实费用与替代方案",
+            "category": "工具对比",
+            "cover": "https://dramacanva.com/blog-media/covers/higgsfield-ai-review.jpg",
+            "date": "2026-11-04",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "image-to-video-ai",
+            "title": "图生视频AI教程：让静图动起来的参数、运镜与费用",
+            "category": "产品教程",
+            "cover": "https://dramacanva.com/blog-media/covers/image-to-video-ai.jpg",
+            "date": "2026-11-04",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "seedance-2",
+            "title": "Seedance竖屏短剧：2.0与2.5参数及提示词",
+            "category": "行业与模型",
+            "cover": "https://dramacanva.com/blog-media/covers/seedance-2.jpg",
+            "date": "2026-11-04",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "seedance-2-5",
+            "title": "Seedance 2.5教程：音画同步提示词与价格",
+            "category": "行业与模型",
+            "cover": "https://dramacanva.com/blog-media/covers/seedance-2-5.jpg",
+            "date": "2026-11-04",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "sora-shutdown-alternatives",
+            "title": "Sora停服提示词失效？视频替代方案与资产迁移",
+            "category": "工具对比",
+            "cover": "https://dramacanva.com/blog-media/covers/sora-shutdown-alternatives.jpg",
+            "date": "2026-11-04",
+            "excerpt": "",
+            "author": "塔维·奥维克斯"
+        },
+        {
+            "slug": "storyboard-template",
+            "title": "分镜脚本模板怎么用：拿上镜头清单、照着填就能上手",
+            "category": "产品教程",
+            "cover": "https://dramacanva.com/blog-media/covers/storyboard-template.jpg",
+            "date": "2026-11-04",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "wan-3-guide",
+            "title": "通义万相Wan 3.0教程：视频提示词模板与费用",
+            "category": "行业与模型",
+            "cover": "https://dramacanva.com/blog-media/covers/wan-3-guide.jpg",
+            "date": "2026-11-04",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "claude-video-generation-mcp",
+            "title": "Claude Code做视频：用MCP调用视频模型",
+            "category": "产品教程",
+            "cover": "https://dramacanva.com/blog-media/covers/claude-video-generation-mcp.jpg",
+            "date": "2026-10-30",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "christmas-product-ads",
+            "title": "如何做圣诞商品图与广告：9条提示词从静图到短视频",
+            "category": "产品教程",
+            "cover": "https://dramacanva.com/blog-media/covers/christmas-product-ads.jpg",
+            "date": "2026-10-29",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "christmas-short-drama",
+            "title": "如何制作圣诞短剧：用3个镜头讲一个等你回家的故事",
+            "category": "产品教程",
+            "cover": "https://dramacanva.com/blog-media/covers/christmas-short-drama.jpg",
+            "date": "2026-10-29",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "gpt-image-guide-2026",
+            "title": "GPT Image 2与2.5怎么选：8条提示词教程",
+            "category": "行业与模型",
+            "cover": "https://dramacanva.com/blog-media/covers/gpt-image-guide-2026.jpg",
+            "date": "2026-10-29",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "higgsfield-pricing-2026",
+            "title": "Higgsfield多少钱？各档价格、积分与免费额度",
+            "category": "产品教程",
+            "cover": "https://dramacanva.com/blog-media/covers/higgsfield-pricing-2026.jpg",
+            "date": "2026-10-29",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "kling-ai-guide-2026",
+            "title": "可灵Kling 4个版本怎么选：核心差异与提示词写法",
+            "category": "行业与模型",
+            "cover": "https://dramacanva.com/blog-media/covers/kling-ai-guide-2026.jpg",
+            "date": "2026-10-29",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "lunar-new-year-2027",
+            "title": "2027春节贺图怎么做：羊年祝福卡与团圆短片教程",
+            "category": "产品教程",
+            "cover": "https://dramacanva.com/blog-media/covers/lunar-new-year-2027.jpg",
+            "date": "2026-10-29",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "stripe-payment-ai-credits",
+            "title": "Stripe付款安全吗？用银行卡与手机买积分必读",
+            "category": "产品教程",
+            "cover": "https://dramacanva.com/blog-media/covers/stripe-payment-ai-credits.jpg",
+            "date": "2026-10-29",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "year-in-review-video",
+            "title": "如何做年度回顾视频：用6张生活照做成30秒短片",
+            "category": "产品教程",
+            "cover": "https://dramacanva.com/blog-media/covers/year-in-review-video.jpg",
+            "date": "2026-10-29",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "canva-ai-video-alternative",
+            "title": "Canva AI视频不够长？制作多镜头故事的替代方案",
+            "category": "工具对比",
+            "cover": "https://dramacanva.com/blog-media/covers/canva-ai-video-alternative.jpg",
+            "date": "2026-10-20",
+            "excerpt": "",
+            "author": "塔维·奥维克斯"
+        },
+        {
+            "slug": "nano-banana-pro",
+            "title": "Nano Banana Pro：生图步骤与提示词模板",
+            "category": "行业与模型",
+            "cover": "https://dramacanva.com/blog-media/covers/nano-banana-pro.jpg",
+            "date": "2026-10-19",
+            "excerpt": "",
+            "author": "诺里·昆瓦"
+        },
+        {
+            "slug": "build-log-01",
+            "title": "建造日志第1期：我们为什么要做DramaCanvas",
+            "category": "官方动态",
+            "cover": "https://dramacanva.com/blog-media/covers/build-log-01.jpg",
+            "date": "2026-10-17",
+            "excerpt": "",
+            "author": "管理团队"
+        }
+    ]
+}

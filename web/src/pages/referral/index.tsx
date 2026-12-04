@@ -2,9 +2,9 @@ import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { App, Button, Input, Skeleton } from "antd";
-import { Copy, RefreshCw } from "lucide-react";
+import { ArrowLeft, Check, Copy, Gift, RefreshCw, Users } from "lucide-react";
 import { useState } from "react";
-import { Navigate } from "react-router";
+import { Link, Navigate } from "react-router";
 import { PageHeader, PaginationBar, WorkspacePage } from "@/components/layout/workspace-page";
 import { SegmentedControl } from "@/components/ui/base/segmented-control";
 import { ApiError } from "@/services/api/request";
@@ -12,6 +12,7 @@ import { formatReferralCredits, formatReferralRate, formatReferralYuan, getRefer
 import { useUserStore } from "@/stores/use-user-store";
 import "./referral-page.css";
 import { ReferralActivity } from "./referral-activity";
+import { referralRewardLabel } from "@/lib/referral-reward-labels";
 
 type RecordTab = "invitees" | "commissions";
 
@@ -51,6 +52,8 @@ export default function ReferralPage() {
     if (forbidden) return <Navigate to="/home" replace />;
 
     const data = overview.data;
+    const rewards = data?.rewards;
+    const rewardWord = (key: Parameters<typeof referralRewardLabel>[1]) => referralRewardLabel(locale, key);
     const link = data ? referralLink(data.code) : "";
     const copy = async (value: string, label: string) => {
         try {
@@ -73,9 +76,15 @@ export default function ReferralPage() {
                 title={translate("creator.inviteCredits")}
                 description={t("followupUi.referralDescription")}
                 actions={
-                    <Button icon={<RefreshCw className="size-3.5" />} loading={overview.isFetching} onClick={refresh}>
-                        {t("storageUi.refresh")}
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Link className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 font-medium hover:bg-surface-hover" to="/settings?section=profile">
+                            <ArrowLeft size={15} />
+                            {translate("shell.account.settings")}
+                        </Link>
+                        <Button icon={<RefreshCw className="size-3.5" />} loading={overview.isFetching} onClick={refresh}>
+                            {t("storageUi.refresh")}
+                        </Button>
+                    </div>
                 }
             />
             <div className="mt-4 grid gap-4">
@@ -90,6 +99,47 @@ export default function ReferralPage() {
                     </div>
                 ) : data ? (
                     <>
+                        <section className="referral-invitation-hero" aria-label={translate("creator.inviteCredits")}>
+                            <h2>{translate("creator.referralHeadline")}</h2>
+                            <div className="referral-invitation-rewards">
+                                <div className="referral-invitation-reward">
+                                    <span>
+                                        <Users size={15} />
+                                        {translate("creator.inviterReceives")}
+                                    </span>
+                                    <strong>{formatReferralRate(Math.max(data.commissionRateBasisPoints, ...(rewards?.tiers || []).map((tier) => tier.rateBasisPoints)))}</strong>
+                                    <p>
+                                        <Check size={14} />
+                                        {t("followupUi.referralRate", { rate: formatReferralRate(data.commissionRateBasisPoints) })}
+                                    </p>
+                                    {!!rewards?.registrationCredits && (
+                                        <p>
+                                            <Check size={14} />
+                                            {rewardWord("registration")} {rewards.registrationCredits.toLocaleString(locale)} {t("credits")}
+                                        </p>
+                                    )}
+                                </div>
+                                {rewards && (rewards.welcomeCredits > 0 || rewards.firstOrderRateBasisPoints > 0) ? (
+                                    <div className="referral-invitation-reward">
+                                        <span>
+                                            <Gift size={15} />
+                                            {translate("creator.friendReceives")}
+                                        </span>
+                                        {rewards.welcomeCredits > 0 && (
+                                            <strong>
+                                                {rewards.welcomeCredits.toLocaleString(locale)} {t("credits")}
+                                            </strong>
+                                        )}
+                                        {rewards.firstOrderRateBasisPoints > 0 && (
+                                            <p>
+                                                <Check size={14} />
+                                                {rewardWord("first_order")} {formatReferralRate(rewards.firstOrderRateBasisPoints)} · {rewardWord("cap")} {rewards.firstOrderCapCredits.toLocaleString(locale)} {t("credits")}
+                                            </p>
+                                        )}
+                                    </div>
+                                ) : null}
+                            </div>
+                        </section>
                         <section className="referral-page-link-card" aria-label={t("followupUi.myReferralLink")}>
                             <h2>{t("followupUi.myReferralLink")}</h2>
                             <div className="referral-page-link-row">
@@ -103,13 +153,9 @@ export default function ReferralPage() {
                                 <Button type="link" size="small" onClick={() => void copy(data.code, t("followupUi.referralCode"))}>
                                     {t("agentLocalUiCopy")}
                                 </Button>
-                                {" · "}
-                                {t("followupUi.referralRate", { rate: formatReferralRate(data.commissionRateBasisPoints) })}
-                                {" · "}
-                                {t("followupUi.referralRule")}
                             </p>
                         </section>
-                        <ReferralActivity policy={data.rewards} />
+                        <h2 className="mt-3 text-xl font-semibold">{translate("creator.referralResults")}</h2>
                         <section className="referral-page-stats" aria-label={t("followupUi.referralEarnings")}>
                             <Stat label={t("followupUi.invitedRegistrations")} value={t("followupUi.peopleCount", { count: data.stats.inviteeCount })} />
                             <Stat label={t("followupUi.payingInvitees")} value={t("followupUi.peopleCount", { count: data.stats.paidInviteeCount })} />
@@ -168,6 +214,16 @@ export default function ReferralPage() {
                     </div>
                     {total > PAGE_SIZE ? <PaginationBar current={page} pageSize={PAGE_SIZE} total={total} pageSizeOptions={[PAGE_SIZE]} onChange={(next) => setPage(next)} /> : null}
                 </section>
+                {data ? (
+                    <section className="referral-page-link-card">
+                        <h2>{translate("creator.referralRules")}</h2>
+                        <details className="pt-2">
+                            <summary className="cursor-pointer">{translate("creator.referralWhichOrders")}</summary>
+                            <p className="mt-2">{t("followupUi.referralRule")}</p>
+                        </details>
+                    </section>
+                ) : null}
+                {data ? <ReferralActivity policy={rewards} /> : null}
             </div>
         </WorkspacePage>
     );

@@ -25050,15 +25050,15 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
 
 /* ===== 2026-09 user workspace alignment =====
    这一组规则只作用于真实用户端壳层和首页，后台与画布编辑器保持原有职责和交互。
-   几何基准：侧栏 240px、顶部 56px、导航行 32px、首页内容最大宽度 1180px。 */
+   几何基准：侧栏 208px、顶部 56px、导航行 40px、首页内容最大宽度 1180px。 */
 .app-user-workspace {
-  --workspace-reference-sidebar: 240px;
-  --workspace-reference-collapsed: 64px;
+  --workspace-reference-sidebar: 208px;
+  --workspace-reference-collapsed: 68px;
   --workspace-reference-topbar: 56px;
-  --workspace-reference-row: 32px;
+  --workspace-reference-row: 40px;
   --workspace-nav-font-size: 13px;
-  --workspace-nav-icon-size: 18px;
-  --workspace-brand-width: 184px;
+  --workspace-nav-icon-size: 16px;
+  --workspace-brand-width: 144px;
   --workspace-reference-page-bg: #ffffff;
   background: var(--workspace-reference-page-bg);
 }
@@ -25081,14 +25081,13 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
   background: #f7f7f8;
 }
 
-/* 品牌行与下方导航同一网格：12px 侧栏内边距 + 8px 行内边距，Logo 方块与导航图标框同为 28px、同一条左边线，
-   字标起点与导航文字对齐。折叠态只留 Logo，居中。 */
 .app-user-workspace .app-workspace-sidebar-brand-row {
   display: flex;
-  height: 64px;
-  min-height: 64px;
+  height: 40px;
+  min-height: 40px;
   align-items: center;
-  padding: 6px 20px;
+  justify-content: space-between;
+  padding: 0 8px;
 }
 
 .app-user-workspace .app-workspace-sidebar-brand-button {
@@ -25106,6 +25105,8 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
 .app-user-workspace
   .app-workspace-sidebar-brand-row.is-collapsed
   .app-workspace-sidebar-brand-button {
+  width: 100%;
+  flex-basis: 100%;
   justify-content: center;
   padding: 0;
 }
@@ -28267,16 +28268,8 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
   --user-radius-control: 8px;
   --user-radius-button: 8px;
   --user-control-pressed: #e1e1e5;
-  --workspace-nav-selected-bg: color-mix(
-    in srgb,
-    var(--user-ink) 10%,
-    var(--user-surface-muted)
-  );
-  --workspace-nav-selected-border: color-mix(
-    in srgb,
-    var(--user-ink) 22%,
-    transparent
-  );
+  --workspace-nav-selected-bg: var(--user-surface);
+  --workspace-nav-selected-border: transparent;
   --workspace-nav-selected-shadow: 0 2px 8px
     color-mix(in srgb, var(--user-ink) 10%, transparent);
   --user-control-height: 34px;
@@ -28322,12 +28315,11 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
   background: var(--user-page-bg);
 }
 
-/* 导航为最近记录预留标题宽度，折叠时保留原图标轨。 */
 .app-user-workspace .app-workspace-sidebar {
   width: var(--workspace-reference-sidebar) !important;
   flex-basis: var(--workspace-reference-sidebar) !important;
-  background: var(--user-page-bg) !important;
-  border-right: 0 !important;
+  background: var(--user-surface-muted) !important;
+  border-right: 1px solid var(--user-border) !important;
   transition: width var(--user-motion);
 }
 .app-user-workspace .app-workspace-sidebar.is-collapsed {
@@ -28335,19 +28327,58 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
   flex-basis: var(--workspace-reference-collapsed) !important;
 }
 .app-user-workspace .app-workspace-sidebar-scroll-area {
-  padding: 0 12px 12px !important;
-  gap: 12px !important;
+  padding: 11px 8px 8px !important;
 }
 .app-user-workspace .app-workspace-sidebar-footer {
-  padding: 12px 12px 14px !important;
+  padding: 8px 8px 12px !important;
   border-top: 0 !important;
+}
+.app-workspace-sidebar-footer-action,
+.app-workspace-new-project {
+  min-height: var(--workspace-reference-row);
+  padding-inline: 12px;
+  border-radius: 10px;
+  font-size: var(--workspace-nav-font-size);
+}
+.app-workspace-new-project {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin: 6px 8px 0;
+  background: var(--user-ink);
+  color: var(--user-page-bg);
+  font-weight: 650;
+}
+.app-workspace-new-project:hover,
+.app-workspace-new-project:focus-visible {
+  background: var(--user-ink-muted);
+  color: var(--user-page-bg);
+}
+.workspace-help-popover .ant-popover-container {
+  padding: 6px;
+  border-radius: var(--r-lg);
+}
+.workspace-help-popover .ant-menu,
+.workspace-help-submenu .ant-menu {
+  width: 214px;
+  border-inline-end: 0;
+  background: transparent;
+}
+.workspace-help-popover :is(.ant-menu-item, .ant-menu-submenu-title),
+.workspace-help-submenu .ant-menu-item {
+  height: 42px;
+  line-height: 42px;
+  margin-block: 0;
+  font-size: var(--workspace-nav-font-size, 13px);
 }
 .app-user-workspace .app-workspace-nav-link {
   min-height: var(--workspace-reference-row) !important;
   height: var(--workspace-reference-row);
-  padding: 4px 8px !important;
-  border-radius: 6px !important;
-  color: var(--nt-text-default, var(--foreground)) !important;
+  padding: 4px 12px !important;
+  border-radius: 10px !important;
+  color: var(--user-ink-muted) !important;
   font-size: var(--workspace-nav-font-size) !important;
   line-height: 20px;
   font-weight: 500 !important;
@@ -28358,7 +28389,7 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
     transform var(--user-motion);
 }
 .app-user-workspace .app-workspace-nav-link .app-workspace-nav-main {
-  gap: calc(var(--space-2) - var(--space-half)) !important;
+  gap: 11px !important;
 }
 .app-user-workspace .app-workspace-nav-link .app-workspace-nav-icon svg,
 .app-user-workspace .app-workspace-nav-link .app-workspace-nav-main > svg {
@@ -28368,7 +28399,7 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
 .app-user-workspace .app-workspace-nav-link.is-active {
   background: transparent !important;
   color: var(--nt-text-default, var(--foreground)) !important;
-  font-weight: 500 !important;
+  font-weight: 600 !important;
 }
 .app-user-workspace .app-workspace-nav-link:hover:not(.is-active),
 .app-user-workspace .app-workspace-nav-link:focus-visible:not(.is-active) {

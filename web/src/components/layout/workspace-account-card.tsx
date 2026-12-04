@@ -1,7 +1,7 @@
 import { Button } from "antd";
 import { useQuery } from "@tanstack/react-query";
 import { listReferralRewards } from "@/services/api/referral";
-import { ArrowUpRight, Coins, Gift, LogOut, RefreshCw, Send, Settings, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Coins, Gift, History, LogOut, RefreshCw, Send, Settings, ShieldCheck, Users } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { currentLocale } from "@/i18n";
@@ -13,13 +13,14 @@ import { UserGroupAvatarRing, UserGroupBadge } from "./user-group-badge";
 import "./workspace-account-card.css";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 
-/** 同一账户卡片用于顶部和侧栏；余额与退出均复用真实服务。 */
 export function WorkspaceAccountCard({ onWallet, onNavigate }: { onWallet: () => void; onNavigate: () => void }) {
     const location = useLocation();
     const { locale, t } = useInterfaceTranslation();
     const { t: translate } = useTranslation();
     const user = useUserStore((state) => state.user);
     const creditsEnabled = useUserStore((state) => state.features.creditsEnabled);
+    const teamsEnabled = useUserStore((state) => state.features.teamsEnabled);
+    const taskCenterEnabled = useUserStore((state) => state.features.taskCenterEnabled);
     const referralAvailable = useUserStore((state) => state.referralAvailable);
     const ownRewards = useQuery({ queryKey: ["referral-activity", user?.id, false, 1], queryFn: () => listReferralRewards(1), enabled: Boolean(user) && !referralAvailable, staleTime: 60_000 });
     const { availableMicrocredits, account, refreshing, refresh } = useWalletBalance(user?.id, creditsEnabled);
@@ -75,6 +76,20 @@ export function WorkspaceAccountCard({ onWallet, onNavigate }: { onWallet: () =>
                     <span>{t("shell.account.settings")}</span>
                     <ArrowUpRight />
                 </Link>
+                {teamsEnabled && (
+                    <Link to="/teams" onClick={onNavigate}>
+                        <Users />
+                        <span>{translate("creator.teams")}</span>
+                        <ArrowUpRight />
+                    </Link>
+                )}
+                {taskCenterEnabled && (
+                    <Link to="/tasks" onClick={onNavigate}>
+                        <History />
+                        <span>{translate("nav.sidebar.history")}</span>
+                        <ArrowUpRight />
+                    </Link>
+                )}
                 <Link to="/my/works" state={{ returnTo: location.pathname + location.search + location.hash, returnState: location.state }} onClick={onNavigate}>
                     <Send />
                     <span>{translate("communityWorks.mine")}</span>
