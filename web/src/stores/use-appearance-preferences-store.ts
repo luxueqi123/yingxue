@@ -14,7 +14,7 @@ export type PersonalAssistantAvatar = {
     entry?: string;
     clipStates?: Partial<Record<AgentAvatarState, string>>;
 };
-export type PersonalAppearancePreferences = { skinId: string; avatar: "site" | "classic" | "orb" | "custom"; customAvatar?: PersonalAssistantAvatar; showNavDescriptions?: boolean };
+export type PersonalAppearancePreferences = { skinId: string; avatar: "site" | "classic" | "orb" | "custom"; customAvatar?: PersonalAssistantAvatar; showNavDescriptions?: boolean; animateNavIcons?: boolean; readChangelogVersion?: string };
 const DEFAULT_PREFERENCES: PersonalAppearancePreferences = { skinId: "", avatar: "site" };
 
 type AppearancePreferencesStore = {
@@ -49,6 +49,8 @@ function normalizePreferences(value: unknown): PersonalAppearancePreferences {
         avatar: candidate.avatar === "custom" && customAvatar ? "custom" : candidate.avatar === "classic" || candidate.avatar === "orb" ? candidate.avatar : "site",
         ...(customAvatar ? { customAvatar } : {}),
         ...(typeof candidate.showNavDescriptions === "boolean" ? { showNavDescriptions: candidate.showNavDescriptions } : {}),
+        ...(typeof candidate.animateNavIcons === "boolean" ? { animateNavIcons: candidate.animateNavIcons } : {}),
+        ...(typeof candidate.readChangelogVersion === "string" && candidate.readChangelogVersion.length <= 128 ? { readChangelogVersion: candidate.readChangelogVersion } : {}),
     };
 }
 

@@ -5,11 +5,12 @@ import { CreatorCommunityCard } from "@/components/layout/creator-community-card
 import { useUserFeedbackEnabled } from "@/lib/plugins/builtin/user-feedback";
 import { PRIVACY_CONTACT } from "@/pages/legal/privacy-content";
 import { useUserStore } from "@/stores/use-user-store";
+import blog from "./reference-blog/index.json";
 
 const FeedbackModal = lazy(() => import("@/components/feedback/feedback-modal").then((module) => ({ default: module.FeedbackModal })));
 
 const FAQS = [
-    ["creator.faqStart", "creator.navProjectsHint", "nav.tools.projects", "/projects"],
+    ["creator.faqStart", "creator.navProjectsHint", "creator.tutorials", "/blog/infinite-canvas-guide"],
     ["creator.faqCharacter", "creator.faqCharacterAnswer", "nav.tools.assets", "/assets"],
     ["creator.faqAssets", "creator.navAssetsHint", "nav.tools.assets", "/assets"],
     ["creator.faqCommercial", "creator.userAgreement", "creator.userAgreement", "/terms"],
@@ -18,12 +19,31 @@ const FAQS = [
     ["creator.faqProviders", "creator.navModelsHint", "creator.byok", "/api-keys"],
 ] as const;
 
+const canvasGuide = blog.articles.find((article) => article.slug === "infinite-canvas-guide");
+
 export function GuideSection({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
     return (
         <section id={id} className="grid scroll-mt-6 gap-5 rounded-[var(--r-xl)] border border-border bg-surface p-6 md:grid-cols-[2fr_3fr] md:p-12">
             <h2 className="text-2xl font-semibold leading-tight md:text-[2.15rem]">{title}</h2>
             <div className="space-y-4 text-base leading-7">{children}</div>
         </section>
+    );
+}
+
+export function GuideFaq() {
+    const { t } = useTranslation();
+    return (
+        <div className="divide-y divide-border">
+            {FAQS.map(([question, answer, label, to]) => (
+                <details key={question} className="py-3 first:pt-0">
+                    <summary className="cursor-pointer font-medium">{t(question)}</summary>
+                    {answer !== label ? <p className="my-2">{t(answer)}</p> : null}
+                    <Link className="font-medium underline underline-offset-4" to={to.startsWith("#") ? `/help${to}` : to}>
+                        {t(label)}
+                    </Link>
+                </details>
+            ))}
+        </div>
     );
 }
 
@@ -39,9 +59,9 @@ export function GuideHelp() {
                 <h1 className="guide-title">{t("creator.helpCenter")}</h1>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
-                <Link id="tutorial" to="/blog" className="scroll-mt-6 rounded-2xl border border-border bg-surface p-6 hover:bg-surface-hover">
+                <Link id="tutorial" to="/blog/infinite-canvas-guide" className="scroll-mt-6 rounded-2xl border border-border bg-surface p-6 hover:bg-surface-hover">
+                    {canvasGuide && <img src={canvasGuide.cover} alt="" width={1600} height={900} className="mb-4 aspect-video w-full rounded-lg object-cover" loading="lazy" />}
                     <h2 className="font-semibold">{t("creator.tutorials")}</h2>
-                    <p className="mt-3 text-muted-foreground">{t("creator.navBlogHint")}</p>
                 </Link>
                 <Link to="/pricing" className="rounded-2xl border border-border bg-surface p-6 hover:bg-surface-hover">
                     <h2 className="font-semibold">{t("creator.serviceBenefits")}</h2>
@@ -60,17 +80,7 @@ export function GuideHelp() {
                 ) : null}
             </GuideSection>
             <GuideSection title={t("creator.aboutFaq")}>
-                <div className="divide-y divide-border">
-                    {FAQS.map(([question, answer, label, to]) => (
-                        <details key={question} className="py-3 first:pt-0">
-                            <summary className="cursor-pointer font-medium">{t(question)}</summary>
-                            {answer !== label ? <p className="my-2">{t(answer)}</p> : null}
-                            <Link className={link} to={to}>
-                                {t(label)}
-                            </Link>
-                        </details>
-                    ))}
-                </div>
+                <GuideFaq />
             </GuideSection>
             <GuideSection id="rights" title={t("creator.accountRights")}>
                 <div className="flex flex-wrap gap-4">

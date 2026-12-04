@@ -144,8 +144,10 @@ export default function CreatorAccessPage() {
     const [client, setClient] = useState("Claude Code");
     const { message } = App.useApp();
     const endpoint = window.location.origin + "/api/mcp";
+    const windows = navigator.userAgent.includes("Windows");
+    const shellKey = windows ? '$env:YINGXUE_API_KEY = "<YINGXUE_API_KEY>"' : 'export YINGXUE_API_KEY="<YINGXUE_API_KEY>"';
     const commands: Record<string, string> = {
-        "Claude Code": `claude mcp add --transport http yingxue ${endpoint} --header "Authorization: Bearer ${navigator.userAgent.includes("Windows") ? "$env:YINGXUE_API_KEY" : "$YINGXUE_API_KEY"}"`,
+        "Claude Code": `claude mcp add --transport http yingxue ${endpoint} --header "Authorization: Bearer ${windows ? "$env:YINGXUE_API_KEY" : "$YINGXUE_API_KEY"}"`,
         Codex: `codex mcp add yingxue --url ${endpoint} --bearer-token-env-var YINGXUE_API_KEY`,
         Cursor: JSON.stringify({ mcpServers: { yingxue: { url: endpoint, headers: { Authorization: "Bearer ${env:YINGXUE_API_KEY}" } } } }, null, 2),
         other: JSON.stringify({ transport: "streamable-http", url: endpoint, headers: { Authorization: "Bearer <YINGXUE_API_KEY>" } }, null, 2),
@@ -158,6 +160,19 @@ export default function CreatorAccessPage() {
         ["creator.mcpWorkflow", "list_canvases", "get_canvas", "apply_canvas_operations"],
         ["creator.mcpRender", "render_timeline", "get_task"],
     ] as const;
+    const examples = [
+        ["creator.mcpScript", "creator.mcpPromptScript", "create_project"],
+        ["creator.mcpCharacters", "creator.mcpPromptQuote", "list_models → quote_media"],
+        ["creator.mcpWorkflow", "creator.mcpPromptReview", "list_canvases → get_canvas"],
+    ] as const;
+    const copy = async (value: string) => {
+        try {
+            await navigator.clipboard.writeText(value);
+            message.success(t("creator.copied"));
+        } catch (error) {
+            message.error((error as Error).message);
+        }
+    };
     return (
         <WorkspacePage>
             <div className="mx-auto max-w-6xl space-y-8 pb-8">
@@ -183,6 +198,21 @@ export default function CreatorAccessPage() {
                         <code className="mt-2 inline-flex flex-wrap gap-2">agent_start → agent_status</code>
                     </div>
                 </section>
+                <section className="space-y-4">
+                    <h2 className="text-xl font-semibold">{t("creator.mcpPrompts")}</h2>
+                    <div className="grid gap-3 md:grid-cols-3">
+                        {examples.map(([label, prompt, tools]) => (
+                            <article className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4" key={prompt}>
+                                <h3 className="font-semibold">{t(label)}</h3>
+                                <blockquote className="flex-1">{t(prompt)}</blockquote>
+                                <code className="text-sm text-muted-foreground">{tools}</code>
+                                <Button className="self-start" onClick={() => void copy(t(prompt))}>
+                                    {t("creator.copy")}
+                                </Button>
+                            </article>
+                        ))}
+                    </div>
+                </section>
                 <section className="space-y-3 rounded-xl border border-border bg-surface p-5">
                     <h2 className="text-xl font-semibold">{t("creator.mcpConfiguration")}</h2>
                     <div className="flex flex-wrap items-center gap-3">
@@ -194,20 +224,22 @@ export default function CreatorAccessPage() {
                     <div className="overflow-x-auto">
                         <Segmented value={client} onChange={setClient} options={Object.keys(commands).map((value) => ({ value, label: value === "other" ? t("creator.mcpOther") : value }))} aria-label="MCP client" />
                     </div>
+                    {(client === "Claude Code" || client === "Codex") && (
+                        <div className="flex flex-wrap items-center gap-3">
+                            <code className="break-all">{shellKey}</code>
+                            <Button onClick={() => void copy(shellKey)}>{t("creator.copy")}</Button>
+                        </div>
+                    )}
                     <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-xl border border-border bg-surface p-4">{commands[client]}</pre>
-                    <Button
-                        onClick={async () => {
-                            try {
-                                await navigator.clipboard.writeText(commands[client]);
-                                message.success(t("creator.copied"));
-                            } catch (error) {
-                                message.error((error as Error).message);
-                            }
-                        }}
-                    >
-                        {t("creator.copy")}
-                    </Button>
+                    <Button onClick={() => void copy(commands[client])}>{t("creator.copy")}</Button>
                     <p>{t("creator.keySetup")}</p>
+                </section>
+                <section className="space-y-2 rounded-xl border border-border bg-surface p-5">
+                    <h2 className="text-xl font-semibold">{t("creator.spendCap")}</h2>
+                    <p>{t("creator.mcpCostSummary")}</p>
+                    <a className="font-medium underline underline-offset-4" href="#creator-api-keys">
+                        {t("creator.apiKeys")}
+                    </a>
                 </section>
                 <section id="creator-api-keys" className="scroll-mt-6">
                     {userId ? (

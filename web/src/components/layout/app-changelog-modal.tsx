@@ -2,6 +2,8 @@ import { ScrollText } from "lucide-react";
 import { lazy, Suspense, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
+import { useAppearancePreferencesStore } from "@/stores/use-appearance-preferences-store";
+import { useUserStore } from "@/stores/use-user-store";
 import { updateAnnouncementVersion } from "@/lib/update-announcement";
 import { refreshPublicAppearance } from "@/services/appearance-bootstrap";
 import type { InterfaceMessageKey } from "@/lib/interface-locale";
@@ -23,10 +25,13 @@ type AppChangelogButtonProps = {
 };
 
 export function AppChangelogButton({ className, style, showVersion = false, showLabel = false, labelClassName, versionClassName, icon, label }: AppChangelogButtonProps) {
-    
     const [open, setOpen] = useState(false);
     const updates = useAppearanceStore((state) => state.appearance.updates);
+    const owner = useUserStore((state) => state.user?.id || "guest");
+    const readVersion = useAppearancePreferencesStore((state) => state.byUser[owner]?.readChangelogVersion);
+    const version = updateAnnouncementVersion(updates, APP_VERSION);
     const { t } = useInterfaceTranslation();
+    const { t: translate } = useTranslation();
     const title = t((updates?.enabled ? "layoutExtrasUi.releaseAnnouncements" : "layoutExtrasUi.changelog") as InterfaceMessageKey);
 
     return (
@@ -40,13 +45,17 @@ export function AppChangelogButton({ className, style, showVersion = false, show
                     setOpen(true);
                 }}
                 aria-label={t("account.layout.changelog.view", { title })}
+                aria-description={readVersion !== version ? translate("creator.changelogUnread") : undefined}
                 title={title}
             >
-                {icon ?? <ScrollText className="size-4 shrink-0" />}
+                <span className="relative shrink-0">
+                    {icon ?? <ScrollText className="size-4" />}
+                    {readVersion !== version && <span className="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-primary" aria-hidden />}
+                </span>
                 {showLabel ? <span className={`whitespace-nowrap ${labelClassName || ""}`}>{label ?? title}</span> : null}
                 {showVersion ? (
-                    <span className={`${versionClassName || ""} min-w-0 truncate`} title={updateAnnouncementVersion(updates, APP_VERSION)}>
-                        {updateAnnouncementVersion(updates, APP_VERSION)}
+                    <span className={`${versionClassName || ""} min-w-0 truncate`} title={version}>
+                        {version}
                     </span>
                 ) : null}
             </button>

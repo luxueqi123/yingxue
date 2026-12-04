@@ -1,49 +1,49 @@
 {
-    "headings": [
-        {
-            "id": "article-takeaways",
-            "title": "核心要点"
-        },
-        {
-            "id": "question-1",
-            "title": "Higgsfield 各档多少钱、给多少积分？"
-        },
-        {
-            "id": "question-2",
-            "title": "积分会不会过期？"
-        },
-        {
-            "id": "question-3",
-            "title": "免费的部分有哪些？"
-        },
-        {
-            "id": "question-4",
-            "title": "积分怎么换算成一张图或一段视频？"
-        },
-        {
-            "id": "question-4-step-1",
-            "title": "每次生成前，按钮上显示这次要扣的准确积分 。例如 Seedance 2.5 生成 5 秒 480p，按钮显示 70 积分；Nano Banana Pro 生成一张 1K 图，显示 5 积分。"
-        },
-        {
-            "id": "question-4-step-2",
-            "title": "按你买的方案换算成美元 。标准版月付 $29.90 得 1,100 积分，每积分约 $0.027；至尊版月付 $299 得 14,950 积分，每积分 $0.02。"
-        },
-        {
-            "id": "question-4-step-3",
-            "title": "一条 5 秒 480p 的 Seedance 2.5 在标准版约 $1.90，在至尊版约 $1.40； 一张 1K 的 Nano Banana Pro 约 $0.14 到 $0.10。"
-        },
-        {
-            "id": "question-5",
-            "title": "什么情况下选哪个？"
-        },
-        {
-            "id": "question-6",
-            "title": "付款前要核对哪几件事？"
-        },
-        {
-            "id": "article-faq",
-            "title": "常见问题"
-        }
-    ],
-    "html": "<p>Higgsfield 是一个集合了多家图片和视频模型的 AI 创作网站，按订阅发积分，用积分生成。它的价格页会随地区、币种和促销变化，网上流传的数字也有好几版。下面按 2026 年 10 月 29 日我们实际打开的价格页（欧元区显示、未登录）整理清楚：每档多少钱、给多少积分、积分怎么用掉、免费的部分有哪些限制，以及换一种付费方式时该怎么算账。</p><p>价格以 Higgsfield 页面当天显示为准，不含增值税；你所在地区看到的币种和金额可能不同，付款前请再看一遍对方的结账页。</p><aside id=\"article-takeaways\"><h2>核心要点<span></span></h2><ul><li><strong>四档价格</strong>：Starter 月付 €19（270 积分），Plus 月付 €59（1,200 积分），Ultra 月付 €129（3,000 积分），团队版每席 €65 起。年付时 Plus 折合每月 €47，Ultra 折合每月 €99。</li><li><strong>积分不结转</strong>：订阅积分每个周期刷新，没用完的不留到下期；单独充值的积分 90 天过期。</li><li><strong>没有零元档位</strong>：各档附带少量指定工具的免费生成，只能在 Higgsfield 网站上用。</li><li><strong>失败返还，不满意不退</strong>：生成失败一般返还积分，已经生成的结果不满意不退。</li><li><strong>算账要算到“每条成片”</strong>：不同网站的“1 积分”不是同一个单位，要换算成一张图、一段几秒几 P 的视频再比。</li></ul></aside><section id=\"question-1\"><h2>Higgsfield 各档多少钱、给多少积分？<span></span></h2><p>下表是 2026 年 10 月 29 日价格页的个人方案与团队方案。“页面估算”一栏是 Higgsfield 自己在价格卡上写的折算，没有注明视频的时长和分辨率。</p><div><div><table><thead><tr><th>方案</th><th>月付</th><th>年付折合每月</th><th>每月积分</th><th>页面估算</th></tr></thead><tbody><tr><th>Starter</th><td>€19</td><td>€19</td><td>270</td><td>约 135 次 Nano Banana Pro，约 15 条 Seedance 2.0 Fast 视频</td></tr><tr><th>Plus</th><td>€59</td><td>€47</td><td>1,200</td><td>约 600 次 Nano Banana Pro，约 80 条 Seedance 2.5 视频</td></tr><tr><th>Ultra</th><td>€129</td><td>€99</td><td>3,000（可选 6,000 / 9,000）</td><td>约 1,500 次 Nano Banana Pro，约 200 条 Seedance 2.5 视频</td></tr><tr><th>团队版</th><td>每席 €65 起</td><td>—</td><td>每席 1,000 起，2–15 席共享</td><td>—</td></tr></tbody></table></div></div><p>几处容易忽略的差别：</p><ul><li><strong>Starter 能用的模型有限</strong>：价格卡写明可用 Seedance 2.0 Fast 和 2.0 Mini 及部分模型；要用全部模型，得从 Plus 起。</li><li><strong>并行数量不同</strong>：Starter 同时最多跑 2 条视频、4 张图，Plus 是 6 条视频、8 张图，Ultra 不限付费任务并行。</li><li><strong>“无限”有条件</strong>：页面上的无限模型通常是限时、限定模型的活动，只能在 Higgsfield 网站上用，高峰期可能降速。</li></ul><p>网上还能搜到 Starter $15/200 积分、Plus $49/1,000 积分这一版，来自 Higgsfield 较早的官方博客，和当天的价格页对不上。以你付款时看到的价格页为准。</p></section><section id=\"question-2\"><h2>积分会不会过期？<span></span></h2><p>按 Higgsfield 帮助中心的说明：</p><ul><li><strong>订阅积分不结转</strong>。月付在每次续费时刷新为当档额度，年付每 30 天刷新一次。没用完的积分不会累积。</li><li><strong>充值积分 90 天过期</strong>。订阅额度用完后单独买的积分，从购买起 90 天内要用掉。</li><li><strong>先扣订阅积分，再扣最早到期的充值积分</strong>。</li></ul><p>这意味着 Higgsfield 适合“每个月都用得完”的节奏。如果你一个月做很多、下个月几乎不做，没用完的订阅积分会作废。</p><p>DramaCanvas 的规则不同：买的积分包和订阅发的积分都没有到期日，订阅结束后也不清零；只有活动赠送的积分可能有单独的有效期，以发放时的说明为准。</p></section><section id=\"question-3\"><h2>免费的部分有哪些？<span></span></h2><p>Higgsfield 没有零元的免费档位。每个付费档位附带若干指定工具的免费生成次数，比如某些工具每档 3 到 30 次不等，具体工具和次数随档位变化。价格页脚注写明：无限模型和套餐内的免费生成<strong>只能在 Higgsfield 网站上使用</strong>，通过 MCP、命令行或其他画布产品调用时不适用。</p><p>在 DramaCanvas，画布、手动写剧本和手动编辑分镜都不收费；AI 生成图片和视频才扣积分。没有付过费的账号生成的作品左上角带水印，充值或订阅过任何方案后，历史和以后的作品都能下载无水印版本；用自己的 API Key 生成也没有水印。</p></section><section id=\"question-4\"><h2>积分怎么换算成一张图或一段视频？<span></span></h2><p>不同网站的“1 积分”大小不同，直接比较积分价格没有意义。要换算到你真正会生成的东西上。</p><p>以 Higgsfield 页面自己的估算为例，按月付价格算：</p><ul><li><strong>Starter</strong>：€19 ÷ 约 135 次 Nano Banana Pro ≈ 每次 €0.14。</li><li><strong>Plus</strong>：€59 ÷ 约 80 条 Seedance 2.5 视频 ≈ 每条 €0.74。</li><li><strong>Ultra</strong>：€129 ÷ 约 200 条 Seedance 2.5 视频 ≈ 每条 €0.65；年付 €99 时约 €0.50。</li></ul><p>这些估算没有写视频是几秒、几 P。生成前请在 Higgsfield 的生成按钮上看实际扣多少积分，再用“当档月费 ÷ 当档积分 × 这次扣的积分”算出这一条的成本。</p><p>DramaCanvas 的算法是一样的思路，只是每一步都能直接看到数字：</p><ol><li id=\"question-4-step-1\"><h3><strong>每次生成前，按钮上显示这次要扣的准确积分</strong>。例如 Seedance 2.5 生成 5 秒 480p，按钮显示 70 积分；Nano Banana Pro 生成一张 1K 图，显示 5 积分。</h3></li><li id=\"question-4-step-2\"><h3><strong>按你买的方案换算成美元</strong>。标准版月付 $29.90 得 1,100 积分，每积分约 $0.027；至尊版月付 $299 得 14,950 积分，每积分 $0.02。</h3></li><li id=\"question-4-step-3\"><h3><strong>一条 5 秒 480p 的 Seedance 2.5</strong> 在标准版约 $1.90，在至尊版约 $1.40；<strong>一张 1K 的 Nano Banana Pro</strong> 约 $0.14 到 $0.10。</h3></li></ol><figure><figcaption>生成前，输入框右下角的 ↑ 按钮上显示本次要扣的准确积分</figcaption></figure><p>照实说：如果你每个月都会把积分用完，而且主要用 Seedance 2.5 这类模型，按 Higgsfield 自己的估算，它的高档订阅单条成本可能比 DramaCanvas 低。差别在于积分能不能留着、你能不能在生成前看到这一条的准确价格，以及工作流是不是你要的。</p></section><section id=\"question-5\"><h2>什么情况下选哪个？<span></span></h2><div><div><table><thead><tr><th>你的情况</th><th>更合适的方式</th><th>原因</th></tr></thead><tbody><tr><th>每月稳定生成大量图片或视频，主要用一两个模型</th><td>Higgsfield 高档订阅</td><td>积分单价随档位下降，月月用完不浪费</td></tr><tr><th>用量时多时少，常有一两个月不用</th><td>积分不过期的方式</td><td>订阅积分不结转，空闲月份的额度会作废</td></tr><tr><th>要做有剧情的短剧：剧本、分镜、首帧、视频、剪辑</th><td>DramaCanvas</td><td>在一张画布上连着做，每个镜头单独生成、单独重做</td></tr><tr><th>只想先试几次</th><td>两边都先小额</td><td>Higgsfield 从 Starter 起；DramaCanvas 手动写剧本、编辑分镜不收费，生成按次扣积分</td></tr></tbody></table></div></div><figure><figcaption>DramaCanvas 的定价页：订阅与积分包，统一按美元结算</figcaption></figure><p>DramaCanvas 支持的模型和 Higgsfield 有重叠，比如 Seedance 2.0 / 2.5、Kling、Veo 3.1、Sora 2、Nano Banana 和 GPT Image，但同名模型在两边的可选时长、分辨率和参考图数量不一定相同，以各自生成面板上能选的为准。具体模型的用法可以看 <a href=\"/blog/seedance-2\">Seedance 2.0 使用指南</a> 和 <a href=\"/blog/nano-banana-pro\">Nano Banana Pro 指南</a>；付款方式见 <a href=\"/blog/stripe-payment-ai-credits\">Stripe 付款与积分说明</a>。</p></section><section id=\"question-6\"><h2>付款前要核对哪几件事？<span></span></h2><ul><li><strong>看清是月付还是年付</strong>：年付的“每月价”要一次付 12 个月。</li><li><strong>看试用到期后的续费</strong>：如果开通的是带试用的方案，到期通常会自动转为付费，不想续要在到期前取消。</li><li><strong>看税</strong>：Higgsfield 的价格不含增值税和当地税，结账时另算。</li><li><strong>看你常用的模型在不在这一档</strong>：Starter 不包含全部模型。</li><li><strong>按“每条成片”算一遍</strong>：用你常用的时长和分辨率，在生成按钮上看实际扣费，再换算成钱。</li></ul></section><section id=\"article-faq\"><h2>常见问题<span></span></h2><details><summary>Higgsfield 可以免费用吗？</summary><p>没有零元的免费档位。付费档位附带少量指定工具的免费生成次数，而且只能在 Higgsfield 网站上用，通过 MCP、命令行等方式调用不算在内。想先试，最便宜的是 Starter，月付 19 欧元、每月 270 积分。</p></details><details><summary>Higgsfield 的积分会过期吗？</summary><p>订阅发的积分不结转：月付在续费时刷新，年付每 30 天刷新一次，没用完的不会累积到下个月。单独充值的积分 90 天后过期。</p></details><details><summary>Higgsfield 生成失败或者不满意，积分退吗？</summary><p>按官方说明，生成失败一般会返还积分；结果已经生成、只是不满意，不返还。DramaCanvas 的规则相同：失败退回，不满意重新生成按新任务扣费。</p></details><details><summary>Higgsfield 和 DramaCanvas 哪个便宜？</summary><p>看用量。每个月都会稳定用完积分、主要用一两个模型的人，Higgsfield 的高档订阅按它自己的估算，单张图、单条视频可能更便宜。用量时多时少、想让积分一直留着，或者要在一张画布上从剧本、分镜做到成片的人，更适合 DramaCanvas 这种买的积分不过期、每次生成前显示准确扣费的方式。</p></details></section>"
+  "headings": [
+    {
+      "id": "article-takeaways",
+      "title": "核心要点"
+    },
+    {
+      "id": "question-1",
+      "title": "Higgsfield 各档多少钱、给多少积分？"
+    },
+    {
+      "id": "question-2",
+      "title": "积分会不会过期？"
+    },
+    {
+      "id": "question-3",
+      "title": "免费的部分有哪些？"
+    },
+    {
+      "id": "question-4",
+      "title": "积分怎么换算成一张图或一段视频？"
+    },
+    {
+      "id": "question-4-step-1",
+      "title": "每次生成前，按钮上显示这次要扣的准确积分 。例如 Seedance 2.5 生成 5 秒 480p，按钮显示 70 积分；Nano Banana Pro 生成一张 1K 图，显示 5 积分。"
+    },
+    {
+      "id": "question-4-step-2",
+      "title": "按你买的方案换算成美元 。标准版月付 $29.90 得 1,100 积分，每积分约 $0.027；至尊版月付 $299 得 14,950 积分，每积分 $0.02。"
+    },
+    {
+      "id": "question-4-step-3",
+      "title": "一条 5 秒 480p 的 Seedance 2.5 在标准版约 $1.90，在至尊版约 $1.40； 一张 1K 的 Nano Banana Pro 约 $0.14 到 $0.10。"
+    },
+    {
+      "id": "question-5",
+      "title": "什么情况下选哪个？"
+    },
+    {
+      "id": "question-6",
+      "title": "付款前要核对哪几件事？"
+    },
+    {
+      "id": "article-faq",
+      "title": "常见问题"
+    }
+  ],
+  "html": "<p>Higgsfield 是一个集合了多家图片和视频模型的 AI 创作网站，按订阅发积分，用积分生成。它的价格页会随地区、币种和促销变化，网上流传的数字也有好几版。下面按 2026 年 10 月 29 日我们实际打开的价格页（欧元区显示、未登录）整理清楚：每档多少钱、给多少积分、积分怎么用掉、免费的部分有哪些限制，以及换一种付费方式时该怎么算账。</p><p>价格以 Higgsfield 页面当天显示为准，不含增值税；你所在地区看到的币种和金额可能不同，付款前请再看一遍对方的结账页。</p><aside id=\"article-takeaways\"><h2>核心要点<span></span></h2><ul><li><strong>四档价格</strong>：Starter 月付 €19（270 积分），Plus 月付 €59（1,200 积分），Ultra 月付 €129（3,000 积分），团队版每席 €65 起。年付时 Plus 折合每月 €47，Ultra 折合每月 €99。</li><li><strong>积分不结转</strong>：订阅积分每个周期刷新，没用完的不留到下期；单独充值的积分 90 天过期。</li><li><strong>没有零元档位</strong>：各档附带少量指定工具的免费生成，只能在 Higgsfield 网站上用。</li><li><strong>失败返还，不满意不退</strong>：生成失败一般返还积分，已经生成的结果不满意不退。</li><li><strong>算账要算到“每条成片”</strong>：不同网站的“1 积分”不是同一个单位，要换算成一张图、一段几秒几 P 的视频再比。</li></ul></aside><section id=\"question-1\"><h2>Higgsfield 各档多少钱、给多少积分？<span></span></h2><p>下表是 2026 年 10 月 29 日价格页的个人方案与团队方案。“页面估算”一栏是 Higgsfield 自己在价格卡上写的折算，没有注明视频的时长和分辨率。</p><div><div><table><thead><tr><th>方案</th><th>月付</th><th>年付折合每月</th><th>每月积分</th><th>页面估算</th></tr></thead><tbody><tr><th>Starter</th><td>€19</td><td>€19</td><td>270</td><td>约 135 次 Nano Banana Pro，约 15 条 Seedance 2.0 Fast 视频</td></tr><tr><th>Plus</th><td>€59</td><td>€47</td><td>1,200</td><td>约 600 次 Nano Banana Pro，约 80 条 Seedance 2.5 视频</td></tr><tr><th>Ultra</th><td>€129</td><td>€99</td><td>3,000（可选 6,000 / 9,000）</td><td>约 1,500 次 Nano Banana Pro，约 200 条 Seedance 2.5 视频</td></tr><tr><th>团队版</th><td>每席 €65 起</td><td>—</td><td>每席 1,000 起，2–15 席共享</td><td>—</td></tr></tbody></table></div></div><p>几处容易忽略的差别：</p><ul><li><strong>Starter 能用的模型有限</strong>：价格卡写明可用 Seedance 2.0 Fast 和 2.0 Mini 及部分模型；要用全部模型，得从 Plus 起。</li><li><strong>并行数量不同</strong>：Starter 同时最多跑 2 条视频、4 张图，Plus 是 6 条视频、8 张图，Ultra 不限付费任务并行。</li><li><strong>“无限”有条件</strong>：页面上的无限模型通常是限时、限定模型的活动，只能在 Higgsfield 网站上用，高峰期可能降速。</li></ul><p>网上还能搜到 Starter $15/200 积分、Plus $49/1,000 积分这一版，来自 Higgsfield 较早的官方博客，和当天的价格页对不上。以你付款时看到的价格页为准。</p></section><section id=\"question-2\"><h2>积分会不会过期？<span></span></h2><p>按 Higgsfield 帮助中心的说明：</p><ul><li><strong>订阅积分不结转</strong>。月付在每次续费时刷新为当档额度，年付每 30 天刷新一次。没用完的积分不会累积。</li><li><strong>充值积分 90 天过期</strong>。订阅额度用完后单独买的积分，从购买起 90 天内要用掉。</li><li><strong>先扣订阅积分，再扣最早到期的充值积分</strong>。</li></ul><p>这意味着 Higgsfield 适合“每个月都用得完”的节奏。如果你一个月做很多、下个月几乎不做，没用完的订阅积分会作废。</p><p>DramaCanvas 的规则不同：买的积分包和订阅发的积分都没有到期日，订阅结束后也不清零；只有活动赠送的积分可能有单独的有效期，以发放时的说明为准。</p></section><section id=\"question-3\"><h2>免费的部分有哪些？<span></span></h2><p>Higgsfield 没有零元的免费档位。每个付费档位附带若干指定工具的免费生成次数，比如某些工具每档 3 到 30 次不等，具体工具和次数随档位变化。价格页脚注写明：无限模型和套餐内的免费生成<strong>只能在 Higgsfield 网站上使用</strong>，通过 MCP、命令行或其他画布产品调用时不适用。</p><p>在 DramaCanvas，画布、手动写剧本和手动编辑分镜都不收费；AI 生成图片和视频才扣积分。没有付过费的账号生成的作品左上角带水印，充值或订阅过任何方案后，历史和以后的作品都能下载无水印版本；用自己的 API Key 生成也没有水印。</p></section><section id=\"question-4\"><h2>积分怎么换算成一张图或一段视频？<span></span></h2><p>不同网站的“1 积分”大小不同，直接比较积分价格没有意义。要换算到你真正会生成的东西上。</p><p>以 Higgsfield 页面自己的估算为例，按月付价格算：</p><ul><li><strong>Starter</strong>：€19 ÷ 约 135 次 Nano Banana Pro ≈ 每次 €0.14。</li><li><strong>Plus</strong>：€59 ÷ 约 80 条 Seedance 2.5 视频 ≈ 每条 €0.74。</li><li><strong>Ultra</strong>：€129 ÷ 约 200 条 Seedance 2.5 视频 ≈ 每条 €0.65；年付 €99 时约 €0.50。</li></ul><p>这些估算没有写视频是几秒、几 P。生成前请在 Higgsfield 的生成按钮上看实际扣多少积分，再用“当档月费 ÷ 当档积分 × 这次扣的积分”算出这一条的成本。</p><p>DramaCanvas 的算法是一样的思路，只是每一步都能直接看到数字：</p><ol><li id=\"question-4-step-1\"><h3><strong>每次生成前，按钮上显示这次要扣的准确积分</strong>。例如 Seedance 2.5 生成 5 秒 480p，按钮显示 70 积分；Nano Banana Pro 生成一张 1K 图，显示 5 积分。</h3></li><li id=\"question-4-step-2\"><h3><strong>按你买的方案换算成美元</strong>。标准版月付 $29.90 得 1,100 积分，每积分约 $0.027；至尊版月付 $299 得 14,950 积分，每积分 $0.02。</h3></li><li id=\"question-4-step-3\"><h3><strong>一条 5 秒 480p 的 Seedance 2.5</strong> 在标准版约 $1.90，在至尊版约 $1.40；<strong>一张 1K 的 Nano Banana Pro</strong> 约 $0.14 到 $0.10。</h3></li></ol><figure><a data-guide-figure=\"\" href=\"https://img.tianyayingxue.cn/creator-guides/v1/62/6254a2559d9b079bec7b9ef1487f9c71a9e72e7243225d37e55ca7760a9bb78d.jpg\" rel=\"noopener noreferrer\" target=\"_blank\"><img alt=\"生成前，输入框右下角的 ↑ 按钮上显示本次要扣的准确积分\" decoding=\"async\" height=\"1569\" loading=\"lazy\" referrerpolicy=\"no-referrer\" src=\"https://img.tianyayingxue.cn/creator-guides/v1/62/6254a2559d9b079bec7b9ef1487f9c71a9e72e7243225d37e55ca7760a9bb78d.jpg\" width=\"1920\"/></a><figcaption>生成前，输入框右下角的 ↑ 按钮上显示本次要扣的准确积分</figcaption></figure><p>照实说：如果你每个月都会把积分用完，而且主要用 Seedance 2.5 这类模型，按 Higgsfield 自己的估算，它的高档订阅单条成本可能比 DramaCanvas 低。差别在于积分能不能留着、你能不能在生成前看到这一条的准确价格，以及工作流是不是你要的。</p></section><section id=\"question-5\"><h2>什么情况下选哪个？<span></span></h2><div><div><table><thead><tr><th>你的情况</th><th>更合适的方式</th><th>原因</th></tr></thead><tbody><tr><th>每月稳定生成大量图片或视频，主要用一两个模型</th><td>Higgsfield 高档订阅</td><td>积分单价随档位下降，月月用完不浪费</td></tr><tr><th>用量时多时少，常有一两个月不用</th><td>积分不过期的方式</td><td>订阅积分不结转，空闲月份的额度会作废</td></tr><tr><th>要做有剧情的短剧：剧本、分镜、首帧、视频、剪辑</th><td>DramaCanvas</td><td>在一张画布上连着做，每个镜头单独生成、单独重做</td></tr><tr><th>只想先试几次</th><td>两边都先小额</td><td>Higgsfield 从 Starter 起；DramaCanvas 手动写剧本、编辑分镜不收费，生成按次扣积分</td></tr></tbody></table></div></div><figure><a data-guide-figure=\"\" href=\"https://img.tianyayingxue.cn/creator-guides/v1/0c/0c9cb812c58b1447db4882a89135af494013f5ed3e8cfe7511dad1f9914b0832.jpg\" rel=\"noopener noreferrer\" target=\"_blank\"><img alt=\"DramaCanvas 的定价页：订阅与积分包，统一按美元结算\" decoding=\"async\" height=\"2482\" loading=\"lazy\" referrerpolicy=\"no-referrer\" src=\"https://img.tianyayingxue.cn/creator-guides/v1/0c/0c9cb812c58b1447db4882a89135af494013f5ed3e8cfe7511dad1f9914b0832.jpg\" width=\"1920\"/></a><figcaption>DramaCanvas 的定价页：订阅与积分包，统一按美元结算</figcaption></figure><p>DramaCanvas 支持的模型和 Higgsfield 有重叠，比如 Seedance 2.0 / 2.5、Kling、Veo 3.1、Sora 2、Nano Banana 和 GPT Image，但同名模型在两边的可选时长、分辨率和参考图数量不一定相同，以各自生成面板上能选的为准。具体模型的用法可以看 <a href=\"/blog/seedance-2\">Seedance 2.0 使用指南</a> 和 <a href=\"/blog/nano-banana-pro\">Nano Banana Pro 指南</a>；付款方式见 <a href=\"/blog/stripe-payment-ai-credits\">Stripe 付款与积分说明</a>。</p></section><section id=\"question-6\"><h2>付款前要核对哪几件事？<span></span></h2><ul><li><strong>看清是月付还是年付</strong>：年付的“每月价”要一次付 12 个月。</li><li><strong>看试用到期后的续费</strong>：如果开通的是带试用的方案，到期通常会自动转为付费，不想续要在到期前取消。</li><li><strong>看税</strong>：Higgsfield 的价格不含增值税和当地税，结账时另算。</li><li><strong>看你常用的模型在不在这一档</strong>：Starter 不包含全部模型。</li><li><strong>按“每条成片”算一遍</strong>：用你常用的时长和分辨率，在生成按钮上看实际扣费，再换算成钱。</li></ul></section><section id=\"article-faq\"><h2>常见问题<span></span></h2><details><summary>Higgsfield 可以免费用吗？</summary><p>没有零元的免费档位。付费档位附带少量指定工具的免费生成次数，而且只能在 Higgsfield 网站上用，通过 MCP、命令行等方式调用不算在内。想先试，最便宜的是 Starter，月付 19 欧元、每月 270 积分。</p></details><details><summary>Higgsfield 的积分会过期吗？</summary><p>订阅发的积分不结转：月付在续费时刷新，年付每 30 天刷新一次，没用完的不会累积到下个月。单独充值的积分 90 天后过期。</p></details><details><summary>Higgsfield 生成失败或者不满意，积分退吗？</summary><p>按官方说明，生成失败一般会返还积分；结果已经生成、只是不满意，不返还。DramaCanvas 的规则相同：失败退回，不满意重新生成按新任务扣费。</p></details><details><summary>Higgsfield 和 DramaCanvas 哪个便宜？</summary><p>看用量。每个月都会稳定用完积分、主要用一两个模型的人，Higgsfield 的高档订阅按它自己的估算，单张图、单条视频可能更便宜。用量时多时少、想让积分一直留着，或者要在一张画布上从剧本、分镜做到成片的人，更适合 DramaCanvas 这种买的积分不过期、每次生成前显示准确扣费的方式。</p></details></section>"
 }

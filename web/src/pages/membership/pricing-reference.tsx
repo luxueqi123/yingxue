@@ -2,7 +2,24 @@ import { Alert, Button, InputNumber, Spin } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatCredits } from "@/constant/credits";
+import type { ModelCapabilityConfig } from "@/lib/model-capabilities";
+import type { PublicChannelModel } from "@/services/api/logical-models";
 import { tierLabel, usePricingScenario, type PricingScenario } from "./pricing-models";
+
+function ModelInputs({ model }: { model: PublicChannelModel }) {
+    const { t } = useTranslation();
+    const config = model.capabilityConfig as ModelCapabilityConfig | undefined;
+    const video = model.capability === "video" ? config?.video : undefined;
+    const image = model.capability === "image" ? config?.image : undefined;
+    const limits = [
+        ["creator.image", video?.references?.maxImages ?? image?.references?.maxImages],
+        ["creator.video", video?.references?.maxVideos],
+        ["creator.modelAudio", video?.references?.maxAudios],
+    ] as const;
+    const ratios = video?.ratios ?? (image?.size?.parameter === "aspect_ratio" ? image.size.values : []);
+    const values = [ratios.join(" / "), ...limits.map(([media, count]) => (count && count > 0 ? t("creator.modelInputLimit", { media: t(media), count }) : ""))].filter(Boolean);
+    return <>{values.join(" · ") || "—"}</>;
+}
 
 export default function PricingReference({ initialCredits }: { initialCredits: number }) {
     const anchor = useRef<HTMLDivElement>(null);
@@ -33,6 +50,7 @@ export function PricingReferencePanel({ initialCredits, scenario }: { initialCre
     const { t } = useTranslation();
     const { catalog, models, model, tier, example, setSelection } = scenario;
     const [budget, setBudget] = useState<number | null>();
+    const [showInputs, setShowInputs] = useState(false);
     const credits = budget === undefined ? initialCredits : budget;
     const unit = example?.unit;
     const genericTier = t("creator.specification");
@@ -122,6 +140,33 @@ export function PricingReferencePanel({ initialCredits, scenario }: { initialCre
                                 </tbody>
                             </table>
                         </div>
+                    </details>
+                    <details onToggle={(event) => setShowInputs(event.currentTarget.open)}>
+                        <summary>{t("creator.modelInputExamples")}</summary>
+                        {showInputs && (
+                            <div className="pricing-table-scroll">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>{t("creator.exampleModel")}</th>
+                                            <th>{t("creator.specification")}</th>
+                                            <th>{t("creator.modelInputSettings")}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {models.map((model) => (
+                                            <tr key={model.id}>
+                                                <th>{model.label}</th>
+                                                <td>{[...new Set(model.priceTiers.map((tier) => tierLabel(tier, genericTier)))].join(" / ")}</td>
+                                                <td>
+                                                    <ModelInputs model={model} />
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
                     </details>
                 </>
             )}

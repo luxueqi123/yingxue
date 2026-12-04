@@ -311,6 +311,7 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
     const personalNav = useMemo(() => buildNav(features, t, canUseSkills, Boolean(user && referralAvailable)), [features, t, i18n.language, canUseSkills, user, referralAvailable]);
     const preferenceOwner = user?.id || "guest";
     const showDescriptions = useAppearancePreferencesStore((state) => state.byUser[preferenceOwner]?.showNavDescriptions ?? true);
+    const animateIcons = useAppearancePreferencesStore((state) => state.byUser[preferenceOwner]?.animateNavIcons ?? true);
     const savePreferences = useAppearancePreferencesStore((state) => state.update);
     const [displayOpen, setDisplayOpen] = useState(false);
     const teamId = features.teamsEnabled ? teamIdFromPath(pathname) : undefined;
@@ -355,6 +356,7 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
     return (
         <div
             className={cn("app-workspace-sidebar-nav flex h-full shrink-0 flex-col", collapsed && "is-collapsed")}
+            data-nav-icon-motion={animateIcons ? "on" : "off"}
             onClick={(event) => {
                 const target = event.target;
                 if (!collapsed || event.defaultPrevented || !(target instanceof Element) || !event.currentTarget.contains(target)) return;
@@ -426,6 +428,13 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
                                             <span className="text-xs text-muted-foreground">{t("creator.navDescriptionHover")}</span>
                                         </span>
                                         <Switch size="sm" checked={showDescriptions} onChange={(checked) => savePreferences(preferenceOwner, { showNavDescriptions: checked })} aria-label={t("creator.navDescriptions")} />
+                                    </label>
+                                    <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-2.5">
+                                        <span>
+                                            <strong className="block font-medium">{t("creator.navIconMotion")}</strong>
+                                            <span className="text-xs text-muted-foreground">{t("creator.navIconMotionHint")}</span>
+                                        </span>
+                                        <Switch size="sm" checked={animateIcons} onChange={(checked) => savePreferences(preferenceOwner, { animateNavIcons: checked })} aria-label={t("creator.navIconMotion")} />
                                     </label>
                                 </div>
                             }

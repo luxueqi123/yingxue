@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useParams } from "react-router";
 import { AppChangelogButton } from "@/components/layout/app-changelog-modal";
@@ -8,10 +9,12 @@ import { authPageURL } from "@/lib/auth-entry";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import { useUserStore } from "@/stores/use-user-store";
+import { getModelCatalog } from "@/services/api/logical-models";
 import { legalCopy, PRIVACY_CONTACT } from "@/pages/legal/privacy-content";
-import { GuideHelp, GuideSection } from "./guide-help";
+import { GuideFaq, GuideHelp, GuideSection } from "./guide-help";
 import { guideCopy } from "./content";
 import { ReferenceBlog, referenceArticleTitle } from "./reference-blog";
+import pageMedia from "./reference-blog/page-media.json";
 import "./guide.css";
 
 const existingGuides = [
@@ -29,13 +32,31 @@ const existingGuides = [
 function GuideAbout({ brand }: { brand: string }) {
     const { t } = useTranslation();
     const { locale } = useInterfaceTranslation();
-    const signedIn = useUserStore((state) => Boolean(state.user));
+    const userId = useUserStore((state) => state.user?.id);
+    const canvas = userId ? "/canvas?mode=new" : authPageURL("login", "/canvas?mode=new");
+    const catalog = useQuery({ queryKey: ["pricing-model-catalog", userId || "guest"], queryFn: getModelCatalog, staleTime: 60_000 });
+    const models = (catalog.data?.channels ?? []).flatMap((channel) => channel.models.filter((model) => model.available));
+    const byCapability = (["video", "image"] as const).map((capability) => ({
+        capability,
+        names: [...new Set(models.filter((model) => model.capability === capability).map((model) => model.displayName || model.modelKey))].slice(0, 8),
+    }));
     const link = "font-medium underline underline-offset-4";
     return (
         <div className="space-y-12 pb-8 md:space-y-20">
-            <div className="guide-blog-intro">
-                <h1 className="guide-title">{t("creator.aboutTitle", { brand })}</h1>
-            </div>
+            <header className="guide-about-hero">
+                <div className="guide-blog-intro">
+                    <h1 className="guide-title">{t("creator.aboutTitle", { brand })}</h1>
+                    <p>{guideCopy[locale].intro}</p>
+                </div>
+                <figure className="guide-about-intro-video">
+                    <video src={pageMedia.aboutVideo} aria-label={t("creator.aboutVideo")} controls playsInline preload="metadata" />
+                    <figcaption>
+                        <a href="https://dramacanva.com/zh/about" rel="noreferrer">
+                            {t("creator.aboutVideoSource")}
+                        </a>
+                    </figcaption>
+                </figure>
+            </header>
             <GuideSection title={t("creator.aboutWhy", { brand })}>
                 <p>{guideCopy[locale].intro}</p>
                 <p>
@@ -56,7 +77,7 @@ function GuideAbout({ brand }: { brand: string }) {
                         </Link>
                     </li>
                     <li>
-                        <Link className={link} to={signedIn ? "/canvas?mode=new" : authPageURL("login", "/canvas?mode=new")}>
+                        <Link className={link} to={canvas}>
                             {t("creator.newProject")}
                         </Link>
                     </li>
@@ -90,11 +111,21 @@ function GuideAbout({ brand }: { brand: string }) {
                 </div>
             </GuideSection>
             <GuideSection title={t("creator.aboutModels")}>
-                <Link className={link} to="/settings?section=channels">
+                {byCapability
+                    .filter(({ names }) => names.length)
+                    .map(({ capability, names }) => (
+                        <ul key={capability} className="guide-model-list" aria-label={t(capability === "video" ? "creator.video" : "creator.image")}>
+                            {names.map((name) => (
+                                <li key={name}>{name}</li>
+                            ))}
+                        </ul>
+                    ))}
+                <Link className={link} to="/api-keys">
                     {t("creator.byok")}
                 </Link>
             </GuideSection>
             <GuideSection title={t("creator.pricing")}>
+                <p>{t("creator.rate")}</p>
                 <Link className={link} to="/pricing">
                     {t("creator.navPricingHint")}
                 </Link>
@@ -122,9 +153,7 @@ function GuideAbout({ brand }: { brand: string }) {
                 </div>
             </GuideSection>
             <GuideSection title={t("creator.aboutFaq")}>
-                <Link className={link} to="/help">
-                    {t("creator.tutorials")}
-                </Link>
+                <GuideFaq />
                 <div className="flex flex-wrap gap-4">
                     <Link className={link} to="/privacy">
                         {legalCopy[locale].privacy}
@@ -134,6 +163,14 @@ function GuideAbout({ brand }: { brand: string }) {
                     </Link>
                 </div>
             </GuideSection>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+                <Link to={canvas} className="rounded-lg bg-primary px-5 py-2.5 font-medium text-primary-foreground">
+                    {t("creator.newProject")}
+                </Link>
+                <Link to="/skills" className="rounded-lg border border-border px-5 py-2.5 font-medium hover:bg-surface-hover">
+                    {t("creator.skillLibrary")}
+                </Link>
+            </div>
         </div>
     );
 }

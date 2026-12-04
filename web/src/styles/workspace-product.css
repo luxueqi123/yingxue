@@ -2092,8 +2092,10 @@
         opacity var(--product-state) var(--product-ease),
         transform var(--product-state) var(--product-ease);
 }
-.app-user-workspace .app-workspace-nav-link:hover .app-workspace-nav-icon,
-.app-user-workspace .app-workspace-nav-link:focus-visible .app-workspace-nav-icon {
+@media (prefers-reduced-motion: no-preference) {
+    .app-workspace-sidebar-nav[data-nav-icon-motion="on"] .app-workspace-nav-link:is(:hover, :focus-visible) .app-workspace-nav-icon {
+        transform: translateY(-1px) scale(1.12);
+    }
 }
 .app-user-workspace .app-workspace-nav-link.is-active {
     background: transparent !important;

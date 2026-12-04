@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
+import { AppModal } from "@/components/ui/product/app-modal/app-modal";
 import { authPageURL } from "@/lib/auth-entry";
 import { useUserStore } from "@/stores/use-user-store";
 import source from "./reference-blog/index.json";
@@ -35,6 +36,7 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
     const { t } = useTranslation();
     const signedIn = useUserStore((state) => Boolean(state.user));
     const [category, setCategory] = useState("");
+    const [figure, setFigure] = useState<{ article: string; src: string; caption: string }>();
     const index = source.articles.findIndex((item) => item.slug === slug);
     const selected = source.articles[index];
     const loadContent = selected ? articles[`./reference-blog/articles/${selected.slug}.json`] : undefined;
@@ -77,7 +79,24 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
                             {t("authRetry")}
                         </button>
                     ) : null}
-                    {data ? <div className="guide-article-body" dangerouslySetInnerHTML={{ __html: data.html }} /> : null}
+                    {data ? (
+                        <div
+                            className="guide-article-body"
+                            onClick={(event) => {
+                                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
+                                const selectedFigure = event.target.closest<HTMLAnchorElement>("a[data-guide-figure]");
+                                if (!selectedFigure) return;
+                                event.preventDefault();
+                                setFigure({ article: selected.slug, src: selectedFigure.href, caption: selectedFigure.querySelector("img")?.alt || selected.title });
+                            }}
+                            dangerouslySetInnerHTML={{ __html: data.html }}
+                        />
+                    ) : null}
+                    {figure?.article === selected.slug && (
+                        <AppModal open title={figure.caption} width={1120} footer={null} onCancel={() => setFigure(undefined)}>
+                            <img className="guide-figure-preview" src={figure.src} alt={figure.caption} />
+                        </AppModal>
+                    )}
                     <nav className="guide-related" aria-label={t("creator.blog")}>
                         {previous ? <Link to={`/blog/${previous.slug}`}>← {previous.title}</Link> : null}
                         {next ? <Link to={`/blog/${next.slug}`}>{next.title} →</Link> : null}

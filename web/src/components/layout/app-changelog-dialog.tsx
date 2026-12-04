@@ -1,21 +1,33 @@
 import { motion, useReducedMotion } from "motion/react";
 import { ScrollText } from "lucide-react";
 import ReactMarkdown from "react-markdown";
+import { Button } from "antd";
+import { useTranslation } from "react-i18next";
 
 import { AppModal } from "@/components/ui/product/app-modal/app-modal";
 import { aceternityMotion } from "@/lib/aceternity-motion";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
+import { useAppearancePreferencesStore } from "@/stores/use-appearance-preferences-store";
+import { useUserStore } from "@/stores/use-user-store";
 import { updateAnnouncementVersion } from "@/lib/update-announcement";
 import { UpdateAnnouncementContent } from "./update-announcement-content";
 import { CreatorCommunityCard } from "./creator-community-card";
 import type { InterfaceMessageKey } from "@/lib/interface-locale";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 
+const versions = __APP_CHANGELOG__.split(/^## /m).slice(1).map((section) => {
+    const newline = section.indexOf("\n");
+    return { heading: section.slice(0, newline).trim(), markdown: section.slice(newline + 1) };
+});
+
 export function AppChangelogDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-    
     const reducedMotion = useReducedMotion();
     const { t } = useInterfaceTranslation();
+    const { t: translate } = useTranslation();
+    const owner = useUserStore((state) => state.user?.id || "guest");
     const updates = useAppearanceStore((state) => state.appearance.updates);
+    const readVersion = useAppearancePreferencesStore((state) => state.byUser[owner]?.readChangelogVersion);
+    const savePreferences = useAppearancePreferencesStore((state) => state.update);
     const custom = Boolean(updates?.enabled);
     const version = updateAnnouncementVersion(updates, __APP_VERSION__);
 
@@ -36,7 +48,11 @@ export function AppChangelogDialog({ open, onClose }: { open: boolean; onClose: 
             }
             open={open}
             width={820}
-            footer={null}
+            footer={
+                <Button disabled={readVersion === version} onClick={() => savePreferences(owner, { readChangelogVersion: version })}>
+                    {translate("creator.changelogMarkRead")}
+                </Button>
+            }
             centered
             onCancel={onClose}
             modalRender={(node) => (
@@ -50,29 +66,23 @@ export function AppChangelogDialog({ open, onClose }: { open: boolean; onClose: 
                 {custom && updates ? (
                     <UpdateAnnouncementContent value={updates} />
                 ) : (
-                    <ReactMarkdown
-                        components={{
-                            h1: () => null,
-                            h2: ({ children }) => {
-                                const label = String(children);
-                                const latest = label === "Unreleased";
-
-                                return (
-                                    <h3 className={`app-changelog-section-heading${latest ? " is-latest" : ""}`}>
-                                        <span className="app-changelog-section-marker" aria-hidden="true" />
-                                        <span>{latest ? t("account.layout.changelog.unreleased") : label}</span>
-                                        {latest ? <span className="app-changelog-latest-badge">{t("account.layout.changelog.latest")}</span> : null}
-                                    </h3>
-                                );
-                            },
-                            ul: ({ children }) => <ul className="app-changelog-list">{children}</ul>,
-                            li: ({ children }) => <li>{children}</li>,
-                            p: ({ children }) => <p className="app-changelog-paragraph">{children}</p>,
-                            code: ({ children }) => <code className="app-changelog-code">{children}</code>,
-                        }}
-                    >
-                        {__APP_CHANGELOG__}
-                    </ReactMarkdown>
+                    versions.map(({ heading, markdown }, index) => (
+                        <details open={index === 0} key={heading} className="border-b border-border last:border-b-0">
+                            <summary className="app-changelog-section-heading cursor-pointer select-none">
+                                {heading === "Unreleased" ? t("account.layout.changelog.unreleased") : heading}
+                            </summary>
+                            <ReactMarkdown
+                                components={{
+                                    ul: ({ children }) => <ul className="app-changelog-list">{children}</ul>,
+                                    li: ({ children }) => <li>{children}</li>,
+                                    p: ({ children }) => <p className="app-changelog-paragraph">{children}</p>,
+                                    code: ({ children }) => <code className="app-changelog-code">{children}</code>,
+                                }}
+                            >
+                                {markdown}
+                            </ReactMarkdown>
+                        </details>
+                    ))
                 )}
             </div>
         </AppModal>

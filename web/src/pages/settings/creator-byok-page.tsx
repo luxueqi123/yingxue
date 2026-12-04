@@ -33,6 +33,15 @@ export default function CreatorByokPage() {
                 <details className="rounded-xl border border-border bg-surface p-4">
                     <summary className="cursor-pointer font-semibold">{t("creator.howToUse")}</summary>
                     <p className="mt-3">{t("account.settings.channels.connectionDescription")}</p>
+                    <ol className="mt-3 list-decimal space-y-2 pl-5">
+                        <li>{t("creator.byokConnectStep")}</li>
+                        <li>{t("creator.byokFetchStep")}</li>
+                        <li>
+                            <Link to="/settings?section=models" className="font-medium underline underline-offset-4">
+                                {t("account.layout.modelGuide.open")}
+                            </Link>
+                        </li>
+                    </ol>
                 </details>
                 <ChannelSettingsPane
                     onOpenModels={() => navigate("/settings?section=models")}
