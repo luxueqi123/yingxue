@@ -141,14 +141,14 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
                         return (
                             count > 0 && (
                                 <button key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(item)}>
-                                    {item ? t(categoryKeys[item]) : t("common.all")} <span>{count.toLocaleString()}</span>
+                                    {item ? t(categoryKeys[item]) : t("creator.all")} <span>{count.toLocaleString()}</span>
                                 </button>
                             )
                         );
                     })}
                 </div>
                 <div className="guide-blog-grid-heading">
-                    <h2 id="guide-blog-list-title">{category ? t(categoryKeys[category]) : t("common.all")}</h2>
+                    <h2 id="guide-blog-list-title">{category ? t(categoryKeys[category]) : t("creator.all")}</h2>
                     <span role="status">{t("creator.blogArticleCount", { count: visible.length })}</span>
                 </div>
                 <div className="guide-blog-grid">
