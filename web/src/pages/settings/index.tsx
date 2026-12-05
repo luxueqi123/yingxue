@@ -52,7 +52,7 @@ const configSections: Array<{ key: ConfigSectionKey; group: ConfigSectionGroup; 
 export function isConfigSection(value: string | null): value is ConfigSectionKey {
     return configSections.some((section) => section.key === value);
 }
-export default function SettingsPage({ defaultSection = "profile", channelIntro }: { defaultSection?: ConfigSectionKey; channelIntro?: ReactNode } = {}) {
+export default function SettingsPage({ defaultSection = "profile", standaloneChannels = false, channelHelp }: { defaultSection?: ConfigSectionKey; standaloneChannels?: boolean; channelHelp?: ReactNode } = {}) {
     const { message } = App.useApp();
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -151,12 +151,13 @@ export default function SettingsPage({ defaultSection = "profile", channelIntro 
         ),
         channels: (
             <SettingsPane>
-                {channelIntro}
                 <ChannelSettingsPane
+                    standalone={standaloneChannels}
                     onOpenModels={() => selectSection("models")}
                     onOpenRunningHub={runningHubPluginEnabled ? () => selectSection("runninghub") : undefined}
                     onOpenComfyUI={comfyUIPluginEnabled ? () => selectSection("comfyui") : undefined}
                 />
+                {channelHelp}
             </SettingsPane>
         ),
         models: (
@@ -225,6 +226,21 @@ export default function SettingsPage({ defaultSection = "profile", channelIntro 
             </SettingsPane>
         ),
     };
+    if (standaloneChannels && !shouldPromptContinue) {
+        const channelSection = ["models", "runninghub", "comfyui"].includes(activeTab) ? activeTab : "channels";
+        return (
+            <main className="settings-page creator-byok-page app-workspace-page app-user-workspace app-workspace-scroll h-full min-h-0 overflow-y-auto text-foreground">
+                <div className="creator-byok-shell">
+                    {channelSection !== "channels" && (
+                        <button type="button" className="creator-byok-back" onClick={() => selectSection("channels")}>
+                            <ArrowLeft size={14} aria-hidden /> {t("creator.byok")}
+                        </button>
+                    )}
+                    {panes[channelSection]}
+                </div>
+            </main>
+        );
+    }
     return (
         <main className="settings-page app-workspace-page app-user-workspace flex h-full min-h-0 flex-col text-foreground">
             {shouldPromptContinue ? (

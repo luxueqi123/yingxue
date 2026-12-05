@@ -1,9 +1,70 @@
+.app-user-workspace .app-user-content.referral-page {
+    --referral-paper: #fcfcfc;
+    --referral-panel: #fff;
+    --referral-soft: #faf9f7;
+    --referral-ink: #171717;
+    --referral-muted: #646464;
+    --referral-line: #deddd9;
+    --referral-hover: #ebebe8;
+    --referral-hero: radial-gradient(ellipse at 42% 0, #e4eff1, transparent 73%), #f7f4f0;
+    background: var(--referral-paper);
+    color: var(--referral-ink);
+}
+
+.dark .app-user-workspace .app-user-content.referral-page {
+    --referral-paper: #171719;
+    --referral-panel: #232325;
+    --referral-soft: #272729;
+    --referral-ink: #f5f5f3;
+    --referral-muted: #adaeaa;
+    --referral-line: #3d3d3f;
+    --referral-hover: #373739;
+    --referral-hero: radial-gradient(ellipse at 42% 0, #26363a, transparent 73%), #252428;
+}
+
+.referral-page-shell {
+    width: min(916px, 100%);
+    margin-inline: auto;
+    padding: 32px clamp(16px, 3vw, 32px) 64px;
+}
+
+:root .referral-page-shell .app-page-header-title {
+    color: var(--referral-ink);
+    font: 640 22px/1.35 var(--font-sans);
+    letter-spacing: normal;
+}
+
+.referral-page-shell .app-page-header p {
+    color: var(--referral-muted);
+}
+
+.referral-page-shell :is(.referral-page-back, .referral-page-refresh) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--referral-line);
+    border-radius: 6px;
+    background: var(--referral-panel);
+    color: var(--referral-ink);
+    font-size: 13px;
+    font-weight: 400;
+    box-shadow: none;
+}
+
+.referral-page-shell :is(.referral-page-back, .referral-page-refresh):hover {
+    border-color: var(--referral-line);
+    background: var(--referral-hover);
+    color: var(--referral-ink);
+}
+
 .referral-page-link-card,
 .referral-page-stat,
 .referral-page-records {
-    border: 1px solid var(--card-border);
-    border-radius: var(--card-radius);
-    background: var(--card-surface);
+    border: 1px solid var(--referral-line, var(--card-border));
+    border-radius: 14px;
+    background: var(--referral-soft, var(--card-surface));
 }
 
 .referral-page-link-card {
@@ -32,6 +93,22 @@
 .referral-page-link-row .ant-input {
     flex: 1 1 280px;
     min-width: 0;
+}
+
+.referral-page-shell .referral-page-link-row .ant-btn-primary {
+    height: 36px;
+    border-color: var(--referral-ink);
+    border-radius: 6px;
+    background: var(--referral-ink);
+    color: var(--referral-paper);
+    box-shadow: none;
+}
+
+.referral-page-shell .referral-page-link-row .ant-btn-primary:hover {
+    border-color: var(--referral-ink);
+    background: var(--referral-ink);
+    color: var(--referral-paper);
+    opacity: 0.86;
 }
 
 .referral-page-code {
@@ -102,15 +179,15 @@
     display: grid;
     gap: 1.5rem;
     padding: clamp(1rem, 3vw, 2.5rem);
-    border: 1px solid var(--user-border);
-    border-radius: var(--r-xl);
-    background: radial-gradient(ellipse at 44% 0%, color-mix(in srgb, var(--user-accent) 9%, var(--user-surface)), var(--user-surface));
+    border: 1px solid var(--referral-line);
+    border-radius: 20px;
+    background: var(--referral-hero);
 }
 
 .referral-invitation-hero h2 {
     text-align: center;
     font-size: clamp(1.35rem, 3vw, 2.25rem);
-    font-weight: 650;
+    font-weight: 700;
 }
 
 .referral-invitation-rewards {
@@ -123,9 +200,9 @@
     display: grid;
     gap: 0.6rem;
     padding: 1.25rem;
-    border-radius: var(--r-lg);
-    border: 1px solid var(--user-border);
-    background: var(--user-surface);
+    border-radius: 14px;
+    border: 1px solid var(--referral-line);
+    background: color-mix(in srgb, var(--referral-panel) 75%, transparent);
 }
 
 .referral-invitation-reward :is(span, p) {
@@ -135,7 +212,7 @@
 }
 
 .referral-invitation-reward strong {
-    color: var(--user-ink);
+    color: var(--referral-ink);
     font-size: 2rem;
     font-weight: 700;
 }

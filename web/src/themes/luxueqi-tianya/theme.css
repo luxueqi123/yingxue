@@ -176,18 +176,6 @@
 :root[data-skin="luxueqi-tianya"] .app-workspace-nav-link:is(:hover, :focus-visible, .is-active) {
     color: var(--lxq-ink);
 }
-:root[data-skin="luxueqi-tianya"] .app-workspace-nav-active-pill {
-    background: var(--lxq-wash) !important;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lxq-blue) 24%, transparent);
-}
-:root[data-skin="luxueqi-tianya"] .app-workspace-nav-active-pill::before {
-    background: var(--lxq-blue);
-    box-shadow: none;
-}
-:root[data-skin="luxueqi-tianya"] .app-workspace-nav-link.is-active :is(svg, .app-workspace-nav-icon) {
-    color: var(--lxq-blue);
-    opacity: 1;
-}
 :root[data-skin="luxueqi-tianya"] :is(.app-user-workspace, .auth-scene, .auth-dialog) :is(h1, h2),
 :root[data-skin="luxueqi-tianya"] :is(.app-page-header-title, .ant-modal-title) {
     font-family: var(--lxq-heading);

@@ -524,6 +524,18 @@ const labels = {
     teams: ["公司与团队", "公司與團隊", "公司與團隊", "Companies and teams", "会社とチーム", "회사 및 팀", "Empresas y equipos", "Empresas e equipes", "Entreprises et équipes", "Unternehmen und Teams"],
     navDescriptions: ["显示功能说明", "顯示功能說明", "顯示功能說明", "Show feature descriptions", "機能説明を表示", "기능 설명 표시", "Mostrar descripciones", "Exibir descrições", "Afficher les descriptions", "Funktionsbeschreibungen anzeigen"],
     navIconMotion: ["图标轻动效", "圖示微動效", "圖示微動效", "Icon motion", "アイコンのアニメーション", "아이콘 애니메이션", "Animación de iconos", "Animação dos ícones", "Animation des icônes", "Symbolanimation"],
+    navPreferencesHint: [
+        "设置会自动保存。系统启用减少动态效果时，图标动效会关闭。",
+        "設定會自動儲存。系統啟用減少動態效果時，圖示動效會關閉。",
+        "設定會自動儲存。系統啟用減少動態效果時，圖示動效會關閉。",
+        "Preferences save automatically. Icon animations respect your system’s reduced-motion setting.",
+        "設定は自動保存されます。システムの視差効果を減らす設定が有効な場合、アニメーションは停止します。",
+        "설정은 자동으로 저장됩니다. 아이콘 애니메이션은 시스템의 동작 줄이기 설정을 따릅니다.",
+        "Las preferencias se guardan automáticamente. Los iconos respetan el ajuste de movimiento reducido.",
+        "As preferências são salvas automaticamente. Os ícones respeitam a configuração de movimento reduzido.",
+        "Les préférences sont enregistrées automatiquement. Les icônes respectent le réglage système de réduction des animations.",
+        "Einstellungen werden automatisch gespeichert. Symbolanimationen beachten die Systemeinstellung für reduzierte Bewegung.",
+    ],
     navIconMotionHint: [
         "鼠标悬停或键盘聚焦时轻微动效",
         "滑鼠懸停或鍵盤聚焦時有微動效",

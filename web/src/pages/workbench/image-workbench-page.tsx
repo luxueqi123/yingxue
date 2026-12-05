@@ -754,6 +754,8 @@ export function WorkbenchPage({ kind, inlineTemplate }: { kind: WorkbenchKind; i
         [imageProfile, kind, videoProfile],
     );
 
+    const replacementModes = controls?.modes.map((option) => ({ value: option.id, label: t("creator.replace-" + option.id) })) ?? [];
+
     /** 换场景时尽量保留已上传素材：按媒体类型放进新场景的槽位，放不下的才移除。 */
     const reassignReferences = (next: WorkbenchTool | null) => {
         const slots = next?.inputContract?.slots || [];
@@ -779,6 +781,13 @@ export function WorkbenchPage({ kind, inlineTemplate }: { kind: WorkbenchKind; i
         dropped.forEach(revokeReferencePreview);
         setReferences(kept);
         if (dropped.length) message.info(`${dropped.length} 个素材不适用于${next ? `“${next.name}”` : "自由创作"}，已移除`);
+    };
+
+    const selectReplacement = (id: string) => {
+        const next = controls?.modes.find((entry) => entry.id === id);
+        if (!next || !baseTool?.inputContract) return;
+        reassignReferences({ ...baseTool, inputContract: { ...baseTool.inputContract, slots: [...next.slots, ...baseTool.inputContract.slots.filter((slot) => slot.key === "template-reference-video")] } });
+        setSelection({ toolId: baseTool.id, mode: id, options: selectedOptions });
     };
 
     const chooseTool = (next: WorkbenchTool | null) => {
@@ -1652,17 +1661,11 @@ export function WorkbenchPage({ kind, inlineTemplate }: { kind: WorkbenchKind; i
                         )}
                         {tool && controls && mode && (
                             <div className="flex flex-col gap-2 px-3 py-2">
-                                <Select
-                                    aria-label={t("creator.replacement")}
-                                    value={mode.id}
-                                    options={controls.modes.map((m) => ({ value: m.id, label: t("creator.replace-" + m.id) }))}
-                                    onChange={(id) => {
-                                        const next = controls.modes.find((m) => m.id === id);
-                                        if (!next || !baseTool?.inputContract) return;
-                                        reassignReferences({ ...baseTool, inputContract: { ...baseTool.inputContract, slots: [...next.slots, ...baseTool.inputContract.slots.filter((slot) => slot.key === "template-reference-video")] } });
-                                        setSelection({ toolId: tool.id, mode: id, options: selectedOptions });
-                                    }}
-                                />
+                                {inlineTemplate ? (
+                                    <SegmentedControl className="vt-replacements" ariaLabel={t("creator.replacement")} value={mode.id} options={replacementModes} onChange={selectReplacement} block />
+                                ) : (
+                                    <Select aria-label={t("creator.replacement")} value={mode.id} options={replacementModes} onChange={selectReplacement} />
+                                )}
                                 <div className="flex flex-wrap gap-1">
                                     {controls.options.map((opt) => {
                                         const active = selectedOptions.includes(opt.id);

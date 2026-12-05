@@ -1,17 +1,33 @@
 /* Adapted from DramaCanvas under the MIT license in public/licenses/dramacanva-MIT.txt. */
 .content-toolbox-page {
-    --libtv-bg: var(--background);
-    --libtv-surface: var(--surface);
-    --libtv-soft: var(--muted);
-    --libtv-ink: var(--foreground);
-    --libtv-on-ink: var(--background);
-    --libtv-muted: var(--muted-foreground);
-    --libtv-line: var(--border);
-    --libtv-line-strong: color-mix(in srgb, var(--foreground) 26%, var(--border));
-    --libtv-hover: var(--accent);
-    --libtv-focus: var(--ring);
-    --libtv-accent: var(--primary);
-    --libtv-accent-soft: color-mix(in srgb, var(--primary) 16%, transparent);
+    --libtv-bg: #f3f3f1;
+    --libtv-surface: #fff;
+    --libtv-soft: #ebebe8;
+    --libtv-ink: #181918;
+    --libtv-on-ink: #fff;
+    --libtv-muted: #686a67;
+    --libtv-line: #e0e0dd;
+    --libtv-line-strong: #c8c8c5;
+    --libtv-hover: #e9e9e6;
+    --libtv-focus: #676965;
+    --libtv-accent: var(--libtv-ink);
+    --libtv-accent-soft: color-mix(in srgb, var(--libtv-ink) 10%, transparent);
+}
+.dark .content-toolbox-page {
+    --libtv-bg: #18181a;
+    --libtv-surface: #232325;
+    --libtv-soft: #2c2c2e;
+    --libtv-ink: #f5f5f3;
+    --libtv-on-ink: #161616;
+    --libtv-muted: #b4b4b0;
+    --libtv-line: #353537;
+    --libtv-line-strong: #545456;
+    --libtv-hover: #373739;
+    --libtv-focus: #d0d0cc;
+}
+.app-user-workspace .app-user-content.content-toolbox-page {
+    background: var(--libtv-bg);
+    color: var(--libtv-ink);
 }
 .content-toolbox-page .ctb-card-hit {
     text-decoration: none;
@@ -23,8 +39,8 @@
     margin: -54px 20px 0 0;
     border-radius: 50%;
     padding: 10px;
-    background: var(--surface);
-    color: var(--foreground);
+    background: var(--libtv-surface);
+    color: var(--libtv-ink);
     box-shadow: var(--shadow-sm);
 }
 .ctb-top svg {

@@ -29,12 +29,13 @@ import { Select } from "@/components/ui/base/select";
 
 type UserChannelConnection = "openai" | "gemini";
 type ChannelSettingsPaneProps = {
+    standalone?: boolean;
     onOpenModels: () => void;
     onOpenRunningHub?: () => void;
     onOpenComfyUI?: () => void;
 };
 
-export function ChannelSettingsPane({ onOpenModels, onOpenRunningHub, onOpenComfyUI }: ChannelSettingsPaneProps) {
+export function ChannelSettingsPane({ standalone = false, onOpenModels, onOpenRunningHub, onOpenComfyUI }: ChannelSettingsPaneProps) {
     const { t } = useInterfaceTranslation();
     const { message } = App.useApp();
     const protocolCatalog = useUserProtocolCatalog();
@@ -48,6 +49,7 @@ export function ChannelSettingsPane({ onOpenModels, onOpenRunningHub, onOpenComf
     const desktopLocalChannelsEnabled = useUserStore((state) => state.features.desktopLocalChannelsEnabled);
     const desktopLocalChannelHostname = typeof window === "undefined" ? "" : window.location.hostname;
     const userChannels = config.channels.filter((channel) => channel.scope !== "system");
+    const systemChannels = standalone ? config.channels.filter((channel) => channel.scope === "system" && channel.enabled !== false && channel.models.length > 0) : [];
     const runningHubReady = Boolean(config.runningHub.enabled && config.runningHub.baseUrl.trim() && config.runningHub.apiKey.trim() && config.runningHub.workflowId.trim());
     const comfyBridgeReady = Boolean(config.comfyBridge.enabled && config.comfyBridge.bridgeId.trim() && config.comfyBridge.workflowId.trim());
 
@@ -193,14 +195,24 @@ export function ChannelSettingsPane({ onOpenModels, onOpenRunningHub, onOpenComf
         <Form layout="vertical" requiredMark={false}>
             <div className="settings-pane-header">
                 <div className="min-w-0">
-                    <h2>{t("settings.sections.channels.label")}</h2>
-                    <p>{t("account.settings.channels.description")}<Button type="link" size="small" className="h-auto p-0 text-xs font-semibold" onClick={onOpenModels}>{t("account.layout.modelGuide.open")}</Button></p>
+                    {standalone ? <h1>{t("creator.byok")}</h1> : <h2>{t("settings.sections.channels.label")}</h2>}
+                    <p>{t("account.settings.channels.description")}<Button type="link" size="small" className="creator-channel-model-picker h-auto p-0 text-xs font-semibold" onClick={onOpenModels}>{t("account.layout.modelGuide.open")}</Button></p>
                 </div>
-                <div className="flex w-full gap-2 sm:w-auto sm:shrink-0">
+                <div className="creator-channel-actions flex w-full gap-2 sm:w-auto sm:shrink-0">
                     <Button className="h-10 flex-1 sm:h-8 sm:flex-none" icon={<RefreshCw className="size-4" />} loading={loadingChannelIds.includes("all")} disabled={loadingChannelIds.some((id) => id !== "all")} onClick={() => void refreshAllModels()}>{t("account.settings.channels.fetchAll")}</Button>
                     <Button className="h-10 flex-1 sm:h-8 sm:flex-none" type="primary" icon={<Plus className="size-4" />} onClick={addChannel}>{t("account.settings.channels.add")}</Button>
                 </div>
             </div>
+            {systemChannels.length > 0 && (
+                <section className="creator-system-channels settings-section" aria-label={t("account.settings.models.systemModel")}>
+                    {systemChannels.map((channel) => (
+                        <section key={channel.id} className="creator-system-channel">
+                            <h2>{channel.name || t("account.settings.models.systemModel")}</h2>
+                            <ul>{channel.models.map((model) => <li key={model}>{model}</li>)}</ul>
+                        </section>
+                    ))}
+                </section>
+            )}
             {onOpenRunningHub || onOpenComfyUI ? <section className="settings-section mb-3">
                 <div className="mb-3">
                     <h3 className="text-sm font-semibold">{t("account.settings.channels.workflowTitle")}</h3>

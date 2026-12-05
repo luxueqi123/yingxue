@@ -171,7 +171,7 @@
     align-self: stretch;
     min-width: 0;
     min-height: 65px;
-    padding: 18px 8px 0;
+    padding: 21px 0 0;
     color: var(--price-muted);
     font-size: clamp(15px, 1.5vw, 20px);
     font-weight: 700;
@@ -229,11 +229,11 @@
     position: relative;
     min-width: 116px;
     min-height: 40px;
-    padding: 0 12px;
+    padding: 0 20px;
     border-radius: 999px;
     color: var(--price-muted);
     font-size: 15px;
-    font-weight: 600;
+    font-weight: 400;
     line-height: 1.25;
 }
 
@@ -267,12 +267,13 @@
     justify-content: center;
     gap: 4px;
     min-height: 50px;
-    padding: 8px 18px;
+    min-width: 156px;
+    padding: 8px 16px 8px 20px;
     background: var(--price-control);
     box-shadow: 0 12px 30px rgb(28 52 72 / 12%);
     color: var(--price-ink);
-    font-size: 13px;
-    font-weight: 700;
+    font-size: 14px;
+    font-weight: 500;
 }
 
 .pricing-pack-link[aria-pressed="true"],
@@ -616,7 +617,7 @@
     min-height: 42px;
     height: auto;
     width: 100%;
-    padding: 10px 14px;
+    padding: 10px 12px;
     border: 1px solid transparent;
     border-radius: 10px;
     background: var(--price-action);
@@ -625,7 +626,7 @@
     font-family: inherit;
     font-size: 13px;
     font-weight: 600;
-    line-height: 1.6;
+    line-height: 20px;
     white-space: normal;
 }
 

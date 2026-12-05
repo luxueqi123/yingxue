@@ -188,20 +188,30 @@ export default function CreatorAccessPage() {
                         <pre tabIndex={0}>
                             <code>{endpoint}</code>
                         </pre>
-                        <Button onClick={() => void copy(endpoint)}>{t("creator.copy")}</Button>
+                        <button type="button" onClick={() => void copy(endpoint)}>
+                            {t("creator.copy")}
+                        </button>
                     </div>
                 </header>
 
                 <section className="creator-mcp-command">
                     <div className="creator-mcp-command-heading">
                         <h2>{t("creator.mcpCommandTitle")}</h2>
-                        <Segmented value={client} onChange={setClient} options={Object.keys(commands).map((value) => ({ value, label: value === "other" ? t("creator.mcpOther") : value }))} aria-label={t("creator.mcpConfiguration")} />
+                        <Segmented
+                            className="creator-mcp-clients"
+                            value={client}
+                            onChange={setClient}
+                            options={Object.keys(commands).map((value) => ({ value, label: value === "other" ? t("creator.mcpOther") : value }))}
+                            aria-label={t("creator.mcpConfiguration")}
+                        />
                     </div>
                     <div className="creator-mcp-code-row">
                         <pre tabIndex={0}>
                             <code>{commands[client]}</code>
                         </pre>
-                        <Button onClick={() => void copy(commands[client])}>{t("creator.copy")}</Button>
+                        <button type="button" onClick={() => void copy(commands[client])}>
+                            {t("creator.copy")}
+                        </button>
                     </div>
                     <ol className="creator-mcp-steps">
                         <li>
@@ -261,7 +271,9 @@ export default function CreatorAccessPage() {
                             <pre tabIndex={0}>
                                 <code>{shellKey}</code>
                             </pre>
-                            <Button onClick={() => void copy(shellKey)}>{t("creator.copy")}</Button>
+                            <button type="button" onClick={() => void copy(shellKey)}>
+                                {t("creator.copy")}
+                            </button>
                         </div>
                     )}
                     <p>{t("creator.mcpVerify")}</p>
@@ -279,7 +291,7 @@ export default function CreatorAccessPage() {
                     {userId ? (
                         <AccessKeys key={userId} userId={userId} />
                     ) : (
-                        <Link className="inline-flex rounded-lg bg-primary px-4 py-2 text-primary-foreground" to={keyLink}>
+                        <Link className="creator-mcp-key-action" to={keyLink}>
                             {t("creator.signInKeys")}
                         </Link>
                     )}

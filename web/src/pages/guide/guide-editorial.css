@@ -607,12 +607,18 @@
 
 .guide-help {
     --help-accent: oklch(45% 0.14 260);
+    --help-surface: var(--background);
+    --help-line: var(--color-neutral-200);
+    --help-soft: var(--color-neutral-100);
     padding-bottom: 96px;
     line-height: 1.65;
 }
 
 .dark .guide-help {
     --help-accent: oklch(75% 0.14 260);
+    --help-surface: var(--color-neutral-900);
+    --help-line: var(--color-neutral-800);
+    --help-soft: var(--color-neutral-800);
 }
 
 .guide-help :is(.guide-about-section, .guide-about-card, .guide-help-card, #community, #join) {
@@ -623,7 +629,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    width: min(960px, 100% - 24px);
+    width: min(960px, 100% - 48px);
     margin: 0 auto;
     padding: 96px 0 46px;
     text-align: center;
@@ -644,7 +650,7 @@
 
 :root .app-user-content.guide-editorial-surface .guide-help-hero h1 {
     font-size: clamp(38px, 6vw, 64px);
-    font-weight: 700;
+    font-weight: 500;
     letter-spacing: -0.05em;
     line-height: 1.08;
 }
@@ -659,17 +665,33 @@
 
 .guide-help-resources {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
+    width: min(960px, 100% - 48px);
+    margin-inline: auto;
 }
 
 .guide-help-resources > .guide-help-card {
     display: flex;
+    min-height: 220px;
     flex-direction: column;
     padding: 26px;
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    background: var(--card);
+    border: 1px solid var(--help-line);
+    border-radius: 22px;
+    background: var(--help-surface);
+    color: var(--foreground);
+    text-decoration: none;
+    transition:
+        transform 180ms,
+        border-color 180ms,
+        background-color 180ms;
+}
+
+.guide-help-resources > a.guide-help-card:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--help-accent) 52%, var(--help-line));
+    background: color-mix(in srgb, var(--help-surface) 95%, var(--help-soft));
+    color: var(--foreground);
 }
 
 .guide-help-icon {
@@ -679,20 +701,22 @@
     place-items: center;
     margin-bottom: 26px;
     border-radius: 13px;
-    background: color-mix(in srgb, var(--help-accent) 12%, var(--card));
+    background: color-mix(in srgb, var(--help-accent) 12%, var(--help-surface));
     color: var(--help-accent);
 }
 
 :root .app-user-content.guide-editorial-surface .guide-help-card > h2 {
-    margin-bottom: 9px;
-    font-size: 18px;
-    font-weight: 650;
+    margin: 0;
+    color: var(--foreground);
+    font-size: 19px;
+    font-weight: 700;
 }
 
 .guide-help-card > p {
-    margin-bottom: 16px;
-    color: var(--muted-foreground);
-    font-size: 14px;
+    margin: 8px 0 20px;
+    color: color-mix(in srgb, var(--foreground) 54%, transparent);
+    font-size: 13px;
+    line-height: 1.75;
 }
 
 .guide-help-card-action {
@@ -712,11 +736,16 @@
 .guide-help-faq,
 .guide-help > .guide-about-pairs,
 .guide-help > #community {
-    width: min(960px, 100%);
+    width: min(960px, 100% - 48px);
     margin: 54px auto 0;
 }
 
+.guide-help-faq {
+    gap: 0;
+}
+
 .guide-help-faq h2 {
+    margin-bottom: 20px;
     font-size: 24px;
     font-weight: 760;
 }
@@ -728,21 +757,47 @@
 }
 
 .guide-help-faq .guide-faq-list details {
-    padding-inline: 24px;
-    border: 1px solid var(--border);
+    overflow: hidden;
+    border: 1px solid var(--help-line);
     border-radius: 18px;
-    background: var(--card);
+    background: var(--help-surface);
+    transition:
+        border-color 160ms,
+        background-color 160ms;
+}
+
+.guide-help-faq .guide-faq-list details:hover {
+    border-color: color-mix(in srgb, var(--help-accent) 30%, var(--help-line));
 }
 
 .guide-help-faq .guide-faq-list details[open] {
-    border-color: color-mix(in srgb, var(--help-accent) 52%, var(--border));
-    background: color-mix(in srgb, var(--card) 96%, var(--accent) 4%);
+    border-color: color-mix(in srgb, var(--help-accent) 52%, var(--help-line));
+    background: color-mix(in srgb, var(--help-surface) 96%, var(--help-soft));
 }
 
 .guide-help-faq .guide-faq-list summary {
-    padding-block: 18px;
+    padding: 18px 24px;
     font-size: 16px;
     font-weight: 650;
+    line-height: 1.5;
+}
+
+.guide-help-faq .guide-faq-list summary:hover {
+    color: var(--help-accent);
+}
+
+.guide-help-faq .guide-faq-list summary:focus-visible {
+    outline: 2px solid var(--help-accent);
+    outline-offset: -2px;
+    border-radius: 16px;
+}
+
+.guide-help-faq .guide-faq-list details > div {
+    max-width: none;
+    padding: 0 24px 20px;
+    color: color-mix(in srgb, var(--foreground) 78%, transparent);
+    font-size: 13px;
+    line-height: 1.8;
 }
 
 .guide-help .guide-about-card h2 {
@@ -777,7 +832,11 @@
     }
 
     .guide-help-hero {
-        padding-top: 48px;
+        padding-top: 64px;
+    }
+
+    .guide-help :is(.guide-help-hero, .guide-help-resources, .guide-help-faq, .guide-about-pairs, #community) {
+        width: calc(100% - 28px);
     }
 }
 
@@ -797,13 +856,16 @@
     .guide-about .guide-about-steps .guide-about-card,
     .guide-about-feature-indicator,
     .guide-about-action,
-    .guide-about-faq :is(details, summary, svg) {
+    .guide-about-faq :is(details, summary, svg),
+    .guide-help-resources > .guide-help-card,
+    .guide-help-faq details {
         transition: none;
     }
 
     .guide-about .guide-about-feature:hover,
     .guide-about .guide-about-steps .guide-about-card:hover,
-    .guide-about-action:hover {
+    .guide-about-action:hover,
+    .guide-help-resources > a.guide-help-card:hover {
         transform: none;
     }
 }

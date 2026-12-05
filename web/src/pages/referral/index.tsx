@@ -74,159 +74,161 @@ export default function ReferralPage() {
     const total = records.data?.total ?? 0;
 
     return (
-        <WorkspacePage className="referral-page">
-            <PageHeader
-                title={translate("creator.inviteCredits")}
-                description={t("followupUi.referralDescription")}
-                actions={
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Link className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 font-medium hover:bg-surface-hover" to="/settings?section=profile">
-                            <ArrowLeft size={15} />
-                            {translate("shell.account.settings")}
-                        </Link>
-                        <Button icon={<RefreshCw className="size-3.5" />} loading={overview.isFetching} onClick={refresh}>
-                            {t("storageUi.refresh")}
-                        </Button>
-                    </div>
-                }
-            />
-            <div className="mt-4 grid gap-4">
-                {overview.isPending ? (
-                    <Skeleton active paragraph={{ rows: 4 }} />
-                ) : overview.error ? (
-                    <div className="referral-page-link-card">
-                        <p>{overview.error instanceof Error ? overview.error.message : t("followupUi.referralReadFailed")}</p>
-                        <div>
-                            <Button onClick={() => void overview.refetch()}>{t("authRetry")}</Button>
+        <WorkspacePage className="referral-page" fluid>
+            <div className="referral-page-shell">
+                <PageHeader
+                    title={translate("creator.inviteCredits")}
+                    description={t("followupUi.referralDescription")}
+                    actions={
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Link className="referral-page-back" to="/settings?section=profile">
+                                <ArrowLeft size={15} />
+                                {translate("shell.account.settings")}
+                            </Link>
+                            <Button className="referral-page-refresh" icon={<RefreshCw className="size-3.5" />} loading={overview.isFetching} onClick={refresh}>
+                                {t("storageUi.refresh")}
+                            </Button>
                         </div>
-                    </div>
-                ) : data ? (
-                    <>
-                        <section className="referral-invitation-hero" aria-label={translate("creator.inviteCredits")}>
-                            <h2>{translate("creator.referralHeadline")}</h2>
-                            <div className="referral-invitation-rewards">
-                                <div className="referral-invitation-reward">
-                                    <span>
-                                        <Users size={15} />
-                                        {translate("creator.inviterReceives")}
-                                    </span>
-                                    <strong>{formatReferralRate(Math.max(data.commissionRateBasisPoints, ...(rewards?.tiers || []).map((tier) => tier.rateBasisPoints)))}</strong>
-                                    <p>
-                                        <Check size={14} />
-                                        {t("followupUi.referralRate", { rate: formatReferralRate(data.commissionRateBasisPoints) })}
-                                    </p>
-                                    {!!rewards?.registrationCredits && (
-                                        <p>
-                                            <Check size={14} />
-                                            {rewardWord("registration")} {rewards.registrationCredits.toLocaleString(locale)} {t("credits")}
-                                        </p>
-                                    )}
-                                </div>
-                                {rewards && (rewards.welcomeCredits > 0 || rewards.firstOrderRateBasisPoints > 0) ? (
+                    }
+                />
+                <div className="mt-4 grid gap-4">
+                    {overview.isPending ? (
+                        <Skeleton active paragraph={{ rows: 4 }} />
+                    ) : overview.error ? (
+                        <div className="referral-page-link-card">
+                            <p>{overview.error instanceof Error ? overview.error.message : t("followupUi.referralReadFailed")}</p>
+                            <div>
+                                <Button onClick={() => void overview.refetch()}>{t("authRetry")}</Button>
+                            </div>
+                        </div>
+                    ) : data ? (
+                        <>
+                            <section className="referral-invitation-hero" aria-label={translate("creator.inviteCredits")}>
+                                <h2>{translate("creator.referralHeadline")}</h2>
+                                <div className="referral-invitation-rewards">
                                     <div className="referral-invitation-reward">
                                         <span>
-                                            <Gift size={15} />
-                                            {translate("creator.friendReceives")}
+                                            <Users size={15} />
+                                            {translate("creator.inviterReceives")}
                                         </span>
-                                        {rewards.welcomeCredits > 0 && (
-                                            <strong>
-                                                {rewards.welcomeCredits.toLocaleString(locale)} {t("credits")}
-                                            </strong>
-                                        )}
-                                        {rewards.firstOrderRateBasisPoints > 0 && (
+                                        <strong>{formatReferralRate(Math.max(data.commissionRateBasisPoints, ...(rewards?.tiers || []).map((tier) => tier.rateBasisPoints)))}</strong>
+                                        <p>
+                                            <Check size={14} />
+                                            {t("followupUi.referralRate", { rate: formatReferralRate(data.commissionRateBasisPoints) })}
+                                        </p>
+                                        {!!rewards?.registrationCredits && (
                                             <p>
                                                 <Check size={14} />
-                                                {rewardWord("first_order")} {formatReferralRate(rewards.firstOrderRateBasisPoints)} · {rewardWord("cap")} {rewards.firstOrderCapCredits.toLocaleString(locale)} {t("credits")}
+                                                {rewardWord("registration")} {rewards.registrationCredits.toLocaleString(locale)} {t("credits")}
                                             </p>
                                         )}
                                     </div>
-                                ) : null}
-                            </div>
-                        </section>
-                        <section className="referral-page-link-card" aria-label={t("followupUi.myReferralLink")}>
-                            <h2>{t("followupUi.myReferralLink")}</h2>
-                            <div className="referral-page-link-row">
-                                <Input readOnly value={link} aria-label={t("followupUi.referralLink")} onFocus={(event) => event.currentTarget.select()} />
-                                <Button type="primary" icon={<Copy className="size-3.5" />} onClick={() => void copy(link, t("followupUi.referralLink"))}>
-                                    {t("galleryCopyLink")}
-                                </Button>
-                            </div>
-                            <p>
-                                {t("followupUi.referralCode")} <span className="referral-page-code font-semibold">{data.code}</span>
-                                <Button type="link" size="small" onClick={() => void copy(data.code, t("followupUi.referralCode"))}>
-                                    {t("agentLocalUiCopy")}
-                                </Button>
-                            </p>
-                        </section>
-                        <h2 className="mt-3 text-xl font-semibold">{translate("creator.referralResults")}</h2>
-                        <section className="referral-page-stats" aria-label={t("followupUi.referralEarnings")}>
-                            <Stat label={t("followupUi.invitedRegistrations")} value={t("followupUi.peopleCount", { count: data.stats.inviteeCount })} />
-                            <Stat label={t("followupUi.payingInvitees")} value={t("followupUi.peopleCount", { count: data.stats.paidInviteeCount })} />
-                            <Stat label={t("followupUi.referredPurchases")} value={formatReferralYuan(data.stats.orderAmountFen)} />
-                            <Stat label={t("followupUi.totalReferralCredits")} value={formatReferralCredits(data.stats.commissionMicrocredits)} />
-                        </section>
-                    </>
-                ) : null}
-                <section className="referral-page-records" aria-label={t("followupUi.referralRecords")}>
-                    <SegmentedControl<RecordTab>
-                        ariaLabel={t("followupUi.referralRecordType")}
-                        size="sm"
-                        value={tab}
-                        options={[
-                            { value: "invitees", label: t("followupUi.invitationRecords") },
-                            { value: "commissions", label: t("followupUi.commissionRecords") },
-                        ]}
-                        onChange={(next) => {
-                            setTab(next);
-                            setPage(1);
-                        }}
-                    />
-                    <div className="mt-2">
-                        {records.isPending ? (
-                            <Skeleton active paragraph={{ rows: 3 }} title={false} />
-                        ) : records.error ? (
-                            <div className="referral-page-empty">{records.error instanceof Error ? records.error.message : t("followupUi.recordsReadFailed")}</div>
-                        ) : tab === "invitees" ? (
-                            invitees.data?.invitees.length ? (
-                                invitees.data.invitees.map((item, index) => (
-                                    <div key={`${item.createdAt}-${index}`} className="referral-page-record-row">
-                                        <div>
-                                            {item.name}
-                                            <small>{t("followupUi.registeredAt", { time: formatTime(item.createdAt, locale) })}</small>
+                                    {rewards && (rewards.welcomeCredits > 0 || rewards.firstOrderRateBasisPoints > 0) ? (
+                                        <div className="referral-invitation-reward">
+                                            <span>
+                                                <Gift size={15} />
+                                                {translate("creator.friendReceives")}
+                                            </span>
+                                            {rewards.welcomeCredits > 0 && (
+                                                <strong>
+                                                    {rewards.welcomeCredits.toLocaleString(locale)} {t("credits")}
+                                                </strong>
+                                            )}
+                                            {rewards.firstOrderRateBasisPoints > 0 && (
+                                                <p>
+                                                    <Check size={14} />
+                                                    {rewardWord("first_order")} {formatReferralRate(rewards.firstOrderRateBasisPoints)} · {rewardWord("cap")} {rewards.firstOrderCapCredits.toLocaleString(locale)} {t("credits")}
+                                                </p>
+                                            )}
                                         </div>
+                                    ) : null}
+                                </div>
+                            </section>
+                            <section className="referral-page-link-card" aria-label={t("followupUi.myReferralLink")}>
+                                <h2>{t("followupUi.myReferralLink")}</h2>
+                                <div className="referral-page-link-row">
+                                    <Input readOnly value={link} aria-label={t("followupUi.referralLink")} onFocus={(event) => event.currentTarget.select()} />
+                                    <Button type="primary" icon={<Copy className="size-3.5" />} onClick={() => void copy(link, t("followupUi.referralLink"))}>
+                                        {t("galleryCopyLink")}
+                                    </Button>
+                                </div>
+                                <p>
+                                    {t("followupUi.referralCode")} <span className="referral-page-code font-semibold">{data.code}</span>
+                                    <Button type="link" size="small" onClick={() => void copy(data.code, t("followupUi.referralCode"))}>
+                                        {t("agentLocalUiCopy")}
+                                    </Button>
+                                </p>
+                            </section>
+                            <h2 className="mt-3 text-xl font-semibold">{translate("creator.referralResults")}</h2>
+                            <section className="referral-page-stats" aria-label={t("followupUi.referralEarnings")}>
+                                <Stat label={t("followupUi.invitedRegistrations")} value={t("followupUi.peopleCount", { count: data.stats.inviteeCount })} />
+                                <Stat label={t("followupUi.payingInvitees")} value={t("followupUi.peopleCount", { count: data.stats.paidInviteeCount })} />
+                                <Stat label={t("followupUi.referredPurchases")} value={formatReferralYuan(data.stats.orderAmountFen)} />
+                                <Stat label={t("followupUi.totalReferralCredits")} value={formatReferralCredits(data.stats.commissionMicrocredits)} />
+                            </section>
+                        </>
+                    ) : null}
+                    <section className="referral-page-records" aria-label={t("followupUi.referralRecords")}>
+                        <SegmentedControl<RecordTab>
+                            ariaLabel={t("followupUi.referralRecordType")}
+                            size="sm"
+                            value={tab}
+                            options={[
+                                { value: "invitees", label: t("followupUi.invitationRecords") },
+                                { value: "commissions", label: t("followupUi.commissionRecords") },
+                            ]}
+                            onChange={(next) => {
+                                setTab(next);
+                                setPage(1);
+                            }}
+                        />
+                        <div className="mt-2">
+                            {records.isPending ? (
+                                <Skeleton active paragraph={{ rows: 3 }} title={false} />
+                            ) : records.error ? (
+                                <div className="referral-page-empty">{records.error instanceof Error ? records.error.message : t("followupUi.recordsReadFailed")}</div>
+                            ) : tab === "invitees" ? (
+                                invitees.data?.invitees.length ? (
+                                    invitees.data.invitees.map((item, index) => (
+                                        <div key={`${item.createdAt}-${index}`} className="referral-page-record-row">
+                                            <div>
+                                                {item.name}
+                                                <small>{t("followupUi.registeredAt", { time: formatTime(item.createdAt, locale) })}</small>
+                                            </div>
+                                        </div>
+                                    ))
+                                ) : (
+                                    <div className="referral-page-empty">{t("followupUi.noInvitees")}</div>
+                                )
+                            ) : commissions.data?.commissions.length ? (
+                                commissions.data.commissions.map((item) => (
+                                    <div key={item.id} className="referral-page-record-row">
+                                        <div>
+                                            {item.inviteeName} {t("storageUi.tabTopup")} {formatReferralYuan(item.orderAmountFen)} ({formatReferralCredits(item.orderCreditsMicrocredits)} {t("credits")})
+                                            <small>
+                                                {formatTime(item.createdAt, locale)} · {t("followupUi.commissionRate", { rate: formatReferralRate(item.rateBasisPoints) })}
+                                            </small>
+                                        </div>
+                                        <b>+{formatReferralCredits(item.commissionMicrocredits)}</b>
                                     </div>
                                 ))
                             ) : (
-                                <div className="referral-page-empty">{t("followupUi.noInvitees")}</div>
-                            )
-                        ) : commissions.data?.commissions.length ? (
-                            commissions.data.commissions.map((item) => (
-                                <div key={item.id} className="referral-page-record-row">
-                                    <div>
-                                        {item.inviteeName} {t("storageUi.tabTopup")} {formatReferralYuan(item.orderAmountFen)} ({formatReferralCredits(item.orderCreditsMicrocredits)} {t("credits")})
-                                        <small>
-                                            {formatTime(item.createdAt, locale)} · {t("followupUi.commissionRate", { rate: formatReferralRate(item.rateBasisPoints) })}
-                                        </small>
-                                    </div>
-                                    <b>+{formatReferralCredits(item.commissionMicrocredits)}</b>
-                                </div>
-                            ))
-                        ) : (
-                            <div className="referral-page-empty">{t("followupUi.noCommission")}</div>
-                        )}
-                    </div>
-                    {total > PAGE_SIZE ? <PaginationBar current={page} pageSize={PAGE_SIZE} total={total} pageSizeOptions={[PAGE_SIZE]} onChange={(next) => setPage(next)} /> : null}
-                </section>
-                {data ? (
-                    <section className="referral-page-link-card">
-                        <h2>{translate("creator.referralRules")}</h2>
-                        <details className="pt-2">
-                            <summary className="cursor-pointer">{translate("creator.referralWhichOrders")}</summary>
-                            <p className="mt-2">{t("followupUi.referralRule")}</p>
-                        </details>
+                                <div className="referral-page-empty">{t("followupUi.noCommission")}</div>
+                            )}
+                        </div>
+                        {total > PAGE_SIZE ? <PaginationBar current={page} pageSize={PAGE_SIZE} total={total} pageSizeOptions={[PAGE_SIZE]} onChange={(next) => setPage(next)} /> : null}
                     </section>
-                ) : null}
-                {data ? <ReferralActivity policy={rewards} /> : null}
+                    {data ? (
+                        <section className="referral-page-link-card">
+                            <h2>{translate("creator.referralRules")}</h2>
+                            <details className="pt-2">
+                                <summary className="cursor-pointer">{translate("creator.referralWhichOrders")}</summary>
+                                <p className="mt-2">{t("followupUi.referralRule")}</p>
+                            </details>
+                        </section>
+                    ) : null}
+                    {data ? <ReferralActivity policy={rewards} /> : null}
+                </div>
             </div>
         </WorkspacePage>
     );

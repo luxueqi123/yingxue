@@ -34,6 +34,7 @@ export default function GuidePage() {
     const legacyCopy = guideCopy[locale].guides[legacy];
     const importedTitle = referenceArticleTitle(slug);
     const section = pathname === "/about" ? "about" : pathname === "/help" ? "help" : "blog";
+    const wideBlog = section === "blog" && (!slug || Boolean(importedTitle));
     const title = legacyCopy?.[0] || importedTitle || t(section === "blog" ? "creator.blog" : section === "about" ? "creator.aboutUs" : "creator.helpCenter");
 
     useEffect(() => {
@@ -49,8 +50,8 @@ export default function GuidePage() {
     }, [hash, importedTitle, pathname]);
 
     return (
-        <WorkspacePage className={section === "blog" ? undefined : "guide-editorial-surface"}>
-            <div className="mx-auto max-w-6xl pb-10">
+        <WorkspacePage fluid={wideBlog || section === "help"} className="guide-editorial-surface">
+            <div className={wideBlog || section === "help" ? undefined : "mx-auto max-w-6xl pb-10"}>
                 {section === "about" ? (
                     <GuideAbout brand={brand} />
                 ) : section === "help" ? (

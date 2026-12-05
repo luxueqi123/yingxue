@@ -1,0 +1,126 @@
+.creator-byok-page.settings-page {
+    --byok-paper: #f7f7f7;
+    --byok-panel: #fff;
+    --byok-ink: #181918;
+    --byok-muted: #686a67;
+    --byok-line: #dededb;
+    --byok-hover: #ededeb;
+    background: var(--byok-paper);
+    color: var(--byok-ink);
+}
+
+.dark .creator-byok-page.settings-page {
+    --byok-paper: #18181a;
+    --byok-panel: #222224;
+    --byok-ink: #f3f3f1;
+    --byok-muted: #adadaa;
+    --byok-line: #39393b;
+    --byok-hover: #333335;
+}
+
+.creator-byok-shell {
+    width: min(100%, 1600px);
+    margin-inline: auto;
+    padding: 24px clamp(16px, 2.5vw, 32px) 48px;
+}
+
+.creator-byok-page .settings-pane-header h1 {
+    color: var(--byok-ink);
+    font: 640 18px/1.45 var(--font-sans);
+}
+
+.creator-byok-page .settings-pane-header p,
+.creator-byok-help {
+    color: var(--byok-muted);
+    font-size: 13px;
+}
+
+.creator-byok-page :is(.settings-section, .settings-channel) {
+    border-color: var(--byok-line);
+    background: var(--byok-panel);
+}
+
+.creator-byok-page .creator-channel-model-picker {
+    min-height: 21px;
+    margin-inline-start: 6px;
+    padding: 0 6px;
+    border: 1px solid var(--byok-line);
+    border-radius: 5px;
+    color: var(--byok-ink);
+    line-height: 19px;
+}
+
+.creator-byok-page .creator-channel-actions .ant-btn,
+.creator-byok-back {
+    height: 36px;
+    padding-inline: 12px;
+    border: 1px solid var(--byok-line);
+    border-radius: 6px;
+    background: var(--byok-panel);
+    color: var(--byok-ink);
+    box-shadow: none;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.creator-byok-page .creator-channel-actions .ant-btn-primary {
+    border-color: var(--byok-ink);
+    background: var(--byok-ink);
+    color: var(--byok-panel);
+}
+
+.creator-byok-page .creator-channel-actions .ant-btn:not(:disabled):hover,
+.creator-byok-page .creator-channel-model-picker:hover,
+.creator-byok-back:hover {
+    border-color: var(--byok-line);
+    background: var(--byok-hover);
+    color: var(--byok-ink);
+}
+
+.creator-byok-page .creator-channel-actions .ant-btn-primary:not(:disabled):hover {
+    border-color: var(--byok-ink);
+    background: var(--byok-ink);
+    color: var(--byok-panel);
+    opacity: 0.86;
+}
+
+.creator-byok-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 16px;
+}
+
+.creator-system-channels {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.creator-system-channel h2 {
+    color: var(--byok-ink);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.creator-system-channel ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+}
+
+.creator-system-channel li {
+    min-width: 0;
+    max-width: 100%;
+    padding: 2px 7px;
+    overflow-wrap: anywhere;
+    border: 1px solid var(--byok-line);
+    border-radius: 5px;
+    color: var(--byok-muted);
+    font-size: 12px;
+}
+
+.creator-byok-help {
+    margin-block: 20px 8px;
+}

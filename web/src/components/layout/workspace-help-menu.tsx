@@ -31,7 +31,7 @@ export function WorkspaceHelpMenu({ collapsed, onNavigate, className }: { collap
             ],
         },
         item("/help#support", t("creator.contactSupport"), <LifeBuoy size={16} />),
-        item("/pricing", t("creator.contactSales"), <Tickets size={16} />),
+        item("/help#sales", t("creator.contactSales"), <Tickets size={16} />),
         item("/help#community", t("creator.followCommunity"), <Users size={16} />),
         item("/help#join", t("creator.joinUs"), <Sparkles size={16} />),
     ];

@@ -83,10 +83,10 @@ export function GuideHelp() {
                 <h2>{t("creator.helpWorkflowFaq")}</h2>
                 <div className="guide-faq-list">
                     {faqs.map(([question, answer, label, to]) => (
-                        <details key={question}>
+                        <details key={question} name="guide-help-faq">
                             <summary>
                                 {t(question)}
-                                <ChevronDown aria-hidden size={16} />
+                                <ChevronDown aria-hidden size={20} />
                             </summary>
                             <div className="space-y-2">
                                 <p>{t(answer)}</p>

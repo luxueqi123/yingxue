@@ -406,7 +406,7 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
 
             {!teamId && (
                 <div className="app-workspace-sidebar-footer grid shrink-0 gap-1.5">
-                    {!teamId && <AppChangelogButton showLabel={!collapsed} icon={<Bell aria-hidden size={16} />} className={footerActionClass} />}
+                    <AppChangelogButton showLabel={!collapsed} icon={<Bell aria-hidden size={16} />} className={footerActionClass} sidebar={collapsed ? "collapsed" : "expanded"} />
                     {!teamId && (
                         <Popover
                             trigger="click"
@@ -414,28 +414,30 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
                             arrow={false}
                             open={displayOpen}
                             onOpenChange={setDisplayOpen}
+                            rootClassName="workspace-nav-preferences"
                             content={
-                                <div role="dialog" aria-label={t("creator.navigation")} className="grid w-56 gap-3">
-                                    <div className="flex items-center justify-between">
+                                <div role="dialog" aria-label={t("creator.navigation")} className="workspace-nav-preferences-body">
+                                    <div className="workspace-nav-preferences-heading">
                                         <strong>{t("creator.navigation")}</strong>
                                         <button type="button" aria-label={t("common.cancel")} onClick={() => setDisplayOpen(false)}>
                                             <X size={16} />
                                         </button>
                                     </div>
-                                    <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-2.5">
-                                        <span>
-                                            <strong className="block font-medium">{t("creator.navDescriptions")}</strong>
-                                            <span className="text-xs text-muted-foreground">{t("creator.navDescriptionHover")}</span>
-                                        </span>
-                                        <Switch size="sm" checked={showDescriptions} onChange={(checked) => savePreferences(preferenceOwner, { showNavDescriptions: checked })} aria-label={t("creator.navDescriptions")} />
-                                    </label>
-                                    <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-2.5">
-                                        <span>
-                                            <strong className="block font-medium">{t("creator.navIconMotion")}</strong>
-                                            <span className="text-xs text-muted-foreground">{t("creator.navIconMotionHint")}</span>
-                                        </span>
-                                        <Switch size="sm" checked={animateIcons} onChange={(checked) => savePreferences(preferenceOwner, { animateNavIcons: checked })} aria-label={t("creator.navIconMotion")} />
-                                    </label>
+                                    <div className="workspace-nav-preferences-row">
+                                        <label htmlFor="workspace-nav-descriptions">
+                                            <strong>{t("creator.navDescriptions")}</strong>
+                                            <span>{t("creator.navDescriptionHover")}</span>
+                                        </label>
+                                        <Switch id="workspace-nav-descriptions" size="sm" checked={showDescriptions} onChange={(checked) => savePreferences(preferenceOwner, { showNavDescriptions: checked })} aria-label={t("creator.navDescriptions")} />
+                                    </div>
+                                    <div className="workspace-nav-preferences-row">
+                                        <label htmlFor="workspace-nav-icon-motion">
+                                            <strong>{t("creator.navIconMotion")}</strong>
+                                            <span>{t("creator.navIconMotionHint")}</span>
+                                        </label>
+                                        <Switch id="workspace-nav-icon-motion" size="sm" checked={animateIcons} onChange={(checked) => savePreferences(preferenceOwner, { animateNavIcons: checked })} aria-label={t("creator.navIconMotion")} />
+                                    </div>
+                                    <p>{t("creator.navPreferencesHint")}</p>
                                 </div>
                             }
                         >

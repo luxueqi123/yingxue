@@ -1,14 +1,37 @@
+.app-user-workspace .app-user-content.creator-mcp-shell {
+    background: var(--creator-mcp-paper);
+}
+
+.creator-mcp-shell {
+    --creator-mcp-paper: #f7f7f7;
+    --creator-mcp-ink: #171717;
+    --creator-mcp-muted: #616161;
+    --creator-mcp-line: #dfdfdf;
+    --creator-mcp-panel: #fff;
+    --creator-mcp-active: #ededed;
+}
+
+.dark .creator-mcp-shell {
+    --creator-mcp-paper: #18181a;
+    --creator-mcp-ink: #f1f1f1;
+    --creator-mcp-muted: #adadaf;
+    --creator-mcp-line: #3a3a3c;
+    --creator-mcp-panel: #212123;
+    --creator-mcp-active: #373739;
+}
+
 .creator-mcp-page {
     max-width: 1040px;
     margin: 0 auto;
     padding: 24px 16px 64px;
-    color: var(--foreground);
-    font-size: 14px;
+    color: var(--creator-mcp-ink);
+    font-size: 13px;
 }
 
 :root .app-user-content.creator-mcp-shell .creator-mcp-page :is(h1, h2, h3) {
     font-family: var(--font-sans);
-    font-weight: 650;
+    color: var(--creator-mcp-ink);
+    font-weight: 500;
     letter-spacing: normal;
 }
 
@@ -18,7 +41,7 @@
 }
 
 .creator-mcp-page h2 {
-    font-size: var(--fs-title);
+    font-size: 22px;
 }
 
 .creator-mcp-page h3 {
@@ -26,7 +49,7 @@
 }
 
 .creator-mcp-page p {
-    color: var(--muted-foreground);
+    color: var(--creator-mcp-muted);
     line-height: 1.7;
 }
 
@@ -38,16 +61,16 @@
 .creator-mcp-code-label {
     display: inline-flex;
     font-size: 12px;
-    font-weight: 650;
+    font-weight: 500;
 }
 
 .creator-mcp-command,
 .creator-mcp-articles article {
     min-width: 0;
-    padding: 16px;
-    border: 1px solid var(--border);
+    padding: 12px;
+    border: 1px solid var(--creator-mcp-line);
     border-radius: var(--r-lg);
-    background: var(--surface);
+    background: var(--creator-mcp-panel);
 }
 
 .creator-mcp-command-heading,
@@ -60,24 +83,82 @@
 
 .creator-mcp-command-heading {
     justify-content: space-between;
-    margin-bottom: 16px;
+    margin-bottom: 8px;
+}
+
+.creator-mcp-command-heading h2 {
+    font-size: 14px;
+}
+
+.creator-mcp-clients.ant-segmented {
+    max-width: 100%;
+    padding: 0;
+    border: 1px solid var(--creator-mcp-line);
+    border-radius: 6px;
+    background: var(--creator-mcp-panel);
+    color: var(--creator-mcp-muted);
+}
+
+.creator-mcp-clients .ant-segmented-group {
+    flex-wrap: wrap;
+}
+
+.creator-mcp-clients .ant-segmented-item-label {
+    min-height: 24px;
+    padding-inline: 8px;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 24px;
+}
+
+.creator-mcp-clients :is(.ant-segmented-item-selected, .ant-segmented-thumb) {
+    border-radius: 0;
+    background: var(--creator-mcp-active);
+    color: var(--creator-mcp-ink);
+    box-shadow: none;
 }
 
 .creator-mcp-code-row {
     display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 12px;
-    border: 1px solid var(--border);
+    overflow: hidden;
+    border: 1px solid var(--creator-mcp-line);
     border-radius: var(--r-md);
-    background: var(--muted);
+    background: var(--color-neutral-950, #0a0a0a);
+    color: var(--color-neutral-50, #fafafa);
 }
 
-.creator-mcp-code-row pre {
+.creator-mcp-page .creator-mcp-code-row pre {
     min-width: 0;
     flex: 1;
     overflow-x: auto;
+    align-content: center;
+    margin: 0;
+    padding: 4px 8px;
     font-size: 13px;
+    line-height: 1.6;
+}
+
+.creator-mcp-code-row button {
+    flex: none;
+    min-height: 29px;
+    border-inline-start: 1px solid currentColor;
+    padding: 4px 8px;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.creator-mcp-command .creator-mcp-code-row button {
+    min-height: 36px;
+    font-size: 14px;
+}
+
+.creator-mcp-code-row button:hover {
+    background: rgb(255 255 255 / 12%);
+}
+
+.creator-mcp-code-row :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
 }
 
 .creator-mcp-steps {
@@ -85,8 +166,20 @@
     font-size: 13px;
 }
 
-.creator-mcp-steps a {
-    color: var(--primary);
+.creator-mcp-page .creator-mcp-steps a,
+.creator-mcp-page .creator-mcp-key-action {
+    display: inline-flex;
+    align-items: center;
+    min-height: 27px;
+    padding: 3px 8px;
+    border: 1px solid var(--creator-mcp-line);
+    border-radius: 6px;
+    background: var(--creator-mcp-panel);
+    color: var(--creator-mcp-ink);
+}
+
+.creator-mcp-page :is(.creator-mcp-steps a, .creator-mcp-key-action):hover {
+    background: var(--creator-mcp-active);
 }
 
 .creator-mcp-articles {

@@ -20,7 +20,7 @@ const versions = __APP_CHANGELOG__.split(/^## /m).slice(1).map((section) => {
     return { heading: section.slice(0, newline).trim(), markdown: section.slice(newline + 1) };
 });
 
-export function AppChangelogDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AppChangelogDialog({ open, onClose, sidebar }: { open: boolean; onClose: () => void; sidebar?: "expanded" | "collapsed" }) {
     const reducedMotion = useReducedMotion();
     const { t } = useInterfaceTranslation();
     const { t: translate } = useTranslation();
@@ -33,27 +33,27 @@ export function AppChangelogDialog({ open, onClose }: { open: boolean; onClose: 
 
     return (
         <AppModal
-            rootClassName="app-spatial-modal app-changelog-modal"
+            rootClassName={sidebar ? `app-spatial-modal app-changelog-modal app-changelog-sidebar is-${sidebar}` : "app-spatial-modal app-changelog-modal"}
             title={
                 <div className="app-changelog-heading">
-                    <span className="app-changelog-heading-icon">
-                        <ScrollText className="size-4" />
-                    </span>
+                    {!sidebar && <span className="app-changelog-heading-icon"><ScrollText className="size-4" /></span>}
                     <div className="app-changelog-heading-copy">
                         <div className="app-changelog-heading-title">{t((custom ? "layoutExtrasUi.releaseAnnouncements" : "layoutExtrasUi.changelog") as InterfaceMessageKey)}</div>
-                        <div className="app-changelog-heading-description">{t((custom ? "layoutExtrasUi.releaseAnnouncementsDescription" : "layoutExtrasUi.changelogDescription") as InterfaceMessageKey)}</div>
+                        {!sidebar && <div className="app-changelog-heading-description">{t((custom ? "layoutExtrasUi.releaseAnnouncementsDescription" : "layoutExtrasUi.changelogDescription") as InterfaceMessageKey)}</div>}
                     </div>
                     <span className="app-changelog-current-version">{t("account.layout.changelog.currentVersion", { version })}</span>
                 </div>
             }
             open={open}
-            width={820}
+            width={sidebar ? 412 : 820}
             footer={
                 <Button disabled={readVersion === version} onClick={() => savePreferences(owner, { readChangelogVersion: version })}>
                     {translate("creator.changelogMarkRead")}
                 </Button>
             }
-            centered
+            centered={!sidebar}
+            mask={!sidebar}
+            maskClosable
             onCancel={onClose}
             modalRender={(node) => (
                 <motion.div initial={reducedMotion ? false : { opacity: 0, y: 14, scale: 0.975 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: aceternityMotion.duration.panel, ease: aceternityMotion.easing.enter }}>

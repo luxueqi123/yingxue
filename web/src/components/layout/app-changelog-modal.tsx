@@ -22,9 +22,10 @@ type AppChangelogButtonProps = {
     versionClassName?: string;
     icon?: ReactNode;
     label?: ReactNode;
+    sidebar?: "expanded" | "collapsed";
 };
 
-export function AppChangelogButton({ className, style, showVersion = false, showLabel = false, labelClassName, versionClassName, icon, label }: AppChangelogButtonProps) {
+export function AppChangelogButton({ className, style, showVersion = false, showLabel = false, labelClassName, versionClassName, icon, label, sidebar }: AppChangelogButtonProps) {
     const [open, setOpen] = useState(false);
     const updates = useAppearanceStore((state) => state.appearance.updates);
     const owner = useUserStore((state) => state.user?.id || "guest");
@@ -41,9 +42,11 @@ export function AppChangelogButton({ className, style, showVersion = false, show
                 className={className}
                 style={style}
                 onClick={() => {
-                    void refreshPublicAppearance();
-                    setOpen(true);
+                    if (!open) void refreshPublicAppearance();
+                    setOpen(!open);
                 }}
+                aria-haspopup="dialog"
+                aria-expanded={open}
                 aria-label={t("account.layout.changelog.view", { title })}
                 aria-description={readVersion !== version ? translate("creator.changelogUnread") : undefined}
                 title={title}
@@ -61,7 +64,7 @@ export function AppChangelogButton({ className, style, showVersion = false, show
             </button>
             {open ? (
                 <Suspense fallback={null}>
-                    <AppChangelogDialog open onClose={() => setOpen(false)} />
+                    <AppChangelogDialog open sidebar={sidebar} onClose={() => setOpen(false)} />
                 </Suspense>
             ) : null}
         </>

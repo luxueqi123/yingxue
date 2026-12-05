@@ -8,6 +8,7 @@ import { WorkspacePage } from "@/components/layout/workspace-page";
 import { getCreatorClips, getCreatorTools } from "@/services/api/workbench";
 import { useUserStore } from "@/stores/use-user-store";
 import { creatorTemplatePath, creatorWorkbenchPath, relatedVideoTemplates } from "./creator-template-links";
+import "./creator-video-templates.css";
 
 const TemplateComposer = lazy(() => import("./image-workbench-page").then((module) => ({ default: module.WorkbenchPage })));
 
@@ -40,9 +41,9 @@ export default function CreatorTemplateDetail() {
     const guide = guides?.[i18n.language] ?? Object.entries(guides ?? {}).find(([lang]) => lang.split("-")[0] === i18n.language.split("-")[0])?.[1] ?? guides?.["en-US"];
 
     return (
-        <WorkspacePage>
-            <div className="mx-auto max-w-6xl space-y-5 pb-8">
-                <Link to={listPath} replace className="inline-flex items-center gap-1 text-sm text-foreground/75 hover:text-foreground">
+        <WorkspacePage className="vt-page" fluid>
+            <div className="vt-body vt-detail-shell">
+                <Link to={listPath} replace className="vt-detail-back">
                     <ChevronLeft size={16} aria-hidden />
                     {t("creator.templates")}
                 </Link>
@@ -54,41 +55,33 @@ export default function CreatorTemplateDetail() {
                     <Alert type="warning" title={t("creator.templateUnavailable")} />
                 ) : (
                     <>
-                        <h1 className="text-2xl font-semibold tracking-tight">{guide?.title || tool.name}</h1>
-                        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.9fr)]">
-                            <div className="min-w-0 space-y-3">
+                        <div className="vt-detail-stage">
+                            <div className="vt-detail-player">
                                 {hasLibrary && library.isLoading ? (
                                     <Spin />
                                 ) : hasLibrary && library.error ? (
                                     <Alert type="error" title={library.error.message} action={<Button onClick={() => void library.refetch()}>{t("common.retry")}</Button>} />
                                 ) : video ? (
-                                    <video key={video} className="block h-auto max-h-[68vh] w-full rounded-xl bg-black object-contain" controls autoPlay muted playsInline preload="metadata" poster={selected?.coverUrl || tool.coverUrl} src={video} />
+                                    <video key={video} className="vt-detail-video" controls autoPlay muted playsInline preload="metadata" poster={selected?.coverUrl || tool.coverUrl} src={video} />
                                 ) : (
                                     <Alert type="warning" title={t("creator.clipUnavailable")} action={requestedClip && (clips.length > 0 || !hasLibrary) ? <Button onClick={() => changeSelection("clip", "")}>{t("creator.play")}</Button> : undefined} />
                                 )}
                                 {clips.length > 0 && (
                                     <div role="group" aria-label={t("creator.clips")} className="flex gap-3 overflow-x-auto py-1">
                                         {clips.map((clip) => (
-                                            <button
-                                                key={clip.id}
-                                                type="button"
-                                                aria-pressed={clip.id === selected?.id}
-                                                onClick={() => changeSelection("clip", clip.id)}
-                                                className={`w-28 shrink-0 overflow-hidden rounded-lg border-2 bg-surface text-start focus-visible:outline-2 sm:w-36 ${clip.id === selected?.id ? "border-primary" : "border-border hover:border-foreground/50"}`}
-                                            >
-                                                <span className="relative block aspect-video overflow-hidden bg-black">
+                                            <button key={clip.id} type="button" aria-pressed={clip.id === selected?.id} onClick={() => changeSelection("clip", clip.id)} className="vt-detail-clip" title={clip.name}>
+                                                <span className="relative block aspect-[9/16] overflow-hidden">
                                                     {clip.coverUrl && <img alt="" src={clip.coverUrl} loading="lazy" className="size-full object-cover" />}
-                                                    {clip.durationMs > 0 && <span className="absolute bottom-1 right-1 rounded bg-black/75 px-1 text-xs text-white">{duration.format(clip.durationMs / 1000)}</span>}
+                                                    {clip.durationMs > 0 && <span className="absolute inset-x-0 bottom-0 bg-black/60 px-0.5 text-center text-[10px] text-white">{duration.format(clip.durationMs / 1000)}</span>}
                                                 </span>
-                                                <span className="block truncate px-2 py-1.5 text-sm" title={clip.name}>
-                                                    {clip.name}
-                                                </span>
+                                                <span className="sr-only">{clip.name}</span>
                                             </button>
                                         ))}
                                     </div>
                                 )}
                             </div>
-                            <aside className="flex flex-col items-start gap-4 self-start rounded-xl border border-border bg-surface p-4">
+                            <aside className="vt-detail-make">
+                                <h1>{guide?.title || tool.name}</h1>
                                 {guide?.summary && <p className="text-sm leading-6">{guide.summary}</p>}
                                 {!guide?.summary && !tool.author && tool.subtitle && <p className="text-sm">{tool.subtitle}</p>}
                                 {tool.author && (
@@ -121,18 +114,27 @@ export default function CreatorTemplateDetail() {
                                             <TemplateComposer key={tool.id} kind="video" inlineTemplate={{ id: tool.id, clip: selected?.id, preset: preset?.id }} />
                                         </Suspense>
                                     ) : (
-                                        <Link
-                                            className="inline-flex items-center rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground"
-                                            to={creatorWorkbenchPath(tool, preset?.id, selected?.id)}
-                                            state={{ returnTo: location.pathname + location.search, returnState: location.state }}
-                                        >
+                                        <Link className="vt-detail-remix" to={creatorWorkbenchPath(tool, preset?.id, selected?.id)} state={{ returnTo: location.pathname + location.search, returnState: location.state }}>
                                             {t("creator.remix")} →
                                         </Link>
                                     ))}
                             </aside>
+                            {recommendations.length > 0 && (
+                                <section className="vt-detail-related" aria-label={t("creator.relatedTemplates")}>
+                                    <h2>{t("creator.relatedTemplates")}</h2>
+                                    <div className="vt-detail-related-grid">
+                                        {recommendations.map((related) => (
+                                            <Link key={related.id} to={creatorTemplatePath(related.id)} state={{ listSearch }} className="vt-tile">
+                                                {related.coverUrl && <img loading="lazy" decoding="async" alt="" src={related.coverUrl} />}
+                                                <span className="vt-tile-caption">{related.name}</span>
+                                            </Link>
+                                        ))}
+                                    </div>
+                                </section>
+                            )}
                         </div>
                         {guide?.sections?.length ? (
-                            <section className="divide-y divide-border rounded-xl border border-border bg-surface px-5">
+                            <section className="vt-detail-guide">
                                 {guide.sections.map((section) => (
                                     <details key={section.question} className="py-3">
                                         <summary className="cursor-pointer font-medium">{section.question}</summary>
@@ -148,19 +150,6 @@ export default function CreatorTemplateDetail() {
                                 ))}
                             </section>
                         ) : null}
-                        {recommendations.length > 0 && (
-                            <section className="space-y-3">
-                                <h2 className="text-lg font-semibold">{t("creator.relatedTemplates")}</h2>
-                                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                                    {recommendations.map((related) => (
-                                        <Link key={related.id} to={creatorTemplatePath(related.id)} state={{ listSearch }} className="overflow-hidden rounded-lg border border-border bg-surface">
-                                            {related.coverUrl && <img className="aspect-video w-full object-cover" loading="lazy" alt="" src={related.coverUrl} />}
-                                            <span className="block p-2 text-sm font-medium">{related.name}</span>
-                                        </Link>
-                                    ))}
-                                </div>
-                            </section>
-                        )}
                     </>
                 )}
             </div>

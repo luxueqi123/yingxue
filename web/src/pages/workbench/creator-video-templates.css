@@ -1,53 +1,77 @@
-.vt-page {
-    --vt-ink: var(--color-foreground);
-    --vt-base: var(--color-background);
-    --vt-muted: color-mix(in srgb, var(--vt-ink) 70%, var(--vt-base));
-    --vt-pad: clamp(1rem, 3.4vw, 4.5rem);
+.app-user-workspace .app-user-content.vt-page {
+    --vt-ink: #14181d;
+    --vt-base: #f3f6f9;
+    --vt-muted: #4a535d;
+    --vt-soft: #7b848e;
+    --vt-track: rgb(22 34 48 / 6%);
+    --vt-line: rgb(22 34 48 / 14%);
+    --vt-chip: rgb(255 255 255 / 60%);
+    --vt-chip-active: #fff;
+    --vt-glass: linear-gradient(145deg, #ffffffa8, #ffffff57 53%, #ffffff75);
+    --vt-glass-rim: #ffffffeb;
+    --vt-glass-shadow: inset 0 1px 1px #fffffffa, inset 0 -1px #ffffff80, 0 18px 45px #1c344817, 0 3px 9px #1c34480a;
+    --vt-pad: clamp(24px, 3vw, 72px);
     container-type: inline-size;
-    background: var(--vt-base);
+    background:
+        radial-gradient(52% 300px at 14% 0, #7cbfd75c, transparent 78%), radial-gradient(44% 280px at 86% 0, #e7ad8f42, transparent 80%), radial-gradient(70% 420px at 50% 8%, #cedcf052, transparent 82%), linear-gradient(#edf2f6, #f4f7f9 620px, #f6f8fa);
+    background-attachment: local;
+    color: var(--vt-ink);
+}
+.dark .app-user-workspace .app-user-content.vt-page {
+    --vt-ink: #f3f4f5;
+    --vt-base: #0b0b0c;
+    --vt-muted: #b3b9c0;
+    --vt-soft: #a4aab0;
+    --vt-track: rgb(255 255 255 / 6%);
+    --vt-line: rgb(255 255 255 / 16%);
+    --vt-chip: rgb(255 255 255 / 5%);
+    --vt-chip-active: #353536;
+    --vt-glass: linear-gradient(145deg, #ffffff12, #ffffff07 55%, #ffffff0b);
+    --vt-glass-rim: #ffffff17;
+    --vt-glass-shadow: inset 0 1px #ffffff12, 0 18px 48px #00000052;
+    background: radial-gradient(52% 300px at 14% 0, #488db129, transparent 78%), radial-gradient(44% 280px at 86% 0, #8a76ba1c, transparent 80%), linear-gradient(#0d0e10, #0b0b0c 620px);
 }
 .vt-hero {
     display: grid;
     justify-items: center;
     text-align: center;
-    gap: 1.25rem;
-    padding: clamp(2.75rem, 4.5vw, 5rem) var(--vt-pad) 2.2rem;
-    background:
-        radial-gradient(ellipse at 14% -28%, color-mix(in srgb, #75bdde 46%, transparent), transparent 61%), radial-gradient(ellipse at 88% -18%, color-mix(in srgb, #d5b5a6 36%, transparent), transparent 56%),
-        linear-gradient(0deg, transparent, color-mix(in srgb, #80addc 16%, transparent));
+    padding: 62px var(--vt-pad) 32px;
 }
-.vt-hero h1,
-.vt-section-heading h2 {
+:root .app-user-content.vt-page :is(.vt-hero h1, .vt-section-heading h2) {
     font-family: Georgia, "Songti SC", STSong, "Noto Serif CJK SC", "SimSun", serif;
     color: var(--vt-ink);
-    line-height: 1.12;
+    font-weight: 500;
+    letter-spacing: normal;
 }
 .vt-hero h1 {
-    font-size: clamp(2.8rem, 4.8vw, 5.5rem);
-    font-weight: 700;
-    letter-spacing: -0.045em;
+    font-size: clamp(40px, 4vw, 72px);
+    line-height: 1.04;
+    text-wrap: balance;
 }
 .vt-hero p {
-    max-width: 43rem;
-    margin: 0;
+    max-width: 720px;
+    margin: 16px 0 0;
     color: var(--vt-muted);
-    font-size: clamp(0.95rem, 1.15vw, 1.12rem);
-    line-height: 1.75;
+    font-size: 16px;
+    line-height: 1.65;
+    text-wrap: pretty;
 }
 .vt-search {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
-    width: min(100%, 35rem);
-    border: 1px solid color-mix(in srgb, var(--color-border) 65%, white);
-    border-radius: 99rem;
-    background: color-mix(in srgb, var(--color-surface) 85%, transparent);
-    box-shadow: 0 9px 30px color-mix(in srgb, var(--vt-ink) 9%, transparent);
-    color: var(--vt-muted);
-    padding: 0.76rem 1.1rem;
+    gap: 10px;
+    width: min(560px, 100%);
+    height: 46px;
+    margin-top: 26px;
+    border: 1px solid var(--vt-glass-rim);
+    border-radius: 999px;
+    background: var(--vt-glass);
+    box-shadow: var(--vt-glass-shadow);
+    color: var(--vt-soft);
+    padding: 0 12px 0 16px;
 }
 .vt-search:focus-within {
-    outline: 2px solid var(--color-primary);
+    border-color: var(--vt-soft);
 }
 .vt-search input {
     min-width: 0;
@@ -55,8 +79,22 @@
     border: 0;
     outline: 0;
     background: transparent;
-    font-size: 0.95rem;
+    font-size: 14.5px;
     color: var(--vt-ink);
+}
+.vt-search input::placeholder {
+    color: var(--vt-soft);
+}
+.vt-search > svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+}
+.vt-search button {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--vt-track);
 }
 .vt-search button,
 .vt-rail-nav button {
@@ -64,12 +102,12 @@
     place-items: center;
 }
 .vt-body {
-    max-width: 125rem;
+    max-width: 2344px;
     margin-inline: auto;
-    padding: 0 var(--vt-pad) 4rem;
+    padding: 0 var(--vt-pad) 140px;
 }
 .vt-section {
-    padding-block: 1.4rem 1.8rem;
+    margin-bottom: 36px;
 }
 .vt-section-heading {
     display: flex;
@@ -80,8 +118,8 @@
     margin-bottom: 1rem;
 }
 .vt-section-heading h2 {
-    font-size: clamp(1.45rem, 1.7vw, 2.1rem);
-    font-weight: 700;
+    font-size: 26px;
+    line-height: 1.2;
 }
 .vt-rail-nav,
 .vt-filters {
@@ -90,20 +128,23 @@
     gap: 0.45rem;
 }
 .vt-rail-nav {
-    color: var(--vt-muted);
-    font-size: 0.82rem;
+    color: var(--vt-soft);
+    font-size: 13px;
 }
 .vt-rail-nav button {
-    width: 2rem;
-    height: 2rem;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
-    color: var(--vt-base);
-    background: var(--vt-ink);
+    color: #fff;
+    background: rgb(10 10 12 / 42%);
+}
+.vt-rail-nav button:hover {
+    background: rgb(10 10 12 / 64%);
 }
 .vt-rail,
 .vt-grid {
     --columns: 6;
-    --gap: clamp(0.65rem, 1.15vw, 1.4rem);
+    --gap: 20px;
     display: grid;
     gap: var(--gap);
 }
@@ -111,7 +152,7 @@
     grid-auto-flow: column;
     grid-auto-columns: calc((100% - (var(--columns) - 1) * var(--gap)) / var(--columns));
     overflow-x: auto;
-    scroll-snap-type: x proximity;
+    scroll-snap-type: x mandatory;
     overscroll-behavior-x: contain;
     padding-block: 2px 0.5rem;
     scrollbar-width: thin;
@@ -126,8 +167,17 @@
     overflow: hidden;
     aspect-ratio: 9 / 16;
     scroll-snap-align: start;
-    border-radius: clamp(0.75rem, 1.15vw, 1.55rem);
+    border-radius: 24px;
     background: #18232b;
+    transition:
+        transform 200ms ease,
+        box-shadow 200ms ease;
+}
+.vt-tile:hover {
+    transform: scale(1.02);
+    box-shadow:
+        0 24px 48px #1c344838,
+        0 4px 10px #1c344814;
 }
 .vt-tile img,
 .vt-tile video {
@@ -156,8 +206,11 @@
     text-shadow: 0 1px 5px #0009;
 }
 .vt-tile .vt-rank {
+    flex: 0 0 34px;
+    color: transparent;
+    -webkit-text-stroke: 2px rgb(255 255 255 / 76%);
     font:
-        italic 500 clamp(2.4rem, 3vw, 3.8rem)/0.9 Georgia,
+        400 48px/1 Georgia,
         serif;
 }
 .vt-tile-text {
@@ -166,8 +219,9 @@
     gap: 0.2rem;
 }
 .vt-tile-text strong {
-    font-size: clamp(0.86rem, 1.03vw, 1.12rem);
-    line-height: 1.24;
+    font-size: 15.5px;
+    font-weight: 650;
+    line-height: 1.35;
 }
 .vt-tile-text small {
     color: #fffe;
@@ -177,20 +231,35 @@
     flex-wrap: wrap;
 }
 .vt-filters button {
-    border: 1px solid var(--color-border);
+    min-height: 34px;
+    border: 1px solid transparent;
     border-radius: 99rem;
-    background: var(--color-surface);
+    background: transparent;
     color: var(--vt-muted);
-    padding: 0.36rem 0.85rem;
-    font-size: 0.85rem;
+    padding: 0 15px;
+    font-size: 13.5px;
+    font-weight: 600;
 }
 .vt-filters button[aria-pressed="true"] {
-    color: var(--vt-base);
-    background: var(--vt-ink);
-    border-color: var(--vt-ink);
+    color: var(--vt-ink);
+    background: var(--vt-chip-active);
+    box-shadow:
+        0 1px 2px #1c344814,
+        0 4px 14px #1c34481a;
 }
 .vt-categories {
     margin-bottom: 1.1rem;
+    padding: 4px;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    border: 1px solid var(--vt-glass-rim);
+    border-radius: 999px;
+    background: var(--vt-glass);
+    scrollbar-width: none;
+}
+.vt-categories button {
+    flex: none;
+    white-space: nowrap;
 }
 .vt-page button {
     cursor: pointer;
@@ -209,10 +278,10 @@
     gap: 0.55rem;
 }
 .vt-directory-controls select {
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--vt-line);
     border-radius: 0.6rem;
     color: var(--vt-ink);
-    background: var(--color-surface);
+    background: var(--vt-chip);
     padding: 0.38rem 0.65rem;
 }
 .vt-rising {
@@ -226,8 +295,179 @@
     border-radius: 0.35rem;
 }
 .vt-page :is(button, a):focus-visible {
-    outline: 3px solid var(--color-primary);
+    outline: 2px solid var(--vt-ink);
     outline-offset: -3px;
+}
+.vt-detail-shell {
+    --vt-player-h: min(78vh, 960px);
+    padding-bottom: 96px;
+}
+.vt-detail-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 22px 0 18px;
+    color: var(--vt-muted);
+    font-size: 13.5px;
+}
+.vt-detail-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(24px, 3vw, 72px);
+    max-width: 2000px;
+    margin-inline: auto;
+}
+.vt-detail-player {
+    position: sticky;
+    top: 20px;
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+    width: min(100%, var(--vt-player-h) * 9 / 16);
+    margin-inline: auto;
+}
+.vt-detail-video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 9 / 16;
+    border-radius: 28px;
+    background: #0d0d0f;
+    box-shadow:
+        0 34px 80px #1c34483d,
+        0 6px 18px #1c34481a;
+    object-fit: contain;
+}
+.vt-detail-clip {
+    width: 44px;
+    flex: none;
+    overflow: hidden;
+    border: 1px solid var(--vt-line);
+    border-radius: 8px;
+    background: var(--vt-chip);
+    text-align: start;
+}
+.vt-detail-clip[aria-pressed="true"],
+.vt-detail-clip:hover {
+    border-color: var(--vt-ink);
+}
+.vt-detail-make {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 18px;
+    color: var(--vt-ink);
+}
+.vt-detail-make .vt-replacements {
+    height: 38px;
+    border-radius: 18px;
+    background: var(--vt-track);
+}
+.vt-detail-make .vt-replacements :is(.app-segmented-item, .app-segmented-thumb) {
+    border-radius: 999px;
+}
+.vt-detail-make .vt-replacements .app-segmented-item {
+    min-width: 0;
+    padding-inline: 7px;
+    color: var(--vt-muted);
+    font-size: clamp(11px, 1vw, 14px);
+    font-weight: 600;
+}
+.vt-detail-make .vt-replacements .app-segmented-item[aria-checked="true"] {
+    color: var(--vt-ink);
+}
+.vt-detail-make .vt-replacements .app-segmented-thumb {
+    background: var(--vt-chip-active);
+    box-shadow:
+        0 1px 2px #1c344814,
+        0 4px 14px #1c34481a;
+}
+:root .app-user-content.vt-page .vt-detail-make h1 {
+    color: var(--vt-ink);
+    font:
+        500 clamp(30px, 3.2vw, 46px)/1.06 Georgia,
+        "Songti SC",
+        STSong,
+        "Noto Serif CJK SC",
+        SimSun,
+        serif;
+    text-wrap: balance;
+}
+.vt-detail-remix {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 18px;
+    border-radius: 999px;
+    background: var(--vt-ink);
+    color: var(--vt-base) !important;
+    font-size: 14px;
+    font-weight: 650;
+}
+.vt-detail-related {
+    display: grid;
+    grid-column: 1 / -1;
+    gap: 16px;
+    min-width: 0;
+}
+.vt-detail-related h2 {
+    color: var(--vt-ink);
+    font-size: 14px;
+    font-weight: 650;
+}
+.vt-detail-related-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(94px, 1fr));
+    gap: 20px 12px;
+}
+.vt-detail-related-grid .vt-tile {
+    max-width: 145px;
+    border-radius: 18px;
+}
+.vt-detail-related-grid .vt-tile-caption {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 40px 8px 10px;
+    font-size: 12px;
+    font-weight: 650;
+}
+.vt-detail-guide {
+    margin: 36px auto 0;
+    max-width: 1040px;
+    border-top: 1px solid var(--vt-line);
+}
+.vt-detail-guide details {
+    border-bottom: 1px solid var(--vt-line);
+}
+.vt-detail-guide summary {
+    padding: 6px 0;
+    font-size: 15.5px;
+}
+.vt-detail-guide p {
+    color: var(--vt-muted);
+}
+@container (max-width: 680px) {
+    .vt-detail-stage {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .vt-detail-player {
+        position: static;
+        width: min(100%, 360px);
+    }
+    .vt-detail-video {
+        border-radius: 18px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .vt-tile {
+        transition: none;
+    }
+    .vt-tile:hover {
+        transform: none;
+    }
 }
 @container (max-width: 76rem) {
     .vt-rail,
@@ -253,6 +493,13 @@
         --columns: 2;
     }
     .vt-hero {
-        gap: 1rem;
+        padding-top: 34px;
+    }
+    .vt-hero h1 {
+        font-size: 38px;
+    }
+    .vt-search {
+        height: 44px;
+        margin-top: 16px;
     }
 }
