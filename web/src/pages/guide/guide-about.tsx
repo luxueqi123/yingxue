@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowRight, BookOpen, CheckCircle2, ChevronDown } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, ChevronDown } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -204,14 +204,14 @@ export function GuideAbout({ brand }: { brand: string }) {
                 </dl>
             </section>
 
-            <section className="guide-about-section">
+            <section className="guide-about-section guide-about-faq">
                 <h2>{t("creator.aboutFaq")}</h2>
                 <div className="guide-faq-list">
                     {faqs.map(([question, answer]) => (
                         <details key={question}>
                             <summary>
-                                {question}
-                                <ChevronDown aria-hidden size={16} />
+                                <span>{question}</span>
+                                <ChevronDown aria-hidden size={18} />
                             </summary>
                             <p>{answer}</p>
                         </details>
@@ -219,17 +219,19 @@ export function GuideAbout({ brand }: { brand: string }) {
                 </div>
             </section>
 
-            <footer className="guide-about-footer">
-                <h2>{t("creator.aboutLaunchHeading")}</h2>
-                <div>
-                    <Link to={canvas} className="guide-about-action guide-about-action-primary">
-                        {t("creator.newProject")}
-                        <ArrowRight aria-hidden size={16} />
-                    </Link>
-                    <Link to="/skills" className="guide-about-action">
-                        <BookOpen aria-hidden size={16} />
-                        {t("creator.skillLibrary")}
-                    </Link>
+            <footer id="start-creating" className="guide-about-footer">
+                <div className="guide-about-footer-inner">
+                    <h2 className="guide-about-footer-title">{t("creator.aboutLaunchHeading")}</h2>
+                    <p>{t("creator.aboutLaunchAccess")}</p>
+                    <div className="guide-about-actions">
+                        <Link to={canvas} className="guide-about-action guide-about-action-primary">
+                            {t("creator.openCanvas")}
+                            <ArrowUpRight aria-hidden size={16} />
+                        </Link>
+                        <Link to="/skills" className="guide-about-action guide-about-action-secondary">
+                            {t("creator.aboutLaunchSkills")}
+                        </Link>
+                    </div>
                 </div>
             </footer>
         </article>

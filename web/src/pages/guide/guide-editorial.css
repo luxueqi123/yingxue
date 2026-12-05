@@ -16,6 +16,7 @@
 
 .guide-about {
     --about-accent: oklch(45% 0.14 260);
+    --about-footer-glow: var(--color-neutral-100);
     display: grid;
     gap: clamp(64px, 10vw, 128px);
     padding-block: clamp(48px, 8vw, 96px) 3rem;
@@ -26,6 +27,7 @@
 
 .dark .guide-about {
     --about-accent: oklch(75% 0.14 260);
+    --about-footer-glow: var(--color-neutral-800);
 }
 
 .guide-about-hero {
@@ -88,7 +90,7 @@
     object-fit: cover;
 }
 
-:root .app-user-content.guide-editorial-surface .guide-about h2 {
+:root .app-user-content.guide-editorial-surface .guide-about h2:not(.guide-about-footer-title) {
     margin: 0 0 clamp(24px, 4vw, 40px);
     color: var(--foreground);
     font-size: clamp(24px, 3.2vw, 36px);
@@ -385,8 +387,7 @@
     line-height: 1.6;
 }
 
-.guide-about-links,
-.guide-about-footer > div {
+.guide-about-links {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -408,28 +409,61 @@
 
 .guide-about-action {
     display: inline-flex;
-    width: fit-content;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    padding: 0.65rem 1rem;
-    border: 1px solid var(--user-border);
-    border-radius: var(--r-lg);
-    background: var(--user-surface);
-    font-weight: 600;
+    gap: 8px;
+    padding: 12px 24px;
+    border: 1px solid;
+    border-radius: var(--r-full);
+    font-size: 14px;
+    font-weight: 550;
+    letter-spacing: -0.01em;
+    line-height: 1.6154;
+    text-decoration: none;
+    transition:
+        transform 150ms,
+        background-color 200ms,
+        border-color 200ms,
+        color 200ms;
 }
 
 .guide-about-action:hover {
-    border-color: var(--user-border-strong);
+    transform: translateY(-1px);
+}
+
+.guide-about-action:active {
+    transform: translateY(0);
 }
 
 .guide-about-action-primary {
-    background: var(--primary);
-    color: var(--primary-foreground);
+    border-color: var(--foreground);
+    background-color: var(--foreground);
+    color: var(--background);
 }
 
 .guide-about-action-primary:hover {
-    color: var(--primary-foreground);
+    border-color: color-mix(in srgb, var(--foreground) 90%, transparent);
+    background-color: color-mix(in srgb, var(--foreground) 90%, transparent);
+    color: var(--background);
+}
+
+.guide-about-action-secondary {
+    border-color: color-mix(in srgb, var(--foreground) 15%, transparent);
+    background-color: color-mix(in srgb, var(--foreground) 3.5%, transparent);
+    color: var(--foreground);
+    backdrop-filter: blur(8px);
+}
+
+.guide-about-action-secondary:hover {
+    border-color: color-mix(in srgb, var(--foreground) 28%, transparent);
+    background-color: color-mix(in srgb, var(--foreground) 7%, transparent);
+    color: var(--foreground);
+}
+
+.guide-about-action:focus-visible,
+.guide-about-faq summary:focus-visible {
+    outline: 2px solid var(--about-accent);
+    outline-offset: 3px;
 }
 
 .guide-faq-list details {
@@ -470,15 +504,105 @@
     color: var(--user-ink-muted);
 }
 
+.guide-about-faq {
+    gap: 0;
+}
+
+.guide-about-faq .guide-faq-list details {
+    border-color: color-mix(in srgb, var(--foreground) 10%, transparent);
+    transition: border-color 200ms;
+}
+
+.guide-about-faq .guide-faq-list details:hover {
+    border-bottom-color: color-mix(in srgb, var(--foreground) 20%, transparent);
+}
+
+.guide-about-faq summary {
+    padding-block: 22px;
+    color: var(--foreground);
+    font-size: clamp(16px, 2vw, 18px);
+    font-weight: 550;
+    line-height: 1.4;
+    transition: color 200ms;
+}
+
+.guide-about-faq summary svg {
+    color: color-mix(in srgb, var(--foreground) 45%, transparent);
+    transition:
+        transform 250ms,
+        color 200ms;
+}
+
+.guide-about-faq summary:hover,
+.guide-about-faq details[open] :is(summary, svg) {
+    color: var(--about-accent);
+}
+
+.guide-about-faq details > p {
+    max-width: 900px;
+    margin: 0;
+    padding-bottom: 24px;
+    color: color-mix(in srgb, var(--foreground) 75%, transparent);
+    font-size: 15px;
+    line-height: 1.7;
+}
+
 .guide-about-footer {
-    display: grid;
-    justify-items: center;
-    gap: 1.35rem;
+    position: relative;
+    overflow: hidden;
+    padding: clamp(56px, 8vw, 96px) 24px;
+    border: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent);
+    border-radius: clamp(16px, 2.5vw, 24px);
+    background-color: color-mix(in srgb, var(--foreground) 2.5%, transparent);
     text-align: center;
 }
 
-.guide-about-footer > div {
+.guide-about-footer::before {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 600px;
+    height: 280px;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(ellipse at center, color-mix(in srgb, var(--about-footer-glow) 18%, transparent), transparent 70%);
+    filter: blur(60px);
+    pointer-events: none;
+    content: "";
+}
+
+.guide-about-footer-inner {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 720px;
+    margin-inline: auto;
+}
+
+:root .app-user-content.guide-editorial-surface .guide-about-footer-title {
+    margin: 0 0 16px;
+    color: var(--foreground);
+    font-size: clamp(28px, 4.2vw, 44px);
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    text-wrap: balance;
+}
+
+.guide-about-footer-inner > p {
+    margin: 0 0 32px;
+    color: color-mix(in srgb, var(--foreground) 68%, transparent);
+    font-size: clamp(15px, 1.8vw, 17px);
+    line-height: 1.6;
+    text-wrap: balance;
+}
+
+.guide-about-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: center;
+    gap: 14px;
 }
 
 .guide-help {
@@ -657,15 +781,29 @@
     }
 }
 
+@media (max-width: 480px) {
+    .guide-about-actions {
+        width: 100%;
+        flex-direction: column;
+    }
+
+    .guide-about-action {
+        width: 100%;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .guide-about .guide-about-feature,
     .guide-about .guide-about-steps .guide-about-card,
-    .guide-about-feature-indicator {
+    .guide-about-feature-indicator,
+    .guide-about-action,
+    .guide-about-faq :is(details, summary, svg) {
         transition: none;
     }
 
     .guide-about .guide-about-feature:hover,
-    .guide-about .guide-about-steps .guide-about-card:hover {
+    .guide-about .guide-about-steps .guide-about-card:hover,
+    .guide-about-action:hover {
         transform: none;
     }
 }
