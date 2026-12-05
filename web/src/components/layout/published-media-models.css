@@ -32,11 +32,14 @@
     color: var(--model-tag-accent);
 }
 
-.published-media-model-tags {
+:root .app-user-content .published-media-model-group ul.published-media-model-tags {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
 .published-media-model-tags li {

@@ -659,6 +659,7 @@ export const creatorEditorialMessages = {
     ],
     blogRead: ["阅读文章", "閱讀文章", "閱讀文章", "Read article", "記事を読む", "글 읽기", "Leer artículo", "Ler artigo", "Lire l’article", "Artikel lesen"],
     blogArticles: ["文章", "文章", "文章", "Articles", "記事", "글", "Artículos", "Artigos", "Articles", "Artikel"],
+    blogArticleCount: ["{{count}} 篇文章", "{{count}} 篇文章", "{{count}} 篇文章", "{{count}} articles", "記事 {{count}} 件", "글 {{count}}개", "{{count}} artículos", "{{count}} artigos", "{{count}} articles", "{{count}} Artikel"],
     aboutModelIntro: [
         "在画布上直接调用业内主流图像与视频生成模型。可根据镜头风格灵活切换模型，按所选任务与模型扣除积分。",
         "在畫布上直接調用主流圖像與影片生成模型。可按鏡頭風格切換模型，並按所選任務與模型扣除積分。",

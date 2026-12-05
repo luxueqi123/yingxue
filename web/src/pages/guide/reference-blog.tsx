@@ -135,7 +135,6 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
                 </div>
             </Link>
             <section className="guide-blog-directory" aria-labelledby="guide-blog-list-title">
-                <h2 id="guide-blog-list-title">{t("creator.blogArticles")}</h2>
                 <div className="guide-blog-filter" aria-label={t("creator.blogArticles")}>
                     {["", ...source.categories].map((item) => {
                         const count = item ? remainder.filter((article) => article.category === item).length : remainder.length;
@@ -147,6 +146,10 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
                             )
                         );
                     })}
+                </div>
+                <div className="guide-blog-grid-heading">
+                    <h2 id="guide-blog-list-title">{category ? t(categoryKeys[category]) : t("common.all")}</h2>
+                    <span role="status">{t("creator.blogArticleCount", { count: visible.length })}</span>
                 </div>
                 <div className="guide-blog-grid">
                     {visible.map((article) => (

@@ -87,9 +87,22 @@
     margin-top: 2.5rem;
 }
 
-.guide-blog-directory > h2 {
+.guide-blog-grid-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.guide-blog-grid-heading h2 {
     font-size: clamp(1.45rem, 2.2vw, 2.1rem);
     font-weight: 700;
+}
+
+.guide-blog-grid-heading span {
+    color: var(--user-ink-muted);
+    font-size: var(--fs-caption);
 }
 
 .guide-blog-read {
