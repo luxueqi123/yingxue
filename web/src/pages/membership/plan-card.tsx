@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronRight, Gift } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Gift } from "lucide-react";
 import { Link } from "react-router";
 import { PaymentBrandIcon } from "@/components/payment-brand-icons";
 import { formatCredits } from "@/constant/credits";
@@ -142,6 +142,33 @@ export function PlanCard({ plan, months, seats, seatControl, displayCurrency, ex
                         ))}
                     </ul>
                 </div>
+                <details className="pricing-plan-details">
+                    <summary>
+                        {t("creator.pricingMoreBenefits")}
+                        <ChevronDown aria-hidden size={15} />
+                    </summary>
+                    <ul>
+                        <li>
+                            <Check aria-hidden size={14} />
+                            {t("creator.aboutBillingQuote")}
+                        </li>
+                        <li>
+                            <Check aria-hidden size={14} />
+                            {t("creator.aboutBillingFailed")}
+                        </li>
+                        {seats ? (
+                            <li>
+                                <Check aria-hidden size={14} />
+                                {t("creator.helpTeam")}
+                            </li>
+                        ) : (
+                            <li>
+                                <Check aria-hidden size={14} />
+                                {t("creator.aboutBillingEditing")}
+                            </li>
+                        )}
+                    </ul>
+                </details>
             </section>
         </article>
     );

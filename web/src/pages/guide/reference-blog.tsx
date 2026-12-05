@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { AppModal } from "@/components/ui/product/app-modal/app-modal";
+import { ArrowRight } from "lucide-react";
 import { authPageURL } from "@/lib/auth-entry";
 import { useUserStore } from "@/stores/use-user-store";
 import source from "./reference-blog/index.json";
@@ -113,7 +114,7 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
     }
 
     const [featured, ...remainder] = source.articles;
-    const visible = category ? source.articles.filter((article) => article.category === category) : remainder;
+    const visible = category ? remainder.filter((article) => article.category === category) : remainder;
     return (
         <div className="guide-blog-index">
             <header className="guide-blog-intro">
@@ -127,29 +128,44 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
                     <h2>{featured.title}</h2>
                     <p>{featured.excerpt}</p>
                     <ArticleMeta article={featured} />
+                    <span className="guide-blog-read">
+                        {t("creator.blogRead")}
+                        <ArrowRight aria-hidden size={15} />
+                    </span>
                 </div>
             </Link>
-            <div className="guide-blog-filter" aria-label={t("creator.blog")}>
-                {["", ...source.categories].map((item) => (
-                    <button key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(item)}>
-                        {item ? t(categoryKeys[item]) : t("common.all")}
-                    </button>
-                ))}
-            </div>
-            <h2 className="mb-4 font-semibold">{category ? t(categoryKeys[category]) : t("common.all")}</h2>
-            <div className="guide-blog-grid">
-                {visible.map((article) => (
-                    <Link key={article.slug} to={`/blog/${article.slug}`} className="guide-blog-card">
-                        <img src={article.cover} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
-                        <div>
-                            <span className="guide-category">{t(categoryKeys[article.category])}</span>
-                            <h3>{article.title}</h3>
-                            <p>{article.excerpt}</p>
-                            <ArticleMeta article={article} />
-                        </div>
-                    </Link>
-                ))}
-            </div>
+            <section className="guide-blog-directory" aria-labelledby="guide-blog-list-title">
+                <h2 id="guide-blog-list-title">{t("creator.blogArticles")}</h2>
+                <div className="guide-blog-filter" aria-label={t("creator.blogArticles")}>
+                    {["", ...source.categories].map((item) => {
+                        const count = item ? remainder.filter((article) => article.category === item).length : remainder.length;
+                        return (
+                            count > 0 && (
+                                <button key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(item)}>
+                                    {item ? t(categoryKeys[item]) : t("common.all")} <span>{count.toLocaleString()}</span>
+                                </button>
+                            )
+                        );
+                    })}
+                </div>
+                <div className="guide-blog-grid">
+                    {visible.map((article) => (
+                        <Link key={article.slug} to={`/blog/${article.slug}`} className="guide-blog-card">
+                            <img src={article.cover} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                            <div>
+                                <span className="guide-category">{t(categoryKeys[article.category])}</span>
+                                <h3>{article.title}</h3>
+                                <p>{article.excerpt}</p>
+                                <ArticleMeta article={article} />
+                                <span className="guide-blog-read">
+                                    {t("creator.blogRead")}
+                                    <ArrowRight aria-hidden size={14} />
+                                </span>
+                            </div>
+                        </Link>
+                    ))}
+                </div>
+            </section>
         </div>
     );
 }

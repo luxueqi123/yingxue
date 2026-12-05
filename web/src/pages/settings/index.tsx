@@ -52,7 +52,7 @@ const configSections: Array<{ key: ConfigSectionKey; group: ConfigSectionGroup; 
 export function isConfigSection(value: string | null): value is ConfigSectionKey {
     return configSections.some((section) => section.key === value);
 }
-export default function SettingsPage() {
+export default function SettingsPage({ defaultSection = "profile", channelIntro }: { defaultSection?: ConfigSectionKey; channelIntro?: ReactNode } = {}) {
     const { message } = App.useApp();
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -62,13 +62,13 @@ export default function SettingsPage() {
         navigate(target.to, { state: target.state, replace: true });
     };
     const [searchParams, setSearchParams] = useSearchParams();
-    const requestedSection = searchParams.get("section");
+    const requestedSection = searchParams.get("section") ?? defaultSection;
     const customChannelsEnabled = useUserStore((state) => state.features.customChannelsEnabled);
     const runtimeStatuses = usePluginStore((state) => state.runtimeStatuses);
     const runningHubPluginEnabled = runtimeStatuses[RUNNINGHUB_PLUGIN_ID] === "enabled";
     const comfyUIPluginEnabled = runtimeStatuses[COMFYUI_PLUGIN_ID] === "enabled";
     const requestedSectionEnabled = requestedSection !== "runninghub" || runningHubPluginEnabled;
-    const initialSection = isConfigSection(requestedSection) && requestedSectionEnabled ? requestedSection : "profile";
+    const initialSection = isConfigSection(requestedSection) && requestedSectionEnabled ? requestedSection : defaultSection;
     const [activeTab, setActiveTab] = useState<ConfigSectionKey>(initialSection === "channels" && !customChannelsEnabled ? "models" : initialSection);
     const config = useConfigStore((state) => state.config);
     const effectiveConfig = useEffectiveConfig();
@@ -95,8 +95,8 @@ export default function SettingsPage() {
             setActiveTab(requestedSection);
             return;
         }
-        setActiveTab(requestedSection === "channels" && !customChannelsEnabled ? "models" : "profile");
-    }, [customChannelsEnabled, requestedSection, visibleConfigSections]);
+        setActiveTab((requestedSection === "channels" || defaultSection === "channels") && !customChannelsEnabled ? "models" : defaultSection);
+    }, [customChannelsEnabled, defaultSection, requestedSection, visibleConfigSections]);
     useEffect(() => {
         if (!userId) return;
         let cancelled = false;
@@ -151,6 +151,7 @@ export default function SettingsPage() {
         ),
         channels: (
             <SettingsPane>
+                {channelIntro}
                 <ChannelSettingsPane
                     onOpenModels={() => selectSection("models")}
                     onOpenRunningHub={runningHubPluginEnabled ? () => selectSection("runninghub") : undefined}

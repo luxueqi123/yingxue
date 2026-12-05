@@ -1,0 +1,424 @@
+.app-user-content.guide-editorial-surface {
+    background: var(--user-surface, var(--background));
+}
+
+:root .app-user-content.guide-editorial-surface :is(.guide-about, .guide-help) :is(h1, h2, h3) {
+    font-family: var(--font-sans);
+}
+
+.guide-about {
+    display: grid;
+    gap: clamp(3.5rem, 7.5vw, 8rem);
+    padding-block: clamp(2.5rem, 6vw, 6.25rem) 3rem;
+    color: var(--user-ink, var(--foreground));
+}
+
+.guide-about-hero {
+    text-align: center;
+}
+
+.guide-about-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--user-border);
+    border-radius: var(--r-full);
+    background: var(--user-surface-muted);
+    font-size: var(--fs-caption);
+}
+
+.guide-about-label::before {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 50%;
+    background: var(--primary);
+    content: "";
+}
+
+:root .app-user-content.guide-editorial-surface .guide-about-hero h1 {
+    margin: 1.6rem auto 0;
+    max-width: 100%;
+    font-size: clamp(2.25rem, 4.35vw, 4.35rem);
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 1.12;
+    text-wrap: balance;
+}
+
+.guide-about-hero h1 span {
+    display: block;
+}
+
+.guide-about-hero > p {
+    max-width: 50rem;
+    margin: 1.5rem auto 0;
+    color: var(--user-ink-muted);
+    font-size: clamp(1rem, 1.3vw, 1.23rem);
+    line-height: 1.7;
+}
+
+.guide-about-intro-video {
+    margin: clamp(2rem, 4.5vw, 4.5rem) 0 0;
+}
+
+.guide-about-intro-video video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--r-xl);
+    background: #14191d;
+    box-shadow: var(--user-shadow-hover);
+    object-fit: contain;
+}
+
+.guide-about-intro-video figcaption {
+    margin-top: 0.6rem;
+    color: var(--user-ink-muted);
+    font-size: var(--fs-caption);
+    text-align: end;
+}
+
+:root .app-user-content.guide-editorial-surface :is(.guide-about, .guide-help) h2 {
+    font-weight: 750;
+    letter-spacing: -0.03em;
+}
+
+.guide-about h2,
+.guide-help h2 {
+    font-size: clamp(1.55rem, 2.5vw, 2.35rem);
+    line-height: 1.2;
+    text-wrap: balance;
+}
+
+.guide-story-panel,
+.guide-about-card,
+.guide-help-card {
+    border: 1px solid var(--user-border);
+    border-radius: var(--r-xl);
+    background: color-mix(in srgb, var(--user-surface-muted) 45%, var(--user-surface));
+}
+
+.guide-story-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: clamp(1.5rem, 3vw, 3.5rem);
+    padding: clamp(1.5rem, 3.4vw, 3.25rem);
+    line-height: 1.75;
+}
+
+.guide-story-panel p + p,
+.guide-about-lead,
+.guide-about-card p {
+    color: var(--user-ink-muted);
+}
+
+.guide-about-section {
+    display: grid;
+    gap: 1.2rem;
+    line-height: 1.65;
+}
+
+.guide-about-section > h2 {
+    margin-bottom: 0.8rem;
+}
+
+.guide-about-section > p {
+    max-width: 63rem;
+}
+
+.guide-about-steps,
+.guide-about-features,
+.guide-about-pairs {
+    display: grid;
+    gap: 1rem;
+}
+
+.guide-about-steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.guide-about-features {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.guide-about-pairs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.guide-about-card {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: 0.65rem;
+    padding: 1.45rem;
+}
+
+.guide-about-card h3 {
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.guide-about-card p,
+.guide-about-rule,
+.guide-about-card dt {
+    font-size: 0.9rem;
+}
+
+.guide-about-card dt {
+    color: var(--user-ink-muted);
+}
+
+.guide-about-step-number {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--primary);
+    font-family: var(--font-mono);
+    font-size: var(--fs-caption);
+    font-weight: 700;
+}
+
+.guide-about-step-number::after {
+    flex: 1;
+    height: 1px;
+    background: var(--user-border);
+    content: "";
+}
+
+.guide-about-feature:hover,
+.guide-help-card:hover {
+    border-color: var(--user-border-strong);
+    box-shadow: var(--user-shadow-hover);
+}
+
+.guide-about-rule {
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: start;
+}
+
+.guide-about-rule svg {
+    margin-top: 0.15em;
+}
+
+.guide-about-history {
+    display: grid;
+    max-width: 56rem;
+    margin-block: 0.25rem;
+}
+
+.guide-about-history li {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: 1.25rem;
+}
+
+.guide-about-history time {
+    padding-block: 0.85rem;
+    color: var(--user-ink-muted);
+    font-family: var(--font-mono);
+    font-size: var(--fs-caption);
+    text-align: end;
+}
+
+.guide-about-history li > span {
+    position: relative;
+    padding: 0.75rem 0 0.75rem 1.5rem;
+    border-inline-start: 1px solid var(--user-border);
+}
+
+.guide-about-history li > span::before {
+    position: absolute;
+    inset-block-start: 1.32rem;
+    inset-inline-start: -0.23rem;
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 50%;
+    background: var(--primary);
+    content: "";
+}
+
+.guide-about-links,
+.guide-about-footer > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+}
+
+.guide-inline-link,
+.guide-about-links a {
+    width: fit-content;
+    color: var(--primary);
+    font-weight: 600;
+    text-underline-offset: 0.22em;
+}
+
+.guide-inline-link:hover,
+.guide-about-links a:hover {
+    text-decoration: underline;
+}
+
+.guide-about-action {
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1rem;
+    border: 1px solid var(--user-border);
+    border-radius: var(--r-lg);
+    background: var(--user-surface);
+    font-weight: 600;
+}
+
+.guide-about-action:hover {
+    border-color: var(--user-border-strong);
+}
+
+.guide-about-action-primary {
+    background: var(--primary);
+    color: var(--primary-foreground);
+}
+
+.guide-about-action-primary:hover {
+    color: var(--primary-foreground);
+}
+
+.guide-faq-list details {
+    border-bottom: 1px solid var(--user-border);
+}
+
+.guide-faq-list details:first-child {
+    border-top: 1px solid var(--user-border);
+}
+
+.guide-faq-list summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 1.2rem;
+    cursor: pointer;
+    font-weight: 600;
+    list-style: none;
+}
+
+.guide-faq-list summary::-webkit-details-marker {
+    display: none;
+}
+
+.guide-faq-list summary svg {
+    flex-shrink: 0;
+    color: var(--user-ink-muted);
+}
+
+.guide-faq-list details[open] summary svg {
+    transform: rotate(180deg);
+}
+
+.guide-faq-list details > :is(p, div) {
+    max-width: 54rem;
+    padding-bottom: 1.1rem;
+    color: var(--user-ink-muted);
+}
+
+.guide-about-footer {
+    display: grid;
+    justify-items: center;
+    gap: 1.35rem;
+    text-align: center;
+}
+
+.guide-about-footer > div {
+    justify-content: center;
+}
+
+.guide-help {
+    display: grid;
+    gap: clamp(1.5rem, 3.5vw, 3.5rem);
+    padding-bottom: 3rem;
+    line-height: 1.65;
+}
+
+.guide-help :is(.guide-about-section, .guide-about-card, #tutorial, #community, #join) {
+    scroll-margin-top: 1.5rem;
+}
+
+.guide-help .guide-blog-intro {
+    margin-bottom: 0;
+}
+
+.guide-help-tutorial {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    overflow: hidden;
+}
+
+.guide-help-tutorial img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+
+.guide-help-tutorial > div {
+    display: grid;
+    justify-items: start;
+    gap: 0.85rem;
+    padding: clamp(1.25rem, 3vw, 2.35rem);
+}
+
+.guide-help-tutorial h2 {
+    font-size: clamp(1.35rem, 2.25vw, 2rem);
+}
+
+.guide-help-resources {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.875rem;
+}
+
+.guide-help-resources a {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1.1rem;
+    font-weight: 600;
+}
+
+.guide-help .guide-about-card h2 {
+    margin-bottom: 0.35rem;
+    font-size: clamp(1.25rem, 1.8vw, 1.65rem);
+}
+
+@media (max-width: 960px) {
+    .guide-about-steps,
+    .guide-about-features,
+    .guide-help-resources {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .guide-story-panel,
+    .guide-help-tutorial,
+    .guide-help-resources,
+    .guide-about-steps,
+    .guide-about-features,
+    .guide-about-pairs {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .guide-about-history li {
+        grid-template-columns: 5.25rem minmax(0, 1fr);
+        gap: 0.75rem;
+    }
+
+    .guide-about-history li > span {
+        padding-inline-start: 1rem;
+    }
+}

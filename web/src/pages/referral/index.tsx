@@ -1,6 +1,6 @@
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import { useTranslation } from "react-i18next";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, Button, Input, Skeleton } from "antd";
 import { ArrowLeft, Check, Copy, Gift, RefreshCw, Users } from "lucide-react";
 import { useState } from "react";
@@ -22,15 +22,17 @@ export default function ReferralPage() {
     const { t, locale } = useInterfaceTranslation();
     const { t: translate } = useTranslation();
     const { message } = App.useApp();
+    const queryClient = useQueryClient();
     const referralAvailable = useUserStore((state) => state.referralAvailable);
     const hydrated = useUserStore((state) => state.hydrated);
     const userId = useUserStore((state) => state.user?.id);
     const personalRewards = useQuery({ queryKey: ["referral-activity", userId, false, 1], queryFn: () => listReferralRewards(1), enabled: hydrated && Boolean(userId) && !referralAvailable });
     const [tab, setTab] = useState<RecordTab>("invitees");
     const [page, setPage] = useState(1);
-    const overview = useQuery({ queryKey: ["referral", "overview"], queryFn: getReferralOverview, enabled: referralAvailable });
-    const invitees = useQuery({ queryKey: ["referral", "invitees", page], queryFn: () => listReferralInvitees({ page, pageSize: PAGE_SIZE }), enabled: referralAvailable && tab === "invitees" });
-    const commissions = useQuery({ queryKey: ["referral", "commissions", page], queryFn: () => listReferralCommissions({ page, pageSize: PAGE_SIZE }), enabled: referralAvailable && tab === "commissions" });
+    const enabled = Boolean(userId && referralAvailable);
+    const overview = useQuery({ queryKey: ["referral", "overview", userId], queryFn: getReferralOverview, enabled });
+    const invitees = useQuery({ queryKey: ["referral", "invitees", userId, page], queryFn: () => listReferralInvitees({ page, pageSize: PAGE_SIZE }), enabled: enabled && tab === "invitees" });
+    const commissions = useQuery({ queryKey: ["referral", "commissions", userId, page], queryFn: () => listReferralCommissions({ page, pageSize: PAGE_SIZE }), enabled: enabled && tab === "commissions" });
 
     if (hydrated && !referralAvailable) {
         if (!userId) return <Navigate to="/home" replace />;
@@ -66,6 +68,7 @@ export default function ReferralPage() {
     const refresh = () => {
         void overview.refetch();
         void (tab === "invitees" ? invitees.refetch() : commissions.refetch());
+        void queryClient.invalidateQueries({ queryKey: ["referral-activity", userId, false] });
     };
     const records = tab === "invitees" ? invitees : commissions;
     const total = records.data?.total ?? 0;

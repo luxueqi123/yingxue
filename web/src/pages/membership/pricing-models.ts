@@ -1,8 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { usePublishedModelCatalog } from "@/components/layout/published-media-models";
 import { videoDurationOptions } from "@/lib/model-capabilities";
-import { getModelCatalog, type PublicChannelModel, type PublicChannelModelPriceTier } from "@/services/api/logical-models";
-import { useUserStore } from "@/stores/use-user-store";
+import type { PublicChannelModel, PublicChannelModelPriceTier } from "@/services/api/logical-models";
 import { exampleCost } from "./pricing-offers";
 
 export function tierLabel(tier: PublicChannelModelPriceTier, fallback: string) {
@@ -24,8 +23,7 @@ function priceExample(model: PublicChannelModel, tier: PublicChannelModelPriceTi
 }
 
 export function usePricingScenario(enabled: boolean) {
-    const userId = useUserStore((state) => state.user?.id);
-    const catalog = useQuery({ queryKey: ["pricing-model-catalog", userId || "guest"], queryFn: getModelCatalog, enabled, staleTime: 60_000 });
+    const catalog = usePublishedModelCatalog(enabled);
     const models = useMemo(
         () =>
             (catalog.data?.channels ?? []).flatMap((channel) =>

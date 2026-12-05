@@ -1,10 +1,12 @@
 import { interfaceLocales } from "@/lib/interface-locale-ids";
+import { creatorEditorialMessages } from "./creator-editorial-messages";
 import { pricingMessages } from "./pricing-messages";
 
 // Column order follows the site's locale picker. Each UI label has one value per supported locale.
 type Translations<T extends readonly string[] = typeof interfaceLocales> = { readonly [I in keyof T]: string };
 const labels = {
     ...pricingMessages,
+    ...creatorEditorialMessages,
     oneTimePurchase: ["一次性购买", "一次性購買", "單次購買", "Buy once", "一回払い", "일회성 구매", "Compra única", "Compra avulsa", "Achat unique", "Einmalkauf"],
     renewStatusCREATING: ["创建中", "建立中", "建立中", "Creating", "作成中", "생성 중", "Creando", "Criando", "Création", "Wird erstellt"],
     renewStatusAPPROVAL_PENDING: ["待授权", "待授權", "待授權", "Awaiting approval", "承認待ち", "승인 대기", "Pendiente de autorización", "Aguardando aprovação", "Autorisation en attente", "Freigabe ausstehend"],

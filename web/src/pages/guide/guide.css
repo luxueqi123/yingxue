@@ -1,49 +1,3 @@
-.guide-about-hero {
-    display: grid;
-    align-items: center;
-    gap: clamp(1.5rem, 4vw, 3.25rem);
-    padding-block: clamp(1.5rem, 4vw, 3rem);
-}
-
-.guide-about-intro-video {
-    min-width: 0;
-    margin: 0;
-}
-
-.guide-about-intro-video video {
-    display: block;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    object-fit: contain;
-    border-radius: var(--r-xl);
-    background: #10171c;
-}
-
-.guide-about-intro-video figcaption {
-    margin-top: 0.45rem;
-    color: var(--user-ink-muted);
-    font-size: var(--fs-caption);
-    text-align: end;
-}
-
-.guide-model-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-.guide-model-list li {
-    border: 1px solid var(--user-border);
-    border-radius: var(--r-md);
-    padding: 0.15rem 0.65rem;
-}
-
-@media (min-width: 960px) {
-    .guide-about-hero {
-        grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
-    }
-}
-
 .guide-title {
     font-size: clamp(1.8rem, 3.6vw, 3.6rem);
     font-weight: 650;
@@ -126,18 +80,43 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-    margin: 1.75rem 0;
+    margin: 1rem 0 1.4rem;
+}
+
+.guide-blog-directory {
+    margin-top: 2.5rem;
+}
+
+.guide-blog-directory > h2 {
+    font-size: clamp(1.45rem, 2.2vw, 2.1rem);
+    font-weight: 700;
+}
+
+.guide-blog-read {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.95rem;
+    color: var(--primary);
+    font-size: 0.875rem;
+    font-weight: 600;
 }
 
 .guide-category,
 .guide-blog-filter button {
     display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
     border: 1px solid var(--user-border);
     border-radius: var(--r-full);
     background: var(--user-surface-muted);
     color: var(--user-ink);
     padding: 0.25rem 0.65rem;
     font-size: var(--fs-caption);
+}
+
+.guide-blog-filter button span {
+    opacity: 0.75;
 }
 
 .guide-blog-filter button[aria-pressed="true"] {

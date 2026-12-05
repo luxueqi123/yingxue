@@ -3,8 +3,9 @@ import { useTranslation } from "react-i18next";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { Check, ChevronRight, Wallet } from "lucide-react";
+import { Check, ChevronRight, Layers3, Sparkles, UsersRound, Wallet } from "lucide-react";
 import { InterfaceLanguageSelect } from "@/components/layout/interface-language-select";
+import { PublishedMediaModels } from "@/components/layout/published-media-models";
 import { WorkspacePage } from "@/components/layout/workspace-page";
 import { EmptyState } from "@/components/ui/product/empty-state";
 import { usePaymentOrderFlow } from "@/components/payment/use-payment-order-flow";
@@ -362,11 +363,42 @@ export default function MembershipPage() {
                         <PricingReferencePanel initialCredits={periodCredits(plans[0], months, count)} scenario={scenario} />
                     </Suspense>
                 )}
+                {!shopMode && !homeMode && plans.length > 0 && (
+                    <>
+                        <section className="pricing-reference">
+                            <h2>{t("creator.pricingRightsHeading")}</h2>
+                            <div className="pricing-entitlement-grid">
+                                <Link to="/canvas">
+                                    <Layers3 aria-hidden size={19} />
+                                    <h3>{t("nav.tools.canvas")}</h3>
+                                    <p>{t("creator.aboutBillingEditing")}</p>
+                                </Link>
+                                <Link to="/toolbox">
+                                    <Sparkles aria-hidden size={19} />
+                                    <h3>{t("creator.aboutFeatureMedia")}</h3>
+                                    <p>{t("creator.aboutBillingQuote")}</p>
+                                </Link>
+                                <Link to={teamMode ? "/teams" : "/wallet"}>
+                                    {teamMode ? <UsersRound aria-hidden size={19} /> : <Wallet aria-hidden size={19} />}
+                                    <h3>{t(teamMode ? "creator.sharedWallet" : "creator.accountWallet")}</h3>
+                                    <p>{t(teamMode ? "creator.helpTeam" : "creator.pricingFaqCreditWhenAnswer")}</p>
+                                </Link>
+                            </div>
+                        </section>
+                        <section className="pricing-reference">
+                            <h2>{t("creator.aboutModels")}</h2>
+                            <PublishedMediaModels />
+                        </section>
+                    </>
+                )}
                 <section className="pricing-faq">
                     <h2>{t("creator.faq")}</h2>
                     {(
                         [
                             ["faqPack", "faqPackAnswer"],
+                            ["pricingFaqCreditWhen", "pricingFaqCreditWhenAnswer"],
+                            ["aboutFaqCharge", "aboutBillingQuote"],
+                            ["faqCredits", "aboutBillingFailed"],
                             ["faqTeam", "faqTeamAnswer"],
                             ["faqHome", "homeModelBilling"],
                         ] as const
