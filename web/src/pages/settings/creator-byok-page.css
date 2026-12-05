@@ -41,13 +41,19 @@
 }
 
 .creator-byok-page .creator-channel-model-picker {
+    display: inline-flex;
+    align-items: center;
     min-height: 21px;
     margin-inline-start: 6px;
-    padding: 0 6px;
+    padding: 0 2px;
     border: 1px solid var(--byok-line);
     border-radius: 5px;
+    background: var(--byok-panel);
     color: var(--byok-ink);
+    font-size: 12px;
+    font-weight: 600;
     line-height: 19px;
+    cursor: pointer;
 }
 
 .creator-byok-page .creator-channel-actions .ant-btn,
@@ -64,9 +70,11 @@
 }
 
 .creator-byok-page .creator-channel-actions .ant-btn-primary {
-    border-color: var(--byok-ink);
-    background: var(--byok-ink);
-    color: var(--byok-panel);
+    --button-primary-bg: var(--byok-ink);
+    --button-primary-hover-bg: color-mix(in srgb, var(--byok-ink) 86%, var(--byok-panel));
+    --button-primary-active-bg: var(--byok-ink);
+    --button-primary-fg: var(--byok-panel);
+    --button-primary-shadow: none;
 }
 
 .creator-byok-page .creator-channel-actions .ant-btn:not(:disabled):hover,
@@ -75,13 +83,6 @@
     border-color: var(--byok-line);
     background: var(--byok-hover);
     color: var(--byok-ink);
-}
-
-.creator-byok-page .creator-channel-actions .ant-btn-primary:not(:disabled):hover {
-    border-color: var(--byok-ink);
-    background: var(--byok-ink);
-    color: var(--byok-panel);
-    opacity: 0.86;
 }
 
 .creator-byok-back {

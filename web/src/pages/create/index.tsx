@@ -55,6 +55,7 @@ import { usePluginStore } from "@/stores/use-plugin-store";
 import {
     buildCreationMentionReferences,
     expandCreationPrompt,
+    includeCreationReferences,
     reconcileCreationAttachmentLimit,
     reconcileCreationAttachmentLimits,
     removeCreationReferenceTokens,
@@ -916,7 +917,9 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
             void Promise.all(launch.skillIds.map(id => getSkill(id))).then(results => {
                 if (launchScope !== getActiveUserScope() || launchEpoch !== draftEpochRef.current) return;
                 const skills = results.map(result => result.skill);
-                setDraftReferences(current => [...current.filter(item => !skills.some(skill => item.skill?.skillId === skill.skillId)), ...buildCreationMentionReferences(skills)]);
+                const references = buildCreationMentionReferences(skills);
+                setDraftReferences(current => [...current.filter(item => !skills.some(skill => item.skill?.skillId === skill.skillId)), ...references]);
+                setPrompt(current => includeCreationReferences(current, references));
             }).catch(() => toast.error(t("followupUi.skillLoadFailed")));
         }
         window.requestAnimationFrame(() => composerFocusRef.current?.focus());

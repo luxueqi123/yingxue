@@ -31,6 +31,13 @@ export function selectedCreationReferences(prompt: string, references: CreationR
     return references.filter((reference) => prompt.includes(canvasResourceMentionToken(reference)) || prompt.includes(`@${reference.label}`));
 }
 
+export function includeCreationReferences(prompt: string, references: CreationReference[]) {
+    const existing = new Set(selectedCreationReferences(prompt, references).map(canvasResourceMentionToken));
+    const missing = new Set(references.map(canvasResourceMentionToken).filter((token) => !existing.has(token)));
+    if (!missing.size) return prompt;
+    return [...missing, prompt].filter(Boolean).join(" ");
+}
+
 export function reconcileCreationAttachmentLimit(attachments: CreationAttachment[], references: CreationReference[], maxReferences: number) {
     const limit = Math.max(0, Math.floor(maxReferences));
     if (attachments.length <= limit) return { attachments, removedReferences: [] as CreationReference[] };

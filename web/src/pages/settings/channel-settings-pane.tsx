@@ -37,6 +37,7 @@ type ChannelSettingsPaneProps = {
 
 export function ChannelSettingsPane({ standalone = false, onOpenModels, onOpenRunningHub, onOpenComfyUI }: ChannelSettingsPaneProps) {
     const { t } = useInterfaceTranslation();
+    const { t: translateUI } = useTranslation();
     const { message } = App.useApp();
     const protocolCatalog = useUserProtocolCatalog();
     const secretKeyProtocols = useMemo(() => secretKeyProtocolIds(protocolCatalog), [protocolCatalog]);
@@ -195,8 +196,15 @@ export function ChannelSettingsPane({ standalone = false, onOpenModels, onOpenRu
         <Form layout="vertical" requiredMark={false}>
             <div className="settings-pane-header">
                 <div className="min-w-0">
-                    {standalone ? <h1>{t("creator.byok")}</h1> : <h2>{t("settings.sections.channels.label")}</h2>}
-                    <p>{t("account.settings.channels.description")}<Button type="link" size="small" className="creator-channel-model-picker h-auto p-0 text-xs font-semibold" onClick={onOpenModels}>{t("account.layout.modelGuide.open")}</Button></p>
+                    {standalone ? <h1>{translateUI("creator.byok")}</h1> : <h2>{t("settings.sections.channels.label")}</h2>}
+                    <p>
+                        {t("account.settings.channels.description")}
+                        {standalone ? (
+                            <button type="button" className="creator-channel-model-picker" onClick={onOpenModels}>{t("account.layout.modelGuide.open")}</button>
+                        ) : (
+                            <Button type="link" size="small" className="h-auto p-0 text-xs font-semibold" onClick={onOpenModels}>{t("account.layout.modelGuide.open")}</Button>
+                        )}
+                    </p>
                 </div>
                 <div className="creator-channel-actions flex w-full gap-2 sm:w-auto sm:shrink-0">
                     <Button className="h-10 flex-1 sm:h-8 sm:flex-none" icon={<RefreshCw className="size-4" />} loading={loadingChannelIds.includes("all")} disabled={loadingChannelIds.some((id) => id !== "all")} onClick={() => void refreshAllModels()}>{t("account.settings.channels.fetchAll")}</Button>

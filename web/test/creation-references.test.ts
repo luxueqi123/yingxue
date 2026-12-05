@@ -5,6 +5,7 @@ import { creationAttachmentKind, creationFileAccepted, creationMediaAspectRatio,
 import {
     buildCreationMentionReferences,
     displayCreationPrompt,
+    includeCreationReferences,
     reconcileCreationAttachmentLimit,
     reconcileCreationAttachmentLimits,
     removeCreationReferenceTokens,
@@ -27,6 +28,17 @@ function mediaAttachment(id: string, type: string): CreationAttachment {
 }
 
 describe("creation references", () => {
+    test("a handed-off skill is selected in the draft without duplicating an existing reference", () => {
+        const skill = { id: "skill:story", nodeId: "skill:story", kind: "skill" as const, label: "分镜技能", title: "分镜技能", active: true, mentionToken: "@[skill:story]" };
+        const prompt = "写一段雨夜分镜";
+        const next = includeCreationReferences(prompt, [skill, skill]);
+
+        expect(next).toBe(`@[skill:story] ${prompt}`);
+        expect(selectedCreationReferences(next, [skill])).toEqual([skill]);
+        expect(includeCreationReferences(next, [skill])).toBe(next);
+        expect(includeCreationReferences(`@分镜技能 ${prompt}`, [skill])).toBe(`@分镜技能 ${prompt}`);
+    });
+
     test("removes attachments and prompt tokens beyond the current model limit", () => {
         const attachments = [imageAttachment("first"), imageAttachment("second"), imageAttachment("third")];
         const references = buildCreationMentionReferences([], attachments);
