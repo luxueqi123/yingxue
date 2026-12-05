@@ -2156,13 +2156,15 @@
 }
 
 .app-user-workspace .app-workspace-sidebar-nav.is-collapsed .app-workspace-nav-link {
-    min-height: 44px !important;
-    height: 44px;
+    width: var(--workspace-reference-row) !important;
+    height: var(--workspace-reference-row);
+    min-height: var(--workspace-reference-row) !important;
+    margin-inline: auto;
     flex-direction: column;
     justify-content: center;
     gap: 2px;
-    padding: 8px 2px;
-    border-radius: 12px;
+    padding: 0 !important;
+    border-radius: 10px;
 }
 .app-user-workspace .app-workspace-sidebar-nav.is-collapsed .app-workspace-nav-main {
     flex-direction: column;
@@ -2185,9 +2187,10 @@
 .app-user-workspace .app-workspace-sidebar-nav.is-collapsed .app-workspace-nav-group {
     gap: 8px;
 }
-.app-user-workspace .app-workspace-sidebar-nav.is-collapsed .app-workspace-nav-link {
-    width: 54px !important;
-    padding: 4px 0 !important;
+.app-user-workspace .app-workspace-sidebar-nav.is-collapsed :is(.app-workspace-new-project, .app-workspace-sidebar-footer-action) {
+    width: var(--workspace-reference-row);
+    margin-inline: auto;
+    padding-inline: 0;
 }
 .app-user-workspace .app-workspace-sidebar-nav.is-collapsed .app-workspace-nav-main {
     width: 100%;

@@ -28532,14 +28532,6 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
   .app-workspace-sidebar-scroll-area {
   padding-inline: 8px !important;
 }
-.app-user-workspace
-  .app-workspace-sidebar.is-collapsed
-  .app-workspace-nav-link {
-  width: 40px !important;
-  margin-inline: auto;
-  padding-inline: 0 !important;
-}
-
 .app-user-workspace .app-workspace-topbar {
   min-height: var(--workspace-reference-topbar) !important;
     height: auto !important;
