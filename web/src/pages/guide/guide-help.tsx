@@ -1,22 +1,22 @@
 import { lazy, Suspense, useState } from "react";
-import { ArrowUpRight, BookOpen, ChevronDown, CircleDollarSign, Code2, FileText, ShieldCheck, BadgeCheck } from "lucide-react";
+import { ArrowRight, BookOpen, ChevronDown, CircleDollarSign, Code2, FileText, LifeBuoy, MessageCircle, ShieldCheck, BadgeCheck } from "lucide-react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { CreatorCommunityCard } from "@/components/layout/creator-community-card";
 import { useUserFeedbackEnabled } from "@/lib/plugins/builtin/user-feedback";
 import { PRIVACY_CONTACT } from "@/pages/legal/privacy-content";
 import { useUserStore } from "@/stores/use-user-store";
-import blog from "./reference-blog/index.json";
 
 const FeedbackModal = lazy(() => import("@/components/feedback/feedback-modal").then((module) => ({ default: module.FeedbackModal })));
 
 const resources = [
-    { title: "creator.userAgreement", to: "/terms", icon: FileText },
-    { title: "creator.dataPrivacy", to: "/privacy", icon: ShieldCheck },
-    { title: "creator.refundPolicy", to: "/help#refund", icon: CircleDollarSign },
-    { title: "creator.acceptableUse", to: "/terms#acceptable-use", icon: BadgeCheck },
-    { title: "creator.serviceBenefits", to: "/pricing", icon: BookOpen },
-    { title: "MCP / API", to: "/mcp", icon: Code2 },
+    { title: "creator.tutorials", body: "creator.aboutStepStoryBody", to: "/blog", icon: BookOpen },
+    { title: "creator.userAgreement", body: "creator.helpUsageRights", to: "/terms", icon: FileText },
+    { title: "creator.dataPrivacy", body: "creator.helpAccountData", to: "/privacy", icon: ShieldCheck },
+    { title: "creator.refundPolicy", body: "creator.helpRefund", to: "/help#refund", icon: CircleDollarSign },
+    { title: "creator.acceptableUse", body: "creator.helpUsageRights", to: "/terms#acceptable-use", icon: BadgeCheck },
+    { title: "creator.serviceBenefits", body: "creator.navPricingHint", to: "/pricing", icon: BookOpen },
+    { title: "creator.mcpCommandTitle", body: "creator.mcpLead", to: "/mcp", icon: Code2 },
 ] as const;
 
 const faqs = [
@@ -29,8 +29,6 @@ const faqs = [
     ["creator.faqProviders", "creator.byokFetchStep", "creator.byok", "/api-keys"],
 ] as const;
 
-const canvasGuide = blog.articles.find((article) => article.slug === "infinite-canvas-guide");
-
 export function GuideHelp() {
     const { t } = useTranslation();
     const feedbackEnabled = useUserFeedbackEnabled();
@@ -40,51 +38,49 @@ export function GuideHelp() {
 
     return (
         <div className="guide-help">
-            <header className="guide-blog-intro">
-                <h1 className="guide-title">{t("creator.helpCenter")}</h1>
-                <p>{t("creator.helpLead")}</p>
+            <header className="guide-help-hero">
+                <LifeBuoy aria-hidden size={34} />
+                <p>{t("creator.helpCenter")}</p>
+                <h1>{t("creator.helpTutorialTitle")}</h1>
+                <span>{t("creator.helpTutorialIntro")}</span>
             </header>
 
-            <Link id="tutorial" to="/blog/infinite-canvas-guide" className="guide-help-card guide-help-tutorial">
-                {canvasGuide && <img src={canvasGuide.cover} alt="" width={1600} height={900} decoding="async" />}
-                <div>
-                    <span className="guide-category">{t("creator.tutorials")}</span>
-                    <h2>{canvasGuide?.title || t("creator.tutorials")}</h2>
-                    <p>{t("creator.aboutStepStoryBody")}</p>
-                    <span className="guide-inline-link">
-                        {t("creator.tutorials")} <ArrowUpRight aria-hidden size={15} className="inline" />
-                    </span>
-                </div>
-            </Link>
-
             <nav className="guide-help-resources" aria-label={t("creator.helpCenter")}>
-                {resources.map(({ title, to, icon: Icon }) => (
-                    <Link className="guide-help-card" key={to} to={to}>
-                        <Icon aria-hidden size={20} className="text-primary" />
-                        <span>{title === "MCP / API" ? title : t(title)}</span>
-                        <ArrowUpRight aria-hidden size={16} className="text-muted-foreground" />
+                {resources.map(({ title, body, to, icon: Icon }) => (
+                    <Link className="guide-help-card" key={to} to={to} id={to === "/blog" ? "tutorial" : undefined}>
+                        <span className="guide-help-icon">
+                            <Icon aria-hidden size={20} />
+                        </span>
+                        <h2>{t(title)}</h2>
+                        <p>{t(body)}</p>
+                        <span className="guide-help-card-action">
+                            {t("creator.helpViewDetails")}
+                            <ArrowRight aria-hidden size={14} />
+                        </span>
                     </Link>
                 ))}
+                <section className="guide-help-card" id="support">
+                    <span id="contact" />
+                    <span className="guide-help-icon">
+                        <MessageCircle aria-hidden size={20} />
+                    </span>
+                    <h2>{t("creator.contactSupport")}</h2>
+                    <p>{t("creator.helpSupport")}</p>
+                    <div className="guide-help-card-action flex-wrap">
+                        <a className="break-all" href={`mailto:${PRIVACY_CONTACT}`}>
+                            {PRIVACY_CONTACT}
+                        </a>
+                        {showFeedback && (
+                            <button type="button" onClick={() => setContact("support")}>
+                                {t("creator.sendFeedback")}
+                            </button>
+                        )}
+                    </div>
+                </section>
             </nav>
 
-            <section className="guide-about-section" id="support">
-                <span id="contact" />
-                <h2>{t("creator.contactSupport")}</h2>
-                <p>{t("creator.helpSupport")}</p>
-                <div className="guide-about-links">
-                    <a className="break-all" href={`mailto:${PRIVACY_CONTACT}`}>
-                        {PRIVACY_CONTACT}
-                    </a>
-                    {showFeedback && (
-                        <button type="button" className="guide-about-action" onClick={() => setContact("support")}>
-                            {t("creator.sendFeedback")}
-                        </button>
-                    )}
-                </div>
-            </section>
-
-            <section className="guide-about-section">
-                <h2>{t("creator.aboutFaq")}</h2>
+            <section className="guide-about-section guide-help-faq">
+                <h2>{t("creator.helpWorkflowFaq")}</h2>
                 <div className="guide-faq-list">
                     {faqs.map(([question, answer, label, to]) => (
                         <details key={question}>

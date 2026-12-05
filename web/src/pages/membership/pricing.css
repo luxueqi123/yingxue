@@ -844,35 +844,6 @@
     transform: rotate(180deg);
 }
 
-.pricing-entitlement-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-    gap: 0.85rem;
-}
-
-.pricing-entitlement-grid a {
-    display: grid;
-    align-content: start;
-    gap: 0.45rem;
-    padding: 1rem;
-    border: 1px solid var(--price-line);
-    border-radius: var(--r-lg);
-    background: var(--price-control);
-}
-
-.pricing-entitlement-grid a:hover {
-    border-color: var(--price-ink);
-}
-
-.pricing-entitlement-grid h3 {
-    font-weight: 650;
-    font-size: 1rem;
-}
-
-.pricing-entitlement-grid p {
-    color: var(--price-muted);
-}
-
 .pricing-reference-fields {
     display: flex;
     flex-wrap: wrap;

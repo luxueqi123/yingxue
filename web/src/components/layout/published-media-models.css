@@ -1,0 +1,82 @@
+.published-media-models {
+    --model-tag-foreground: var(--foreground);
+    --model-tag-accent: oklch(45% 0.14 260);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.dark .published-media-models {
+    --model-tag-accent: oklch(75% 0.14 260);
+}
+
+.published-media-model-group {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 20px 24px;
+    border: 1px solid color-mix(in srgb, var(--model-tag-foreground) 7%, transparent);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--model-tag-foreground) 2%, transparent);
+}
+
+.published-media-model-icon {
+    display: inline-flex;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--model-tag-foreground) 5%, transparent);
+    color: var(--model-tag-accent);
+}
+
+.published-media-model-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.published-media-model-tags li {
+    display: inline-flex;
+    align-items: center;
+    padding: 7px 15px;
+    border: 1px solid color-mix(in srgb, var(--model-tag-foreground) 9%, transparent);
+    border-radius: var(--r-full);
+    background: color-mix(in srgb, var(--model-tag-foreground) 4%, transparent);
+    color: color-mix(in srgb, var(--model-tag-foreground) 85%, transparent);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    transition:
+        border-color 0.2s,
+        background-color 0.2s,
+        transform 0.15s;
+}
+
+.published-media-model-tags li:hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--model-tag-accent) 50%, transparent);
+    background: color-mix(in srgb, var(--model-tag-foreground) 8%, transparent);
+    color: var(--model-tag-foreground);
+}
+
+@media (max-width: 640px) {
+    .published-media-model-group {
+        flex-direction: column;
+        gap: 12px;
+        padding: 16px 18px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .published-media-model-tags li {
+        transition: none;
+    }
+
+    .published-media-model-tags li:hover {
+        transform: none;
+    }
+}

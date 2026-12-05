@@ -1,15 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
-import { Film, Image } from "lucide-react";
+import { Film, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
+import { publishedMediaSeries } from "@/lib/published-media-series";
 import { getModelCatalog } from "@/services/api/logical-models";
 import { useUserStore } from "@/stores/use-user-store";
+import "./published-media-models.css";
 
 export function usePublishedModelCatalog(enabled = true) {
     const userId = useUserStore((state) => state.user?.id);
     return useQuery({ queryKey: ["pricing-model-catalog", userId || "guest"], queryFn: getModelCatalog, enabled, staleTime: 60_000 });
 }
 
-export function PublishedMediaModels() {
+export function PublishedMediaModels({ pricing = false }: { pricing?: boolean }) {
     const { t } = useTranslation();
     const catalog = usePublishedModelCatalog();
 
@@ -25,31 +28,53 @@ export function PublishedMediaModels() {
         );
     }
 
-    const models = (catalog.data.channels ?? []).flatMap((channel) => channel.models.filter((model) => model.available));
+    const models = (catalog.data.channels ?? []).flatMap((channel) => channel.models);
     const groups = [
         { capability: "video", icon: Film },
-        { capability: "image", icon: Image },
+        { capability: "image", icon: Sparkles },
     ] as const;
     const rows = groups
         .map(({ capability, icon }) => ({
             capability,
             icon,
-            names: [...new Set(models.filter((model) => model.capability === capability).map((model) => model.displayName || model.modelKey))],
+            series: publishedMediaSeries(models, capability),
         }))
-        .filter(({ names }) => names.length > 0);
+        .filter(({ series }) => series.length > 0);
 
     if (!rows.length) return <p>{t("creator.noModels")}</p>;
+    if (pricing) {
+        return (
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {rows.flatMap(({ capability, series }) =>
+                    series.flatMap(({ name, versions }) =>
+                        (versions.length ? versions.map((version) => `${name} ${version}`) : [name]).map((label) => (
+                            <li key={label}>
+                                <Link
+                                    to={capability === "video" ? "/toolbox/video" : "/toolbox/image"}
+                                    className="group flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-surface/40 px-4 py-3 text-sm text-muted-foreground transition-colors hover:border-border hover:bg-muted/40 hover:text-foreground"
+                                >
+                                    <span className="truncate">{label}</span>
+                                    <span className="shrink-0 text-xs">{t(capability === "video" ? "creator.video" : "creator.image")}</span>
+                                </Link>
+                            </li>
+                        )),
+                    ),
+                )}
+            </ul>
+        );
+    }
     return (
-        <div className="grid gap-3">
-            {rows.map(({ capability, icon: Icon, names }) => (
-                <div key={capability} className="flex items-start gap-3 rounded-[var(--r-lg)] border border-border bg-surface px-4 py-3">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-[var(--r-md)] bg-muted text-primary">
-                        <Icon aria-hidden size={16} />
+        <div className="published-media-models">
+            {rows.map(({ capability, icon: Icon, series }) => (
+                <div key={capability} className="published-media-model-group">
+                    <span className="published-media-model-icon">
+                        <Icon aria-hidden size={18} />
                     </span>
-                    <ul aria-label={t(capability === "video" ? "creator.video" : "creator.image")} className="flex flex-wrap gap-2">
-                        {names.map((name) => (
-                            <li key={name} className="rounded-full border border-border bg-muted px-3 py-1 text-sm">
+                    <ul aria-label={t(capability === "video" ? "creator.video" : "creator.image")} className="published-media-model-tags">
+                        {series.map(({ name, versions }) => (
+                            <li key={name}>
                                 {name}
+                                {versions.length > 0 ? " " + versions.join(" / ") : name === "Nano Banana" ? t("creator.aboutModelSeriesSuffix") : null}
                             </li>
                         ))}
                     </ul>

@@ -1,13 +1,11 @@
 import type { ReactNode } from "react";
-import { ArrowRight, BookOpen, CheckCircle2, ChevronDown, Clapperboard, Code2, Film, Layers3, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, ChevronDown } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { AppChangelogButton } from "@/components/layout/app-changelog-modal";
 import { PublishedMediaModels } from "@/components/layout/published-media-models";
 import { authPageURL } from "@/lib/auth-entry";
-import { legalCopy, PRIVACY_CONTACT } from "@/pages/legal/privacy-content";
-import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
+import { PRIVACY_CONTACT } from "@/pages/legal/privacy-content";
 import { useUserStore } from "@/stores/use-user-store";
 import pageMedia from "./reference-blog/page-media.json";
 
@@ -21,18 +19,18 @@ const history = [
 ] as const;
 
 const steps = [
-    ["creator.aboutStepStory", "creator.aboutStepStoryBody", "nav.tools.projects", "/projects"],
-    ["creator.aboutStepAgent", "creator.aboutStepAgentBody", "creator.newProject", "/canvas?mode=new"],
-    ["creator.aboutStepReview", "creator.aboutStepReviewBody", "nav.tools.assets", "/assets"],
-    ["creator.aboutStepEdit", "creator.aboutStepEditBody", "creator.tutorials", "/blog/infinite-canvas-guide"],
+    ["creator.aboutStepStory", "creator.aboutStepStoryBody"],
+    ["creator.aboutStepAgent", "creator.aboutStepAgentBody"],
+    ["creator.aboutStepReview", "creator.aboutStepReviewBody"],
+    ["creator.aboutStepEdit", "creator.aboutStepEditBody"],
 ] as const;
 
 const features = [
-    { title: "nav.tools.canvas", body: "creator.aboutCanvasBody", to: "/canvas", icon: Layers3 },
-    { title: "creator.aboutFeatureManual", body: "creator.aboutFeatureManualBody", to: "/projects", icon: Clapperboard },
-    { title: "creator.aboutFeatureAgent", body: "creator.aboutStepAgentBody", to: "/canvas?mode=new", icon: Sparkles },
-    { title: "creator.aboutFeatureMedia", body: "creator.aboutFeatureMediaBody", to: "/toolbox", icon: Film },
-    { title: "creator.aboutFeatureConnect", body: "creator.aboutFeatureConnectBody", to: "/mcp", icon: Code2 },
+    ["nav.tools.canvas", "creator.aboutCanvasBody"],
+    ["creator.aboutFeatureManual", "creator.aboutFeatureManualBody"],
+    ["creator.aboutFeatureAgent", "creator.aboutStepAgentBody"],
+    ["creator.aboutFeatureMedia", "creator.aboutFeatureMediaBody"],
+    ["creator.aboutFeatureConnect", "creator.aboutFeatureConnectBody"],
 ] as const;
 
 function StoryPanel({ title, children }: { title: string; children: ReactNode }) {
@@ -46,7 +44,6 @@ function StoryPanel({ title, children }: { title: string; children: ReactNode })
 
 export function GuideAbout({ brand }: { brand: string }) {
     const { t } = useTranslation();
-    const { locale } = useInterfaceTranslation();
     const userId = useUserStore((state) => state.user?.id);
     const byok = useUserStore((state) => state.features.customChannelsEnabled);
     const reducedMotion = useReducedMotion();
@@ -71,12 +68,7 @@ export function GuideAbout({ brand }: { brand: string }) {
                 </h1>
                 <p>{t("creator.aboutLead", { brand })}</p>
                 <figure className="guide-about-intro-video">
-                    <video src={pageMedia.aboutVideo} aria-label={t("creator.aboutVideo")} autoPlay={!reducedMotion} muted loop={!reducedMotion} controls playsInline preload="metadata" />
-                    <figcaption>
-                        <a href="https://dramacanva.com/zh/about" rel="noreferrer">
-                            {t("creator.aboutVideoSource")}
-                        </a>
-                    </figcaption>
+                    <video src={pageMedia.aboutVideo} aria-label={t("creator.aboutVideo")} autoPlay={!reducedMotion} muted loop={!reducedMotion} controls={Boolean(reducedMotion)} playsInline preload="metadata" />
                 </figure>
             </header>
 
@@ -94,16 +86,13 @@ export function GuideAbout({ brand }: { brand: string }) {
             <section className="guide-about-section">
                 <h2>{t("creator.aboutWorkflow")}</h2>
                 <ol className="guide-about-steps">
-                    {steps.map(([title, body, label, to], index) => (
+                    {steps.map(([title, body], index) => (
                         <li className="guide-about-card" key={title}>
                             <span aria-hidden className="guide-about-step-number">
                                 {String(index + 1).padStart(2, "0")}
                             </span>
                             <h3>{t(title)}</h3>
                             <p>{t(body)}</p>
-                            <Link className="guide-inline-link" to={to === "/canvas?mode=new" ? canvas : to}>
-                                {t(label)}
-                            </Link>
                         </li>
                     ))}
                 </ol>
@@ -112,39 +101,37 @@ export function GuideAbout({ brand }: { brand: string }) {
             <section className="guide-about-section">
                 <h2>{t("creator.aboutCapabilities")}</h2>
                 <div className="guide-about-features">
-                    {features.map(({ title, body, to, icon: Icon }) => (
-                        <Link className="guide-about-card guide-about-feature" key={title} to={to === "/canvas?mode=new" ? canvas : to}>
-                            <Icon aria-hidden size={21} className="text-primary" />
+                    {features.map(([title, body]) => (
+                        <article className="guide-about-card guide-about-feature" key={title}>
+                            <span className="guide-about-feature-indicator" aria-hidden />
                             <h3>{t(title)}</h3>
                             <p>{t(body)}</p>
-                        </Link>
+                        </article>
                     ))}
                 </div>
             </section>
 
-            <section className="guide-about-section">
-                <h2>{t("creator.aboutModels")}</h2>
-                <p className="guide-about-lead">{t(byok ? "creator.aboutFeatureConnectBody" : "creator.aboutFeatureMediaBody")}</p>
-                <PublishedMediaModels />
-                <div className="guide-about-links">
-                    <Link to="/pricing">{t("creator.pricing")}</Link>
-                    {byok && <Link to="/api-keys">{t("creator.byok")}</Link>}
+            <section className="guide-about-section guide-about-models">
+                <div className="guide-about-models-header">
+                    <h2>{t("creator.aboutModels")}</h2>
+                    <p>
+                        {t("creator.aboutModelIntro")}
+                        {byok && " " + t("creator.aboutModelByok")}
+                    </p>
                 </div>
+                <PublishedMediaModels />
             </section>
 
-            <section className="guide-about-section">
+            <section className="guide-about-section guide-about-billing">
                 <h2>{t("creator.aboutBillingTitle")}</h2>
                 <ul className="guide-about-pairs">
                     {billing.map((rule) => (
                         <li key={rule} className="guide-about-card guide-about-rule">
-                            <CheckCircle2 aria-hidden size={18} className="shrink-0 text-primary" />
+                            <CheckCircle2 aria-hidden size={18} />
                             <span>{rule}</span>
                         </li>
                     ))}
                 </ul>
-                <Link className="guide-inline-link" to="/pricing">
-                    {t("creator.rate")} · {t("creator.pricing")}
-                </Link>
             </section>
 
             <section className="guide-about-section">
@@ -158,17 +145,21 @@ export function GuideAbout({ brand }: { brand: string }) {
                         </li>
                     ))}
                 </ol>
-                <AppChangelogButton showLabel className="guide-about-action" />
             </section>
 
             <section className="guide-about-section">
                 <h2>{t("creator.aboutEditorial")}</h2>
-                <p>{t("creator.aboutEditorialWorkflow")}</p>
-                <p>{t("creator.blogSource")}</p>
-                <p>{t("creator.aboutEditorialCorrection")}</p>
-                <div className="guide-about-links">
-                    <Link to="/blog">{t("creator.blog")}</Link>
-                    <Link to="/help#support">{t("creator.contactSupport")}</Link>
+                <div className="guide-about-policy">
+                    <p>{t("creator.aboutEditorialWorkflow")}</p>
+                    <p>
+                        {t("creator.blogSource")}{" "}
+                        <a href="https://dramacanva.com/zh/about" rel="noreferrer">
+                            {t("creator.aboutVideoSource")}
+                        </a>
+                    </p>
+                    <p>
+                        {t("creator.aboutEditorialCorrection")} <a href={`mailto:${PRIVACY_CONTACT}`}>{PRIVACY_CONTACT}</a>
+                    </p>
                 </div>
             </section>
 
@@ -225,10 +216,6 @@ export function GuideAbout({ brand }: { brand: string }) {
                             <p>{answer}</p>
                         </details>
                     ))}
-                </div>
-                <div className="guide-about-links">
-                    <Link to="/privacy">{legalCopy[locale].privacy}</Link>
-                    <Link to="/terms">{legalCopy[locale].terms}</Link>
                 </div>
             </section>
 

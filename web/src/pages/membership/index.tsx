@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { Check, ChevronRight, Layers3, Sparkles, UsersRound, Wallet } from "lucide-react";
+import { Check, ChevronRight, Wallet } from "lucide-react";
 import { InterfaceLanguageSelect } from "@/components/layout/interface-language-select";
 import { PublishedMediaModels } from "@/components/layout/published-media-models";
 import { WorkspacePage } from "@/components/layout/workspace-page";
@@ -363,34 +363,6 @@ export default function MembershipPage() {
                         <PricingReferencePanel initialCredits={periodCredits(plans[0], months, count)} scenario={scenario} />
                     </Suspense>
                 )}
-                {!shopMode && !homeMode && plans.length > 0 && (
-                    <>
-                        <section className="pricing-reference">
-                            <h2>{t("creator.pricingRightsHeading")}</h2>
-                            <div className="pricing-entitlement-grid">
-                                <Link to="/canvas">
-                                    <Layers3 aria-hidden size={19} />
-                                    <h3>{t("nav.tools.canvas")}</h3>
-                                    <p>{t("creator.aboutBillingEditing")}</p>
-                                </Link>
-                                <Link to="/toolbox">
-                                    <Sparkles aria-hidden size={19} />
-                                    <h3>{t("creator.aboutFeatureMedia")}</h3>
-                                    <p>{t("creator.aboutBillingQuote")}</p>
-                                </Link>
-                                <Link to={teamMode ? "/teams" : "/wallet"}>
-                                    {teamMode ? <UsersRound aria-hidden size={19} /> : <Wallet aria-hidden size={19} />}
-                                    <h3>{t(teamMode ? "creator.sharedWallet" : "creator.accountWallet")}</h3>
-                                    <p>{t(teamMode ? "creator.helpTeam" : "creator.pricingFaqCreditWhenAnswer")}</p>
-                                </Link>
-                            </div>
-                        </section>
-                        <section className="pricing-reference">
-                            <h2>{t("creator.aboutModels")}</h2>
-                            <PublishedMediaModels />
-                        </section>
-                    </>
-                )}
                 <section className="pricing-faq">
                     <h2>{t("creator.faq")}</h2>
                     {(
@@ -409,6 +381,14 @@ export default function MembershipPage() {
                         </details>
                     ))}
                 </section>
+                {!shopMode && !homeMode && plans.length > 0 && (
+                    <section id="supported-models" className="mx-auto w-full max-w-5xl scroll-mt-24 px-6 py-12" aria-label={t("creator.pricingSupportedModels")}>
+                        <div className="mb-6 border-b border-border/60 pb-4">
+                            <h2 className="text-xl font-bold tracking-tight">{t("creator.pricingSupportedModels")}</h2>
+                        </div>
+                        <PublishedMediaModels pricing />
+                    </section>
+                )}
             </div>
             {payment.dialog}
             {renewPlan && userId && (

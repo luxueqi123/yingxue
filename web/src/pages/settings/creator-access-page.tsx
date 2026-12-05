@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, App, Button, Checkbox, Input, InputNumber, Popconfirm, Segmented } from "antd";
-import { Clipboard, Code2, KeyRound } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -9,6 +8,7 @@ import { authPageURL } from "@/lib/auth-entry";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { createCreatorKey, listCreatorKeys, revokeCreatorKey, updateCreatorKey, type CreatorKeyPermissions, type CreatorKey } from "@/services/api/creator-access";
+import "./creator-access-page.css";
 
 function AccessKeys({ userId }: { userId: string }) {
     const { t } = useTranslation();
@@ -142,7 +142,6 @@ export default function CreatorAccessPage() {
     const { t } = useTranslation();
     const brand = useAppearanceStore((s) => s.appearance.brandName);
     const userId = useUserStore((s) => s.user?.id);
-    const byok = useUserStore((s) => s.features.customChannelsEnabled);
     const [client, setClient] = useState("Claude Code");
     const { message } = App.useApp();
     const endpoint = window.location.origin + "/api/mcp";
@@ -177,68 +176,51 @@ export default function CreatorAccessPage() {
         }
     };
     return (
-        <WorkspacePage>
-            <div className="mx-auto max-w-6xl space-y-12 pb-12">
-                <header className="mx-auto max-w-3xl space-y-4 px-3 pt-12 text-center">
-                    <h1 className="text-3xl font-bold leading-tight sm:text-5xl">{t("creator.mcpTitle", { brand })}</h1>
-                    <p className="text-base leading-7 text-muted-foreground">{t("creator.mcpLead")}</p>
-                    <div className="flex flex-wrap justify-center gap-3">
-                        <a className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground" href={keyLink}>
-                            <KeyRound aria-hidden size={15} />
-                            {t(userId ? "creator.apiKeys" : "creator.signInKeys")}
-                        </a>
-                        {byok && (
-                            <Link className="rounded-lg border border-border px-4 py-2 hover:bg-surface-hover" to="/api-keys">
-                                {t("creator.byok")}
-                            </Link>
-                        )}
+        <WorkspacePage className="creator-mcp-shell">
+            <div className="creator-mcp-page">
+                <header className="space-y-3">
+                    <h1>{t("creator.mcpServerTitle")}</h1>
+                    <p>
+                        {brand} · {t("creator.mcpLead")}
+                    </p>
+                    <span className="creator-mcp-code-label">MCP / Streamable HTTP</span>
+                    <div className="creator-mcp-code-row">
+                        <pre tabIndex={0}>
+                            <code>{endpoint}</code>
+                        </pre>
+                        <Button onClick={() => void copy(endpoint)}>{t("creator.copy")}</Button>
                     </div>
                 </header>
 
-                <section className="space-y-5 rounded-2xl border border-border bg-surface p-5 sm:p-7">
-                    <div>
-                        <h2 className="mb-3 text-xl font-semibold">{t("creator.mcpConfiguration")}</h2>
-                        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted p-3">
-                            <span className="flex items-center gap-2 font-medium">
-                                <Code2 aria-hidden size={16} />
-                                {t("creator.mcpAddress")}
-                            </span>
-                            <code className="min-w-0 flex-1 break-all">{endpoint}</code>
-                            <Button icon={<Clipboard size={15} />} onClick={() => void copy(endpoint)}>
-                                {t("creator.copy")}
-                            </Button>
-                        </div>
-                    </div>
-                    <ol className="grid gap-3 text-sm leading-relaxed md:grid-cols-3">
-                        <li className="rounded-lg border border-border p-3">
-                            1.{" "}
-                            <a className="font-semibold underline underline-offset-4" href={keyLink}>
-                                {t(userId ? "creator.newKey" : "creator.signInKeys")}
-                            </a>
-                        </li>
-                        <li className="rounded-lg border border-border p-3">2. {t(client === "other" ? "creator.mcpOtherKeySetup" : "creator.keySetup")}</li>
-                        <li className="rounded-lg border border-border p-3">3. {t("creator.mcpVerify")}</li>
-                    </ol>
-                    <div className="overflow-x-auto">
+                <section className="creator-mcp-command">
+                    <div className="creator-mcp-command-heading">
+                        <h2>{t("creator.mcpCommandTitle")}</h2>
                         <Segmented value={client} onChange={setClient} options={Object.keys(commands).map((value) => ({ value, label: value === "other" ? t("creator.mcpOther") : value }))} aria-label={t("creator.mcpConfiguration")} />
                     </div>
-                    {(client === "Claude Code" || client === "Codex") && (
-                        <div className="flex flex-wrap items-center gap-3">
-                            <code className="break-all">{shellKey}</code>
-                            <Button onClick={() => void copy(shellKey)}>{t("creator.copy")}</Button>
-                        </div>
-                    )}
-                    <div className="space-y-2">
-                        <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-muted p-4">{commands[client]}</pre>
+                    <div className="creator-mcp-code-row">
+                        <pre tabIndex={0}>
+                            <code>{commands[client]}</code>
+                        </pre>
                         <Button onClick={() => void copy(commands[client])}>{t("creator.copy")}</Button>
                     </div>
+                    <ol className="creator-mcp-steps">
+                        <li>
+                            <span aria-hidden>①</span> <a href={keyLink}>{t(userId ? "creator.apiKeys" : "creator.signInKeys")}</a>
+                        </li>
+                        <li>
+                            <span aria-hidden>②</span> <a href="#creator-mcp-config">{t("creator.mcpPaste")}</a>
+                        </li>
+                        <li>
+                            <span aria-hidden>③</span> <a href="#creator-mcp-capabilities">{t("creator.mcpCapabilities")} →</a>
+                        </li>
+                    </ol>
                 </section>
 
-                <section className="space-y-4">
-                    <h2 className="text-2xl font-semibold">{t("creator.mcpCapabilities")}</h2>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <section className="space-y-4" id="creator-mcp-capabilities">
+                    <h2>{t("creator.mcpCapabilities")}</h2>
+                    <div className="creator-mcp-articles">
                         {toolGroups.map(([label, ...names]) => (
-                            <section key={label} className="rounded-xl border border-border bg-surface p-4">
+                            <article key={label}>
                                 <h3 className="font-semibold">{t(label)}</h3>
                                 <div className="mt-2 flex flex-wrap gap-2">
                                     {names.map((name) => (
@@ -247,7 +229,7 @@ export default function CreatorAccessPage() {
                                         </code>
                                     ))}
                                 </div>
-                            </section>
+                            </article>
                         ))}
                     </div>
                     <div className="rounded-xl border border-border bg-surface p-4">
@@ -257,10 +239,10 @@ export default function CreatorAccessPage() {
                     </div>
                 </section>
                 <section className="space-y-4">
-                    <h2 className="text-2xl font-semibold">{t("creator.mcpPrompts")}</h2>
-                    <div className="grid gap-3 md:grid-cols-3">
+                    <h2>{t("creator.mcpPrompts")}</h2>
+                    <div className="creator-mcp-articles">
                         {examples.map(([label, prompt, tools]) => (
-                            <article className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4" key={prompt}>
+                            <article className="flex flex-col gap-3" key={prompt}>
                                 <h3 className="font-semibold">{t(label)}</h3>
                                 <blockquote className="flex-1">{t(prompt)}</blockquote>
                                 <code className="text-sm text-muted-foreground">{tools}</code>
@@ -271,14 +253,29 @@ export default function CreatorAccessPage() {
                         ))}
                     </div>
                 </section>
-                <section className="space-y-3 rounded-xl border border-border bg-surface p-5">
-                    <h2 className="text-xl font-semibold">{t("creator.spendCap")}</h2>
+                <section id="creator-mcp-config" className="space-y-3">
+                    <h2>{t("creator.mcpConfiguration")}</h2>
+                    <p>{t(client === "other" ? "creator.mcpOtherKeySetup" : "creator.keySetup")}</p>
+                    {(client === "Claude Code" || client === "Codex") && (
+                        <div className="creator-mcp-code-row">
+                            <pre tabIndex={0}>
+                                <code>{shellKey}</code>
+                            </pre>
+                            <Button onClick={() => void copy(shellKey)}>{t("creator.copy")}</Button>
+                        </div>
+                    )}
+                    <p>{t("creator.mcpVerify")}</p>
+                </section>
+                <section className="space-y-3">
+                    <h2>{t("creator.mcpBilling")}</h2>
                     <p>{t("creator.mcpCostSummary")}</p>
                     <a className="font-medium underline underline-offset-4" href={keyLink}>
                         {t(userId ? "creator.apiKeys" : "creator.signInKeys")}
                     </a>
                 </section>
-                <section id="creator-api-keys" className="scroll-mt-6">
+                <section id="creator-api-keys" className="space-y-3">
+                    <h2>{t("creator.mcpKeySafety")}</h2>
+                    <p>{t("creator.mcpSecretHandling")}</p>
                     {userId ? (
                         <AccessKeys key={userId} userId={userId} />
                     ) : (
@@ -288,15 +285,15 @@ export default function CreatorAccessPage() {
                     )}
                 </section>
                 <section className="space-y-3">
-                    <h2 className="text-2xl font-semibold">{t("creator.aboutFaq")}</h2>
-                    <details className="border-t border-border py-3">
-                        <summary className="cursor-pointer font-semibold">{t("creator.mcpCredentials")}</summary>
-                        <p className="mt-2 text-muted-foreground">{t("creator.mcpSecretHandling")}</p>
-                    </details>
-                    <details className="border-t border-border py-3">
-                        <summary className="cursor-pointer font-semibold">{t("creator.mcpBudgetQuestion")}</summary>
-                        <p className="mt-2 text-muted-foreground">{t("creator.mcpCostSummary")}</p>
-                    </details>
+                    <h2>{t("creator.aboutFaq")}</h2>
+                    <article className="rounded-xl border border-border bg-surface p-5">
+                        <h3>{t("creator.mcpCredentials")}</h3>
+                        <p>{t("creator.mcpSecretHandling")}</p>
+                    </article>
+                    <article className="rounded-xl border border-border bg-surface p-5">
+                        <h3>{t("creator.mcpBudgetQuestion")}</h3>
+                        <p>{t("creator.mcpCostSummary")}</p>
+                    </article>
                 </section>
             </div>
         </WorkspacePage>
