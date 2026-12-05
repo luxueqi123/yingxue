@@ -38,16 +38,20 @@
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.4rem 0.75rem;
-    border: 1px solid var(--user-border);
+    padding: 6px 14px;
+    border: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent);
     border-radius: var(--r-full);
-    background: var(--user-surface-muted);
-    font-size: var(--fs-caption);
+    background: color-mix(in srgb, var(--foreground) 3.5%, transparent);
+    color: color-mix(in srgb, var(--foreground) 75%, transparent);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    line-height: 1.6154;
 }
 
 .guide-about-label::before {
-    width: 0.4rem;
-    height: 0.4rem;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
     background: var(--about-accent);
     content: "";
@@ -138,9 +142,17 @@
     gap: 18px;
 }
 
-.guide-story-panel > div > p {
+.guide-story-panel > div > p,
+.guide-about-policy p {
     margin: 0;
-    color: color-mix(in srgb, var(--foreground) 75%, transparent);
+    color: color-mix(in srgb, var(--foreground) 72%, transparent);
+    font-size: clamp(15px, 1.6vw, 17px);
+    line-height: 1.72;
+}
+
+.guide-story-panel > div > p:first-child,
+.guide-about-policy p:first-child {
+    color: var(--foreground);
 }
 
 .guide-about-section {
@@ -219,9 +231,19 @@
 }
 
 .guide-about .guide-about-card p {
+    margin: 0;
     color: color-mix(in srgb, var(--foreground) 65%, transparent);
     font-size: 14px;
     line-height: 1.64;
+}
+
+.guide-about-steps .guide-about-card h3 {
+    font-size: 17px;
+}
+
+.guide-about .guide-about-steps .guide-about-card p {
+    color: color-mix(in srgb, var(--foreground) 64%, transparent);
+    line-height: 1.62;
 }
 
 .guide-about-card p,
@@ -248,7 +270,7 @@
 .guide-about-step-number::after {
     flex: 1;
     height: 1px;
-    background: var(--user-border);
+    background: color-mix(in srgb, var(--foreground) 10%, transparent);
     content: "";
 }
 
@@ -365,14 +387,34 @@
     gap: 18px;
 }
 
-.guide-about-policy a {
+.guide-about .guide-about-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--foreground);
+    font-weight: 400;
     text-decoration: underline;
-    text-underline-offset: 0.18em;
+    text-decoration-color: color-mix(in srgb, var(--foreground) 30%, transparent);
+    text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+    transition:
+        color 200ms,
+        text-decoration-color 200ms;
+}
+
+.guide-about .guide-about-link:hover {
+    color: var(--about-accent);
+    text-decoration-color: var(--about-accent);
+}
+
+.guide-about dl {
+    margin: 0;
 }
 
 .guide-about dl .guide-about-card {
     gap: 6px;
     border-radius: 12px;
+    line-height: 1.6154;
 }
 
 .guide-about dl dt {
@@ -383,6 +425,7 @@
 }
 
 .guide-about dl dd {
+    margin: 0;
     font-size: 14px;
     line-height: 1.6;
 }
@@ -395,7 +438,7 @@
 }
 
 .guide-inline-link,
-.guide-about-links a {
+.guide-help .guide-about-links a {
     width: fit-content;
     color: var(--primary);
     font-weight: 600;
@@ -403,7 +446,7 @@
 }
 
 .guide-inline-link:hover,
-.guide-about-links a:hover {
+.guide-help .guide-about-links a:hover {
     text-decoration: underline;
 }
 
@@ -460,6 +503,7 @@
     color: var(--foreground);
 }
 
+.guide-about-link:focus-visible,
 .guide-about-action:focus-visible,
 .guide-about-faq summary:focus-visible {
     outline: 2px solid var(--about-accent);
@@ -855,6 +899,7 @@
     .guide-about .guide-about-feature,
     .guide-about .guide-about-steps .guide-about-card,
     .guide-about-feature-indicator,
+    .guide-about-link,
     .guide-about-action,
     .guide-about-faq :is(details, summary, svg),
     .guide-help-resources > .guide-help-card,

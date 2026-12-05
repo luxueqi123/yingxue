@@ -37,7 +37,7 @@ function StoryPanel({ title, children }: { title: string; children: ReactNode })
     return (
         <section className="guide-story-panel">
             <h2>{title}</h2>
-            <div className="space-y-4">{children}</div>
+            <div>{children}</div>
         </section>
     );
 }
@@ -147,23 +147,26 @@ export function GuideAbout({ brand }: { brand: string }) {
                 </ol>
             </section>
 
-            <section className="guide-about-section">
+            <section id="editorial-policy" className="guide-about-section">
                 <h2>{t("creator.aboutEditorial")}</h2>
                 <div className="guide-about-policy">
                     <p>{t("creator.aboutEditorialWorkflow")}</p>
                     <p>
                         {t("creator.blogSource")}{" "}
-                        <a href="https://dramacanva.com/zh/about" rel="noreferrer">
+                        <a className="guide-about-link" href="https://dramacanva.com/zh/about" rel="noreferrer">
                             {t("creator.aboutVideoSource")}
                         </a>
                     </p>
                     <p>
-                        {t("creator.aboutEditorialCorrection")} <a href={`mailto:${PRIVACY_CONTACT}`}>{PRIVACY_CONTACT}</a>
+                        {t("creator.aboutEditorialCorrection")}{" "}
+                        <a className="guide-about-link" href={`mailto:${PRIVACY_CONTACT}`}>
+                            {PRIVACY_CONTACT}
+                        </a>
                     </p>
                 </div>
             </section>
 
-            <section className="guide-about-section">
+            <section id="operator" className="guide-about-section">
                 <h2>{t("creator.aboutContact")}</h2>
                 <dl className="guide-about-pairs">
                     <div className="guide-about-card">
@@ -173,7 +176,7 @@ export function GuideAbout({ brand }: { brand: string }) {
                     <div className="guide-about-card">
                         <dt>{t("creator.aboutRepository")}</dt>
                         <dd>
-                            <a className="guide-inline-link" href="https://github.com/luxueqi123/yingxue/releases">
+                            <a className="guide-about-link" href="https://github.com/luxueqi123/yingxue/releases">
                                 GitHub
                             </a>
                         </dd>
@@ -181,7 +184,7 @@ export function GuideAbout({ brand }: { brand: string }) {
                     <div className="guide-about-card">
                         <dt>{t("creator.aboutEmail")}</dt>
                         <dd>
-                            <a className="guide-inline-link break-all" href={`mailto:${PRIVACY_CONTACT}`}>
+                            <a className="guide-about-link" href={`mailto:${PRIVACY_CONTACT}`}>
                                 {PRIVACY_CONTACT}
                             </a>
                         </dd>
@@ -189,7 +192,7 @@ export function GuideAbout({ brand }: { brand: string }) {
                     <div className="guide-about-card">
                         <dt>{t("creator.followCommunity")}</dt>
                         <dd>
-                            <Link className="guide-inline-link" to="/help#community">
+                            <Link className="guide-about-link" to="/help#community">
                                 {t("creator.communityQr", { brand })}
                             </Link>
                         </dd>
@@ -197,8 +200,12 @@ export function GuideAbout({ brand }: { brand: string }) {
                     <div className="guide-about-card">
                         <dt>{t("creator.helpCenter")}</dt>
                         <dd className="guide-about-links">
-                            <Link to="/help#support">{t("creator.contactSupport")}</Link>
-                            <Link to="/help#sales">{t("creator.contactSales")}</Link>
+                            <Link className="guide-about-link" to="/help#support">
+                                {t("creator.contactSupport")}
+                            </Link>
+                            <Link className="guide-about-link" to="/help#sales">
+                                {t("creator.contactSales")}
+                            </Link>
                         </dd>
                     </div>
                 </dl>
