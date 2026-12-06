@@ -12,6 +12,7 @@ export function AgentAvatarVideo({
     pauseDuringCanvasGesture = false,
     onReady,
     onError,
+    onEnded,
     className,
 }: {
     src: string;
@@ -20,6 +21,7 @@ export function AgentAvatarVideo({
     pauseDuringCanvasGesture?: boolean;
     onReady?: (src: string) => void;
     onError?: () => void;
+    onEnded?: () => void;
     className?: string;
 }) {
     const videoRef = useRef<HTMLVideoElement>(null);
@@ -44,14 +46,14 @@ export function AgentAvatarVideo({
         let disposed = false;
         let canvasBusy = false;
         let lastFrameTime = -1;
+        let bounds = { width: 0, height: 0 };
         const drawFrame = () => {
-            if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || video.videoWidth <= 0 || video.videoHeight <= 0 || video.currentTime === lastFrameTime) return;
-            const bounds = canvas.getBoundingClientRect();
+            if (disposed || canvasBusy || document.hidden || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || video.videoWidth <= 0 || video.videoHeight <= 0 || video.currentTime === lastFrameTime) return;
             if (bounds.width <= 0 || bounds.height <= 0) return;
             lastFrameTime = video.currentTime;
             // 根据显示尺寸保留高分屏细节；不放大原片，且限制主线程抠像的像素量。
             const density = Math.min(window.devicePixelRatio || 1, 2);
-            const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight), bounds.width * density / video.videoWidth, bounds.height * density / video.videoHeight);
+            const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight), (bounds.width * density) / video.videoWidth, (bounds.height * density) / video.videoHeight);
             const width = Math.max(1, Math.round(video.videoWidth * scale));
             const height = Math.max(1, Math.round(video.videoHeight * scale));
             if (canvas.width !== width || canvas.height !== height) {
@@ -100,25 +102,26 @@ export function AgentAvatarVideo({
             videoFrame = 0;
         };
         const updatePlayback = () => {
-            lastFrameTime = -1;
-            drawFrame();
             cancelFrame();
             if (canvasBusy || document.hidden) {
                 video.pause();
                 return;
             }
+            redrawOnResize();
             if (video.ended && !video.loop) return;
             void video.play().catch(() => undefined);
             scheduleFrame();
         };
         const redrawOnResize = () => {
-            if (document.visibilityState === "hidden") return;
+            if (document.hidden) return;
+            bounds = canvas.getBoundingClientRect();
             lastFrameTime = -1;
             drawFrame();
         };
         const resizeObserver = new ResizeObserver(redrawOnResize);
         resizeObserver.observe(canvas);
         window.addEventListener("resize", redrawOnResize);
+        video.addEventListener("loadeddata", drawFrame);
         document.addEventListener("visibilitychange", updatePlayback);
         const stopObserving = pauseDuringCanvasGesture
             ? observeCanvasGestureActive(video.ownerDocument, (active) => {
@@ -132,6 +135,7 @@ export function AgentAvatarVideo({
             cancelFrame();
             resizeObserver.disconnect();
             window.removeEventListener("resize", redrawOnResize);
+            video.removeEventListener("loadeddata", drawFrame);
             stopObserving?.();
             document.removeEventListener("visibilitychange", updatePlayback);
         };
@@ -150,6 +154,7 @@ export function AgentAvatarVideo({
                 aria-hidden="true"
                 draggable={false}
                 onError={() => errorRef.current?.()}
+                onEnded={onEnded}
                 className="canvas-agent-video-source"
                 style={{ position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" }}
             />

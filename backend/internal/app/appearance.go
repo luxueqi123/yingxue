@@ -80,6 +80,7 @@ type AppearanceSetting struct {
 type PublicAppearanceSetting struct {
 	Updates                   UpdateAnnouncement  `json:"updates"`
 	Canvas                    CanvasAppearance    `json:"canvas"`
+	AvatarBundleManifest      json.RawMessage     `json:"avatarBundleManifest,omitempty"`
 	SchemaVersion             int                 `json:"schemaVersion"`
 	BrandName                 string              `json:"brandName"`
 	BrandSlug                 string              `json:"brandSlug"`
@@ -161,7 +162,7 @@ func (s *Service) Appearance() (*PublicAppearanceSetting, error) {
 		return nil, err
 	}
 	value = s.resolveAvailableAppearanceAssets(value)
-	return publicAppearanceSetting(setting, value), nil
+	return s.publicAppearanceSetting(setting, value), nil
 }
 
 func (s *Service) AdminAppearance(actor *model.User) (*AdminAppearanceSetting, error) {
@@ -175,7 +176,7 @@ func (s *Service) AdminAppearance(actor *model.User) (*AdminAppearanceSetting, e
 	value = s.resolveAvailableAppearanceAssets(value)
 	result := &AdminAppearanceSetting{
 		AppearanceSetting: value,
-		Public:            *publicAppearanceSetting(setting, value),
+		Public:            *s.publicAppearanceSetting(setting, value),
 		Configured:        setting != nil,
 	}
 	if setting != nil {
@@ -727,7 +728,7 @@ func appearanceResourceID(value AppearanceSetting, slot string) string {
 	}
 }
 
-func publicAppearanceSetting(setting *model.SystemSetting, value AppearanceSetting) *PublicAppearanceSetting {
+func (s *Service) publicAppearanceSetting(setting *model.SystemSetting, value AppearanceSetting) *PublicAppearanceSetting {
 	revision := "builtin"
 	if setting != nil {
 		revision = strconv.FormatInt(setting.UpdatedAt.UTC().UnixNano(), 36)
@@ -760,6 +761,11 @@ func publicAppearanceSetting(setting *model.SystemSetting, value AppearanceSetti
 	}
 	if setting != nil {
 		result.UpdatedAt = setting.UpdatedAt
+	}
+	if id := value.Canvas.AvatarBundleResourceID; value.Canvas.AvatarType == "bundle" && id != "" {
+		if manifest, _, err := s.readAgentAvatarBundleAsset(nil, id, "avatar.json", true); err == nil {
+			result.AvatarBundleManifest = manifest
+		}
 	}
 	if value.LogoResourceID != "" || value.DarkLogoResourceID != "" {
 		result.LogoConfigured = true

@@ -9,9 +9,13 @@ const originals = new Map<string, PropertyDescriptor | undefined>();
 let resized: (() => void) | undefined;
 let disconnected = false;
 class AvatarResizeObserver {
-    constructor(callback: () => void) { resized = callback; }
+    constructor(callback: () => void) {
+        resized = callback;
+    }
     observe() {}
-    disconnect() { disconnected = true; }
+    disconnect() {
+        disconnected = true;
+    }
 }
 for (const [key, value] of Object.entries({ window: dom, document: dom.document, HTMLElement: dom.HTMLElement, HTMLMediaElement: dom.HTMLMediaElement, ResizeObserver: AvatarResizeObserver, IS_REACT_ACT_ENVIRONMENT: true })) {
     originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
@@ -25,32 +29,41 @@ const frameRequests = new Map<number, () => void>();
 let frameID = 0;
 const drawImage = mock(() => undefined);
 const putImageData = mock((_image: { data: Uint8ClampedArray }, _x: number, _y: number) => undefined);
+const measureCanvas = mock(() => ({ ...box, x: 0, y: 0, top: 0, left: 0, right: box.width, bottom: box.height }));
 const context = { drawImage, putImageData, getImageData: () => ({ data: new Uint8ClampedArray([0, 255, 0, 255, 240, 240, 250, 255]) }) };
-Object.defineProperty(dom.document, "visibilityState", { configurable: true, get: () => visibility });
+Object.defineProperty(dom.document, "hidden", { configurable: true, get: () => visibility === "hidden" });
 Object.defineProperties(dom.HTMLMediaElement.prototype, {
     readyState: { configurable: true, get: () => 4 },
     videoWidth: { configurable: true, get: () => source.width },
     videoHeight: { configurable: true, get: () => source.height },
     play: { configurable: true, value: () => Promise.resolve() },
     pause: { configurable: true, value: () => undefined },
-    requestVideoFrameCallback: { configurable: true, value: (callback: () => void) => { frameRequests.set(++frameID, callback); return frameID; } },
+    requestVideoFrameCallback: {
+        configurable: true,
+        value: (callback: () => void) => {
+            frameRequests.set(++frameID, callback);
+            return frameID;
+        },
+    },
     cancelVideoFrameCallback: { configurable: true, value: (id: number) => frameRequests.delete(id) },
 });
 Object.defineProperties(dom.HTMLCanvasElement.prototype, {
     getContext: { configurable: true, value: () => context },
-    getBoundingClientRect: { configurable: true, value: () => ({ ...box, x: 0, y: 0, top: 0, left: 0, right: box.width, bottom: box.height }) },
+    getBoundingClientRect: { configurable: true, value: measureCanvas },
 });
 
 let root: Root | undefined;
 let host: HTMLDivElement | undefined;
 const onReady = mock(() => undefined);
-async function render(paused = false) {
+async function render(paused = false, onEnded?: () => void) {
     if (!root) {
         host = document.createElement("div");
         document.body.append(host);
         root = createRoot(host);
     }
-    await act(async () => { root!.render(<AgentAvatarVideo src="/avatar.mp4" onReady={onReady} paused={paused} />); });
+    await act(async () => {
+        root!.render(<AgentAvatarVideo src="/avatar.mp4" onReady={onReady} paused={paused} loop={!onEnded} onEnded={onEnded} />);
+    });
     return host!.querySelector("canvas")!;
 }
 
@@ -68,6 +81,7 @@ afterEach(async () => {
     drawImage.mockClear();
     putImageData.mockClear();
     onReady.mockClear();
+    measureCanvas.mockClear();
 });
 afterAll(() => {
     dom.happyDOM.abort();
@@ -116,4 +130,23 @@ test("resizing an ended frame redraws it once, preserves readiness, and disconne
     await render(true);
     expect(disconnected).toBe(true);
     expect(frameRequests.size).toBe(0);
+});
+
+test("decoded frames reuse the measured box and native completion notifies the launcher", async () => {
+    const onEnded = mock(() => undefined);
+    await render(false, onEnded);
+    const video = host!.querySelector("video")!;
+    expect(video.loop).toBe(false);
+    expect(measureCanvas).toHaveBeenCalledTimes(1);
+    const draws = drawImage.mock.calls.length;
+    const [request, draw] = [...frameRequests][0]!;
+    frameRequests.delete(request);
+    video.currentTime = 1 / 24;
+    draw();
+    expect(drawImage).toHaveBeenCalledTimes(draws + 1);
+    expect(measureCanvas).toHaveBeenCalledTimes(1);
+    await act(async () => {
+        video.dispatchEvent(new dom.Event("ended"));
+    });
+    expect(onEnded).toHaveBeenCalledTimes(1);
 });

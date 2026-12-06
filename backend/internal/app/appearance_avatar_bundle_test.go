@@ -3,6 +3,7 @@ package app
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"os"
 	"reflect"
 	"testing"
@@ -159,6 +160,9 @@ func TestAgentAvatarBundleUploadEnableAndReferenceProtection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(appearance.Public.AvatarBundleManifest) != 0 {
+		t.Fatal("the unselected bundle appeared in public appearance")
+	}
 	appearance.Canvas.AvatarType = "bundle"
 	appearance.Canvas.AvatarBundleResourceID = imported.ResourceID
 	appearance.Canvas.AvatarClipStates = map[string]string{
@@ -176,6 +180,14 @@ func TestAgentAvatarBundleUploadEnableAndReferenceProtection(t *testing.T) {
 	if _, err := svc.UpdateAppearance(admin, appearance.AppearanceSetting); err != nil {
 		t.Fatal(err)
 	}
+	public, err := svc.Appearance()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var publicManifest AgentAvatarBundleManifest
+	if err := json.Unmarshal(public.AvatarBundleManifest, &publicManifest); err != nil || !reflect.DeepEqual(publicManifest, imported.Manifest) {
+		t.Fatalf("public manifest=%+v err=%v", publicManifest, err)
+	}
 	video, mimeType, err := svc.AgentAvatarBundleAsset(nil, imported.ResourceID, "idle.mp4")
 	if err != nil || mimeType != "video/mp4" || !bytes.Equal(video, agentAvatarTestMP4()) {
 		t.Fatalf("public clip response mime=%q bytes=%d err=%v", mimeType, len(video), err)
@@ -190,6 +202,10 @@ func TestAgentAvatarBundleUploadEnableAndReferenceProtection(t *testing.T) {
 	appearance.Canvas.AvatarBundleResourceID = ""
 	if _, err := svc.UpdateAppearance(admin, appearance.AppearanceSetting); err != nil {
 		t.Fatal(err)
+	}
+	public, err = svc.Appearance()
+	if err != nil || len(public.AvatarBundleManifest) != 0 {
+		t.Fatalf("detached bundle manifest remained in public appearance: %v, %v", public, err)
 	}
 	if len(svc.appearanceResourceReferences([]string{imported.ResourceID})[imported.ResourceID]) != 0 {
 		t.Fatal("detached avatar bundle remains referenced")

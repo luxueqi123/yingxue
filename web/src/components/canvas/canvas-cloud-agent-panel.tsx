@@ -2783,7 +2783,7 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
                     launcherHost,
                 )
             ) : (
-                <AgentLauncher theme={theme} statusColor={statusColor} approvalPending={Boolean(approval)} reducedMotion={Boolean(reducedMotion)} status={status} hidden={open} onOpen={onOpen} />
+                <AgentLauncher theme={theme} statusColor={statusColor} approvalPending={Boolean(approval)} reducedMotion={Boolean(reducedMotion)} status={status} runId={run?.id} hidden={open} onOpen={onOpen} />
             )}
             <AnimatePresence>
                 {open ? (

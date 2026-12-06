@@ -7,6 +7,7 @@ import type { UpdateAnnouncement } from "@/lib/update-announcement";
 export type PublicAppearance = {
     updates?: UpdateAnnouncement;
     canvas?: CanvasAppearance;
+    avatarBundleManifest?: AgentAvatarBundleManifest;
     schemaVersion: number;
     brandName: string;
     brandSlug: string;

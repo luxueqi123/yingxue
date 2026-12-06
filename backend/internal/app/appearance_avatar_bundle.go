@@ -239,6 +239,10 @@ func (s *Service) AgentAvatarBundleAsset(actor *model.User, id, name string) ([]
 		return nil, "", err
 	}
 	active := appearance.Canvas.AvatarType == "bundle" && appearance.Canvas.AvatarBundleResourceID == id
+	return s.readAgentAvatarBundleAsset(actor, id, name, active)
+}
+
+func (s *Service) readAgentAvatarBundleAsset(actor *model.User, id, name string, active bool) ([]byte, string, error) {
 	resource, err := s.repo.Resource(id)
 	if err != nil || resource.Kind != agentAvatarBundleResourceKind || resource.Provider != "local" || resource.Status != model.ResourceStatusReady {
 		return nil, "", NotFound("Agent 动画包不存在")

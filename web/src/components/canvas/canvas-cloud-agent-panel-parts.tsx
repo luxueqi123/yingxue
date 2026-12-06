@@ -57,6 +57,7 @@ export const AgentLauncher = memo(function AgentLauncher({
     approvalPending,
     reducedMotion,
     status,
+    runId = "",
     hidden = false,
     onOpen,
 }: {
@@ -65,6 +66,7 @@ export const AgentLauncher = memo(function AgentLauncher({
     approvalPending: boolean;
     reducedMotion: boolean;
     status: string;
+    runId?: string;
     hidden?: boolean;
     onOpen: () => void;
 }) {
@@ -78,13 +80,15 @@ export const AgentLauncher = memo(function AgentLauncher({
     const live = appearance.avatarType === "live2d" && Boolean(appearance.live2dResourceId && appearance.live2dEntry);
     const avatarState = agentAvatarStateForRunStatus(status);
     const assetScope = appearance.avatarAssetScope ?? "public";
+    const publicManifest = useAppearanceStore((state) => (assetScope === "public" && state.appearance.canvas?.avatarBundleResourceId === appearance.avatarBundleResourceId ? state.appearance.avatarBundleManifest : undefined));
+    const initialManifest = isAgentAvatarBundleManifest(publicManifest) ? publicManifest : null;
+    const [collapsed, setCollapsed] = useState(readAgentLauncherCollapsed);
     const bundleManifestURL = appearance.avatarBundleResourceId ? agentAvatarBundleFileURL(appearance.avatarBundleResourceId, "avatar.json", assetScope, appearanceRevision) : "/doll/avatar.json";
     const [bundleManifestState, setBundleManifestState] = useState<{ url: string; manifest: AgentAvatarBundleManifest | null } | null>(null);
+    const currentBundleManifestState = bundleManifestState?.url === bundleManifestURL ? bundleManifestState : null;
+    const loadedManifest = currentBundleManifestState?.manifest ?? null;
     useEffect(() => {
-        if (themeCapsule || appearance.avatarType !== "bundle") {
-            setBundleManifestState(null);
-            return;
-        }
+        if (!appearanceResolved || collapsed || themeCapsule || appearance.avatarType !== "bundle" || initialManifest || loadedManifest) return;
         const controller = new AbortController();
         void (async () => {
             try {
@@ -98,12 +102,15 @@ export const AgentLauncher = memo(function AgentLauncher({
             }
         })();
         return () => controller.abort();
-    }, [appearance.avatarType, bundleManifestURL, themeCapsule]);
-    const currentBundleManifestState = bundleManifestState?.url === bundleManifestURL ? bundleManifestState : null;
-    const bundleManifest = currentBundleManifestState?.manifest ?? null;
-    const bundleManifestLoading = !themeCapsule && appearance.avatarType === "bundle" && currentBundleManifestState === null;
-    const clip = bundleManifest ? agentAvatarClipForState(appearance, avatarState, bundleManifest) : "";
-    const clipFile = bundleManifest?.clips[clip] || "";
+    }, [appearance.avatarType, appearanceResolved, bundleManifestURL, collapsed, initialManifest, loadedManifest, themeCapsule]);
+    const bundleManifest = initialManifest ?? loadedManifest;
+    const bundleManifestLoading = !themeCapsule && !collapsed && appearance.avatarType === "bundle" && !bundleManifest && currentBundleManifestState === null;
+    const stateClip = bundleManifest ? agentAvatarClipForState(appearance, avatarState, bundleManifest) : "";
+    const idleClip = bundleManifest ? agentAvatarClipForState(appearance, "idle", bundleManifest) : "";
+    const terminalAction = stateClip !== idleClip && ["completed", "failed", "cancelled", "rejected"].includes(avatarState) ? `${runId}|${avatarState}|${bundleManifestURL}|${stateClip}` : "";
+    const [finishedTerminalAction, setFinishedTerminalAction] = useState("");
+    const playOnce = Boolean(terminalAction && terminalAction !== finishedTerminalAction);
+    const clipFile = bundleManifest?.clips[terminalAction && !playOnce ? idleClip : stateClip] || "";
     const mediaURL =
         !themeCapsule && appearance.avatarType === "bundle" && clipFile
             ? appearance.avatarBundleResourceId
@@ -120,7 +127,6 @@ export const AgentLauncher = memo(function AgentLauncher({
         window.addEventListener("resize", resize);
         return () => window.removeEventListener("resize", resize);
     }, []);
-    const [collapsed, setCollapsed] = useState(readAgentLauncherCollapsed);
     const toggleCollapsed = () => {
         const next = !collapsed;
         setCollapsed(next);
@@ -209,11 +215,12 @@ export const AgentLauncher = memo(function AgentLauncher({
                 ) : mediaURL && !mediaError ? (
                     <AgentAvatarVideo
                         src={mediaURL}
-                        loop={!["completed", "failed", "cancelled", "rejected"].includes(avatarState)}
+                        loop={!playOnce}
                         paused={hidden}
                         pauseDuringCanvasGesture
                         onReady={() => setReadyBundleURL(bundleManifestURL)}
                         onError={() => setMediaError(true)}
+                        onEnded={playOnce ? () => setFinishedTerminalAction(terminalAction) : undefined}
                     />
                 ) : bundleManifestLoading ? null : (
                     <AgentOrb state={agentOrbStateForAvatar(avatarState)} size={60} color="#7164f6" />
