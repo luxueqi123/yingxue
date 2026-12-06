@@ -32,6 +32,7 @@ export function PlanCard({ plan, months, seats, seatControl, displayCurrency, ex
     const { price } = offer(plan, months);
     const currency = plan.currency ?? "CNY";
     const money = (amount: number) => displayPrice(amount, currency, displayCurrency, exchangeRate);
+    const perSeatAllowance = periodCredits(plan, months, 1);
     const allowance = periodCredits(plan, months, count);
     const unit = t(months === 12 ? "creator.yearUnit" : months === 3 ? "creator.quarterUnit" : "creator.monthUnit");
     const savings = discountPercent(plan, months);
@@ -75,8 +76,9 @@ export function PlanCard({ plan, months, seats, seatControl, displayCurrency, ex
                 {months > 1 && <p className="pricing-month-equivalent">{t("creator.monthlyEquivalent", { amount: money(Math.round(price / months)) })}</p>}
                 <div className="pricing-plan-allowance">
                     <p className="pricing-period-credits">
-                        <strong>{format(allowance)}</strong>
+                        <strong>{format(seats ? perSeatAllowance : allowance)}</strong>
                         <span>{t("creator.planCreditUnit", { unit })}</span>
+                        {seats ? <span> / {t("creator.seatUnit")}</span> : null}
                     </p>
                     <p>{plan.creditsAtPurchase ? t(seats ? "creator.teamCredit" : "creator.personalCredit", { amount: format(allowance) }) : t("creator.monthlyCredit", { amount: formatCredits(plan.monthlyCreditsMicrocredits) })}</p>
                 </div>

@@ -479,14 +479,19 @@
     color: var(--price-muted);
 }
 
-.pricing-seat-total label {
+.pricing-seat-stepper {
     display: flex;
     align-items: center;
     gap: 6px;
 }
 
-.pricing-seat-total .ant-input-number {
-    width: 84px;
+.pricing-seat-stepper .ant-input-number {
+    width: 5rem;
+}
+
+.pricing-seat-stepper .ant-input-number input {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
 }
 
 .pricing-payment-brands {

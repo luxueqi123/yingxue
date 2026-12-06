@@ -1,8 +1,8 @@
 import { motion, useReducedMotion } from "motion/react";
 import { ScrollText } from "lucide-react";
-import ReactMarkdown from "react-markdown";
 import { Button } from "antd";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 import { AppModal } from "@/components/ui/product/app-modal/app-modal";
 import { aceternityMotion } from "@/lib/aceternity-motion";
@@ -11,14 +11,9 @@ import { useAppearancePreferencesStore } from "@/stores/use-appearance-preferenc
 import { useUserStore } from "@/stores/use-user-store";
 import { updateAnnouncementVersion } from "@/lib/update-announcement";
 import { UpdateAnnouncementContent } from "./update-announcement-content";
-import { CreatorCommunityCard } from "./creator-community-card";
+import { AppChangelogHistory } from "./app-changelog-history";
 import type { InterfaceMessageKey } from "@/lib/interface-locale";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
-
-const versions = __APP_CHANGELOG__.split(/^## /m).slice(1).map((section) => {
-    const newline = section.indexOf("\n");
-    return { heading: section.slice(0, newline).trim(), markdown: section.slice(newline + 1) };
-});
 
 export function AppChangelogDialog({ open, onClose, sidebar }: { open: boolean; onClose: () => void; sidebar?: "expanded" | "collapsed" }) {
     const reducedMotion = useReducedMotion();
@@ -41,7 +36,8 @@ export function AppChangelogDialog({ open, onClose, sidebar }: { open: boolean; 
                         <div className="app-changelog-heading-title">{t((custom ? "layoutExtrasUi.releaseAnnouncements" : "layoutExtrasUi.changelog") as InterfaceMessageKey)}</div>
                         {!sidebar && <div className="app-changelog-heading-description">{t((custom ? "layoutExtrasUi.releaseAnnouncementsDescription" : "layoutExtrasUi.changelogDescription") as InterfaceMessageKey)}</div>}
                     </div>
-                    <span className="app-changelog-current-version">{t("account.layout.changelog.currentVersion", { version })}</span>
+                    {!sidebar && <span className="app-changelog-current-version">{t("account.layout.changelog.currentVersion", { version })}</span>}
+                    <Link to="/changelog" className="app-changelog-archive-link" onClick={onClose}>{translate("creator.changelogAll")} ↗</Link>
                 </div>
             }
             open={open}
@@ -62,27 +58,10 @@ export function AppChangelogDialog({ open, onClose, sidebar }: { open: boolean; 
             )}
         >
             <div className="app-changelog-scroll thin-scrollbar">
-                <CreatorCommunityCard />
                 {custom && updates ? (
                     <UpdateAnnouncementContent value={updates} />
                 ) : (
-                    versions.map(({ heading, markdown }, index) => (
-                        <details open={index === 0} key={heading} className="border-b border-border last:border-b-0">
-                            <summary className="app-changelog-section-heading cursor-pointer select-none">
-                                {heading === "Unreleased" ? t("account.layout.changelog.unreleased") : heading}
-                            </summary>
-                            <ReactMarkdown
-                                components={{
-                                    ul: ({ children }) => <ul className="app-changelog-list">{children}</ul>,
-                                    li: ({ children }) => <li>{children}</li>,
-                                    p: ({ children }) => <p className="app-changelog-paragraph">{children}</p>,
-                                    code: ({ children }) => <code className="app-changelog-code">{children}</code>,
-                                }}
-                            >
-                                {markdown}
-                            </ReactMarkdown>
-                        </details>
-                    ))
+                    <AppChangelogHistory compact />
                 )}
             </div>
         </AppModal>

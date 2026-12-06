@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { App } from "antd";
+import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { AppModal } from "@/components/ui/product/app-modal/app-modal";
@@ -20,6 +21,32 @@ const categoryKeys: Record<string, string> = {
 
 const categoryRoutes: Record<string, string> = { 产品教程: "guide", 工具对比: "compare", 行业与模型: "models", 官方动态: "news" };
 
+function articleWithCopyActions(article: ArticleBody, copyLabel: string) {
+    const template = document.createElement("template");
+    template.innerHTML = article.html;
+    for (const { id } of article.headings) {
+        const section = template.content.getElementById(id);
+        const heading = section?.matches("h2") ? section : section?.querySelector(":scope > h2");
+        if (!heading) continue;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "guide-copy-anchor";
+        button.dataset.guideCopyAnchor = id;
+        button.setAttribute("aria-label", `${copyLabel} #${id}`);
+        button.textContent = "#";
+        heading.append(button);
+    }
+    for (const block of template.content.querySelectorAll("pre")) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "guide-copy-snippet";
+        button.dataset.guideCopySnippet = "";
+        button.textContent = copyLabel;
+        block.before(button);
+    }
+    return template.innerHTML;
+}
+
 export function referenceArticleTitle(slug: string | undefined) {
     return source.articles.find((article) => article.slug === slug)?.title;
 }
@@ -37,6 +64,7 @@ function ArticleMeta({ article }: { article: Article }) {
 
 export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
     const { t } = useTranslation();
+    const { message } = App.useApp();
     const signedIn = useUserStore((state) => Boolean(state.user));
     const [params, setParams] = useSearchParams();
     const category = source.categories.find((item) => categoryRoutes[item] === params.get("category"));
@@ -50,12 +78,38 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
         enabled: Boolean(loadContent),
         staleTime: Infinity,
     });
+    const copyLabel = t("agentLocalUiCopy");
+    const articleHTML = useMemo(() => (data ? articleWithCopyActions(data, copyLabel) : ""), [data, copyLabel]);
     useEffect(() => {
         if (data && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
     }, [data, hash]);
 
     if (selected) {
         const [previous, next] = [source.articles[index - 1], source.articles[index + 1]];
+        const related = source.articles.filter((article) => article.category === selected.category && article.slug !== selected.slug).slice(0, 3);
+        const openCanvas = signedIn ? "/canvas?mode=new" : authPageURL("login", "/canvas?mode=new");
+        const handleArticleClick = async (event: MouseEvent<HTMLDivElement>) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
+            const copyButton = event.target.closest<HTMLButtonElement>("button[data-guide-copy-anchor], button[data-guide-copy-snippet]");
+            if (copyButton) {
+                const anchor = copyButton.dataset.guideCopyAnchor;
+                const url = new URL(window.location.href);
+                if (anchor) url.hash = anchor;
+                const value = anchor ? url.href : copyButton.nextElementSibling?.textContent?.trim();
+                if (!value) return;
+                try {
+                    await navigator.clipboard.writeText(value);
+                    message.success(t("creator.copied"));
+                } catch {
+                    message.error(t("followupUi.copyManually"));
+                }
+                return;
+            }
+            const selectedFigure = event.target.closest<HTMLAnchorElement>("a[data-guide-figure]");
+            if (!selectedFigure) return;
+            event.preventDefault();
+            setFigure({ article: selected.slug, src: selectedFigure.href, caption: selectedFigure.querySelector("img")?.alt || selected.title });
+        };
         const contents = data?.headings.map((entry) => (
             <li key={entry.id}>
                 <a href={`#${entry.id}`} aria-current={hash === `#${entry.id}` ? "location" : undefined}>
@@ -93,19 +147,7 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
                             {t("authRetry")}
                         </button>
                     ) : null}
-                    {data ? (
-                        <div
-                            className="guide-article-body"
-                            onClick={(event) => {
-                                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
-                                const selectedFigure = event.target.closest<HTMLAnchorElement>("a[data-guide-figure]");
-                                if (!selectedFigure) return;
-                                event.preventDefault();
-                                setFigure({ article: selected.slug, src: selectedFigure.href, caption: selectedFigure.querySelector("img")?.alt || selected.title });
-                            }}
-                            dangerouslySetInnerHTML={{ __html: data.html }}
-                        />
-                    ) : null}
+                    {data ? <div className="guide-article-body" onClick={(event) => void handleArticleClick(event)} dangerouslySetInnerHTML={{ __html: articleHTML }} /> : null}
                     {figure?.article === selected.slug && (
                         <AppModal open title={figure.caption} width={1120} footer={null} onCancel={() => setFigure(undefined)}>
                             <img className="guide-figure-preview" src={figure.src} alt={figure.caption} />
@@ -116,11 +158,24 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
                         {next ? <Link to={`/blog/${next.slug}`}>{next.title} →</Link> : null}
                     </nav>
                     <div className="guide-related">
-                        <Link to={signedIn ? "/canvas?mode=new" : authPageURL("login", "/canvas?mode=new")}>{t("creator.newProject")}</Link>
+                        <Link to={openCanvas}>{t("creator.openCanvas")}</Link>
                         <a href={`https://dramacanva.com/zh/blog/${selected.slug}`} rel="noreferrer">
                             DramaCanvas
                         </a>
                     </div>
+                    {related.length ? (
+                        <section className="guide-article-related" aria-label={t("creator.blogRelated")}>
+                            <h2>{t("creator.blogRelated")}</h2>
+                            <div className="guide-blog-grid">
+                                {related.map((article) => (
+                                    <Link key={article.slug} className="guide-blog-card" to={`/blog/${article.slug}`}>
+                                        <img src={article.cover} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                                        <h3>{article.title}</h3>
+                                    </Link>
+                                ))}
+                            </div>
+                        </section>
+                    ) : null}
                 </article>
             </div>
         );

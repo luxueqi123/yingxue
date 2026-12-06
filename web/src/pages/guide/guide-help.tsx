@@ -10,12 +10,12 @@ import { useUserStore } from "@/stores/use-user-store";
 const FeedbackModal = lazy(() => import("@/components/feedback/feedback-modal").then((module) => ({ default: module.FeedbackModal })));
 
 const resources = [
-    { title: "creator.tutorials", body: "creator.aboutStepStoryBody", to: "/blog", icon: BookOpen },
+    { title: "creator.tutorials", body: "creator.helpTutorialIntro", to: "/blog", icon: BookOpen, id: "tutorial", action: "creator.helpOpenTutorial" },
     { title: "creator.userAgreement", body: "creator.helpUsageRights", to: "/terms", icon: FileText },
     { title: "creator.dataPrivacy", body: "creator.helpAccountData", to: "/privacy", icon: ShieldCheck },
-    { title: "creator.refundPolicy", body: "creator.helpRefund", to: "/help#refund", icon: CircleDollarSign },
-    { title: "creator.acceptableUse", body: "creator.helpUsageRights", to: "/terms#acceptable-use", icon: BadgeCheck },
-    { title: "creator.serviceBenefits", body: "creator.navPricingHint", to: "/pricing", icon: BookOpen },
+    { title: "creator.refundPolicy", body: "creator.helpRefund", to: "/legal/refund", icon: CircleDollarSign, id: "refund" },
+    { title: "creator.acceptableUse", body: "creator.helpUsageRights", to: "/legal/acceptable-use", icon: BadgeCheck },
+    { title: "creator.pricing", body: "creator.helpServicesPlans", to: "/pricing", icon: BookOpen },
     { title: "creator.mcpCommandTitle", body: "creator.mcpLead", to: "/mcp", icon: Code2 },
 ] as const;
 
@@ -25,7 +25,7 @@ const faqs = [
     ["creator.faqAssets", "creator.helpAssets", "nav.tools.assets", "/assets"],
     ["creator.faqCommercial", "creator.helpUsageRights", "creator.userAgreement", "/terms"],
     ["creator.faqTeams", "creator.helpTeam", "creator.teams", "/teams"],
-    ["creator.faqCredits", "creator.aboutBillingFailed", "creator.refundPolicy", "/help#refund"],
+    ["creator.faqCredits", "creator.aboutBillingFailed", "creator.refundPolicy", "/legal/refund"],
     ["creator.faqProviders", "creator.byokFetchStep", "creator.byok", "/api-keys"],
 ] as const;
 
@@ -40,40 +40,60 @@ export function GuideHelp() {
         <div className="guide-help">
             <header className="guide-help-hero">
                 <LifeBuoy aria-hidden size={34} />
-                <p>{t("creator.helpCenter")}</p>
                 <h1>{t("creator.helpTutorialTitle")}</h1>
                 <span>{t("creator.helpTutorialIntro")}</span>
             </header>
 
             <nav className="guide-help-resources" aria-label={t("creator.helpCenter")}>
-                {resources.map(({ title, body, to, icon: Icon }) => (
-                    <Link className="guide-help-card" key={to} to={to} id={to === "/blog" ? "tutorial" : undefined}>
+                {resources.map((resource) => {
+                    const { title, body, to, icon: Icon } = resource;
+                    return (
+                        <Link className="guide-help-card" key={to} to={to} id={"id" in resource ? resource.id : undefined}>
+                            <span className="guide-help-icon">
+                                <Icon aria-hidden size={20} />
+                            </span>
+                            <h2>{t(title)}</h2>
+                            <p>{t(body)}</p>
+                            <span className="guide-help-card-action">
+                                {t("action" in resource ? resource.action : "creator.helpViewDetails")}
+                                <ArrowRight aria-hidden size={14} />
+                            </span>
+                        </Link>
+                    );
+                })}
+                {signedIn && (
+                    <Link className="guide-help-card" to="/settings?section=profile">
                         <span className="guide-help-icon">
-                            <Icon aria-hidden size={20} />
+                            <ShieldCheck aria-hidden size={20} />
                         </span>
-                        <h2>{t(title)}</h2>
-                        <p>{t(body)}</p>
+                        <h2>{t("shell.account.settings")}</h2>
+                        <p>{t("creator.helpServicesAccount")}</p>
                         <span className="guide-help-card-action">
                             {t("creator.helpViewDetails")}
                             <ArrowRight aria-hidden size={14} />
                         </span>
                     </Link>
-                ))}
+                )}
                 <section className="guide-help-card" id="support">
                     <span id="contact" />
                     <span className="guide-help-icon">
                         <MessageCircle aria-hidden size={20} />
                     </span>
-                    <h2>{t("creator.contactSupport")}</h2>
+                    <h2>{t("creator.helpSupportAndFeedback")}</h2>
                     <p>{t("creator.helpSupport")}</p>
                     <div className="guide-help-card-action flex-wrap">
                         <a className="break-all" href={`mailto:${PRIVACY_CONTACT}`}>
                             {PRIVACY_CONTACT}
                         </a>
-                        {showFeedback && (
+                        {showFeedback ? (
                             <button type="button" onClick={() => setContact("support")}>
                                 {t("creator.sendFeedback")}
                             </button>
+                        ) : (
+                            <a href={`mailto:${PRIVACY_CONTACT}`}>
+                                {t("creator.sendFeedback")}
+                                <ArrowRight aria-hidden size={14} />
+                            </a>
                         )}
                     </div>
                 </section>
@@ -83,7 +103,7 @@ export function GuideHelp() {
                 <h2>{t("creator.helpWorkflowFaq")}</h2>
                 <div className="guide-faq-list">
                     {faqs.map(([question, answer, label, to]) => (
-                        <details key={question} name="guide-help-faq">
+                        <details key={question} name="guide-help-faq" open={question === "creator.faqStart"}>
                             <summary>
                                 {t(question)}
                                 <ChevronDown aria-hidden size={20} />
@@ -111,19 +131,13 @@ export function GuideHelp() {
                 </section>
                 <section className="guide-about-card" id="benefits">
                     <h2>{t("creator.serviceBenefits")}</h2>
-                    <p>{t("creator.navPricingHint")}</p>
+                    <p>
+                        {t("creator.helpServicesProjects")} {t("creator.helpServicesPlans")}
+                    </p>
                     <p>{t("creator.rate")}</p>
                     <div className="guide-about-links">
                         <Link to="/pricing">{t("creator.pricing")}</Link>
                         <Link to="/pricing?audience=team">{t("creator.teams")}</Link>
-                    </div>
-                </section>
-                <section className="guide-about-card" id="refund">
-                    <h2>{t("creator.refundPolicy")}</h2>
-                    <p>{t("creator.helpRefund")}</p>
-                    <div className="guide-about-links">
-                        <Link to="/wallet">{t("creator.billing")}</Link>
-                        <Link to="/help#support">{t("creator.contactSupport")}</Link>
                     </div>
                 </section>
                 <section className="guide-about-card" id="sales">
@@ -142,9 +156,14 @@ export function GuideHelp() {
                 </section>
             </div>
 
-            <section id="community">
-                <span id="join" className="block" />
+            <section id="community" aria-label={t("creator.followCommunity")}>
                 <CreatorCommunityCard />
+            </section>
+            <section className="guide-about-card guide-help-join" id="join">
+                <h2>{t("creator.joinUs")}</h2>
+                <Link className="guide-inline-link" to="/help#community">
+                    {t("creator.helpJoinCommunity")}
+                </Link>
             </section>
 
             {contact && (

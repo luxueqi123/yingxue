@@ -385,6 +385,40 @@
     font-size: 19px;
     font-weight: 650;
 }
+.guide-copy-anchor,
+.guide-copy-snippet {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 7px;
+    color: var(--foreground);
+    background: var(--background);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+}
+.guide-copy-anchor {
+    margin-inline-start: 8px;
+    opacity: 0;
+}
+.guide-article-body h2:hover .guide-copy-anchor,
+.guide-copy-anchor:focus-visible,
+.guide-copy-anchor:hover {
+    opacity: 1;
+}
+@media (hover: none) {
+    .guide-copy-anchor {
+        opacity: 1;
+    }
+}
+.guide-copy-snippet:hover,
+.guide-copy-anchor:hover {
+    background: var(--surface-hover);
+}
+.guide-article-related {
+    display: grid;
+    gap: 14px;
+    margin-top: 40px;
+}
 .guide-article-body :is(h2, h3, h4) {
     scroll-margin-top: 28px;
 }

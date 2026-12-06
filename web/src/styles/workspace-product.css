@@ -2832,6 +2832,99 @@
     font-weight: 400;
 }
 
+.app-changelog-archive-link {
+    flex: none;
+    color: var(--fg-muted);
+    font-size: 12px;
+    font-weight: 550;
+    white-space: nowrap;
+}
+
+.app-changelog-archive-link:hover {
+    color: var(--fg-default);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.app-changelog-calendar {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    margin: 8px 0 16px;
+}
+
+.app-changelog-calendar :is(button, time) {
+    display: grid;
+    justify-items: center;
+    align-items: center;
+    min-height: 24px;
+    border-radius: 5px;
+    color: var(--fg-muted);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+}
+
+.app-changelog-calendar button,
+.app-changelog-filters button[aria-pressed="true"] {
+    background: var(--surface-hover);
+    color: var(--fg-default);
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.app-changelog-calendar button:hover,
+.app-changelog-filters button:hover {
+    outline: 1px solid var(--border);
+}
+
+.app-changelog-summary {
+    color: var(--fg-muted);
+    font-size: 12px;
+}
+
+.app-changelog-archive {
+    width: min(100%, 920px);
+    margin-inline: auto;
+    padding: clamp(24px, 5vw, 64px) 0;
+}
+
+.app-changelog-archive h1 {
+    font-size: clamp(28px, 5vw, 48px);
+    font-weight: 700;
+}
+
+.app-changelog-archive h2 {
+    margin: 24px 0 8px;
+    font-size: 22px;
+    font-weight: 650;
+}
+
+.app-changelog-history h3 {
+    margin: 10px 0 4px;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.app-changelog-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-block: 18px 25px;
+}
+
+.app-changelog-filters button {
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 13px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.app-changelog-history a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
 .app-changelog-current-version {
     margin-right: 28px;
     border-radius: 999px;

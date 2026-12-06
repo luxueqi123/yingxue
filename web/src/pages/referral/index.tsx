@@ -2,7 +2,7 @@ import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, Button, Input, Skeleton } from "antd";
-import { ArrowLeft, Check, Copy, Gift, RefreshCw, Users } from "lucide-react";
+import { ArrowDown, ArrowLeft, Check, Copy, Gift, RefreshCw, Users } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate } from "react-router";
 import { PageHeader, PaginationBar, WorkspacePage } from "@/components/layout/workspace-page";
@@ -83,7 +83,7 @@ export default function ReferralPage() {
                         <div className="flex flex-wrap items-center gap-2">
                             <Link className="referral-page-back" to="/settings?section=profile">
                                 <ArrowLeft size={15} />
-                                {translate("shell.account.settings")}
+                                {translate("creator.referralReturn")}
                             </Link>
                             <Button className="referral-page-refresh" icon={<RefreshCw className="size-3.5" />} loading={overview.isFetching} onClick={refresh}>
                                 {t("storageUi.refresh")}
@@ -159,6 +159,27 @@ export default function ReferralPage() {
                                     </Button>
                                 </p>
                             </section>
+                            <section className="referral-page-link-card">
+                                <h2>{translate("creator.referralFlow")}</h2>
+                                <ol className="referral-steps">
+                                    <li>{translate("creator.referralShareStep")}</li>
+                                    <li>{translate("creator.referralRegisterStep")}</li>
+                                    <li>{translate("creator.referralPurchaseStep")}</li>
+                                </ol>
+                            </section>
+                            {rewards?.tiers?.length ? (
+                                <section className="referral-page-link-card">
+                                    <h2>{translate("creator.referralTiers")}</h2>
+                                    <ul className="referral-steps">
+                                        {[{ paidFriends: 0, rateBasisPoints: data.commissionRateBasisPoints }, ...rewards.tiers].map((tier) => (
+                                            <li key={tier.paidFriends}>
+                                                <strong>{formatReferralRate(tier.rateBasisPoints)}</strong>
+                                                <span>{translate("creator.referralTierThreshold", { count: tier.paidFriends })}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </section>
+                            ) : null}
                             <h2 className="mt-3 text-xl font-semibold">{translate("creator.referralResults")}</h2>
                             <section className="referral-page-stats" aria-label={t("followupUi.referralEarnings")}>
                                 <Stat label={t("followupUi.invitedRegistrations")} value={t("followupUi.peopleCount", { count: data.stats.inviteeCount })} />
@@ -166,9 +187,12 @@ export default function ReferralPage() {
                                 <Stat label={t("followupUi.referredPurchases")} value={formatReferralYuan(data.stats.orderAmountFen)} />
                                 <Stat label={t("followupUi.totalReferralCredits")} value={formatReferralCredits(data.stats.commissionMicrocredits)} />
                             </section>
+                            <a href="#referral-records" className="referral-page-back w-fit">
+                                {translate("creator.referralFullStats")} <ArrowDown size={14} aria-hidden />
+                            </a>
                         </>
                     ) : null}
-                    <section className="referral-page-records" aria-label={t("followupUi.referralRecords")}>
+                    <section id="referral-records" className="referral-page-records" aria-label={t("followupUi.referralRecords")}>
                         <SegmentedControl<RecordTab>
                             ariaLabel={t("followupUi.referralRecordType")}
                             size="sm"
@@ -221,9 +245,37 @@ export default function ReferralPage() {
                     {data ? (
                         <section className="referral-page-link-card">
                             <h2>{translate("creator.referralRules")}</h2>
+                            {rewards && (rewards.registrationCredits > 0 || rewards.welcomeCredits > 0) ? (
+                                <details className="pt-2">
+                                    <summary className="cursor-pointer">{translate("creator.referralRegistrationRules")}</summary>
+                                    {rewards.registrationCredits > 0 ? (
+                                        <p className="mt-2">
+                                            {translate("creator.inviterReceives")} · {rewards.registrationCredits.toLocaleString(locale)} {t("credits")}
+                                        </p>
+                                    ) : null}
+                                    {rewards.welcomeCredits > 0 ? (
+                                        <p className="mt-2">
+                                            {translate("creator.friendReceives")} · {rewards.welcomeCredits.toLocaleString(locale)} {t("credits")}
+                                        </p>
+                                    ) : null}
+                                    {rewards.effectiveAt ? <p className="mt-2">{translate("creator.referralEffectiveAt", { date: formatTime(rewards.effectiveAt, locale) })}</p> : null}
+                                </details>
+                            ) : null}
                             <details className="pt-2">
                                 <summary className="cursor-pointer">{translate("creator.referralWhichOrders")}</summary>
                                 <p className="mt-2">{t("followupUi.referralRule")}</p>
+                                {rewards?.holdDays ? <p className="mt-2">{translate("creator.referralHoldDays", { count: rewards.holdDays })}</p> : null}
+                            </details>
+                            <details className="pt-2">
+                                <summary className="cursor-pointer">{translate("creator.referralCreditsRules")}</summary>
+                                <div className="mt-2 flex flex-wrap gap-4 text-sm">
+                                    <Link className="underline underline-offset-4" to="/wallet">
+                                        {translate("creator.wallet")}
+                                    </Link>
+                                    <Link className="underline underline-offset-4" to="/legal/refund">
+                                        {translate("creator.refundPolicy")}
+                                    </Link>
+                                </div>
                             </details>
                         </section>
                     ) : null}

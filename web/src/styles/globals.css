@@ -28424,6 +28424,26 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
   background: var(--workspace-menu-hover) !important;
   color: var(--workspace-menu-text) !important;
 }
+.workspace-help-submenu .ant-menu-item-group-title {
+  padding: 0;
+  white-space: normal;
+}
+.workspace-help-rights-note {
+  width: min(265px, 72vw);
+  margin: 7px 5px 3px;
+  border-top: 1px solid var(--workspace-menu-line);
+  padding: 10px 6px 4px;
+  color: var(--workspace-menu-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.workspace-help-rights-note strong {
+  color: var(--workspace-menu-text);
+  font-weight: 600;
+}
+.workspace-help-rights-note p {
+  margin-top: 4px;
+}
 .workspace-nav-preferences .ant-popover-container {
   padding: 12px;
 }

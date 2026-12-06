@@ -57,6 +57,7 @@ const CreatorCatalog = lazy(() => import("@/pages/workbench/creator-catalog"));
 const CreatorVideoTemplates = lazy(() => import("@/pages/workbench/creator-video-templates"));
 const CreatorTemplateDetail = lazy(() => import("@/pages/workbench/creator-template-detail"));
 const GuidePage = lazy(() => import("@/pages/guide"));
+const ChangelogPage = lazy(() => import("@/pages/changelog"));
 const CreatorAccessPage = lazy(() => import("@/pages/settings/creator-access-page"));
 const CreatorByokPage = lazy(() => import("@/pages/settings/creator-byok-page"));
 const LogsPage = lazyAdminPage(() => import("@/pages/admin/logs/logs-page"));
@@ -178,6 +179,8 @@ function devRoutes() {
 const routes: RouteObject[] = [
     { path: "/privacy", element: fullScreenDeferred(<LegalPage kind="privacy" />), errorElement: <RouteErrorPage /> },
     { path: "/terms", element: fullScreenDeferred(<LegalPage kind="terms" />), errorElement: <RouteErrorPage /> },
+    { path: "/legal/refund", element: fullScreenDeferred(<LegalPage kind="refund" />), errorElement: <RouteErrorPage /> },
+    { path: "/legal/acceptable-use", element: fullScreenDeferred(<LegalPage kind="acceptable-use" />), errorElement: <RouteErrorPage /> },
     {
         element: fullScreenDeferred(<AuthScene />),
         errorElement: <RouteErrorPage />,
@@ -202,6 +205,7 @@ const routes: RouteObject[] = [
             { path: "/blog/:slug", element: deferred(<GuidePage />) },
             { path: "/help", element: deferred(<GuidePage />) },
             { path: "/about", element: deferred(<GuidePage />) },
+            { path: "/changelog", element: deferred(<ChangelogPage />) },
             { path: "/toolbox", element: deferred(<CreatorCatalog />) },
             { path: "/video-templates", element: deferred(<CreatorVideoTemplates />) },
             { path: "/video-templates/:templateId", element: deferred(<CreatorTemplateDetail />) },

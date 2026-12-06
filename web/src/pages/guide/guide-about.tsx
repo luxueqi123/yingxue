@@ -145,6 +145,9 @@ export function GuideAbout({ brand }: { brand: string }) {
                         </li>
                     ))}
                 </ol>
+                <Link className="guide-about-link" to="/changelog">
+                    {t("creator.changelogAll")}
+                </Link>
             </section>
 
             <section id="editorial-policy" className="guide-about-section">
@@ -203,7 +206,7 @@ export function GuideAbout({ brand }: { brand: string }) {
                             <Link className="guide-about-link" to="/help#support">
                                 {t("creator.contactSupport")}
                             </Link>
-                            <Link className="guide-about-link" to="/help#sales">
+                            <Link className="guide-about-link" to="/pricing">
                                 {t("creator.contactSales")}
                             </Link>
                         </dd>

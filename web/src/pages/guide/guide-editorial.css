@@ -776,12 +776,21 @@
 .guide-help-card-action button {
     cursor: pointer;
 }
+.guide-help-card-action a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
 
 .guide-help-faq,
 .guide-help > .guide-about-pairs,
-.guide-help > #community {
+.guide-help > #community,
+.guide-help-join {
     width: min(960px, 100% - 48px);
     margin: 54px auto 0;
+}
+.guide-help-join {
+    padding: 24px;
 }
 
 .guide-help-faq {

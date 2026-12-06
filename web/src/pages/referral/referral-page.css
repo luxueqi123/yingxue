@@ -84,6 +84,26 @@
     line-height: 1.6;
 }
 
+.referral-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+    gap: 8px;
+}
+
+.referral-steps li {
+    display: grid;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 1px solid var(--referral-line);
+    border-radius: 8px;
+    background: var(--referral-panel);
+    font-size: 13px;
+}
+
+.referral-steps li span {
+    color: var(--referral-muted);
+}
+
 .referral-page-link-row {
     display: flex;
     flex-wrap: wrap;

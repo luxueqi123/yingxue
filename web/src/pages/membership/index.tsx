@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { Check, ChevronRight, Wallet } from "lucide-react";
+import { Check, ChevronRight, Minus, Plus, Wallet } from "lucide-react";
 import { InterfaceLanguageSelect } from "@/components/layout/interface-language-select";
 import { PublishedMediaModels } from "@/components/layout/published-media-models";
 import { WorkspacePage } from "@/components/layout/workspace-page";
@@ -26,6 +26,8 @@ const RenewalOffer = lazy(() => import("./renewal").then((m) => ({ default: m.Re
 import { formatPaymentAmount } from "@/services/api/payments";
 import { getTeamSeats, listTeams } from "@/services/api/teams";
 import { useUserStore } from "@/stores/use-user-store";
+
+const MAX_TEAM_SEATS = 1000;
 
 export default function MembershipPage() {
     const { t, i18n } = useTranslation();
@@ -58,11 +60,12 @@ export default function MembershipPage() {
     const companies = (teams.data ?? []).filter((t) => !t.parentId && t.role === "owner");
     const company = companies.find((t) => t.id === params.get("teamId")) ?? companies[0];
     const seats = useQuery({ queryKey: ["team-seats", userId, company?.id], queryFn: ({ signal }) => getTeamSeats(company!.id, signal), enabled: Boolean(company && teamMode) });
-    const [quantity, setQuantity] = useState<number | null>(null);
+    const [quantities, setQuantities] = useState<Record<string, number | null>>({});
     const [renewId, setRenewId] = useState("");
     const selectedGrant = seats.data?.grants.find((g) => g.orderId === renewId);
     const min = !selectedGrant && !seats.data?.capacity ? Math.max(2, seats.data?.used ?? 0) : 1;
-    const count = teamMode ? Math.max(min, quantity ?? selectedGrant?.seats ?? min) : 1;
+    const seatCountFor = (planId: string) => (teamMode ? Math.max(min, Math.min(MAX_TEAM_SEATS, quantities[planId] ?? selectedGrant?.seats ?? min)) : 1);
+    const changeSeatCount = (planId: string, value: number | null) => setQuantities((current) => ({ ...current, [planId]: value }));
     const catalogPlans = catalog.data?.plans ?? member.data?.plans;
     const plans = (catalogPlans ?? []).filter((plan) => (plan.family === "home") === homeMode && (!teamMode || plan.creditsAtPurchase) && offer(plan, months).price > 0);
     const standard = catalogPlans?.find((plan) => plan.family !== "home" && plan.monthlyAmountFen > 0 && plan.annualAmountFen > 0);
@@ -101,7 +104,7 @@ export default function MembershipPage() {
             setParams(next, { replace: true });
         }
     }, [params, payment.showOrder, setParams, userId]);
-    const buy = (plan: MembershipPlan) => {
+    const buy = (plan: MembershipPlan, count: number) => {
         const p = offer(plan, months);
         if (!userId) {
             navigate(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
@@ -185,7 +188,7 @@ export default function MembershipPage() {
                                             onChange={(id) => {
                                                 setParam({ teamId: id });
                                                 setRenewId("");
-                                                setQuantity(null);
+                                                setQuantities({});
                                             }}
                                         />
                                     ) : (
@@ -203,7 +206,7 @@ export default function MembershipPage() {
                                         ]}
                                         onChange={(v) => {
                                             setRenewId(v);
-                                            setQuantity(null);
+                                            setQuantities({});
                                         }}
                                     />
                                 )}
@@ -229,6 +232,7 @@ export default function MembershipPage() {
                                 )}
                                 {plans.map((plan) => {
                                     const { price, id } = offer(plan, months);
+                                    const count = seatCountFor(plan.id);
                                     const total = price * count;
                                     const currency = plan.currency ?? "CNY";
                                     const settlement = userId ? quote(total) : { amountFen: total, currency };
@@ -239,7 +243,7 @@ export default function MembershipPage() {
                                                 type="primary"
                                                 loading={payment.creating}
                                                 disabled={!id || Boolean(userId && (!settlement || (teamMode && (!company || !seats.data || !teamsEnabled))))}
-                                                onClick={() => buy(plan)}
+                                                onClick={() => buy(plan, count)}
                                             >
                                                 {t(!userId ? "creator.login" : teamMode ? (selectedGrant ? "creator.renew" : "creator.buySeats") : member.data?.renewalProvider && !homeMode ? "creator.oneTimePurchase" : "creator.buy")}
                                             </Button>
@@ -257,9 +261,11 @@ export default function MembershipPage() {
                                                 seats={teamMode ? count : undefined}
                                                 seatControl={
                                                     teamMode && (
-                                                        <label>
-                                                            {t("creator.seatCount")} <InputNumber aria-label={t("creator.seatCount")} precision={0} min={min} max={1000} value={count} onChange={setQuantity} />
-                                                        </label>
+                                                        <div className="pricing-seat-stepper" role="group" aria-label={`${plan.name} · ${t("creator.seatCount")}`}>
+                                                            <Button aria-label={t("creator.removeSeat")} disabled={count <= min} icon={<Minus size={16} />} onClick={() => changeSeatCount(plan.id, count - 1)} />
+                                                            <InputNumber aria-label={t("creator.seatCount")} controls={false} precision={0} min={min} max={MAX_TEAM_SEATS} value={count} onChange={(value) => changeSeatCount(plan.id, value)} />
+                                                            <Button aria-label={t("creator.addSeat")} disabled={count >= MAX_TEAM_SEATS} icon={<Plus size={16} />} onClick={() => changeSeatCount(plan.id, count + 1)} />
+                                                        </div>
                                                     )
                                                 }
                                                 displayCurrency={displayCurrency}
@@ -360,7 +366,7 @@ export default function MembershipPage() {
                 )}
                 {!shopMode && !homeMode && plans.length > 0 && (
                     <Suspense fallback={null}>
-                        <PricingReferencePanel initialCredits={periodCredits(plans[0], months, count)} scenario={scenario} />
+                        <PricingReferencePanel initialCredits={periodCredits(plans[0], months, seatCountFor(plans[0].id))} scenario={scenario} />
                     </Suspense>
                 )}
                 <section className="pricing-faq">
