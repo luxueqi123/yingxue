@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { getAuthSession, invalidateAuthSessionCache } from "@/services/api/auth";
 import { WorkspaceErrorState } from "@/components/layout/workspace-state";
@@ -11,10 +11,13 @@ import { preloadWorkspaceRoute } from "@/lib/workspace-route-modules";
 import { useUserStore } from "@/stores/use-user-store";
 import { recordDiagnosticEvent } from "@/services/diagnostics/client-diagnostics";
 
-export function AuthSessionHydrator({ children }: { children: ReactNode }) {
-    const isPublicEntryRoute = typeof window !== "undefined" && ["/", "/home", "/login", "/register"].includes(window.location.pathname);
+export function AuthSessionHydrator({ children, sessionOptional = false }: { children: ReactNode; sessionOptional?: boolean }) {
     const [recoveryFailed, setRecoveryFailed] = useState<"session" | "workspace" | PageResourceError | null>(null);
     const [retry, setRetry] = useState(0);
+    const retryRestore = useCallback(() => {
+        invalidateAuthSessionCache();
+        setRetry((value) => value + 1);
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -86,8 +89,13 @@ export function AuthSessionHydrator({ children }: { children: ReactNode }) {
         };
     }, [retry]);
 
-    if (recoveryFailed && !isPublicEntryRoute) {
-        const retryRestore = () => setRetry((value) => value + 1);
+    useEffect(() => {
+        if (recoveryFailed !== "session") return;
+        window.addEventListener("online", retryRestore);
+        return () => window.removeEventListener("online", retryRestore);
+    }, [recoveryFailed, retryRestore]);
+
+    if (recoveryFailed && !sessionOptional) {
         if (recoveryFailed instanceof PageResourceError) return <PageResourceErrorState error={recoveryFailed} onRetry={retryRestore} />;
         return <WorkspaceErrorState title={recoveryFailed === "session" ? "登录状态恢复失败" : "工作区初始化失败"} description="工作区已暂停，请重试。" onRetry={retryRestore} />;
     }

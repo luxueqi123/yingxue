@@ -1,9 +1,10 @@
 import { lazy, Suspense, type ReactNode, useDeferredValue, useMemo } from "react";
-import { createBrowserRouter, Navigate, Outlet, redirectDocument, useLocation, useOutlet, type RouteObject } from "react-router";
+import { createBrowserRouter, Navigate, Outlet, redirectDocument, useLocation, useMatches, useOutlet, type RouteObject } from "react-router";
 import { lazyAdminPage } from "@/pages/admin/admin-page-loader";
 
 import { loadAssetsPage, loadCanvasPage, loadCanvasProjectPage, loadCreatePage, loadDramaCreatePage, loadDramaListPage, loadDramaStudioPage, loadHomePage, loadProjectDetailPage, loadProjectsPage, loadWalletPage } from "@/lib/workspace-route-modules";
 import { AuthDialogHost } from "@/components/auth/auth-dialog-host";
+import { AuthSessionHydrator } from "@/components/auth/auth-session-hydrator";
 import { RequireAuth } from "@/components/auth/require-auth";
 import { RequireSkillAdmin } from "@/components/auth/require-skill-admin";
 // 功能开关守卫包在页面 Suspense 之外，懒加载会让整个工作区退回全屏加载页；体积很小，直接静态引入。
@@ -14,6 +15,7 @@ import { workspaceRoutePages } from "@/lib/workspace-route-modules";
 const AuthScene = lazy(() => import("@/pages/auth/auth-scene").then((module) => ({ default: module.AuthScene })));
 const RouteErrorContent = lazy(() => import("@/pages/route-error"));
 import { isGuestWorkspacePath } from "@/lib/guest-workspace";
+import { isIsolatedDevRepro } from "@/lib/dev-repro";
 import { teamIdFromPath } from "@/lib/team-query-keys";
 import { workspacePagePath, workspaceTeamId } from "@/lib/workspace-routes";
 
@@ -146,13 +148,20 @@ function AuthenticatedWorkspaceLayout() {
     );
 }
 
+const sessionOptionalRoute = { sessionOptional: true };
+
 function RootLayout() {
-    return (
+    const { pathname } = useLocation();
+    const matches = useMatches();
+    const sessionOptional = isGuestWorkspacePath(pathname) || matches.some(({ handle }) => handle === sessionOptionalRoute);
+    const content = (
         <>
             <Outlet />
             <AuthDialogHost />
         </>
     );
+    if (isIsolatedDevRepro(import.meta.env.DEV, pathname)) return content;
+    return <AuthSessionHydrator sessionOptional={sessionOptional}>{content}</AuthSessionHydrator>;
 }
 
 /**
@@ -177,11 +186,12 @@ function devRoutes() {
 }
 
 const routes: RouteObject[] = [
-    { path: "/privacy", element: fullScreenDeferred(<LegalPage kind="privacy" />), errorElement: <RouteErrorPage /> },
-    { path: "/terms", element: fullScreenDeferred(<LegalPage kind="terms" />), errorElement: <RouteErrorPage /> },
-    { path: "/legal/refund", element: fullScreenDeferred(<LegalPage kind="refund" />), errorElement: <RouteErrorPage /> },
-    { path: "/legal/acceptable-use", element: fullScreenDeferred(<LegalPage kind="acceptable-use" />), errorElement: <RouteErrorPage /> },
+    { path: "/privacy", handle: sessionOptionalRoute, element: fullScreenDeferred(<LegalPage kind="privacy" />), errorElement: <RouteErrorPage /> },
+    { path: "/terms", handle: sessionOptionalRoute, element: fullScreenDeferred(<LegalPage kind="terms" />), errorElement: <RouteErrorPage /> },
+    { path: "/legal/refund", handle: sessionOptionalRoute, element: fullScreenDeferred(<LegalPage kind="refund" />), errorElement: <RouteErrorPage /> },
+    { path: "/legal/acceptable-use", handle: sessionOptionalRoute, element: fullScreenDeferred(<LegalPage kind="acceptable-use" />), errorElement: <RouteErrorPage /> },
     {
+        handle: sessionOptionalRoute,
         element: fullScreenDeferred(<AuthScene />),
         errorElement: <RouteErrorPage />,
         children: [
@@ -190,9 +200,9 @@ const routes: RouteObject[] = [
             { path: "/forgot-password", element: fullScreenDeferred(<ForgotPasswordPage />) },
         ],
     },
-    { path: "/share/canvas/:token", element: fullScreenDeferred(<SharedCanvasPage />), errorElement: <RouteErrorPage /> },
+    { path: "/share/canvas/:token", handle: sessionOptionalRoute, element: fullScreenDeferred(<SharedCanvasPage />), errorElement: <RouteErrorPage /> },
     // H5 真人认证回跳页：多在未登录的手机上打开，不进入工作区登录守卫。
-    { path: "/ark-portrait/result", element: fullScreenDeferred(<ArkPortraitResultPage />), errorElement: <RouteErrorPage /> },
+    { path: "/ark-portrait/result", handle: sessionOptionalRoute, element: fullScreenDeferred(<ArkPortraitResultPage />), errorElement: <RouteErrorPage /> },
     ...(import.meta.env.DEV ? devRoutes() : []),
     {
         element: <AuthenticatedWorkspaceLayout />,
@@ -482,7 +492,7 @@ const routes: RouteObject[] = [
             },
         ],
     },
-    { path: "*", element: fullScreenDeferred(<NotFound />) },
+    { path: "*", handle: sessionOptionalRoute, element: fullScreenDeferred(<NotFound />) },
 ];
 
 export const router = createBrowserRouter([

@@ -29,7 +29,6 @@ import type { Locale } from "antd/es/locale";
 import type { InterfaceLocale } from "@/lib/interface-locale";
 import { useInterfaceLocaleStore } from "@/stores/use-interface-locale-store";
 
-import { AuthSessionHydrator } from "@/components/auth/auth-session-hydrator";
 import { getAntThemeConfig } from "@/lib/app-theme";
 import { applySkinTheme } from "@/lib/skin-themes";
 import { appQueryClient } from "@/lib/query-client";
@@ -48,7 +47,7 @@ const componentLocales: Record<InterfaceLocale, Locale> = {
 };
 
 function ClientRootBoundary({ children }: { children: ReactNode }) {
-    const authenticated = useUserStore((state) => Boolean(state.user));
+    const authenticated = useUserStore((state) => state.hydrated && Boolean(state.user));
     // 后台能力初始化不能遮住已打开的页面；保持同一页面实例以保留草稿和当前操作。
     return (
         <Suspense fallback={null}>
@@ -112,13 +111,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         <I18nextProvider i18n={i18n}><ConfigProvider button={{ autoInsertSpace: false }} locale={componentLocales[locale]} theme={getAntThemeConfig(dark, skin)} wave={{ disabled: true }}>
             <AppFeedbackProvider>
                 <QueryClientProvider client={appQueryClient}>
-                    {isolateDevRepro ? (
-                        children
-                    ) : (
-                        <AuthSessionHydrator>
-                            <ClientRootBoundary>{children}</ClientRootBoundary>
-                        </AuthSessionHydrator>
-                    )}
+                    {isolateDevRepro ? children : <ClientRootBoundary>{children}</ClientRootBoundary>}
                 </QueryClientProvider>
             </AppFeedbackProvider>
         </ConfigProvider></I18nextProvider>

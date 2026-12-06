@@ -7,7 +7,7 @@ import { ApiError } from "../src/services/api/request";
 
 const dom = new Window({ url: "https://canvas.example/admin/settings/appearance" });
 const originals = new Map<string, PropertyDescriptor | undefined>();
-for (const [key, value] of Object.entries({ window: dom, document: dom.document, navigator: dom.navigator, HTMLElement: dom.HTMLElement, Element: dom.Element, IS_REACT_ACT_ENVIRONMENT: true })) {
+for (const [key, value] of Object.entries({ window: dom, document: dom.document, navigator: dom.navigator, HTMLElement: dom.HTMLElement, Element: dom.Element, getComputedStyle: dom.getComputedStyle.bind(dom), IS_REACT_ACT_ENVIRONMENT: true })) {
     originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 }
@@ -16,7 +16,7 @@ let session = async (): Promise<AuthSessionPayload> => ({ user: null });
 let apply = async (_payload: AuthSessionPayload): Promise<void> => {};
 const applied: AuthSessionPayload[] = [];
 const diagnostics: Array<{ code?: string }> = [];
-mock.module("@/services/api/auth", () => ({ getAuthSession: () => session() }));
+mock.module("@/services/api/auth", () => ({ getAuthSession: () => session(), invalidateAuthSessionCache: () => {} }));
 mock.module("@/lib/user-session", () => ({ applyUserSession: (payload: AuthSessionPayload) => { applied.push(payload); return apply(payload); } }));
 mock.module("@/lib/workspace-route-modules", () => ({ preloadWorkspaceRoute: () => {} }));
 mock.module("@/services/diagnostics/client-diagnostics", () => ({ recordDiagnosticEvent: (event: { code?: string }) => diagnostics.push(event) }));
@@ -25,11 +25,15 @@ const { AuthSessionHydrator } = await import("../src/components/auth/auth-sessio
 
 let root: Root | undefined;
 let container: HTMLDivElement;
-async function render() {
+function workspace(sessionOptional = false) {
+    return <AuthSessionHydrator sessionOptional={sessionOptional}><main>workspace-shell</main></AuthSessionHydrator>;
+}
+
+async function render(sessionOptional = false) {
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
-    await act(async () => { root!.render(<AuthSessionHydrator><main>workspace-shell</main></AuthSessionHydrator>); });
+    await act(async () => { root!.render(workspace(sessionOptional)); });
     return container;
 }
 
@@ -58,8 +62,7 @@ test("a failed session read retains the recovery gate without inventing an anony
     expect(diagnostics.at(-1)?.code).toBe("startup.auth_session_failed");
 });
 
-test("an expired session restores the anonymous scope before leaving recovery", async () => {
-    session = async () => { throw new ApiError("expired", { status: 401 }); };
+test("a confirmed anonymous response restores the guest scope", async () => {
     const view = await render();
     expect(applied).toEqual([{ user: null }]);
     expect(view.querySelector('[role="alert"]')).toBeNull();
@@ -71,7 +74,27 @@ test("a storage failure is reported separately and never retried as anonymous lo
     const view = await render();
     expect(view.querySelector('[role="alert"]')).not.toBeNull();
     expect(applied).toHaveLength(1);
-    expect(diagnostics.at(-1)?.code).toBe("startup.workspace_data_failed");
+    expect(diagnostics.at(-1)?.code).toBe("startup.workspace_init_failed");
+});
+
+test("an auth outage leaves public content visible and gates a later private navigation", async () => {
+    let reads = 0;
+    session = async () => {
+        reads += 1;
+        throw new ApiError("session timed out", { retryable: true });
+    };
+    const view = await render(true);
+    expect(view.textContent).toContain("workspace-shell");
+    expect(view.querySelector('[role="alert"]')).toBeNull();
+    expect(applied).toHaveLength(0);
+
+    await act(async () => { root!.render(workspace()); });
+    expect(view.querySelector('[role="alert"]')).not.toBeNull();
+    expect(view.querySelector("main")).toBeNull();
+    await act(async () => { root!.render(workspace(true)); });
+    expect(view.textContent).toContain("workspace-shell");
+    expect(view.querySelector('[role="alert"]')).toBeNull();
+    expect(reads).toBe(1);
 });
 
 test("manual reconnect reruns recovery and clears the failure only after success", async () => {
@@ -82,5 +105,15 @@ test("manual reconnect reruns recovery and clears the failure only after success
     await act(async () => { view.querySelector("button")!.click(); });
     expect(applied).toEqual([{ user: null }]);
     expect(view.querySelector('[role="alert"]')).toBeNull();
+    expect(diagnostics.at(-1)?.code).toBe("startup.anonymous_ready");
+});
+
+test("the browser coming back online retries an interrupted session", async () => {
+    session = async () => { throw new ApiError("offline", { retryable: true }); };
+    const view = await render(true);
+    expect(view.textContent).toContain("workspace-shell");
+    session = async () => ({ user: null });
+    await act(async () => { dom.dispatchEvent(new dom.Event("online")); });
+    expect(applied).toEqual([{ user: null }]);
     expect(diagnostics.at(-1)?.code).toBe("startup.anonymous_ready");
 });
