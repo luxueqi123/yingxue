@@ -18,6 +18,7 @@ import { isGuestWorkspacePath } from "@/lib/guest-workspace";
 import { isIsolatedDevRepro } from "@/lib/dev-repro";
 import { teamIdFromPath } from "@/lib/team-query-keys";
 import { workspacePagePath, workspaceTeamId } from "@/lib/workspace-routes";
+import { startVideoTemplateCatalog } from "@/pages/workbench/creator-catalog-query";
 
 function RouteErrorPage() {
     return (
@@ -217,8 +218,8 @@ const routes: RouteObject[] = [
             { path: "/about", element: deferred(<GuidePage />) },
             { path: "/changelog", element: deferred(<ChangelogPage />) },
             { path: "/toolbox", element: deferred(<CreatorCatalog />) },
-            { path: "/video-templates", element: deferred(<CreatorVideoTemplates />) },
-            { path: "/video-templates/:templateId", element: deferred(<CreatorTemplateDetail />) },
+            { path: "/video-templates", loader: startVideoTemplateCatalog, element: deferred(<CreatorVideoTemplates />) },
+            { path: "/video-templates/:templateId", loader: startVideoTemplateCatalog, element: deferred(<CreatorTemplateDetail />) },
             { path: "/mcp", element: deferred(<CreatorAccessPage />) },
             { path: "/api-keys", element: <RequireAuth>{deferred(<CreatorByokPage />)}</RequireAuth> },
             { path: "/ecommerce", element: <RequireAuth>{deferred(<EcommercePage />)}</RequireAuth> },

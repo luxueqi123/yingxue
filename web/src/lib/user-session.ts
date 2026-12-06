@@ -51,7 +51,7 @@ export function suspendUserSession() {
     sessionGeneration += 1;
     resetModelCatalog();
     useUserStore.getState().setHydrated(false);
-    appQueryClient.clear();
+    clearUserQueryCache(appQueryClient);
     resetRemoteUserDataSync();
     clearResourceAccessCache();
     clearResourceBlobCache();

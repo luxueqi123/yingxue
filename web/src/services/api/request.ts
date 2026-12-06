@@ -132,8 +132,8 @@ function retryAfterMilliseconds(headers: unknown) {
 
 export type HttpRequestConfig = Omit<AxiosRequestConfig, "method" | "url" | "data" | "baseURL"> & {
     allowNotModified?: boolean;
-    /** 仅登录、注册和会话恢复等公开认证接口使用；账户业务接口始终绑定当前身份。 */
-    session?: "public";
+    /** public 用于认证入口；shared 用于与账号无关的公开 GET。 */
+    session?: "public" | "shared";
 };
 
 async function send<T>(method: string, url: string, data?: unknown, config?: HttpRequestConfig) {
@@ -141,7 +141,14 @@ async function send<T>(method: string, url: string, data?: unknown, config?: Htt
     return request<T>(sendWithSession<BackendEnvelope<T>>({ method, url, data, ...axiosConfig }, session), { allowNotModified });
 }
 
-async function sendWithSession<T>(config: AxiosRequestConfig, mode?: "public"): Promise<AxiosResponse<T>> {
+async function sendWithSession<T>(config: AxiosRequestConfig, mode?: HttpRequestConfig["session"]): Promise<AxiosResponse<T>> {
+    if (mode === "shared") {
+        const { url, method } = config;
+        if (method !== "get" || !url?.startsWith("/public/") || !new URL(url, "https://canvas.local").pathname.startsWith("/public/")) {
+            throw new Error("共享请求只支持公开读取接口");
+        }
+        return apiClient.request<T>({ ...config, withCredentials: false });
+    }
     const snapshot = captureUserSession(mode === "public");
     const headers = new AxiosHeaders();
     const methodHeaderNames = new Set(["common", "delete", "get", "head", "post", "put", "patch", "options"]);

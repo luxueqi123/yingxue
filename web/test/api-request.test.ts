@@ -4,6 +4,8 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 
 import { ApiError, apiClient, compactApiParams, http, request, serializeApiParams } from "../src/services/api/request";
+import { setActiveUserScope } from "../src/lib/user-scope";
+import { getCreatorTools } from "../src/services/api/creator-catalog";
 
 describe("backend API request error semantics", () => {
     test("unwraps a successful backend envelope", async () => {
@@ -70,6 +72,34 @@ describe("backend API request error semantics", () => {
             await expect(http.get<{ id: string }>("/probe")).resolves.toEqual({ id: "via-http" });
         } finally {
             apiClient.request = original;
+        }
+    });
+
+    test("the public template request survives a workspace account change", async () => {
+        const original = apiClient.request;
+        const tools = [{ id: "published-template" }];
+        const response = { data: { code: 0, data: { tools }, msg: "ok" }, status: 200, headers: {} };
+        let finish: ((data: typeof response) => void) | undefined;
+        let outbound: AxiosRequestConfig | undefined;
+        apiClient.request = ((config: AxiosRequestConfig) => {
+            outbound = config;
+            return new Promise<typeof response>((resolve) => { finish = resolve; });
+        }) as typeof apiClient.request;
+        const caller = new AbortController();
+        try {
+            setActiveUserScope("session-before");
+            const result = getCreatorTools(caller.signal, true);
+            setActiveUserScope("session-after");
+            expect(outbound?.params).toEqual({ surface: "video-templates" });
+            expect(outbound?.signal).toBe(caller.signal);
+            expect(outbound?.headers?.["X-Canvas-Expected-User"]).toBeUndefined();
+            finish!(response);
+            await expect(result).resolves.toEqual({ tools });
+            await expect(http.post("/public/creator-tools", {}, { session: "shared" })).rejects.toThrow("共享请求只支持公开读取接口");
+            await expect(http.get("/public/../workbench/tools", { session: "shared" })).rejects.toThrow("共享请求只支持公开读取接口");
+        } finally {
+            apiClient.request = original;
+            setActiveUserScope(null);
         }
     });
 

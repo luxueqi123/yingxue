@@ -10,6 +10,9 @@ test("session recovery preserves active public catalogs and cancels private data
     const observer = new QueryObserver(client, { queryKey: ["production-library"] });
     const unsubscribe = observer.subscribe(() => {});
     client.setQueryData(["ltv-home-catalog"], ["published-skill"]);
+    client.setQueryData(["public-video-template-catalog"], ["published-template"]);
+    client.setQueryData(["public-video-template-clips", "template-id"], ["published-clip"]);
+    client.setQueryData(["public-video-template-catalog", "previous-user"], ["private-variant"]);
     client.setQueryData(["assets", "previous-user"], ["private-asset"]);
     client.setQueryData(["production-library", "previous-user"], ["private-variant"]);
     client.getMutationCache().build(client, { mutationKey: ["previous-user-write"] });
@@ -26,11 +29,14 @@ test("session recovery preserves active public catalogs and cancels private data
         expect(isCancelledError(await privateRequest)).toBe(true);
         expect(client.getQueryData(["assets", "previous-user"])).toBeUndefined();
         expect(client.getQueryData(["production-library", "previous-user"])).toBeUndefined();
+        expect(client.getQueryData(["public-video-template-catalog", "previous-user"])).toBeUndefined();
         expect(client.getMutationCache().getAll()).toHaveLength(0);
         finishCatalog(["published-case"]);
         expect(await publicRequest).toEqual(["published-case"]);
         expect(observer.getCurrentResult().data).toEqual(["published-case"]);
         expect(client.getQueryData(["ltv-home-catalog"])).toEqual(["published-skill"]);
+        expect(client.getQueryData(["public-video-template-catalog"])).toEqual(["published-template"]);
+        expect(client.getQueryData(["public-video-template-clips", "template-id"])).toEqual(["published-clip"]);
     } finally {
         unsubscribe();
         client.clear();

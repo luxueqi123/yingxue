@@ -5,9 +5,10 @@ import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { WorkspacePage } from "@/components/layout/workspace-page";
-import { getCreatorClips, getCreatorTools } from "@/services/api/workbench";
+import { getCreatorClips } from "@/services/api/creator-catalog";
 import { useUserStore } from "@/stores/use-user-store";
 import { creatorTemplatePath, creatorWorkbenchPath, relatedVideoTemplates } from "./creator-template-links";
+import { videoTemplateCatalogQuery } from "./creator-catalog-query";
 import "./creator-video-templates.css";
 
 const TemplateComposer = lazy(() => import("./image-workbench-page").then((module) => ({ default: module.WorkbenchPage })));
@@ -15,15 +16,15 @@ const TemplateComposer = lazy(() => import("./image-workbench-page").then((modul
 export default function CreatorTemplateDetail() {
     const { templateId = "" } = useParams();
     const { t, i18n } = useTranslation();
-    const canCompose = useUserStore((state) => state.user?.status === "active" && state.features.videoWorkbenchEnabled);
+    const canCompose = useUserStore((state) => state.hydrated && state.user?.status === "active" && state.features.videoWorkbenchEnabled);
     const location = useLocation();
     const [params, setParams] = useSearchParams();
     const listSearch = typeof location.state?.listSearch === "string" ? location.state.listSearch : "";
     const listPath = listSearch ? `/video-templates?${listSearch}` : "/video-templates";
-    const catalog = useQuery({ queryKey: ["creator-tool-catalog", true], queryFn: ({ signal }) => getCreatorTools(signal, true), staleTime: 60_000 });
+    const catalog = useQuery(videoTemplateCatalogQuery);
     const tool = catalog.data?.tools.find((item) => item.id === templateId && item.kind === "video" && item.videoUrl && item.presets.length);
     const hasLibrary = !!tool?.clipCount;
-    const library = useQuery({ queryKey: ["creator-template-clips", templateId], queryFn: ({ signal }) => getCreatorClips(templateId, signal), enabled: hasLibrary, staleTime: 300_000 });
+    const library = useQuery({ queryKey: ["public-video-template-clips", templateId], queryFn: ({ signal }) => getCreatorClips(templateId, signal), enabled: hasLibrary, staleTime: 300_000 });
     const clips = library.data?.clips ?? [];
     const requestedClip = params.get("clip");
     const selected = requestedClip ? clips.find((item) => item.id === requestedClip) : clips[0];
@@ -47,9 +48,9 @@ export default function CreatorTemplateDetail() {
                     <ChevronLeft size={16} aria-hidden />
                     {t("creator.templates")}
                 </Link>
-                {catalog.isLoading ? (
-                    <Spin />
-                ) : catalog.error ? (
+                {catalog.isPending ? (
+                    <p role="status" className="vt-catalog-status">{t("account.layout.state.loading")}</p>
+                ) : !catalog.data && catalog.error ? (
                     <Alert type="error" title={catalog.error.message} action={<Button onClick={() => void catalog.refetch()}>{t("common.retry")}</Button>} />
                 ) : !tool ? (
                     <Alert type="warning" title={t("creator.templateUnavailable")} />

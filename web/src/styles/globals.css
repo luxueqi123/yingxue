@@ -26106,14 +26106,14 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
 .dark .app-user-workspace .app-workspace-sidebar-notification,
 .dark .app-user-workspace .app-workspace-topbar-icon-button,
 .dark .app-user-workspace .app-workspace-sidebar-rail-button {
-  color: rgba(255, 255, 255, 0.65) !important;
+  color: var(--user-ink-muted) !important;
 }
 
 .dark .app-user-workspace .app-workspace-sidebar-notification:hover,
 .dark .app-user-workspace .app-workspace-topbar-icon-button:hover,
 .dark .app-user-workspace .app-workspace-sidebar-rail-button:hover {
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: #ffffff !important;
+  background: var(--user-surface-hover) !important;
+  color: var(--user-ink) !important;
 }
 
 .dark .app-user-workspace .app-workspace-topbar-icon-button svg,

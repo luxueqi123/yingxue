@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { getAuthSession, invalidateAuthSessionCache } from "@/services/api/auth";
 import { WorkspaceErrorState } from "@/components/layout/workspace-state";
-import { appQueryClient } from "@/lib/query-client";
+import { appQueryClient, clearUserQueryCache } from "@/lib/query-client";
 import { PageResourceError } from "@/lib/module-preload";
 import { PageResourceErrorState } from "@/components/layout/page-resource-error-state";
 import { assertCurrentUserSession, captureUserSession, isUserSessionInvalidated, subscribeUserSessionInvalidation } from "@/lib/user-scope";
@@ -29,7 +29,7 @@ export function AuthSessionHydrator({ children, sessionOptional = false }: { chi
             setRecoveryFailed(null);
             useUserStore.getState().setHydrated(false);
             if (externalChange) {
-                appQueryClient.clear();
+                clearUserQueryCache(appQueryClient);
                 invalidateAuthSessionCache();
             }
             recordDiagnosticEvent({ category: "navigation", level: "info", code: "startup.auth_session_started", message: "开始恢复认证会话" });

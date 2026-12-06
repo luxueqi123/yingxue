@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import { WorkspacePage } from "@/components/layout/workspace-page";
-import { getCreatorTools, getVideoTemplateRankings } from "@/services/api/workbench";
+import { getVideoTemplateRankings } from "@/services/api/creator-catalog";
+import { videoTemplateCatalogQuery } from "./creator-catalog-query";
 import { creatorTemplatePath } from "./creator-template-links";
 import { matchingTemplates, rankedTemplates, videoTemplateDirectory, type DirectoryTemplate } from "./creator-video-directory";
 import "./creator-video-templates.css";
@@ -121,10 +122,10 @@ function RankingRail({ items, overall, listSearch }: { items: DirectoryTemplate[
 export default function CreatorVideoTemplates() {
     const { t } = useTranslation();
     const [params, setParams] = useSearchParams();
-    const catalog = useQuery({ queryKey: ["creator-tool-catalog", true], queryFn: ({ signal }) => getCreatorTools(signal, true), staleTime: 60_000 });
+    const catalog = useQuery(videoTemplateCatalogQuery);
     const published = catalog.data?.tools ?? [];
     const needsLiveRanks = published.some((tool) => tool.sourceSlug && (!tool.ranks || tool.plays === undefined || !tool.hotPeriod));
-    const rankings = useQuery({ queryKey: ["video-template-rankings"], queryFn: ({ signal }) => getVideoTemplateRankings(signal), enabled: needsLiveRanks, staleTime: 600_000, retry: false });
+    const rankings = useQuery({ queryKey: ["public-video-template-rankings"], queryFn: ({ signal }) => getVideoTemplateRankings(signal), enabled: needsLiveRanks, staleTime: 600_000, retry: false });
     const live = needsLiveRanks ? rankings.data : undefined;
     const rows = videoTemplateDirectory(published, live);
     const popular = rankedTemplates(rows, "hot").slice(0, 7);
@@ -221,7 +222,10 @@ export default function CreatorVideoTemplates() {
                             <TemplateTile key={item.tool.id} item={item} listSearch={listSearch} />
                         ))}
                     </div>
-                    {!catalog.isPending && !catalog.isError && !filtered.length && !(chart && needsLiveRanks && rankings.isPending) && <p role="status">{t("creator.noMatchingTemplates")}</p>}
+                    {catalog.isPending && <p role="status" className="vt-catalog-status">{t("account.layout.state.loading")}</p>}
+                    {catalog.isSuccess && !filtered.length && !(showRail && popular.length) && !(chart && needsLiveRanks && rankings.isPending) && (
+                        <p role="status" className="vt-catalog-status">{t("creator.noMatchingTemplates")}</p>
+                    )}
                 </section>
             </div>
         </WorkspacePage>

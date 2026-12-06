@@ -6,7 +6,8 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { WorkspacePage } from "@/components/layout/workspace-page";
 import { currentLocale } from "@/i18n";
-import { getCreatorTools, type CreatorTool } from "@/services/api/workbench";
+import type { CreatorTool } from "@/services/api/workbench";
+import { contentToolboxCatalogQuery } from "./creator-catalog-query";
 import { toolboxLabel, toolboxTitle } from "./toolbox-labels";
 import "./content-toolbox.css";
 
@@ -23,7 +24,7 @@ export default function CreatorCatalog() {
     const location = useLocation();
     const shell = useRef<HTMLDivElement>(null);
     const [compact, setCompact] = useState(false);
-    const result = useQuery({ queryKey: ["creator-tool-catalog", false], queryFn: ({ signal }) => getCreatorTools(signal, false), staleTime: 60_000 });
+    const result = useQuery(contentToolboxCatalogQuery);
     const tools = result.data?.tools ?? [];
     const extraCategories = [...new Set(tools.map((tool) => tool.categoryId))].filter((id) => !groups.some((group) => group.categories.includes(id)));
     const availableGroups = extraCategories.length ? [...groups, { id: "more", icon: ImagePlus, categories: extraCategories }] : groups;
