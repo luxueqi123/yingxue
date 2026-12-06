@@ -122,7 +122,7 @@ func TestDefaultCanvasAppearanceUsesBuiltInAvatarBundle(t *testing.T) {
 		t.Fatalf("default canvas appearance = %+v, want built-in avatar bundle", value)
 	}
 	wantStates := map[string]string{
-		"idle": "idle", "queued": "sleep_loop", "running": "working_loop", "waiting_approval": "think",
+		"idle": "idle", "queued": "sleep_loop", "running": "working_loop", "waiting_approval": "think", "waiting_user": "think",
 		"completed": "wave", "failed": "wipe_sweat", "cancelled": "lie_down", "rejected": "think",
 	}
 	if !reflect.DeepEqual(value.AvatarClipStates, wantStates) {
@@ -166,7 +166,7 @@ func TestAgentAvatarBundleUploadEnableAndReferenceProtection(t *testing.T) {
 	appearance.Canvas.AvatarType = "bundle"
 	appearance.Canvas.AvatarBundleResourceID = imported.ResourceID
 	appearance.Canvas.AvatarClipStates = map[string]string{
-		"idle": "idle", "running": "idle", "waiting_approval": "idle", "completed": "wave", "failed": "idle",
+		"idle": "idle", "running": "idle", "waiting_approval": "idle", "waiting_user": "wave", "completed": "wave", "failed": "idle",
 	}
 	other := &model.User{ID: "other-avatar-admin", Role: model.UserRoleAdmin, Status: model.UserStatusActive}
 	if _, err := svc.UpdateAppearance(other, appearance.AppearanceSetting); err == nil {
@@ -183,6 +183,9 @@ func TestAgentAvatarBundleUploadEnableAndReferenceProtection(t *testing.T) {
 	public, err := svc.Appearance()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if public.Canvas.AvatarClipStates["waiting_user"] != "wave" {
+		t.Fatalf("the waiting_user clip was not persisted: %+v", public.Canvas.AvatarClipStates)
 	}
 	var publicManifest AgentAvatarBundleManifest
 	if err := json.Unmarshal(public.AvatarBundleManifest, &publicManifest); err != nil || !reflect.DeepEqual(publicManifest, imported.Manifest) {
