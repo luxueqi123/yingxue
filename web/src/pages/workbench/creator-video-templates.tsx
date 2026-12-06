@@ -222,9 +222,15 @@ export default function CreatorVideoTemplates() {
                             <TemplateTile key={item.tool.id} item={item} listSearch={listSearch} />
                         ))}
                     </div>
-                    {catalog.isPending && <p role="status" className="vt-catalog-status">{t("account.layout.state.loading")}</p>}
+                    {catalog.isPending && (
+                        <p role="status" className="vt-catalog-status">
+                            {t("account.layout.state.loading")}
+                        </p>
+                    )}
                     {catalog.isSuccess && !filtered.length && !(showRail && popular.length) && !(chart && needsLiveRanks && rankings.isPending) && (
-                        <p role="status" className="vt-catalog-status">{t("creator.noMatchingTemplates")}</p>
+                        <p role="status" className="vt-catalog-status">
+                            {t("creator.noMatchingTemplates")}
+                        </p>
                     )}
                 </section>
             </div>

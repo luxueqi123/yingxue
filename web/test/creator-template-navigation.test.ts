@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { authDialogLanding, authPageURL } from "../src/lib/auth-entry";
 import { workspaceBackTarget } from "../src/lib/workspace-navigation";
 import { creatorTemplatePath, creatorWorkbenchPath, relatedVideoTemplates } from "../src/pages/workbench/creator-template-links";
 import type { CreatorTool } from "../src/services/api/workbench";
@@ -59,5 +60,13 @@ describe("video template navigation", () => {
         const matches = [current, template("unrelated", ["dance"]), template("one", ["pet"]), template("two", ["prank", "pet"]), template("without-tags")];
         expect(relatedVideoTemplates(current, matches).map((item) => item.id)).toEqual(["two", "one"]);
         expect(relatedVideoTemplates(template("native"), matches)).toEqual([]);
+    });
+
+    test("guest remix login keeps the selected template, preset and clip", () => {
+        const path = creatorTemplatePath("video-a", "first preset", "clip-b");
+        const login = new URL(authPageURL("login", path), "https://example.com");
+        expect(login.pathname).toBe("/login");
+        expect(login.searchParams.get("next")).toBe("/video-templates/video-a?preset=first+preset&clip=clip-b");
+        expect(authDialogLanding(login.searchParams.get("next")!)).toBe(path);
     });
 });

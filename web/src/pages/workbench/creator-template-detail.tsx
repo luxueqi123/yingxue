@@ -5,6 +5,7 @@ import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { WorkspacePage } from "@/components/layout/workspace-page";
+import { authPageURL } from "@/lib/auth-entry";
 import { getCreatorClips } from "@/services/api/creator-catalog";
 import { useUserStore } from "@/stores/use-user-store";
 import { creatorTemplatePath, creatorWorkbenchPath, relatedVideoTemplates } from "./creator-template-links";
@@ -16,6 +17,7 @@ const TemplateComposer = lazy(() => import("./image-workbench-page").then((modul
 export default function CreatorTemplateDetail() {
     const { templateId = "" } = useParams();
     const { t, i18n } = useTranslation();
+    const signedIn = useUserStore((state) => !!state.user);
     const canCompose = useUserStore((state) => state.hydrated && state.user?.status === "active" && state.features.videoWorkbenchEnabled);
     const location = useLocation();
     const [params, setParams] = useSearchParams();
@@ -49,7 +51,9 @@ export default function CreatorTemplateDetail() {
                     {t("creator.templates")}
                 </Link>
                 {catalog.isPending ? (
-                    <p role="status" className="vt-catalog-status">{t("account.layout.state.loading")}</p>
+                    <p role="status" className="vt-catalog-status">
+                        {t("account.layout.state.loading")}
+                    </p>
                 ) : !catalog.data && catalog.error ? (
                     <Alert type="error" title={catalog.error.message} action={<Button onClick={() => void catalog.refetch()}>{t("common.retry")}</Button>} />
                 ) : !tool ? (
@@ -115,7 +119,11 @@ export default function CreatorTemplateDetail() {
                                             <TemplateComposer key={tool.id} kind="video" inlineTemplate={{ id: tool.id, clip: selected?.id, preset: preset?.id }} />
                                         </Suspense>
                                     ) : (
-                                        <Link className="vt-detail-remix" to={creatorWorkbenchPath(tool, preset?.id, selected?.id)} state={{ returnTo: location.pathname + location.search, returnState: location.state }}>
+                                        <Link
+                                            className="vt-detail-remix"
+                                            to={signedIn ? creatorWorkbenchPath(tool, preset?.id, selected?.id) : authPageURL("login", creatorTemplatePath(tool.id, preset?.id, selected?.id))}
+                                            state={{ returnTo: location.pathname + location.search, returnState: location.state }}
+                                        >
                                             {t("creator.remix")} →
                                         </Link>
                                     ))}

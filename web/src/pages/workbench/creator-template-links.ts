@@ -8,9 +8,12 @@ export function creatorWorkbenchPath(tool: CreatorTool, presetId?: string, clipI
     return `/toolbox/${tool.kind}?${query}`;
 }
 
-export function creatorTemplatePath(id: string, presetId?: string) {
+export function creatorTemplatePath(id: string, presetId?: string, clipId?: string) {
     const path = `/video-templates/${encodeURIComponent(id)}`;
-    return presetId ? `${path}?${new URLSearchParams({ preset: presetId })}` : path;
+    const query = new URLSearchParams();
+    if (presetId) query.set("preset", presetId);
+    if (clipId) query.set("clip", clipId);
+    return query.size ? `${path}?${query}` : path;
 }
 
 export function relatedVideoTemplates(selected: CreatorTool, tools: CreatorTool[]) {
