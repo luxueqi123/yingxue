@@ -605,7 +605,7 @@ export const jaJP: DeepStringRecord<typeof zhCN> = {
         lookPicker: "トップページの素材バージョン",
         look: "素材バージョン",
         demoCredit: "デモ素材 · CC BY",
-        storyLabel: "影策の創作の旅",
+        storyLabel: "映雪TVの創作の旅",
         watchClip: "クリップを見る",
         enterStudio: "制作現場へ",
         nextChapter: "次の幕へ",

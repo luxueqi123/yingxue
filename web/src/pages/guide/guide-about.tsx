@@ -10,12 +10,21 @@ import { useUserStore } from "@/stores/use-user-store";
 import pageMedia from "./reference-blog/page-media.json";
 
 const history = [
+    ["2026-08-23", "creator.aboutHistoryStart"],
+    ["2026-08-25", "creator.aboutHistoryWorkbench"],
+    ["2026-09-02", "creator.aboutHistoryWallet"],
+    ["2026-09-12", "creator.aboutHistoryProduction"],
+    ["2026-09-22", "creator.aboutHistoryShowcase"],
+    ["2026-10-27", "creator.aboutHistoryReferrals"],
+    ["2026-11-14", "creator.aboutHistoryAppearance"],
+    ["2026-11-19", "creator.aboutHistorySubmissions"],
     ["2026-11-23", "creator.aboutHistorySync"],
-    ["2026-12-01", "creator.aboutHistoryUpstream"],
+    ["2026-12-01", "creator.aboutHistoryMigration"],
     ["2026-12-02", "creator.aboutHistoryTemplates"],
     ["2026-12-03", "creator.aboutHistoryToolbox"],
     ["2026-12-04", "creator.aboutHistoryPricing"],
     ["2026-12-05", "creator.aboutHistoryCommunity"],
+    ["2026-12-07", "creator.aboutHistorySkills"],
 ] as const;
 
 const steps = [
@@ -136,7 +145,7 @@ export function GuideAbout({ brand }: { brand: string }) {
 
             <section className="guide-about-section">
                 <h2>{t("creator.aboutUpdates")}</h2>
-                <p className="guide-about-lead">{t("creator.aboutStoryOutcome")}</p>
+                <p className="guide-about-lead">{t("creator.aboutHistoryIntro", { brand })}</p>
                 <ol className="guide-about-history">
                     {history.map(([date, detail]) => (
                         <li key={date}>
