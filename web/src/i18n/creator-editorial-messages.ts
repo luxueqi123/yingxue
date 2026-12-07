@@ -602,7 +602,7 @@ export const creatorEditorialMessages = {
         "首頁加入精選作品輪播，訪客可以直接預覽作品。",
         "首頁加入精選作品輪播，訪客可以直接預覽作品。",
         "The homepage added a featured-work carousel that visitors could preview directly.",
-        "トップページに特集作品のカルーセルを追加し、訪問者が直接試聴できるようになりました。",
+        "トップページに特集作品のカルーセルを追加し、訪問者が直接プレビューできるようになりました。",
         "홈에 추천 작품 캐러셀이 추가되어 방문자가 작품을 바로 미리 볼 수 있게 되었습니다.",
         "La portada añadió un carrusel de obras destacadas con vista previa directa.",
         "A página inicial ganhou um carrossel de obras em destaque com prévia direta.",

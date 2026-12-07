@@ -7,7 +7,7 @@ test("initial HTML uses Yingxue branding while appearance resolves without block
     const [html, mainSource] = await Promise.all([Bun.file(new URL("../index.html", import.meta.url)).text(), Bun.file(new URL("../src/main.tsx", import.meta.url)).text()]);
 
     expect(html).not.toContain("影策");
-    expect(html).toContain("<title>映雪 · AI 影视创作平台</title>");
+    expect(html).toContain("<title>映雪TV · AI 影视创作平台</title>");
     expect(mainSource).toContain("bootstrapAppearance()");
     expect(mainSource).toContain('import("./application")');
     expect(mainSource).not.toContain("await bootstrapAppearance()");
