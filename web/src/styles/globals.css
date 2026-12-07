@@ -2253,20 +2253,15 @@
     gap: 0;
   }
 
-  .app-workspace-sidebar-scroll-area.is-collapsed {
-    gap: 8px;
-    padding: 4px 8px 8px;
-  }
-
   .app-workspace-sidebar-nav.is-collapsed .app-workspace-sidebar-footer {
     padding: 8px 10px 10px;
   }
 
-  .app-workspace-sidebar .app-workspace-sidebar-scroll-area {
+  .app-workspace-sidebar .app-workspace-sidebar-nav {
     scrollbar-width: none;
   }
 
-  .app-workspace-sidebar .app-workspace-sidebar-scroll-area::-webkit-scrollbar {
+  .app-workspace-sidebar .app-workspace-sidebar-nav::-webkit-scrollbar {
     display: none;
   }
 
@@ -2758,81 +2753,6 @@
   .app-workspace-icon-button:hover {
     background: var(--surface-hover);
     color: var(--foreground);
-  }
-
-  /* Sidebar custom scrollbar - 隐身融入设计 */
-  .app-workspace-sidebar-scroll-area {
-    position: relative; /* 为渐变遮罩定位 */
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: transparent transparent; /* 默认完全隐藏 */
-    transition: scrollbar-color var(--motion-state) ease-in-out;
-  }
-
-  .app-workspace-sidebar-scroll-area::-webkit-scrollbar {
-    width: 4px;
-    background: transparent; /* 默认轨道透明 */
-  }
-
-  .app-workspace-sidebar-scroll-area::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .app-workspace-sidebar-scroll-area::-webkit-scrollbar-thumb {
-    background: transparent; /* 默认滑块透明 */
-    border-radius: 9999px;
-    transition: background-color var(--motion-state) ease-in-out;
-  }
-
-  /* Hover state - 显示滚动条 */
-  .app-workspace-sidebar:hover .app-workspace-sidebar-scroll-area,
-  .app-workspace-sidebar-scroll-area:hover {
-    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
-  }
-
-  .app-workspace-sidebar:hover
-    .app-workspace-sidebar-scroll-area::-webkit-scrollbar-thumb,
-  .app-workspace-sidebar-scroll-area:hover::-webkit-scrollbar-thumb {
-    background-color: rgba(255, 255, 255, 0.2);
-  }
-
-  /* Dark mode scrollbar */
-  .dark .app-workspace-sidebar:hover .app-workspace-sidebar-scroll-area,
-  .dark .app-workspace-sidebar-scroll-area:hover {
-    scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
-  }
-
-  .dark
-    .app-workspace-sidebar:hover
-    .app-workspace-sidebar-scroll-area::-webkit-scrollbar-thumb,
-  .dark .app-workspace-sidebar-scroll-area:hover::-webkit-scrollbar-thumb {
-    background-color: rgba(255, 255, 255, 0.15);
-  }
-
-  /* Scroll fade gradients - 光影提示设计 */
-  .app-workspace-sidebar-scroll-area.has-top-fade::before,
-  .app-workspace-sidebar-scroll-area.has-bottom-fade::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    height: 12px;
-    pointer-events: none; /* 不阻塞点击事件 */
-    z-index: 10;
-  }
-
-  .app-workspace-sidebar-scroll-area.has-top-fade::before {
-    top: 0;
-    background: linear-gradient(
-      to bottom,
-      var(--workspace-sidebar),
-      transparent
-    );
-  }
-
-  .app-workspace-sidebar-scroll-area.has-bottom-fade::after {
-    bottom: 0;
-    background: linear-gradient(to top, var(--workspace-sidebar), transparent);
   }
 
   .workspace-signal-icon {
@@ -25163,11 +25083,6 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
   color: #17171a;
 }
 
-.app-user-workspace .app-workspace-sidebar-scroll-area {
-  gap: 22px;
-  padding: 24px 12px 12px;
-}
-
 .app-user-workspace .app-workspace-sidebar-footer {
   padding: 10px 9px 12px;
   border-top: 1px solid rgba(0, 0, 0, 0.055);
@@ -27524,12 +27439,6 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
   width: var(--workspace-reference-collapsed) !important;
   flex-basis: var(--workspace-reference-collapsed);
 }
-
-.app-user-workspace .app-workspace-sidebar-scroll-area {
-  padding: 24px 10px 12px;
-  gap: 22px;
-}
-
 .app-user-workspace .app-workspace-sidebar-footer {
   padding: 12px 10px 14px;
   border-top: 1px solid rgba(25, 25, 30, 0.07);
@@ -27574,13 +27483,6 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
   font-size: 11px;
   font-weight: 650;
   letter-spacing: 0.04em;
-}
-
-.app-user-workspace
-  .app-workspace-sidebar.is-collapsed
-  .app-workspace-sidebar-scroll-area {
-  padding-inline: 9px;
-  align-items: center;
 }
 
 .app-user-workspace
@@ -28326,13 +28228,8 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
   width: var(--workspace-reference-collapsed) !important;
   flex-basis: var(--workspace-reference-collapsed) !important;
 }
-.app-user-workspace .app-workspace-sidebar-scroll-area {
-  padding: 11px 8px 8px !important;
-  scroll-padding-block-start: 11px;
-  scroll-snap-type: y proximity;
-}
-.app-user-workspace .app-workspace-sidebar-scroll-area .app-workspace-nav-link {
-  scroll-snap-align: start;
+.app-user-workspace .app-workspace-sidebar-navigation {
+  padding: 11px 8px 8px;
 }
 .app-user-workspace .app-workspace-sidebar-footer {
   padding: 8px 8px 12px !important;
@@ -28481,12 +28378,6 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
 }
 .app-user-workspace .app-workspace-nav-group-toggle {
   color: var(--workspace-sidebar-muted) !important;
-}
-.app-user-workspace
-  .app-workspace-sidebar.is-collapsed
-  .app-workspace-sidebar-scroll-area {
-  padding-inline: 8px !important;
-}
 .app-user-workspace .app-workspace-topbar {
   min-height: var(--workspace-reference-topbar) !important;
     height: auto !important;

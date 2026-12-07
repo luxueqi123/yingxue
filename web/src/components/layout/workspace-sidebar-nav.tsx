@@ -17,14 +17,13 @@ import {
     PenTool,
     Plus,
     ShoppingBag,
-    Tickets,
     Users,
     Video,
     Wallet,
 } from "lucide-react";
 import { Tooltip } from "antd";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type ComponentType, type CSSProperties } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -91,7 +90,6 @@ function buildNav(features: FeatureAvailability, t: TFunction, canUseSkills: boo
             items: [
                 ...(features.imageWorkbenchEnabled || features.videoWorkbenchEnabled ? [{ id: "toolbox", title: t("creator.toolbox"), description: t("creator.navToolboxHint"), icon: BriefcaseBusiness, to: "/toolbox" }] : []),
                 ...(features.videoWorkbenchEnabled ? [{ id: "video-templates", title: t("creator.templates"), description: t("creator.navTemplatesHint"), icon: Clapperboard, to: "/video-templates" }] : []),
-                ...(features.creditsEnabled ? [{ id: "pricing", title: t("creator.pricing"), description: t("creator.navPricingHint"), icon: Tickets, to: "/pricing" }] : []),
                 { id: "mcp", title: "MCP / API", description: t("creator.navMcpHint"), icon: CodeXml, to: "/mcp" },
                 ...(features.customChannelsEnabled ? [{ id: "api-keys", title: t("creator.byok"), description: t("creator.navModelsHint"), icon: KeyRound, to: "/settings?section=channels" }] : []),
                 ...(features.imageWorkbenchEnabled ? [{ id: "toolbox-image", title: t("nav.sidebar.toolboxImage"), icon: ImageIcon, to: "/toolbox/image" }] : []),
@@ -333,31 +331,9 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
     const activeId = teamId && (section === "members" || section === "wallet") ? `team-${section}` : pathname === "/teams" ? "teams" : workspaceNavActiveId(pathname.slice(base.length) || "/canvas", searchParams.get("section"));
     const footerActionClass = cn("app-workspace-sidebar-footer-action flex w-full items-center gap-[11px] text-foreground/75 hover:bg-surface-hover hover:text-foreground", collapsed && "justify-center");
 
-    const scrollRef = useRef<HTMLDivElement>(null);
-    const sectionsRef = useRef<HTMLDivElement>(null);
-    const [scrollState, setScrollState] = useState({ hasTopFade: false, hasBottomFade: false });
-    const handleScroll = () => {
-        const element = scrollRef.current;
-        if (!element) return;
-        const { scrollTop, scrollHeight, clientHeight } = element;
-        const next = {
-            hasTopFade: scrollTop > 0,
-            hasBottomFade: scrollTop + clientHeight < scrollHeight - 1,
-        };
-        setScrollState((previous) => (previous.hasTopFade === next.hasTopFade && previous.hasBottomFade === next.hasBottomFade ? previous : next));
-    };
-    useEffect(() => {
-        handleScroll();
-        if (typeof ResizeObserver === "undefined") return;
-        const observer = new ResizeObserver(handleScroll);
-        if (scrollRef.current) observer.observe(scrollRef.current);
-        if (sectionsRef.current) observer.observe(sectionsRef.current);
-        return () => observer.disconnect();
-    }, []);
-
     return (
         <div
-            className={cn("app-workspace-sidebar-nav flex h-full shrink-0 flex-col", collapsed && "is-collapsed")}
+            className={cn("app-workspace-sidebar-nav flex h-full shrink-0 flex-col overflow-y-auto overscroll-y-contain", collapsed && "is-collapsed")}
             data-nav-icon-motion={animateIcons ? "on" : "off"}
             onClick={(event) => {
                 const target = event.target;
@@ -386,28 +362,15 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
             )}
 
             <LayoutGroup id="workspace-sidebar-nav">
-                <div
-                    ref={scrollRef}
-                    onScroll={handleScroll}
-                    className={cn(
-                        "app-workspace-sidebar-scroll-area flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 pb-3 pt-7",
-                        collapsed && "is-collapsed",
-                        scrollState.hasTopFade && "has-top-fade",
-                        scrollState.hasBottomFade && "has-bottom-fade",
-                    )}
-                >
-                    <div ref={sectionsRef} className="w-full shrink-0">
-                        <nav className="app-workspace-sidebar-navigation grid gap-3" aria-label={t("nav.sections.create")}>
-                            {groups.map((group, index) => (
-                                <NavGroup key={index} group={group} activeId={activeId} onNavigate={onNavigate} onOpenSearch={onOpenSearch} onLogout={() => void handleLogout()} collapsed={collapsed} showDescriptions={showDescriptions} />
-                            ))}
-                        </nav>
-                    </div>
-                </div>
+                <nav className="app-workspace-sidebar-navigation grid shrink-0 grow content-start gap-3" aria-label={t("nav.sections.create")}>
+                    {groups.map((group, index) => (
+                        <NavGroup key={index} group={group} activeId={activeId} onNavigate={onNavigate} onOpenSearch={onOpenSearch} onLogout={() => void handleLogout()} collapsed={collapsed} showDescriptions={showDescriptions} />
+                    ))}
+                </nav>
             </LayoutGroup>
 
             {user && !teamId && (
-                <div className={cn("app-workspace-sidebar-account", collapsed && "is-collapsed")}>
+                <div className={cn("app-workspace-sidebar-account shrink-0", collapsed && "is-collapsed")}>
                     <WorkspaceSidebarStorageMeter collapsed={collapsed} />
                 </div>
             )}
