@@ -46,22 +46,24 @@ export function GuideHelp() {
             </header>
 
             <nav className="guide-help-resources" aria-label={t("creator.helpCenter")}>
-                {resources.filter((resource) => creatorMcpEnabled || resource.to !== "/mcp").map((resource) => {
-                    const { title, body, to, icon: Icon } = resource;
-                    return (
-                        <Link className="guide-help-card" key={to} to={to} id={"id" in resource ? resource.id : undefined}>
-                            <span className="guide-help-icon">
-                                <Icon aria-hidden size={20} />
-                            </span>
-                            <h2>{t(title)}</h2>
-                            <p>{t(body)}</p>
-                            <span className="guide-help-card-action">
-                                {t("action" in resource ? resource.action : "creator.helpViewDetails")}
-                                <ArrowRight aria-hidden size={14} />
-                            </span>
-                        </Link>
-                    );
-                })}
+                {resources
+                    .filter((resource) => creatorMcpEnabled || resource.to !== "/mcp")
+                    .map((resource) => {
+                        const { title, body, to, icon: Icon } = resource;
+                        return (
+                            <Link className="guide-help-card" key={to} to={to} id={"id" in resource ? resource.id : undefined}>
+                                <span className="guide-help-icon">
+                                    <Icon aria-hidden size={20} />
+                                </span>
+                                <h2>{t(title)}</h2>
+                                <p>{t(body)}</p>
+                                <span className="guide-help-card-action">
+                                    {t("action" in resource ? resource.action : "creator.helpViewDetails")}
+                                    <ArrowRight aria-hidden size={14} />
+                                </span>
+                            </Link>
+                        );
+                    })}
                 {signedIn && (
                     <Link className="guide-help-card" to="/settings?section=profile">
                         <span className="guide-help-icon">
@@ -103,21 +105,23 @@ export function GuideHelp() {
             <section className="guide-about-section guide-help-faq">
                 <h2>{t("creator.helpWorkflowFaq")}</h2>
                 <div className="guide-faq-list">
-                    {faqs.filter(([, , , to]) => customChannelsEnabled || to !== "/api-keys").map(([question, answer, label, to]) => (
-                        <details key={question} name="guide-help-faq" open={question === "creator.faqStart"}>
-                            <summary>
-                                {t(question)}
-                                <ChevronDown aria-hidden size={20} />
-                            </summary>
-                            <div className="space-y-2">
-                                <p>{t(answer)}</p>
-                                {question === "creator.faqStart" && <p>{t("creator.aboutStepEditBody")}</p>}
-                                <Link className="guide-inline-link" to={to}>
-                                    {t(label)}
-                                </Link>
-                            </div>
-                        </details>
-                    ))}
+                    {faqs
+                        .filter(([, , , to]) => customChannelsEnabled || to !== "/api-keys")
+                        .map(([question, answer, label, to]) => (
+                            <details key={question} name="guide-help-faq" open={question === "creator.faqStart"}>
+                                <summary>
+                                    {t(question)}
+                                    <ChevronDown aria-hidden size={20} />
+                                </summary>
+                                <div className="space-y-2">
+                                    <p>{t(answer)}</p>
+                                    {question === "creator.faqStart" && <p>{t("creator.aboutStepEditBody")}</p>}
+                                    <Link className="guide-inline-link" to={to}>
+                                        {t(label)}
+                                    </Link>
+                                </div>
+                            </details>
+                        ))}
                 </div>
             </section>
 
