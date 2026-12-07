@@ -16,15 +16,13 @@ import {
     PanelsTopLeft,
     PenTool,
     Plus,
-    Settings2,
     ShoppingBag,
     Tickets,
     Users,
     Video,
     Wallet,
-    X,
 } from "lucide-react";
-import { Popover, Tooltip } from "antd";
+import { Tooltip } from "antd";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
@@ -32,7 +30,6 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 
 import { Kbd } from "@/components/ui/base/kbd";
-import { Switch } from "@/components/ui/base/switch";
 import { useWorkspaceLogout } from "@/hooks/use-workspace-logout";
 import { aceternityMotion } from "@/lib/aceternity-motion";
 import { authPageURL } from "@/lib/auth-entry";
@@ -44,7 +41,6 @@ import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useAppearancePreferencesStore } from "@/stores/use-appearance-preferences-store";
 import { AppChangelogButton } from "./app-changelog-modal";
 import { WorkspaceHelpMenu } from "./workspace-help-menu";
-import { WorkspaceSidebarCheckin } from "./workspace-sidebar-checkin";
 import { WorkspaceSidebarStorageMeter } from "./workspace-sidebar-storage-meter";
 import { trackSiteTrafficAction } from "@/services/site-traffic";
 import { TeamSpaceSwitcher } from "./team-space-switcher";
@@ -320,8 +316,6 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
     const preferenceOwner = user?.id || "guest";
     const showDescriptions = useAppearancePreferencesStore((state) => state.byUser[preferenceOwner]?.showNavDescriptions ?? true);
     const animateIcons = useAppearancePreferencesStore((state) => state.byUser[preferenceOwner]?.animateNavIcons ?? true);
-    const savePreferences = useAppearancePreferencesStore((state) => state.update);
-    const [displayOpen, setDisplayOpen] = useState(false);
     const teamId = features.teamsEnabled ? teamIdFromPath(pathname) : undefined;
     const base = teamId ? `/teams/${encodeURIComponent(teamId)}` : "";
     const groups: WorkspaceNavGroup[] = teamId
@@ -414,7 +408,6 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
 
             {user && !teamId && (
                 <div className={cn("app-workspace-sidebar-account", collapsed && "is-collapsed")}>
-                    <WorkspaceSidebarCheckin collapsed={collapsed} />
                     <WorkspaceSidebarStorageMeter collapsed={collapsed} />
                 </div>
             )}
@@ -422,47 +415,7 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
             {!teamId && (
                 <div className="app-workspace-sidebar-footer grid shrink-0 gap-1.5">
                     <AppChangelogButton showLabel={!collapsed} icon={<Bell aria-hidden size={16} />} className={footerActionClass} sidebar={collapsed ? "collapsed" : "expanded"} />
-                    {!teamId && (
-                        <Popover
-                            trigger="click"
-                            placement="rightBottom"
-                            arrow={false}
-                            open={displayOpen}
-                            onOpenChange={setDisplayOpen}
-                            rootClassName="workspace-nav-preferences"
-                            content={
-                                <div role="dialog" aria-label={t("creator.navigation")} className="workspace-nav-preferences-body">
-                                    <div className="workspace-nav-preferences-heading">
-                                        <strong>{t("creator.navigation")}</strong>
-                                        <button type="button" aria-label={t("common.cancel")} onClick={() => setDisplayOpen(false)}>
-                                            <X size={16} />
-                                        </button>
-                                    </div>
-                                    <div className="workspace-nav-preferences-row">
-                                        <label htmlFor="workspace-nav-descriptions">
-                                            <strong>{t("creator.navDescriptions")}</strong>
-                                            <span>{t("creator.navDescriptionHover")}</span>
-                                        </label>
-                                        <Switch id="workspace-nav-descriptions" size="sm" checked={showDescriptions} onChange={(checked) => savePreferences(preferenceOwner, { showNavDescriptions: checked })} aria-label={t("creator.navDescriptions")} />
-                                    </div>
-                                    <div className="workspace-nav-preferences-row">
-                                        <label htmlFor="workspace-nav-icon-motion">
-                                            <strong>{t("creator.navIconMotion")}</strong>
-                                            <span>{t("creator.navIconMotionHint")}</span>
-                                        </label>
-                                        <Switch id="workspace-nav-icon-motion" size="sm" checked={animateIcons} onChange={(checked) => savePreferences(preferenceOwner, { animateNavIcons: checked })} aria-label={t("creator.navIconMotion")} />
-                                    </div>
-                                    <p>{t("creator.navPreferencesHint")}</p>
-                                </div>
-                            }
-                        >
-                            <button type="button" aria-label={t("creator.navigation")} aria-expanded={displayOpen} aria-haspopup="dialog" title={t("creator.navigation")} className={footerActionClass}>
-                                <Settings2 className="size-4" />
-                                {!collapsed && t("creator.navigation")}
-                            </button>
-                        </Popover>
-                    )}
-                    {!teamId && <WorkspaceHelpMenu collapsed={collapsed} onNavigate={onNavigate} className={footerActionClass} />}
+                    <WorkspaceHelpMenu collapsed={collapsed} onNavigate={onNavigate} className={footerActionClass} />
                 </div>
             )}
         </div>
