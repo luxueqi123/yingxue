@@ -7088,12 +7088,13 @@ paths:
         '200': {description: JSON-RPC 响应}
         '202': {description: 通知已接收}
         '401': {description: 密钥无效或已撤销}
-        '403': {description: 请求来源或账号不可用}
+        '403': {description: MCP / API 暂未开放，或请求来源、账号不可用}
   /creator/access-keys:
     get:
       summary: 当前用户的创作密钥与用量
       responses:
         '200': {description: data.items 返回本人密钥元数据}
+        '403': {description: MCP / API 暂未开放}
     post:
       summary: 创建创作密钥
       requestBody:
@@ -7103,6 +7104,7 @@ paths:
             schema: {$ref: '#/components/schemas/CreatorKeyInput'}
       responses:
         '200': {description: data.token 仅在本响应可见}
+        '403': {description: MCP / API 暂未开放}
   /creator/access-keys/{id}:
     parameters:
       - {in: path, name: id, required: true, schema: {type: string}}
@@ -7115,10 +7117,12 @@ paths:
             schema: {$ref: '#/components/schemas/CreatorKeyInput'}
       responses:
         '200': {description: 设置已保存}
+        '403': {description: MCP / API 暂未开放}
     delete:
       summary: 撤销本人密钥
       responses:
         '200': {description: 密钥已撤销}
+        '403': {description: MCP / API 暂未开放}
   /public/creator-tools:
     get:
       security: []

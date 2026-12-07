@@ -90,7 +90,7 @@ function buildNav(features: FeatureAvailability, t: TFunction, canUseSkills: boo
             items: [
                 ...(features.imageWorkbenchEnabled || features.videoWorkbenchEnabled ? [{ id: "toolbox", title: t("creator.toolbox"), description: t("creator.navToolboxHint"), icon: BriefcaseBusiness, to: "/toolbox" }] : []),
                 ...(features.videoWorkbenchEnabled ? [{ id: "video-templates", title: t("creator.templates"), description: t("creator.navTemplatesHint"), icon: Clapperboard, to: "/video-templates" }] : []),
-                { id: "mcp", title: "MCP / API", description: t("creator.navMcpHint"), icon: CodeXml, to: "/mcp" },
+                ...(features.creatorMcpEnabled ? [{ id: "mcp", title: "MCP / API", description: t("creator.navMcpHint"), icon: CodeXml, to: "/mcp" }] : []),
                 ...(features.customChannelsEnabled ? [{ id: "api-keys", title: t("creator.byok"), description: t("creator.navModelsHint"), icon: KeyRound, to: "/settings?section=channels" }] : []),
                 ...(features.imageWorkbenchEnabled ? [{ id: "toolbox-image", title: t("nav.sidebar.toolboxImage"), icon: ImageIcon, to: "/toolbox/image" }] : []),
                 ...(features.videoWorkbenchEnabled ? [{ id: "toolbox-video", title: t("nav.sidebar.toolboxVideo"), icon: Video, to: "/toolbox/video" }] : []),

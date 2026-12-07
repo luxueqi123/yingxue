@@ -55,7 +55,7 @@ export type AuthSessionPayload = {
   user: LocalUser | null;
   runtimeLimits?: RuntimeLimits;
   drawingEngine?: CanvasDrawingEngineSetting;
-  features?: FeatureAvailability;
+  features?: Partial<FeatureAvailability>;
   /** 当前账号能否进入推广中心；由后台推广设置和推广人标记共同决定。 */
   referralAvailable?: boolean;
   /** 当前账号所属分组的展示信息；分组配置缺失时为空。 */
@@ -574,7 +574,7 @@ export function getAdminFeatureAvailability() {
     features: FeatureAvailability;
   }>("/admin/settings/features");
 }
-export function updateAdminFeatureAvailability(features: Partial<Pick<FeatureAvailability, "welcomeEnabled" | "shortDramaEnabled" | "taskCenterEnabled" | "creditsEnabled" | "teamsEnabled" | "customChannelsEnabled" | "frontendModelsEnabled" | "pluginCenterEnabled" | "systemPluginsVisibleToUsers" | "inspirationSourcesVisible" | "imageWorkbenchEnabled" | "videoWorkbenchEnabled" | "ecommerceEnabled" | "ecommerceVideoEnabled">>) {
+export function updateAdminFeatureAvailability(features: Partial<Pick<FeatureAvailability, "welcomeEnabled" | "shortDramaEnabled" | "taskCenterEnabled" | "creditsEnabled" | "teamsEnabled" | "customChannelsEnabled" | "creatorMcpEnabled" | "frontendModelsEnabled" | "pluginCenterEnabled" | "systemPluginsVisibleToUsers" | "inspirationSourcesVisible" | "imageWorkbenchEnabled" | "videoWorkbenchEnabled" | "ecommerceEnabled" | "ecommerceVideoEnabled">>) {
   return http.patch<{
     features: FeatureAvailability;
   }>("/admin/settings/features", features);

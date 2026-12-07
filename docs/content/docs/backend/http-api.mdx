@@ -25,6 +25,8 @@ description: 信封、错误码与 OpenAPI
 
 登录会话通过 `GET/POST /api/creator/access-keys` 列出或创建密钥，通过 `PATCH/DELETE /api/creator/access-keys/:id` 调整权限、额度或撤销。密钥明文只随创建响应返回。
 
+管理员可在「功能开放」切换「MCP / API」。关闭时暂停外部客户端调用和登录用户的创作密钥管理，接口返回 HTTP 403。重新开放后，仍有效的密钥可继续使用。站内 Agent 使用独立的 MCP 连接设置。
+
 勾选「制片」后，`create_project` 可从剧本、小说或分镜源稿建立可编辑短剧，`render_timeline` 可在本人项目排队导出时间线，媒体片段引用本人已保存的资源。两者接受幂等键。`agent_start` 还要求画布编辑与生成授权，并指定本次积分上限。委派沿用站内审批，生成费计入该密钥的限额。`agent_status` 只返回当前密钥发起的委派。
 
 团队所有者可用完整的已验证邮箱查找平台成员并发出站内邀请。通过 `PATCH /api/teams/:teamId/members/:membershipId/budget` 更新 `monthlyBudgetMicrocredits`（非负整数，传 `null` 取消限额）。月预算按北京时间自然月计算。

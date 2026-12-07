@@ -18,7 +18,7 @@ import (
 type creatorMCPIdentity struct{}
 
 func registerCreatorMCP(api *gin.RouterGroup, svc *service.Service) {
-	keys := api.Group("/creator/access-keys")
+	keys := api.Group("/creator/access-keys", RequireFeature(svc, service.FeatureCreatorMCP))
 	keys.GET("", func(c *gin.Context) {
 		user, err := currentUser(c, svc)
 		if err != nil {
@@ -88,6 +88,10 @@ func registerCreatorMCP(api *gin.RouterGroup, svc *service.Service) {
 				c.AbortWithStatus(http.StatusForbidden)
 				return
 			}
+		}
+		if err := svc.RequireFeature(service.FeatureCreatorMCP); err != nil {
+			failService(c, err)
+			return
 		}
 		scheme, token, _ := strings.Cut(c.GetHeader("Authorization"), " ")
 		if !strings.EqualFold(scheme, "Bearer") {

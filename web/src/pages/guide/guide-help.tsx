@@ -33,6 +33,7 @@ export function GuideHelp() {
     const { t } = useTranslation();
     const feedbackEnabled = useUserFeedbackEnabled();
     const signedIn = useUserStore((state) => Boolean(state.user));
+    const { creatorMcpEnabled, customChannelsEnabled } = useUserStore((state) => state.features);
     const [contact, setContact] = useState<"support" | "sales" | null>(null);
     const showFeedback = feedbackEnabled && signedIn;
 
@@ -45,7 +46,7 @@ export function GuideHelp() {
             </header>
 
             <nav className="guide-help-resources" aria-label={t("creator.helpCenter")}>
-                {resources.map((resource) => {
+                {resources.filter((resource) => creatorMcpEnabled || resource.to !== "/mcp").map((resource) => {
                     const { title, body, to, icon: Icon } = resource;
                     return (
                         <Link className="guide-help-card" key={to} to={to} id={"id" in resource ? resource.id : undefined}>
@@ -102,7 +103,7 @@ export function GuideHelp() {
             <section className="guide-about-section guide-help-faq">
                 <h2>{t("creator.helpWorkflowFaq")}</h2>
                 <div className="guide-faq-list">
-                    {faqs.map(([question, answer, label, to]) => (
+                    {faqs.filter(([, , , to]) => customChannelsEnabled || to !== "/api-keys").map(([question, answer, label, to]) => (
                         <details key={question} name="guide-help-faq" open={question === "creator.faqStart"}>
                             <summary>
                                 {t(question)}

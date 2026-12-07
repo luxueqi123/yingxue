@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Alert, App, Button, Checkbox, Input, InputNumber, Popconfirm, Segmented } from "antd";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
 import { WorkspacePage } from "@/components/layout/workspace-page";
 import { authPageURL } from "@/lib/auth-entry";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
@@ -139,6 +139,11 @@ function AccessKeys({ userId }: { userId: string }) {
 }
 
 export default function CreatorAccessPage() {
+    const available = useUserStore((state) => state.features.creatorMcpEnabled);
+    return available ? <CreatorAccessContent /> : <Navigate to="/home" replace />;
+}
+
+function CreatorAccessContent() {
     const { t } = useTranslation();
     const brand = useAppearanceStore((s) => s.appearance.brandName);
     const userId = useUserStore((s) => s.user?.id);

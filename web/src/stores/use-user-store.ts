@@ -20,6 +20,7 @@ export type FeatureAvailability = {
     creditsEnabled: boolean;
     teamsEnabled: boolean;
     customChannelsEnabled: boolean;
+    creatorMcpEnabled: boolean;
     frontendModelsEnabled: boolean;
     pluginCenterEnabled: boolean;
     systemPluginsVisibleToUsers: boolean;
@@ -41,6 +42,7 @@ export const defaultFeatureAvailability: FeatureAvailability = {
     creditsEnabled: true,
     teamsEnabled: false,
     customChannelsEnabled: true,
+    creatorMcpEnabled: true,
     frontendModelsEnabled: false,
     pluginCenterEnabled: true,
     systemPluginsVisibleToUsers: true,
@@ -64,7 +66,7 @@ type UserStore = {
     setUserGroup: (group?: PublicUserGroup | null) => void;
     setRuntimeLimits: (limits?: RuntimeLimits) => void;
     setDrawingEngine: (setting?: CanvasDrawingEngineSetting) => void;
-    setFeatures: (features?: FeatureAvailability) => void;
+    setFeatures: (features?: Partial<FeatureAvailability>) => void;
     setReferralAvailable: (available?: boolean) => void;
     setHydrated: (hydrated: boolean) => void;
     clearSession: () => void;

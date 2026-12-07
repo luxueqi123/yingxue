@@ -20,6 +20,7 @@ const (
 	FeatureCredits               = "credits"
 	FeatureTeams                 = "teams"
 	FeatureCustomChannels        = "customChannels"
+	FeatureCreatorMCP            = "creatorMcp"
 	FeatureFrontendModels        = "frontendModels"
 	FeaturePluginCenter          = "pluginCenter"
 	FeatureSystemPlugins         = "systemPluginsVisibleToUsers"
@@ -37,6 +38,7 @@ type FeatureAvailability struct {
 	CreditsEnabled               bool `json:"creditsEnabled"`
 	TeamsEnabled                 bool `json:"teamsEnabled"`
 	CustomChannelsEnabled        bool `json:"customChannelsEnabled"`
+	CreatorMCPEnabled            bool `json:"creatorMcpEnabled"`
 	FrontendModelsEnabled        bool `json:"frontendModelsEnabled"`
 	PluginCenterEnabled          bool `json:"pluginCenterEnabled"`
 	SystemPluginsVisibleToUsers  bool `json:"systemPluginsVisibleToUsers"`
@@ -65,6 +67,7 @@ func DefaultFeatureAvailability() FeatureAvailability {
 		CreditsEnabled:               true,
 		TeamsEnabled:                 false,
 		CustomChannelsEnabled:        true,
+		CreatorMCPEnabled:            true,
 		FrontendModelsEnabled:        false,
 		PluginCenterEnabled:          true,
 		SystemPluginsVisibleToUsers:  true,
@@ -136,6 +139,8 @@ func (value FeatureAvailability) Enabled(feature string) (bool, error) {
 		return value.TeamsEnabled, nil
 	case FeatureCustomChannels:
 		return value.CustomChannelsEnabled, nil
+	case FeatureCreatorMCP:
+		return value.CreatorMCPEnabled, nil
 	case FeatureFrontendModels:
 		return value.FrontendModelsEnabled, nil
 	case FeaturePluginCenter:
@@ -178,6 +183,8 @@ func (s *Service) RequireFeature(feature string) error {
 		return err
 	case FeatureCustomChannels:
 		return kernel.Forbidden("自定义渠道暂未开放")
+	case FeatureCreatorMCP:
+		return kernel.Forbidden("MCP / API 暂未开放")
 	case FeatureFrontendModels:
 		return kernel.Forbidden("前台模型目录暂未开放")
 	case FeaturePluginCenter:

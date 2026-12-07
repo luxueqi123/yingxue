@@ -18,6 +18,7 @@ type FeatureKey =
     | "creditsEnabled"
     | "teamsEnabled"
     | "customChannelsEnabled"
+    | "creatorMcpEnabled"
     | "inspirationSourcesVisible"
     | "frontendModelsEnabled"
     | "pluginCenterEnabled"
@@ -57,6 +58,7 @@ const editableFeatureKeys: FeatureKey[] = [
     "creditsEnabled",
     "teamsEnabled",
     "customChannelsEnabled",
+    "creatorMcpEnabled",
     "inspirationSourcesVisible",
     "imageWorkbenchEnabled",
     "videoWorkbenchEnabled",
@@ -163,8 +165,8 @@ const featureGroups: FeatureGroup[] = [
         rows: [
             {
                 key: "customChannelsEnabled",
-                title: "自定义渠道",
-                location: "设置 · 渠道",
+                title: "自带模型",
+                location: "侧栏 · 自带模型",
                 description: "允许用户添加自己的模型渠道和 API Key。",
                 icon: <RadioTower className="size-4" aria-hidden="true" />,
             },
@@ -189,6 +191,21 @@ const featureGroups: FeatureGroup[] = [
                 location: "创作首页 · 灵感",
                 description: "显示灵感素材的来源说明和来源筛选。",
                 icon: <Quote className="size-4" aria-hidden="true" />,
+            },
+        ],
+    },
+    {
+        id: "integrations",
+        title: "外部接入",
+        description: "控制外部客户端能否连接工作台",
+        icon: <RadioTower className="size-4" aria-hidden="true" />,
+        rows: [
+            {
+                key: "creatorMcpEnabled",
+                title: "MCP / API",
+                location: "侧栏 · MCP / API",
+                description: "关闭后暂停外部创作客户端接入并隐藏密钥管理入口。重新开启可继续使用已有密钥。",
+                icon: <PlugZap className="size-4" aria-hidden="true" />,
             },
         ],
     },
@@ -538,6 +555,7 @@ function toEditablePayload(features: FeatureAvailability) {
         creditsEnabled: features.creditsEnabled,
         teamsEnabled: features.teamsEnabled,
         customChannelsEnabled: features.customChannelsEnabled,
+        creatorMcpEnabled: features.creatorMcpEnabled,
         inspirationSourcesVisible: features.inspirationSourcesVisible,
         imageWorkbenchEnabled: features.imageWorkbenchEnabled,
         videoWorkbenchEnabled: features.videoWorkbenchEnabled,
@@ -566,6 +584,7 @@ function parseFeatureAvailability(value: unknown): FeatureAvailability {
         creditsEnabled: record.creditsEnabled as boolean,
         teamsEnabled: record.teamsEnabled as boolean,
         customChannelsEnabled: record.customChannelsEnabled as boolean,
+        creatorMcpEnabled: record.creatorMcpEnabled as boolean,
         inspirationSourcesVisible: record.inspirationSourcesVisible as boolean,
         imageWorkbenchEnabled: record.imageWorkbenchEnabled as boolean,
         videoWorkbenchEnabled: record.videoWorkbenchEnabled as boolean,

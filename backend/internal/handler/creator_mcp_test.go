@@ -44,6 +44,20 @@ func TestCreatorMCPHTTPIdentityCanvasAndRevocation(t *testing.T) {
 	if !strings.Contains(string(rpc("tools/list", gin.H{})), "quote_media") {
 		t.Fatal("missing billing tool")
 	}
+	communityHTTPData(t, f.request(t, "PATCH", "/api/admin/settings/features", gin.H{"creatorMcpEnabled": false}, "admin", nil), 200, nil)
+	communityHTTPData(t, f.request(t, "GET", "/api/creator/access-keys", nil, "author", nil), 403, nil)
+	communityHTTPData(t, f.request(t, "POST", "/api/creator/access-keys", gin.H{"name": "disabled"}, "author", nil), 403, nil)
+	communityHTTPData(t, f.request(t, "POST", "/api/mcp", gin.H{"jsonrpc": "2.0", "method": "ping", "id": 1}, "", headers), 403, nil)
+	var guest struct {
+		Features struct {
+			CreatorMCPEnabled *bool `json:"creatorMcpEnabled"`
+		}
+	}
+	communityHTTPData(t, f.request(t, "GET", "/api/auth/session", nil, "", nil), 200, &guest)
+	if guest.Features.CreatorMCPEnabled == nil || *guest.Features.CreatorMCPEnabled {
+		t.Fatal("guest session must advertise that MCP / API is disabled")
+	}
+	communityHTTPData(t, f.request(t, "PATCH", "/api/admin/settings/features", gin.H{"creatorMcpEnabled": true}, "admin", nil), 200, nil)
 	call := func(name string, args any, wantError bool) string {
 		t.Helper()
 		var result struct {

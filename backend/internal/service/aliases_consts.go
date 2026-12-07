@@ -43,6 +43,7 @@ const (
 	FeatureCredits                     = app.FeatureCredits
 	FeatureTeams                       = app.FeatureTeams
 	FeatureCustomChannels              = app.FeatureCustomChannels
+	FeatureCreatorMCP                  = app.FeatureCreatorMCP
 	FeatureFrontendModels              = app.FeatureFrontendModels
 	FeaturePluginCenter                = app.FeaturePluginCenter
 	FeatureShortDrama                  = app.FeatureShortDrama

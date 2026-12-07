@@ -28,6 +28,7 @@ const (
 	FeatureCredits               = platform.FeatureCredits
 	FeatureTeams                 = platform.FeatureTeams
 	FeatureCustomChannels        = platform.FeatureCustomChannels
+	FeatureCreatorMCP            = platform.FeatureCreatorMCP
 	FeatureFrontendModels        = platform.FeatureFrontendModels
 	FeaturePluginCenter          = platform.FeaturePluginCenter
 	FeatureSystemPlugins         = platform.FeatureSystemPlugins
