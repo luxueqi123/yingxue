@@ -2,24 +2,25 @@ import { YingxueBrandLockup } from "@/components/brand/yingxue-brand-lockup";
 import {
     Bell,
     BookOpen,
-    BookOpenCheck,
     BriefcaseBusiness,
     ChevronRight,
+    Clapperboard,
     CodeXml,
-    Coins,
-    Film,
     Gift,
-    House,
+    History as HistoryIcon,
+    Image as ImageIcon,
     Images,
-    Infinity as InfinityIcon,
     KeyRound,
-    Newspaper,
-    PackageOpen,
+    LibraryBig,
     PanelLeftClose,
+    PanelsTopLeft,
+    PenTool,
     Plus,
     Settings2,
-    Sparkles,
+    ShoppingBag,
+    Tickets,
     Users,
+    Video,
     Wallet,
     X,
 } from "lucide-react";
@@ -43,6 +44,8 @@ import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useAppearancePreferencesStore } from "@/stores/use-appearance-preferences-store";
 import { AppChangelogButton } from "./app-changelog-modal";
 import { WorkspaceHelpMenu } from "./workspace-help-menu";
+import { WorkspaceSidebarCheckin } from "./workspace-sidebar-checkin";
+import { WorkspaceSidebarStorageMeter } from "./workspace-sidebar-storage-meter";
 import { trackSiteTrafficAction } from "@/services/site-traffic";
 import { TeamSpaceSwitcher } from "./team-space-switcher";
 import { teamIdFromPath } from "@/lib/team-query-keys";
@@ -79,24 +82,28 @@ function buildNav(features: FeatureAvailability, t: TFunction, canUseSkills: boo
     return [
         {
             items: [
-                { id: "home", title: t("nav.sidebar.home"), description: t("creator.navHomeHint"), icon: House, to: "/" },
-                { id: "canvas", title: t("nav.tools.canvas"), description: t("creator.navCanvasHint"), icon: InfinityIcon, to: "/canvas" },
-                ...(features.ecommerceEnabled ? [{ id: "ecommerce", title: t("creator.productGeneration"), description: t("creator.navProductHint"), icon: PackageOpen, to: "/ecommerce" }] : []),
-                ...(features.videoWorkbenchEnabled ? [{ id: "video-templates", title: t("creator.templates"), description: t("creator.navTemplatesHint"), icon: Sparkles, to: "/video-templates" }] : []),
-                { id: "assets", title: t("creator.mediaLibrary"), description: t("creator.navAssetsHint"), icon: Images, to: "/assets" },
-                ...(features.shortDramaEnabled ? [{ id: "projects", title: t("nav.tools.projects"), description: t("creator.navProjectsHint"), icon: Film, to: "/projects" }] : []),
+                { id: "home", title: t("nav.sidebar.home"), description: t("creator.navHomeHint"), icon: PenTool, to: "/" },
+                { id: "assets", title: t("nav.sidebar.assets"), description: t("creator.navAssetsHint"), icon: Images, to: "/assets" },
+                { id: "canvas", title: t("nav.sidebar.canvas"), description: t("creator.navCanvasHint"), icon: PanelsTopLeft, to: "/canvas" },
+                ...(features.teamsEnabled ? [{ id: "teams", title: "公司与团队", icon: Users, to: "/teams" }] : []),
+                ...(features.shortDramaEnabled ? [{ id: "projects", title: t("nav.sidebar.projects"), description: t("creator.navProjectsHint"), icon: Clapperboard, to: "/projects" }] : []),
+                ...(features.ecommerceEnabled ? [{ id: "ecommerce", title: t("nav.sidebar.ecommerce"), description: t("creator.navProductHint"), icon: ShoppingBag, to: "/ecommerce" }] : []),
             ],
         },
         {
-            heading: t("creator.toolsSection"),
+            heading: t("nav.sidebar.headingTools"),
             items: [
-                ...(canUseSkills ? [{ id: "skills", title: t("creator.skillLibrary"), description: t("creator.navSkillsHint"), icon: BookOpenCheck, to: "/skills" }] : []),
                 ...(features.imageWorkbenchEnabled || features.videoWorkbenchEnabled ? [{ id: "toolbox", title: t("creator.toolbox"), description: t("creator.navToolboxHint"), icon: BriefcaseBusiness, to: "/toolbox" }] : []),
+                ...(features.videoWorkbenchEnabled ? [{ id: "video-templates", title: t("creator.templates"), description: t("creator.navTemplatesHint"), icon: Clapperboard, to: "/video-templates" }] : []),
+                ...(features.creditsEnabled ? [{ id: "pricing", title: t("creator.pricing"), description: t("creator.navPricingHint"), icon: Tickets, to: "/pricing" }] : []),
                 { id: "mcp", title: "MCP / API", description: t("creator.navMcpHint"), icon: CodeXml, to: "/mcp" },
-                ...(features.customChannelsEnabled ? [{ id: "api-keys", title: t("creator.byok"), description: t("creator.navModelsHint"), icon: KeyRound, to: "/api-keys" }] : []),
-                ...(features.creditsEnabled ? [{ id: "pricing", title: t("creator.pricing"), description: t("creator.navPricingHint"), icon: Coins, to: "/pricing" }] : []),
+                ...(features.customChannelsEnabled ? [{ id: "api-keys", title: t("creator.byok"), description: t("creator.navModelsHint"), icon: KeyRound, to: "/settings?section=channels" }] : []),
+                ...(features.imageWorkbenchEnabled ? [{ id: "toolbox-image", title: t("nav.sidebar.toolboxImage"), icon: ImageIcon, to: "/toolbox/image" }] : []),
+                ...(features.videoWorkbenchEnabled ? [{ id: "toolbox-video", title: t("nav.sidebar.toolboxVideo"), icon: Video, to: "/toolbox/video" }] : []),
+                ...(canUseSkills ? [{ id: "skills", title: t("nav.sidebar.skills"), description: t("creator.navSkillsHint"), icon: LibraryBig, to: "/skills" }] : []),
+                ...(features.taskCenterEnabled ? [{ id: "tasks", title: t("nav.sidebar.history"), icon: HistoryIcon, to: "/tasks" }] : []),
                 ...(referralAvailable ? [{ id: "referral", title: t("creator.inviteCredits"), description: t("creator.navReferralHint"), icon: Gift, to: "/referral" }] : []),
-                { id: "blog", title: t("creator.blog"), description: t("creator.navBlogHint"), icon: Newspaper, to: "/blog" },
+                { id: "blog", title: t("creator.journal"), description: t("creator.navBlogHint"), icon: BookOpen, to: "/blog" },
                 { id: "about", title: t("creator.aboutUs"), description: t("creator.navAboutHint"), icon: BookOpen, to: "/about" },
             ],
         },
@@ -295,6 +302,7 @@ export function workspaceNavActiveId(pathname: string, section?: string | null) 
     const segments = pathname.split("/").filter(Boolean);
     const slug = segments[0] || "home";
     if (slug === "create") return "home";
+    if (slug === "toolbox" && (segments[1] === "image" || segments[1] === "video")) return `toolbox-${segments[1]}`;
     if (slug === "settings" && section === "channels") return "api-keys";
     return slug === "settings" && section ? `settings:${section}` : slug;
 }
@@ -403,6 +411,13 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
                     </div>
                 </div>
             </LayoutGroup>
+
+            {user && !teamId && (
+                <div className={cn("app-workspace-sidebar-account", collapsed && "is-collapsed")}>
+                    <WorkspaceSidebarCheckin collapsed={collapsed} />
+                    <WorkspaceSidebarStorageMeter collapsed={collapsed} />
+                </div>
+            )}
 
             {!teamId && (
                 <div className="app-workspace-sidebar-footer grid shrink-0 gap-1.5">
