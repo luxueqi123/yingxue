@@ -1,5 +1,5 @@
 export const creatorEditorialMessages = {
-    referralReturn: ["返回个人中心", "返回個人中心", "返回個人中心", "Back to account", "アカウントへ戻る", "계정으로 돌아가기", "Volver a mi cuenta", "Voltar à conta", "Retour au compte", "Zurück zum Konto"],
+    referralReturn: ["返回账户与设置", "返回帳戶與設定", "返回帳戶與設定", "Back to account settings", "アカウント設定へ戻る", "계정 설정으로 돌아가기", "Volver a la configuración de la cuenta", "Voltar às configurações da conta", "Retour aux paramètres du compte", "Zurück zu den Kontoeinstellungen"],
     referralFlow: ["邀请流程", "邀請流程", "邀請流程", "How referrals work", "招待の流れ", "초대 절차", "Cómo funcionan las invitaciones", "Como funcionam os convites", "Fonctionnement du parrainage", "So funktionieren Einladungen"],
     referralShareStep: [
         "分享专属邀请链接",

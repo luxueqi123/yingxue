@@ -683,7 +683,7 @@
 :root[data-skin="longying-ink"] .app-user-workspace.settings-page .settings-content {
     background: var(--ly-stage);
 }
-:root[data-skin="longying-ink"] .app-user-workspace.settings-page .settings-content > .app-workspace-scroll {
+:root[data-skin="longying-ink"] .app-user-workspace.settings-page .settings-content-body {
     padding-bottom: 96px;
 }
 :root[data-skin="longying-ink"] .app-user-workspace.settings-page .settings-pane-root {

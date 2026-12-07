@@ -5,7 +5,7 @@ import { MonitorUp, SquareTerminal } from "lucide-react";
 import { App, Button } from "antd";
 import { ArrowLeft, Boxes, Bug, Cloud, Inbox, MessageSquareText, RadioTower, ShieldCheck, SlidersHorizontal, UserRound, Workflow, BookMarked } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { UserOSSSettingsForm } from "@/components/layout/user-oss-settings-form";
@@ -67,9 +67,7 @@ export default function SettingsPage({ defaultSection = "profile", standaloneCha
     const runtimeStatuses = usePluginStore((state) => state.runtimeStatuses);
     const runningHubPluginEnabled = runtimeStatuses[RUNNINGHUB_PLUGIN_ID] === "enabled";
     const comfyUIPluginEnabled = runtimeStatuses[COMFYUI_PLUGIN_ID] === "enabled";
-    const requestedSectionEnabled = requestedSection !== "runninghub" || runningHubPluginEnabled;
-    const initialSection = isConfigSection(requestedSection) && requestedSectionEnabled ? requestedSection : defaultSection;
-    const [activeTab, setActiveTab] = useState<ConfigSectionKey>(initialSection === "channels" && !customChannelsEnabled ? "models" : initialSection);
+    const pageRef = useRef<HTMLElement>(null);
     const config = useConfigStore((state) => state.config);
     const effectiveConfig = useEffectiveConfig();
     const updateConfig = useConfigStore((state) => state.updateConfig);
@@ -89,14 +87,11 @@ export default function SettingsPage({ defaultSection = "profile", standaloneCha
                 .filter((section) => section.key !== "comfyui" || comfyUIPluginEnabled),
         [arkAssetsVisible, comfyUIPluginEnabled, customChannelsEnabled, runningHubPluginEnabled],
     );
-    const isVisibleConfigSection = (value: string | null): value is ConfigSectionKey => isConfigSection(value) && visibleConfigSections.some((section) => section.key === value);
-    useEffect(() => {
-        if (isVisibleConfigSection(requestedSection)) {
-            setActiveTab(requestedSection);
-            return;
-        }
-        setActiveTab((requestedSection === "channels" || defaultSection === "channels") && !customChannelsEnabled ? "models" : defaultSection);
-    }, [customChannelsEnabled, defaultSection, requestedSection, visibleConfigSections]);
+    const fallbackSection = !customChannelsEnabled && (requestedSection === "channels" || defaultSection === "channels") ? "models" : defaultSection;
+    const activeTab = visibleConfigSections.find(({ key }) => key === requestedSection)?.key ?? visibleConfigSections.find(({ key }) => key === fallbackSection)?.key ?? "profile";
+    useLayoutEffect(() => {
+        pageRef.current?.scrollTo({ top: 0 });
+    }, [activeTab]);
     useEffect(() => {
         if (!userId) return;
         let cancelled = false;
@@ -108,8 +103,7 @@ export default function SettingsPage({ defaultSection = "profile", standaloneCha
         };
     }, [message, t, userId]);
     const selectSection = (section: ConfigSectionKey) => {
-        if ((section === "runninghub" && !runningHubPluginEnabled) || (section === "comfyui" && !comfyUIPluginEnabled)) return;
-        setActiveTab(section);
+        if (!visibleConfigSections.some(({ key }) => key === section)) return;
         const next = new URLSearchParams(searchParams);
         next.set("section", section);
         setSearchParams(next, { replace: true });
@@ -242,7 +236,7 @@ export default function SettingsPage({ defaultSection = "profile", standaloneCha
         );
     }
     return (
-        <main className="settings-page app-workspace-page app-user-workspace flex h-full min-h-0 flex-col text-foreground">
+        <main ref={pageRef} className="settings-page app-workspace-page app-user-workspace app-workspace-scroll flex h-full min-h-0 flex-col overflow-y-auto overscroll-y-contain text-foreground">
             {shouldPromptContinue ? (
                 <div className="settings-topbar shrink-0">
                     <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
@@ -255,9 +249,9 @@ export default function SettingsPage({ defaultSection = "profile", standaloneCha
                     </div>
                 </div>
             ) : null}
-            <div className="settings-library-frame flex min-h-0 flex-1 flex-col md:flex-row">
+            <div className="settings-library-frame flex shrink-0 grow flex-col md:flex-row">
                 <aside className="settings-nav-panel w-full shrink-0 md:w-[200px]">
-                    <nav className="thin-scrollbar flex gap-1 overflow-x-auto p-2 md:block md:p-2" aria-label={t("settings.nav")}>
+                    <nav className="thin-scrollbar flex gap-1 overflow-x-auto p-2 md:block md:overflow-visible" aria-label={t("settings.nav")}>
                         {configSectionGroups.map((group) => {
                             const items = visibleConfigSections.filter((section) => section.group === group);
                             if (!items.length) return null;
@@ -292,7 +286,7 @@ export default function SettingsPage({ defaultSection = "profile", standaloneCha
                     </nav>
                 </aside>
                 <section className="settings-content flex min-h-0 min-w-0 flex-1 flex-col">
-                    <div className="app-workspace-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 md:px-6 md:py-5">
+                    <div className="settings-content-body flex-1 px-4 py-4 md:px-6 md:py-5">
                         <div className={`settings-pane-root ${activeTab === "prompts" ? "h-full w-full" : "mx-auto w-full max-w-none"}`}>{panes[activeTab]}</div>
                     </div>
                 </section>
