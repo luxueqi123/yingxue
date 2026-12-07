@@ -910,7 +910,7 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
         }, { replace: true });
         if (!launch) { toast.info(t("followupUi.draftExpired")); return; }
         selectMode(launch.mode);
-        setPrompt(launch.prompt);
+        if (launch.prompt) setPrompt(launch.prompt);
         const launchScope = getActiveUserScope();
         const launchEpoch = draftEpochRef.current;
         if (launch.skillIds?.length) {
