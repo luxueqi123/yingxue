@@ -28378,6 +28378,7 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
 }
 .app-user-workspace .app-workspace-nav-group-toggle {
   color: var(--workspace-sidebar-muted) !important;
+}
 .app-user-workspace .app-workspace-topbar {
   min-height: var(--workspace-reference-topbar) !important;
     height: auto !important;
