@@ -111,6 +111,15 @@ func (s *Service) deleteUserAssetsWithResources(userID string, ids []string, pur
 				return BadAuthRequest("素材正在被官方素材库或待审核推荐引用，暂不能删除")
 			}
 		}
+		discoverRetained, err := s.repo.DiscoverProtectedResourceIDs()
+		if err != nil {
+			return err
+		}
+		for _, resourceID := range ownedIDs {
+			if _, exists := discoverRetained[resourceID]; exists {
+				return BadAuthRequest("素材正在被发现广场画布引用，暂不能删除")
+			}
+		}
 		snapshot, snapshotErr := s.repo.ResourceReferenceSnapshotExcludingAssets(userID, assetIDs, ownedIDs)
 		if snapshotErr != nil {
 			return snapshotErr
