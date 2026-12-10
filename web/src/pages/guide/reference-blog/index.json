@@ -10,7 +10,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/2a/2ad6b54657d25e07161abec6b4a1fdd7dcc549e2af563aa40f045512e378e277.jpg",
             "date": "2026-10-19",
             "excerpt": "唯一一篇讲透 DramaCanvas 无限画布的保姆级教程。从新建画布、添加与连接节点，到选模型生成《雨夜便利店》第 1 镜，手把手带你跑通全流程。",
-            "author": "管理团队"
+            "author": "管理团队",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/71/714236a90685df1ef7e462395b685bbd7907d2c15664c2963611be00f221874e.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRvYAAABXRUJQVlA4IOoAAAAwBgCdASooABYAPt1kqk8opaOiKqgBEBuJZQC90zAQ3OVWaClv289lMTqGyik7goJJh7i213JZSMMwAP7nXgkhf1hWQtEKwFTIcHxd5om98x9CD0eN/vJx/7TI4nsYHhb2It79nyRAu1EiVTtG4BntxtBe+gv5xXPI33BYPNGkynAV+G05NogoQAdI7HFncICYwsvkU9OdLDTBrNR27XPV8XrjND9NJ2eNcNVCJM19dPeDK+aPariKbdXq6zuPblubnTi0S/fsc2Y+AztY2LlIoigeYllAiSgf52LYkv+NmwN20niXXyQAAAA="
         },
         {
             "slug": "remotion-code-to-video",
@@ -19,7 +21,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/e3/e39a31fba4fc967fdb5e060c747821656b1dba16d0f883ba7c802756fe3cf8e7.jpg",
             "date": "2026-12-04",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/5a/5a9eb02b46309add5328c732e72754bf3d1ef509def8fdb9f701ccc1afe39920.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRuwAAABXRUJQVlA4IOAAAAAwBgCdASooABYAPt1kq1AopaOipWsxEBuJaF2ASonmAAiGYL0GRSIR7Ocl5A1JOcp6fAA/B0eDzMwAAP73yY+cbppZuLGUhxNQOdllGwEtiyKeDEVLmpJN79fdecRc9yaeIXMj23w+ggp20Y1r2JZp4tj30CWHs5NxlhjPFX6noJrCqenptX7W+gmP7VWjj3tXqCXySqrcrsZpLP4awL32Tpmn1gLzahv2ygypI1V43ePJaXbA5NcDLZC4oaf6YMzWj2WmY62E0CEo5hkO8Uv1GGjelex+ti49/jkcBgAAAA=="
         },
         {
             "slug": "seedance-3",
@@ -28,7 +32,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/ec/ec421f43fa841fe9681bf003f29ccbaf6e53e67c2865542b93b131afe562f68c.jpg",
             "date": "2026-12-02",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/cc/cc86462bb847be0d17ab41fdbc65e7ecc99139ca2ef726f29f28ce2c3dbd9735.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRu4AAABXRUJQVlA4IOIAAAAQBgCdASooABYAPsFGnkwno6KiOrzIAPAYCUAVx5sQaPGmZW+JnO2K32V7vBQTI2Sx90uI8alz6AAA/vW83f/r3Gbq96p2f59ca5dWDJTY0VF01r43aaXm0X+KIG7H1Wfu6fi0SKoqHcBW1sjHfcmRgLBCyJj5tGCnOU1YPKVGTCw0SZABSSDdGOJFZHm9B2DaW1Oy25HGg30W7o2pn/0yESgE6ci3J7KsHhZBNHVpq4Nmf9q5kGryyIEaiabfP5E1USQhs/q101U2MPLdVlQH8cCzYPuEufQmD7JEPBECAAAA"
         },
         {
             "slug": "claude-fable-5-2-review",
@@ -37,7 +43,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/ee/ee02a18927158cd3dc505d491d6efe82737de5df730047c4475bab57cb8ee916.jpg",
             "date": "2026-11-11",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/15/15bd976319e9943ac7f41c7c581f637bc27d01819815d91487da700d523a60fb.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRsgAAABXRUJQVlA4ILwAAABwBgCdASooABYAPt1aqE6opKOiKrgMARAbiWIAsR7CReBW7XIyUWJG0zeXLNt6uEVOQtIVt3vyJItwmgAA/vpaWxsg6R92pipj8D6mHCVQwMtGbb4SD0/TlhVvgfeS0R7FP2UwzQ1VYS5LsCvYPmCDnxCfkz66p2dRWfJBDyvt4Z/PLL4njhTm2C6Qyld6xCDlc+pgpkYPPwDhSpc2shHKhDGhSbuDCmqi/op4V44B+EFbqVDoPjPhGKAAAA=="
         },
         {
             "slug": "gemini-4-carbon-review",
@@ -46,7 +54,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/3c/3c96401023dbd6402b34cee09028bd0410688656fa4036515de4a1d745d4df36.jpg",
             "date": "2026-11-11",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/db/dbde46d187a48b227dc523cdc7693a78f9a6d9c45dbf8deb130d50532896e4bc.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4IKwAAAAQBgCdASooABYAPt1eqk4opSQpKqoBIBuJZQCvDywYYJnMP0CbVBbAoc5/zMqCy4tLE84KP/bBbIAA/vVugmrRMOU8v9+SjnUxg4+ebpZY1KNQ0mUeIARIxne3W/KsiEqRAH+Msoy3uk2tlzl1qpXuS+r3exFz4rA3U4b/vHkdGuH00qNe9IpYFW1rnEqVSID87QzA/ubBSP6KDmLqTh1gKeIzCXUpm24rsAAA"
         },
         {
             "slug": "gpt-image-2-6",
@@ -55,7 +65,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/94/946f7e327b98a28d17317f35a5d47c366d8595be427eb984e96ac6c2a1da331f.jpg",
             "date": "2026-11-05",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/ca/ca59e61403e19ed95ecba36e821781d95d0b86b399b224a81f6c84bb76c115dc.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRiwBAABXRUJQVlA4ICABAAAQBwCdASooABYAPt1kqU8opaOiKqgBEBuJQBWGZojkDG4vZUse/08G4S6xo2Ei6BTh9Xc9NX5E7xHsX2vbha1cAAD+1xftjdS5KSx2yMYQM2+iZhETwpXrOTtNIRvnvJ53LdZD8R160VP/QdzlXfb8z9Mjjyh0P2bpK+oUikQHzvDoBbsGjG+pbrRRRLElQ/uSShATpwuYwIsl9Y2VFEtq4ED++nKreV58j60Au22S5ifU8jSPP3MqY+eYBdORqo0C4ZpYpoV0ki2AMwV2gNsViHvbZNsBYTTp2IjqFmcomuFX2vnfyqaF/eoCeOA+XQDaXzlFcHHDGSwz5Z3ZcqSPQzZaMI+77bkMgC5qgAZjTOlbjKXsgSILLN5piEFoAAA="
         },
         {
             "slug": "image-to-gif",
@@ -64,7 +76,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/4a/4af13b717faed42629278c86cb297088d862d6b816ece076319cce2e9b698332.jpg",
             "date": "2026-11-05",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/af/af975f08bbc75a8946491f80b1a572158e02a24b782f73ec061ab2b3514ff96d.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRiYBAABXRUJQVlA4IBoBAABwBgCdASooABYAPt1cp1AopKMiqrgKARAbiWwAsR7CO9AoHmQj6xIrpZz2vijtpFtF9/kyoQlWMEL+GgAA9q2KRkPP41eenaWkeNhMZ3ouENcu7vxo9ddbNIbcFpZzp0P2tn/4tiSFX6fXiJEUAzoOrX/dzVm/d+oywtFglsPowONs8oCigOfxsO0CCeoIUrqrMIZgK1CYCWbbq5W5vPdFbW7dHJaNCLObdoxAY+/Oi79lpkwjCppBIpRnuzsTZSBsbgOhp4XDlEf8oW81O/ZXnNEo/S2IvubaklGKefBA3FX+6wx2foKJGG8u2tHAhcqO9xqUcvjJrlbcsTb4D1RPV9WblH+mZsFMi62Kuwogg/OEfHYUsDHgAAA="
         },
         {
             "slug": "ai-character-generator",
@@ -73,7 +87,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/34/340c7bfec700b8600127c7f711ec717c47caf13cb51234c2ac5e3f82ea03b23c.jpg",
             "date": "2026-11-04",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/07/077c63e9527562958ce857c1c141fe9de1f0bc3da6f352c2592c7942f7ecde27.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRooBAABXRUJQVlA4IH4BAACwCACdASooABYAPt1kqU8opaOiKqgBEBuJQBWGWOAD+Rbt4e8+Xt/5+hbQUwHXYKnD21WMg9w9oqgr6c71pgEhZp9VparZlSVBfrePNNAA/DMb5l9LtMThwTvao2CDzhxAolO6vTEGrEDEO9dBv6WoQL1aEF3/a0WUINKPBzeBrMzYx8HjHiBaPM6WhEaKNRyjRrbG23ZX9gueIS6z7LzVr4ER5DQuLV4ASnZwFcXJ8RZ3FYPuYEkhbs/fWBZjzrwoWGMytOM0Rf5WViXrKLlCOP7H/rpsv9gNFcPc5ua9zPRCHcs01GipitGyUsbgGWvOPp57Y+2UOFzD/gVEYw94BrUH+2ouBOXQ7QPtGfXANSGYW6pM3SXQM0nTs1WFRy7Z2++NfSMhFTZhEjUOYBA4kpPegw9HpRqxamGboacQc8y9Jgww2oGB0jMwBme7+NmIRKroCCvw2Np+bOHKP/iLsjyNQlsxyVaWcx75Egi8Wmpe2nzxWgQ/JnYPAAAA"
         },
         {
             "slug": "ai-music-video-generator",
@@ -82,7 +98,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/f7/f708d55569b8acdda7319bda6912c21685687333cbd09888b45c8e3ead731a6f.jpg",
             "date": "2026-11-04",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/62/626ade81fccd04e30ed2428dd2f4072fc7dd92a39bea34069287a9754b0e3eb1.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRhIBAABXRUJQVlA4IAYBAADQBgCdASooABYAPt1YpUyopKOlsBVdURAbiWoApcmACp9YDH9/z+09b8buDTpcxE6kGgVCOpWYzkMicVlCiAAA/vd/rzauRz7Vb8ehXfW1Z+NVVNUd3dLGJRIzgEPiFL1iSpbY883t1mXO6Sy2PUts5j6VFe3wsrIuQcGh19pMNenr4OFwk2WBWVIaAkAbzaTsVwuEL4aUGmdzAoimhkTb1/RPVNhoBWr7aSEoM8It/UgHIQbYk6Fw4/D1wJXNqc08bwvPz6IlM+mmNpLHBoSitO2+AreOhnvccfBGF7+DBm/v4CZX7wPKqAgxVtolmlvlsvqIBQYt8zvrG2hgPvDpgrHmieAA"
         },
         {
             "slug": "ai-short-drama-workflow",
@@ -91,7 +109,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/79/7982ba06796fa2c0f7310d2e876b4c5f306b2384e23ef741dbd164abb2570049.jpg",
             "date": "2026-11-04",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/09/09cb8812fe7fd9f7a37394e8047ab6fab805493676cda46467fcc16ae71ca7d8.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRj4BAABXRUJQVlA4IDIBAAAQBwCdASooABYAPt1gqVCopSOiqrgIARAbiWIAnTKDPorEs31pfF1/ctsUlgnb0B7PuFF6QR3rc2pPqJflba0jgAD+9bBW7d9d2eVge5/FR0Zm9BigwTc9IMI+Ma6mPlirlwNMpSstHIjsdGd2Lf95Z0+sPWbaQo/9aOrR6Zf/dVUHYw82/Me3HPRRn54Wn1lqaP6MkiEQlfTu1kfs2ysXRFwUzw2ZdPLxVtY1+8TK6GGb8hJAm3oQc7wlDbqzEL3xb2Wm0krCSYRFTmJj3hGYZPYUgxHe+vHxGHsYRXLtaVhOfOCV+XRF6z/C+tdzDYchbe+zF7Klh5Ms1617rWEAzw+eggmp6b5P4mFaZyF0uCr1TQpbU2Srb5aLlydrj5gxB9ExOf0pc6klUdhTUuOEfAA="
         },
         {
             "slug": "best-ai-video-generator-2026",
@@ -100,7 +120,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/12/1266bcebbcf0f2863266405545b6b3ad19f6e601a69acc6e054ee5325d5b8f28.jpg",
             "date": "2026-11-04",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/92/92c2bbc9bd2b58ffae8ca8e4778977af0e7df9bc7f1d88bbbf63e97433a78189.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRnYAAABXRUJQVlA4IGoAAACQBACdASooABYAPt1mp08opaMiKrgKARAbiWcAzUgNz8Cir/HoehDeMebbiIAA/vDuaofv63iQB/DzNFKdbekOJ/NN2zCFRbRnigh4dSlEhtxJRJFW0yCOnxkTxX9nniwDluMxCPlggoAA"
         },
         {
             "slug": "dreamina-alternative",
@@ -109,7 +131,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/50/5058a038bbc52f590a82482bb30cb78f1d4f357f9d321a764bf69940dd766d0b.jpg",
             "date": "2026-11-04",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/b2/b26093c775bd2a6358563da9281462cdc825cb5a9d29769295e970a9f9910f6a.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRsoAAABXRUJQVlA4IL4AAACwBgCdASooABYAPtlYoUwoJSMiNVQMAQAbCWQAnTM0Rxq/gDT5n0U7kd3CH3EPvz6TbdF5zrvakxh72h7HAAD+i6RRP3EsbZ5DA0OQwfbNdxmo/WOBHOfzf3VXoavmbexPEhEdbxIrdd2zEZ1LaxIDwnf1QTwwS0zzLAML7zE9wWlO6aGTo1qdjhcuQUQzWWK/MXTX1HleANgnpX7Uwc1hiVgc/dqG/ZH1krwI0cq/iSDGpdtOPpW4oAsOEAAA"
         },
         {
             "slug": "free-ai-video-generator",
@@ -118,7 +142,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/17/179181affe5019d87fbb297235ffb4bdd9edb0873df4b80c4ee78a5cf15ff71a.jpg",
             "date": "2026-11-04",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/b6/b67d0508f16a856d611f5a16a0206e90a30cfb4f64e441c0c01ca397399286bb.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRoQBAABXRUJQVlA4IHgBAABwCACdASooABYAPt1gqE8opSOiKqgBEBuJYgC/ayrCoELzwVwEq972CDH8tfNg1vR1kXTTSyo60bYssgxf+PyIhSvPs6dl8EoGIeQAAPxnVAK1/mVmDl04Hp6M3JBAaY40chwgPSxxTnPsf/WM60Kt+WqmKjvkgT9Z9bZrNAGEXfnr0uA1AdluRL+riqON8JYfCGkKhMpB+kYNEAxL00pnKb3QpN6Gw9/xZ3qnMdPUeA4TA+00+tUsQqr/RgoY5R49YCc3ESxhCdLKhQ0k4gLiedYl+oPKbDz71rGWHYZKHEMSO9jj3sFJbQ9qNXGM863JKaNJ4pyBFJxE2zqaeLNKWTzzS0/bq7SkWL8QlmWqLVofwpw/j+4pTiHZHYSU+dI8xqCXm2qlF9lybqfM4XIcReLw8msboOM/EJzvnM4sV4fWoDHpJ7TETej/lU7PlDa2tJitN+WBsmvPOTeRFlYeL3tKOCwkgUNlYYOUcUyuYQF48Jg2eAAA"
         },
         {
             "slug": "higgsfield-ai-review",
@@ -127,7 +153,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/c7/c7db2aaa4eb9954e637730f66abbb3ef4bc2c3dc4e949dc4416e205518e666e2.jpg",
             "date": "2026-11-04",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/e4/e474de4b0cce913e5d0290f3e982e4623e8d692d6e1bdb71089b7824e7666cfc.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRgwBAABXRUJQVlA4IAABAAAwBgCdASooABYAPt1mrVEopSQipWmZEBuJZwDL4AZI8WeII5LUOFoPEpQiW6QRnA03koJ8GkPj48lwAPZDOxq89UkxihOhmOKWb8CvSDH2t2zCq2xGqRJCfdbLIQUgCOzhkV4bO+FoYUu0+wBsS62m0lwMs3DJVSOjvoEUqrupgfBtxIVf3eR6JSzM3J+2U0tojUWJ22HOfqk37UIA56DLoTcQLYlCeydPvtYxxnsh5RdJurCKj98SvQQ3vw5RyQvXaO5H1g+TcTnvMKsvqUprnxhQgZZcbY2q+ruzFA5EMzUDpMukFqsIfXek1smhbU6JPu+6T7jKkV/YtZ8aNHgA"
         },
         {
             "slug": "image-to-video-ai",
@@ -136,7 +164,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/29/294b35217e0c0f7c227b09ecf8195a0fd93c599205087aa21fb9b6370e2bf28e.jpg",
             "date": "2026-11-04",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/9b/9b9fb62135a407f72402d552ee767d4892d641dc616ae776e4f06594386105fa.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRhIBAABXRUJQVlA4IAYBAABQBgCdASooABYAPt1kqlAopSOiqrgIARAbiWIArDLCznALlq6+kQkdwZnn6fcNpudNRcX8ooHI0/h7IAD+6gAdu2VvhvG23Rp5wzizuwYn91DrFJqWA4Bhh+gNutsFANx4W6//Y6TKlRto3KKTREsCSmuK+w0EJ2HpI0/KJFGPRX6mg9SZNrAcQyHTU7XgfVua7dGEPTKwszp03tz2a7pAorz6znG/4xp2RNqG/GQXlSNTR79EtvMxClaaeu6mx/x/RGdfVu15aWaX6y7UU0kfljcacsI30UZrma6tI1ziorpbVDdkl4KKOIT7whKrxawmnlLkZ78Naa1/mrtRwKDyCkQR8AAA"
         },
         {
             "slug": "seedance-2",
@@ -145,7 +175,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/71/71a27241bceb149331a1c0e64b8487f087978c6a928ca2c0983ab184e6b5e496.jpg",
             "date": "2026-11-04",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/95/9550e3b69ab4f60e8a7ee7e2d024ae6a3928898408b4c9296aaf4c63ef7eed56.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRhABAABXRUJQVlA4IAQBAADwBQCdASooABYAPt1mqlEopSOipWmZEBuJZAC1CJlA/Pht5emVUfZMUJ3wcpniU0fbQvkAljRsAAD+5sHZUndedC2s2s9L5HCjvzBxmo+A/AXuacCCEkvtFcgYSUExflqIDvcMater/qw3PPCUL/KMNI08Bljdqm41vpZSMSs3R6rNkXjTPJHyUU38c/DHq7FAZwBUiAK7COmuyiXMPNhiAg3+kgSCDUU79FQUQ9moVwHh8KtxDQsCV00SQir8iEGANQINYP39jPYkWcUtzZw8+988gk1azBbSs6hzqGiKLzr0IY3lN0g/aFP067Bdrfj+L2zmupaTYHjjbuKwtHOdUAAAAA=="
         },
         {
             "slug": "seedance-2-5",
@@ -154,7 +186,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/8d/8d3bac96df549444107cd750feb43432638abe5f0ac822a9f0ce3b0424e94c02.jpg",
             "date": "2026-11-04",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/9a/9a20fe54f85d15921e94c8332e9acc3197c6f07b666e69452b56cfc7f393c53b.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRrAAAABXRUJQVlA4IKQAAABwBQCdASooABYAPt1eq0+opKQjKrgKARAbiWcAyJmMnkRx7lXHvRZ6u6xzR8XniGpRqn6AAP2gHL7cCtQ7moRfiOuwa2BZ4IVvmYr9aw55Iov/l3q6UdLpRmDCJcdardxQoHdLOkehYVdLpB6ONVnBaoGV4PUwmZxrUGqUIBYbPeGiOCSb6zmSON/6MvNNSTGInJuBeAbrdGhMkwZILEZHlIoAAA=="
         },
         {
             "slug": "sora-shutdown-alternatives",
@@ -163,7 +197,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/f3/f3fff3e6855f49d40ecb62580ea7ac4b3f163c9aaedd8ff49d34cf88a815af74.jpg",
             "date": "2026-11-04",
             "excerpt": "",
-            "author": "塔维·奥维克斯"
+            "author": "塔维·奥维克斯",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/db/db5a1bf1301c2fda3c4f4cf873f61360bbce811a771dabe1f851c97f8f480a39.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRsoAAABXRUJQVlA4IL4AAACwBQCdASooABYAPsVUoEwnpSMiOrZoAPAYiWIAySUAAEMn8RFNSUhklOd7/QWVhXcr5umb2AAA/ula7Ap4DvnVkm32LkAJgV9REnimHcYbrYfwh7IrmGs1DXaS4jtOfOewdFoR0Sb0oq3uRIDq5Crhy55HOH79eenH/VV12ZbRaPgAkoOh768llDwoRCa545vNclVcC8OOz51sQUy8fdczQsQXDbr+rxaKgxiQnukH6zxMDl4RtGgTFI9JwAAA"
         },
         {
             "slug": "storyboard-template",
@@ -172,7 +208,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/9b/9bf5928bff0349b8e410f065718fadd412c1e86a9a34d7aa55735dab92f8ddc8.jpg",
             "date": "2026-11-04",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/46/46887cf6a460edc31e7d506d381dfaa016984fe8ce713b0de906bac9762e4abd.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRuIAAABXRUJQVlA4INYAAACwBgCdASooABYAPt1eqE4opSOiJW5hEBuJYwC7M5hBKDFUTa9HW3YWZI6oMg5co3upiO2/oyBGmeZG5mR9AAD+o0FrBjzXlwz3aB8gyuV/yVYmtKEa88IRECWhudYVkBRbvhRp/B0tR+7sxmQCq73Z9EdMxU8B3p+JswDdQJh9nDiszWqUQBem3ev75vB0Xmg1p2mPClVEtYH0iWaA6OLuOqp7tkhSh0pscX4p20zHz+4ViT84kSo8M+3aEdtUmmsTuGS0nQ7CxAFKw0OjPOVpk8AORAAA"
         },
         {
             "slug": "wan-3-guide",
@@ -181,7 +219,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/91/91eceeedd2e48e537c31f25a587bb26177c1d7d1250eec68a1b7623590e2e3ce.jpg",
             "date": "2026-11-04",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/d8/d80ea51e823ae0523acb7656e45389d7d2a95f460beeb815aaa676d546f51935.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRs4AAABXRUJQVlA4IMIAAABQBgCdASooABYAPs1Yp0wnpaQiMBqtUPAZiWUAyRAWbXZ6N70TyYfLhxcz29PXpGXifeWAVGiJzlXfKAD+7oSNghsc7jagSH6FoXiponpBMqD5dnsor/7XbemaOTl3ze7SdNjdy3mutK4A3t8qmLXOFeDCWIPEPTe5DtyBfR8P0LYwjrnwGgmS/UzW+naJE5Vc3FlyF130B+UN/ZjWefYugSE8xIvVzNeIWa4Uk8bZEIRgYqYwYadaSpjH4BaVtuAAAA=="
         },
         {
             "slug": "claude-video-generation-mcp",
@@ -190,7 +230,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/b4/b487e5942cf08f699b69a0a26dde0f77e42f889796be36e5fcbf4ac40dab02e7.jpg",
             "date": "2026-10-30",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/d8/d867fc0ce60bfde16cd490b6bc0ba481c6976bdd94a000c4c8956d0ddd7c0a70.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRtwAAABXRUJQVlA4INAAAACwBgCdASooABYAPs1UpEwnpKOiNVgMAPAZiUAXZmX4RvbHp70jhw1B+4U+8Dss8Rq1+nj1t+lzk1AeHmxlAAD+9oy92vqwcMO48AkHN3kcW+FiPDthJ8jveKhomHo5OHRC/i4IjXYlTegMeK6f/oso6nasGC6TLAPCMxxPjgeUeji4Jj7QQ4pvp/Dze1AAymljpSrpTAW9a+rYvfD1Zqw7iP07KuXbBrpFJAxUJ1kAcffMYr1n9JRH18F0GHRGvs4SD2mINKPColWhrR7m7VgA"
         },
         {
             "slug": "christmas-product-ads",
@@ -199,7 +241,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/90/907d457a87c96ca8cdee7b0b5733237d38b94da14bc278c116ab03d10913b88d.jpg",
             "date": "2026-10-29",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/b7/b7b32222312871952d1aaae45cfc30cffb51a5222634d5865a0b70f2da0fd75d.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRkABAABXRUJQVlA4IDQBAABwBwCdASooABYAPt1mr1CopSSipWmZEBuJYgC1GrlnMDZgaA3KhR3GdgtHiHDeAmO7TM3kjun/hM02u7PUUVWUHwgvQAD33gvoJIKp8KfjbICI5oE31rsQ8g/MuJVFZTbk2xCDKw4xxUMK/Gm2D1Helh8jnqqtzZ9JW9XCCYWrr5ukZ4wyioVEymptcRPFGKh/YPSmfTUdd/vLrClBWpNgWTMiMIXOl3xZoOiDK3bC8vrBaliBsY1APuoVtnUZLMsPnwYTX/ktsKUCAn/PphpMTRb9/n1K88irDKDmR8Scd+6PTX0J73iqips2Dr/ZSYMUx4KnW1LVvqJljD8zkt54MVO3KWKOxEIXXuU05ZAD45ETPzM741SwNr3g5Ur//6OO2kBPSuzrEBT7kz/NmZ4ZWrgAAA=="
         },
         {
             "slug": "christmas-short-drama",
@@ -208,7 +252,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/37/37a4d9ef49b0708f527e6ccb49a42bd5112e51805f6c6eae07b6fe4fb7c05c1f.jpg",
             "date": "2026-10-29",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/83/835396d7302b6c9d068a29e976ca0725857e8d4cdc958e5b5d9d5acbf529fb37.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRhIBAABXRUJQVlA4IAYBAADwBgCdASooABYAPt1kqlAopSOipWsxEBuJZgCdMoSAmPZ3jYk5pMt7fbT8kMkezTd5ebgMSyWCX2/8FnbvlDcwAP7lCqP9z8ZkD29TSJjrkLlDWj5o8MOFYbDMLCrYaRbU5NoMS1gJSFetg//JT0Zjfl64l1KuP8lB9g5Qctfk9m9WSr0u/DZ80TcvRB5GrBd3SMWoW3xf9iAWluTaziL1Og/yDGanMTaViuiSMa4agw4gZ6TyJ31i6MkS816OZehEKpTLlO6xA5h+M0Hm4Qw1jzKx5JsVwplUiF0q7YasduqYn9u2JIkgMH1ir9UJA9EFAtX7gC9reZkNcSxKZyoZ/zHmfUgA"
         },
         {
             "slug": "gpt-image-guide-2026",
@@ -217,7 +263,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/cd/cd86c9d4916ebcb55be3ee669b29d067d8a40fdc17735573d4d4153fbfdd248a.jpg",
             "date": "2026-10-29",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/03/034b7f95bf08781fcc3ed57c860ad9e81615588cee80c527138cb239dddff943.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRkYBAABXRUJQVlA4IDoBAADQBgCdASooABYAPt1oqVEopaOipWmZEBuJaACdMzx8EcBt4CmbA/903flbjFOJ9SWK0cFQfzqPWMqd3QdVVyAA/psb2i89C5iN21MZE637eF+2xEDoYst1Hai4yS7yRvzwrMBUugRjfeAqfyaEp294SvcIHAwC73IIlMdcPeR6oKJJOzvuLCX1bHO2/PD5wAw58VQndXXqpFrt3NK8/Etg7npy87vzQ2glQB9eQZLtB6Vdc2uY81LPgIUhOdcSdXJ6OHW6LM5y6cgICBMs8UuUdwG8fLTUmrRUaM96wt6ON2Qo6qwUksTqhWf2u1Inofv0VvVOc2wJ+vFQsfl3Bb8YNkqMlhN1p/+qBK48Z21Ea9b2DqthDwKLb6zzkFL6rkHbLk05sXaaatp2gkWEVCIRskAoJN9ZhxQAAA=="
         },
         {
             "slug": "higgsfield-pricing-2026",
@@ -226,7 +274,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/75/75c1e04ad7bce7eb88bb15adc3d73c03d8544157a72228a4448c0df1ac3d536e.jpg",
             "date": "2026-10-29",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/68/68877b625034d21bd7b43ec7250df2033ee229618236eee7f89f6143ebc50aa0.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRi4BAABXRUJQVlA4ICIBAAAQBgCdASooABYAPt1kpU6opaMiKqoBEBuJbACpJ2pv/i2WTpKBf+EQeoUYUWyGCctFFaQG7TriBogA/tzlUceErGAX7rOKZhViRyel5ILWzZLo0wJRwkEP3EzEIlsbmapCYPYxMOF+RRzdcJtXuC4+sCNMk2JKtgBrny57oQTruuQRQYWQU1z2+VmtYCaXGZHC9veu1Vg87aJ9OyL/M/WSgupt4wncahPIsfvsCM+Qcc2QQ0a7nhPMcoPbAfg7vtzuPqVvYKzj6ZFUBIivBSFCDHBWSqYsQqDZsj1vCbnKN+7kvU/Dwb79I4NBHkbX5+rA0Tug3W/ACNjl7D1ndKW3EJmEgdeBkNOPL8nMtfm6i+n3/AUjZxvOfUikDiogkAAAAA=="
         },
         {
             "slug": "kling-ai-guide-2026",
@@ -235,7 +285,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/1e/1e1b8a6de61ecf529db63c10949b9b572b14b2db9bd12018e88e6b02e6f0b39c.jpg",
             "date": "2026-10-29",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/1d/1dc862f800aa7b6989fa96018a6f6ef79dba5d6457d2d381a6e49c07e3f00e01.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRtQAAABXRUJQVlA4IMgAAAAQBgCdASooABYAPsFQokwnpSOiNUwA8BgJZgCxHxyBSDfpgIwVVs0EM7R9K13VHeJz3Gs4d5D6qAAA/otVYmAPX0vDAgtv9Xz5qSziahH9B6hWNadvrWrvRwdKeL1ruRom+cF6lJ6ZO4a2RAxR6HBBIa6cxT6SuV2Hmz47RmCFMoGvyGbSIy4+nWGYwXCDiRYcIAkwkcwSPHquqFV3BZ/3BdFwOHvcdUuSDqr6N8oQsIsRCFfx6ccoDObvKQh7QqKBX67RJ9JAAA=="
         },
         {
             "slug": "lunar-new-year-2027",
@@ -244,7 +296,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/ff/ff6a4c169d6115f66208e8755481869f9659713d892dd9ac6ef3b48cbfff97ed.jpg",
             "date": "2026-10-29",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/fc/fc72e5fbb68a29c903fcbace5fdde803583390aade5c6c9f9275af60009b506d.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRnQBAABXRUJQVlA4IGgBAAAQCACdASooABYAPt1gqE8opSOiKqgBEBuJYgCdMzLyFrK7Q65JiLMFMHhugqZbOxvrlVE7HDVgQm0xvbKWb3rkbR0bVWIvPmOAAP6qfr85OWX1DcZ4rnKrbxyA9OaVpx0s5ntbcau1Od69BahNgcML9hG0q+psHyFEbwphvQkaOlgb+MLllt3kbL3w2M5Bqyf4XgLnst9S9TAjuIOG0sHrxcLuJFoWs9jcHM9lMKq0tevOn4nZZZRSa9hztGKkczrFZdaNcAoHnKxilRFQKi5psSpyMMK4dPR5Rh5uHSw49qPPuiNcl4m3XZx1brkpowlfqf8Sv8V0KaA3Awn0q/kefKs/NQhgRHK3AF8l825cnNghM18oCooEKObrRCXDzZFHK1eYiDqz5m8PmNYd2WWStpeeo+foWPcNntQ2+/W1X/cEw/MMzyEU5gZ6z0Hr5H0Pu4b4O2eElXKi/sPsAxnFtwIqR4qQAAA="
         },
         {
             "slug": "stripe-payment-ai-credits",
@@ -253,7 +307,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/a5/a5e45fbc38752fa8103cfbdeb2ba5c1935b3ce6d65917d45a7d9a06590430815.jpg",
             "date": "2026-10-29",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/30/302ad895c668170e91347655214f865b7d30a05fcb1c8757984d17f3d4eb8f92.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRhoBAABXRUJQVlA4IA4BAAAwBwCdASooABYAPt1kqU8opaOiKqgBEBuJQBjP5iokKQ8xFG4amNBS0Tw/a6zIE2f7Ty52U5N/wIGk7Ol6mOlkMgAA+2mLNpg4Px/l8ZLSL9KKqz7Unc00rDbnJOZuneE9Jsd/hO1hWrwlkUOKEdDw/4ihqB2KVKz7cGrCX/wMGzymp1fDSc0XyunQnNGNzCiCf7UIDLX4N0QoYXiDpZZ4yM8K2SefNJ5ZGgj3Loy72YCib0RypZTOYzwdfryavs17Q9Y0lP0KBHAWU+ACGPbl7cbJhsBFh7Lql6YBbqfzXPa/fA+mXCxGM0vjposAjebt3dqjmTiPRX9EPUmSvm5pfCz5IC6TEg2+hWNiAAA="
         },
         {
             "slug": "year-in-review-video",
@@ -262,7 +318,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/9e/9ef4ae937c4a3279d7dbbd44262c51fe99fe01fdca4fd29b32f79ca6a8661fc0.jpg",
             "date": "2026-10-29",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/fa/fa27daa68b6108e97691cd1191038782f2ade18b6dfb158da7b9a84f3304135c.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRtwAAABXRUJQVlA4INAAAAAQBgCdASooABYAPtVapUwoJSOiKq35ABqJYwCqXBYe8bYY1Dc2h4Pf9PTATaFEdmqYmNo0vvPvXmAA/uahqnDdb/ugOqrNHTfRzlfHsv1OjwIUw8/b4jEEdxN3CEork1C4Pt+Tq1F7hCBrhIlwenzAgyg6pgXB/kqN1M7RS4ml+NP+7D6IyknQt3k5s9VhtjsOJ3zM946GqPaXF9YaneATKAW+q9tM+pRgVyLORU9OfEzovydDjzZZlYFL5VygB1mGVxKqsfzt4CZt7MbiL+AA"
         },
         {
             "slug": "canva-ai-video-alternative",
@@ -271,7 +329,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/6a/6afbaababf02d2d647e913b2494ca276f86526ebd38c8da22fef67d6525c6bdd.jpg",
             "date": "2026-10-20",
             "excerpt": "",
-            "author": "塔维·奥维克斯"
+            "author": "塔维·奥维克斯",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/95/959e94990e42d0167816e30fcd32e90054524e507182ef37b5d9cb8568e37ca4.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRhABAABXRUJQVlA4IAQBAADwBQCdASooABYAPt1gp06opaOiKqoBEBuJYwDB03ugKffxorGju/cJJkQ+Ygpo2GdvGdayTOuuAAD+4KYYq5CcDG41KuABCN42w0hKUK/IGgyU6fhnQjKFaAZtb81YvN+UgRvMl/zsR74/XXJK+sRPBXlev+n8T6RlbihWht5CHg46Aue5Tn7Y/nMAiMHFky6dOsZuvHya4eAy62FVoBP1/oTyQNFvRIrVcHVAEDdYuWTfxcCcnC6FJOflojEHM8vmHifOMoVfx0SfDyHqQYu4VoLe8Z7h26rYOir17zhFnboepZwHuM9sRdbn551MSDfLO0wQ2f1H7x1CE2tIfXCQe4AAAA=="
         },
         {
             "slug": "nano-banana-pro",
@@ -280,7 +340,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/e3/e3c1c564bf3e8178d7cf85a0160d7b30cd465aa2f1f6e131c491ec048153986e.jpg",
             "date": "2026-10-19",
             "excerpt": "",
-            "author": "诺里·昆瓦"
+            "author": "诺里·昆瓦",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/6d/6df45e1f76751a0cd3a17b14c3e8e54fbe8222f95f46288aafa636b3e6f0246e.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRvIAAABXRUJQVlA4IOYAAABwBwCdASooABYAPtFQo0woJKMiNVgMAQAaCWwAnTNaRDBpPoAAPAtCi1BJ4WhPp0PKpgp9nit0M3G+rb5FZ3SQ0qkw0AD+i9NGei8LyH5AymDAV7XMf/yJoWsEaOeRtUSebCn5/4N/T9vFo/6uqZoseRq6A5uw5JlcY2t2/JJAZMjcbnHIKi4R+HpfQQ2p3qu2TIdnF9/8m4yQGdUDFgiC1/SDuhV52omvKIxDEuW/44gOGZ5FQjl+Gm4P8tlTpPuWsAMM1IrrkKPci+dSvW442l0KRcprEs9nWcs9xpcIwmgTWgAAAA=="
         },
         {
             "slug": "build-log-01",
@@ -289,7 +351,9 @@
             "cover": "https://img.tianyayingxue.cn/creator-guides/v1/9b/9bcc818ea819f31d88c83d0cd8cfeda99f81c02c30e76c5722d518f2ed626dcd.jpg",
             "date": "2026-10-17",
             "excerpt": "",
-            "author": "管理团队"
+            "author": "管理团队",
+            "coverPreview": "https://img.tianyayingxue.cn/creator-guides/v1/d0/d0826994da3be480ec83982b094ee1501ab521480e8db2974f398f81bc507414.webp",
+            "coverPlaceholder": "data:image/webp;base64,UklGRgwBAABXRUJQVlA4IAABAABQBwCdASooABYAPt1Yp00opKOiKrgN+RAbiWQArk9PfBR3ALTD76MD+StgjS7tZ6j1UYbwsKDy2uZHzuWNhtNl/JlgAP7lp0ipOV0ravOevwS5EifHyXudL6cKtH7EuaNlJeoajgc3OuNL8Qz+srJ+Lfrn3IV+dDlJJRxydhzEPA40/wu+wD9Fy9UtnDJkx266xVZGF5vVVmuUPwO9gJZXYCqrfT7JeiJDxOKD25KP075wZj7GfKbRQjynNtMplf3h61FP2DS+k0gR8xwd6JAmpREnZiPO3K3ykK5Bnb5CJh79bDKkqN5Ae+0PmzdaMCQP7eP9XStyRk68vW0HAAAA"
         }
     ]
 }

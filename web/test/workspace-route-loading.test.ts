@@ -35,6 +35,12 @@ describe("workspace route loading", () => {
         expect(navigation).toContain("onFocus={() => preloadWorkspaceRoute(linkTo)}");
     });
 
+    test("keeps the sidebar clickable while the next page is loading", () => {
+        const navigation = source("../src/components/layout/workspace-sidebar-nav.tsx");
+
+        expect(navigation).not.toMatch(/\bviewTransition\b/);
+    });
+
     test("renders preloaded workspace pages without suspending the layout", async () => {
         const router = source("../src/router.tsx");
         const layout = source("../src/layouts/user-layout.tsx");

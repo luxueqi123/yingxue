@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { App } from "antd";
-import { useEffect, useMemo, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { AppModal } from "@/components/ui/product/app-modal/app-modal";
@@ -58,6 +58,15 @@ function ArticleMeta({ article }: { article: Article }) {
         <span className="guide-article-meta">
             <span>{article.author}</span>
             <time dateTime={article.date}>{article.date}</time>
+        </span>
+    );
+}
+
+function ArticlePreview({ article, eager = false, children }: { article: Article; eager?: boolean; children?: ReactNode }) {
+    return (
+        <span className="guide-blog-cover" style={{ backgroundImage: `url(${article.coverPlaceholder})` }}>
+            <img src={article.coverPreview} alt="" loading={eager ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer" />
+            {children}
         </span>
     );
 }
@@ -169,7 +178,7 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
                             <div className="guide-blog-grid">
                                 {related.map((article) => (
                                     <Link key={article.slug} className="guide-blog-card" to={`/blog/${article.slug}`}>
-                                        <img src={article.cover} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                                        <ArticlePreview article={article} />
                                         <h3>{article.title}</h3>
                                     </Link>
                                 ))}
@@ -208,9 +217,7 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
             </nav>
             {featured && (
                 <Link to={`/blog/${featured.slug}`} className="guide-blog-featured">
-                    <span className="guide-blog-cover">
-                        <img src={featured.cover} alt="" referrerPolicy="no-referrer" />
-                    </span>
+                    <ArticlePreview article={featured} eager />
                     <div className="guide-blog-card-body">
                         <div className="guide-blog-lead-meta">
                             <span className="guide-category">{t(categoryKeys[featured.category])}</span>
@@ -232,12 +239,11 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
                     <span role="status">{t("creator.blogArticleCount", { count: visible.length })}</span>
                 </div>
                 <div className="guide-blog-grid">
-                    {visible.map((article) => (
+                    {visible.map((article, index) => (
                         <Link key={article.slug} to={`/blog/${article.slug}`} className="guide-blog-card">
-                            <span className="guide-blog-cover">
-                                <img src={article.cover} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                            <ArticlePreview article={article} eager={index < 6}>
                                 <span className="guide-category">{t(categoryKeys[article.category])}</span>
-                            </span>
+                            </ArticlePreview>
                             <div className="guide-blog-card-body">
                                 <h3>{article.title}</h3>
                                 <ArticleMeta article={article} />

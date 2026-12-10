@@ -1,16 +1,19 @@
 """Import the authorized Chinese DramaCanvas blog into the guide pages."""
 
 import argparse
+import base64
 import concurrent.futures
 import hashlib
 import json
 import re
 import subprocess
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 from bs4 import BeautifulSoup
+from PIL import Image, ImageOps
 
 
 ORIGIN = "https://dramacanva.com"
@@ -160,11 +163,62 @@ def stage_object(url, folder, staged):
             "objectKey": f"{MEDIA_PREFIX}{digest[:2]}/{filename}"}
 
 
+def encode_cover(image, size, quality):
+    output = BytesIO()
+    ImageOps.fit(image, size, Image.Resampling.LANCZOS).save(output, "WEBP", quality=quality, method=6)
+    return output.getvalue()
+
+
+def stage_cover_preview(card, original, folder):
+    with Image.open(folder / original["filename"]) as image:
+        cover = ImageOps.exif_transpose(image).convert("RGB")
+    preview = encode_cover(cover, (768, 432), 78)
+    placeholder = encode_cover(cover, (40, 22), 46)
+    digest = hashlib.sha256(preview).hexdigest()
+    filename = f"{digest}.webp"
+    key = f"{MEDIA_PREFIX}{digest[:2]}/{filename}"
+    (folder / filename).write_bytes(preview)
+    card["coverPreview"] = PUBLIC_MEDIA + key
+    card["coverPlaceholder"] = "data:image/webp;base64," + base64.b64encode(placeholder).decode("ascii")
+    return {"sha256": digest, "bytes": len(preview), "filename": filename, "contentType": "image/webp", "objectKey": key}
+
+
+def format_json_files(files):
+    subprocess.run(["bun", str(WEB / "node_modules/prettier/bin/prettier.cjs"), "--write", *map(str, files)], cwd=WEB, check=True, stdout=subprocess.DEVNULL)
+
+
+def rebuild_cover_previews(folder):
+    index_path = DESTINATION / "index.json"
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    cards = index["articles"]
+    covers = {card["cover"] for card in cards}
+    prefix = re.escape(PUBLIC_MEDIA + MEDIA_PREFIX)
+    if any(not re.fullmatch(prefix + r"[0-9a-f]{2}/[0-9a-f]{64}\.(jpg|png|webp)", url) for url in covers):
+        raise ValueError("The published guide index contains an unexpected cover URL")
+
+    staged = {url: Path(urlsplit(url).path).stem for url in covers}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        originals = {item["source"]: item for item in pool.map(lambda url: stage_object(url, folder, staged), sorted(covers))}
+    if any(not url.endswith(f"/{item['objectKey']}") for url, item in originals.items()):
+        raise ValueError("A published cover no longer matches its content-addressed URL")
+
+    previews = [stage_cover_preview(card, originals[card["cover"]], folder) for card in cards]
+    write_json(folder / "manifest.json", previews)
+    write_json(index_path, index)
+    format_json_files([index_path])
+    print(json.dumps({"covers": len(cards), "originalBytes": sum(item["bytes"] for item in originals.values()),
+                      "previewBytes": sum(item["bytes"] for item in previews)}))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--media-stage", type=Path, required=True, help="Directory for content-addressed media and its R2 transfer manifest")
     parser.add_argument("--reuse-media", action="store_true", help="Reuse verified bytes from this staging directory instead of fetching the same media again")
+    parser.add_argument("--cover-previews-only", action="store_true", help="Build thumbnails from the existing first-party cover URLs without reimporting articles")
     args = parser.parse_args()
+    args.media_stage.mkdir(parents=True, exist_ok=True)
+    if args.cover_previews_only:
+        return rebuild_cover_previews(args.media_stage)
     index = read("/zh/blog")
     main_tag = index.select_one("main")
     summary = index.select_one('meta[name="description"]')
@@ -204,17 +258,18 @@ def main():
         sources.update(node[attr] for node, attr in references)
         article_bodies.append((card, body, content, references))
 
-    args.media_stage.mkdir(parents=True, exist_ok=True)
     manifest_path = args.media_stage / "manifest.json"
-    staged = {entry["source"]: entry["sha256"] for entry in json.loads(manifest_path.read_text(encoding="utf-8"))} if args.reuse_media else {}
+    staged = {entry["source"]: entry["sha256"] for entry in json.loads(manifest_path.read_text(encoding="utf-8")) if "source" in entry} if args.reuse_media else {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
         objects = list(pool.map(lambda url: stage_object(url, args.media_stage, staged), sorted(sources)))
-    write_json(manifest_path, objects)
-    mirrored = {item["source"]: PUBLIC_MEDIA + item["objectKey"] for item in objects}
+    originals = {item["source"]: item for item in objects}
+    mirrored = {url: PUBLIC_MEDIA + item["objectKey"] for url, item in originals.items()}
     page_media = {key: mirrored[url] for key, url in page_media.items()}
 
     (DESTINATION / "articles").mkdir(parents=True, exist_ok=True)
+    previews = []
     for card, body, content, references in article_bodies:
+        previews.append(stage_cover_preview(card, originals[card["cover"]], args.media_stage))
         card["cover"] = mirrored[card["cover"]]
         for node, attribute in references:
             node[attribute] = mirrored[node[attribute]]
@@ -227,8 +282,9 @@ def main():
         "articles": [card for card, _ in results],
     })
     write_json(DESTINATION / "page-media.json", page_media)
+    write_json(manifest_path, objects + previews)
     files = [DESTINATION / "index.json", DESTINATION / "page-media.json", *(DESTINATION / "articles" / (card["slug"] + ".json") for card, _ in results)]
-    subprocess.run(["bun", str(WEB / "node_modules/prettier/bin/prettier.cjs"), "--write", *map(str, files)], cwd=WEB, check=True, stdout=subprocess.DEVNULL)
+    format_json_files(files)
     print(f"Imported {len(results)} articles and staged {len(objects)} media sources in {args.media_stage}")
 
 

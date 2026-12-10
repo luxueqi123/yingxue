@@ -212,7 +212,6 @@ function NavItem({
     const row = linkTo ? (
         <Link
             to={linkTo}
-            viewTransition
             aria-current={isActive ? "page" : undefined}
             className={rowClassName}
             data-nav-id={item.id}
