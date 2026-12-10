@@ -281,14 +281,45 @@ add({
   response: { status: "succeeded", images: ref("response.data"), usage: ref("response.usage"), errorPaths: ["error.code"], messagePaths: ["error.message"] }
 });
 
-const arkSeedanceValidations = (optionNamespace) => [
-  { assert: { $or: [gt(len(trim(ref("request.prompt"))), 0), gt(addNumbers(len(ref("request.images")), len(ref("request.videos")), len(ref("request.audios"))), 0)] }, message: "Seedance 至少需要提供提示词或参考媒体" },
-  { assert: { $lte: [len(ref("request.images")), 9] }, message: "Seedance 最多支持 9 张参考图片" },
-  { assert: { $lte: [len(ref("request.videos")), 3] }, message: "Seedance 最多支持 3 个参考视频" },
-  { assert: { $lte: [len(ref("request.audios")), 3] }, message: "Seedance 最多支持 3 个参考音频" },
-  { assert: { $or: [eq(len(ref("request.audios")), 0), gt({ $add: [len(ref("request.images")), len(ref("request.videos"))] }, 0)] }, message: "Seedance 不支持纯音频或文本+音频，请同时添加参考图片或参考视频" },
-  { assert: { $in: [lower(coalesce(ref(`request.providerOptions.${optionNamespace}.service_tier`), "default")), ["default", "flex"]] }, message: "Seedance service_tier 仅支持 default 或 flex" }
-];
+const arkOfficialNamespace = "volcengine-ark-video";
+const arkOfficialWebSearch = ref(`request.providerOptions.${arkOfficialNamespace}.webSearch`);
+const arkModelParts = split(lower(ref("request.model")), "-");
+const arkSeedance2 = and(
+  eq(at(arkModelParts, 0), "doubao"),
+  eq(at(arkModelParts, 1), "seedance"),
+  eq(at(arkModelParts, 2), "2"),
+  { $in: [at(arkModelParts, 3), ["0", "5"]] }
+);
+const arkSeedance25 = and(arkSeedance2, eq(at(arkModelParts, 3), "5"));
+
+const arkSeedanceValidations = (optionNamespace) => {
+  const official = optionNamespace === arkOfficialNamespace;
+  const referenceLimits = [
+    ["images", 9, 30, "图片"],
+    ["videos", 3, 10, "视频"],
+    ["audios", 3, 10, "音频"]
+  ];
+  return [
+    { assert: { $or: [gt(len(trim(ref("request.prompt"))), 0), gt(addNumbers(len(ref("request.images")), len(ref("request.videos")), len(ref("request.audios"))), 0)] }, message: "Seedance 至少需要提供提示词或参考媒体" },
+    ...referenceLimits.map(([field, limit, seedance25Limit, label]) => ({
+      assert: lte(len(ref(`request.${field}`)), official ? conditional(arkSeedance25, seedance25Limit, limit) : limit),
+      message: official ? `参考${label}数量超过当前 Seedance 版本上限` : `Seedance 最多支持 ${limit} ${field === "images" ? "张" : "个"}参考${label}`
+    })),
+    {
+      assert: { $or: [
+        ...(official ? [arkSeedance25] : []),
+        eq(len(ref("request.audios")), 0),
+        gt(addNumbers(len(ref("request.images")), len(ref("request.videos"))), 0)
+      ] },
+      message: "当前 Seedance 版本不支持纯音频或文本+音频，请同时添加参考图片或参考视频"
+    },
+    ...(official ? [
+      { assert: { $or: [eq(arkOfficialWebSearch, null), { $in: [arkOfficialWebSearch, [true, false]] }] }, message: "视频联网参数必须是布尔值" },
+      { assert: { $or: [ne(arkOfficialWebSearch, true), arkSeedance2] }, message: "视频联网搜索需要 Seedance 2.0 系列或 2.5 模型" }
+    ] : []),
+    { assert: { $in: [lower(coalesce(ref(`request.providerOptions.${optionNamespace}.service_tier`), "default")), ["default", "flex"]] }, message: "Seedance service_tier 仅支持 default 或 flex" }
+  ];
+};
 
 const arkSeedanceParams = (optionNamespace) => [
   ["model", "string", true, "model", "Ark endpoint/model ID。"],
@@ -305,6 +336,7 @@ const arkSeedanceParams = (optionNamespace) => [
   ["camera_fixed", "boolean", false, `providerOptions.${optionNamespace}.camera_fixed`, "是否固定机位。"],
   ["frames", "integer", false, `providerOptions.${optionNamespace}.frames`, "输出总帧数（满足 25 + 4n，传入时优先于默认时长）。"],
   ["return_last_frame", "boolean", false, `providerOptions.${optionNamespace}.return_last_frame`, "是否返回生成视频的无水印尾帧图。"],
+  ...(optionNamespace === arkOfficialNamespace ? [["webSearch", "boolean", false, `providerOptions.${optionNamespace}.webSearch`, "站内联网开关，适用于 Seedance 2.0 系列与 2.5。"]] : []),
   ["web_search", "boolean", false, `providerOptions.${optionNamespace}.web_search`, "是否启用联网搜索工具（映射为 tools=[{type:\"web_search\"}]）。"],
   ["tools", "array", false, `providerOptions.${optionNamespace}.tools`, "火山方舟工具列表（如 [{type:\"web_search\"}]）。"],
   ["service_tier", "string", false, `providerOptions.${optionNamespace}.service_tier`, "推理服务等级：default（在线实时）或 flex（离线闲时）。"],
@@ -313,7 +345,11 @@ const arkSeedanceParams = (optionNamespace) => [
   ["safety_identifier", "string", false, `providerOptions.${optionNamespace}.safety_identifier`, "终端用户安全标识哈希。"]
 ];
 
-const arkSeedanceBody = (optionNamespace) => ({
+const arkSeedanceResolution = lower(coalesce(ref("request.resolution"), "720p"));
+const arkSeedanceBody = (optionNamespace, {
+  resolution = arkSeedanceResolution,
+  searchEnabled = ref(`request.providerOptions.${optionNamespace}.web_search`)
+} = {}) => ({
   model: ref("request.model"),
   content: {
     $concatArrays: [
@@ -336,7 +372,7 @@ const arkSeedanceBody = (optionNamespace) => ({
     ]
   },
   ratio: coalesce(ref("request.aspectRatio"), "adaptive"),
-  resolution: lower(coalesce(ref("request.resolution"), "720p")),
+  resolution,
   duration: omit(conditional(
     { $or: [
       eq(ref("request.duration"), -1),
@@ -362,7 +398,7 @@ const arkSeedanceBody = (optionNamespace) => ({
   return_last_frame: omit(ref(`request.providerOptions.${optionNamespace}.return_last_frame`)),
   tools: omit(coalesce(
     ref(`request.providerOptions.${optionNamespace}.tools`),
-    conditional(eq(ref(`request.providerOptions.${optionNamespace}.web_search`), true), [{ type: "web_search" }], null)
+    conditional(eq(searchEnabled, true), [{ type: "web_search" }], null)
   )),
   service_tier: omit(lower(ref(`request.providerOptions.${optionNamespace}.service_tier`))),
   execution_expires_after: omit(ref(`request.providerOptions.${optionNamespace}.execution_expires_after`)),
@@ -382,15 +418,18 @@ const arkSeedanceResponse = {
 };
 
 add({
-  id: "volcengine-ark-seedance", version: "2.0.2", providerId: "volcengine-ark-video", name: "火山方舟 Seedance 官方视频生成", vendor: "Volcengine", capability: "video",
+  id: "volcengine-ark-seedance", version: "2.0.2", providerId: arkOfficialNamespace, name: "火山方舟 Seedance 官方视频生成", vendor: "Volcengine", capability: "video",
   videoReferences: numberedImages("content"),
   description: "火山方舟官方 Seedance 视频生成接口，使用普通 /api/v3 Contents Generations Tasks 和方舟推理 API Key；不是 Agent Plan 专用线路。",
   readmeIntro: "火山方舟官方声明式协议插件，面向普通 `/api/v3` Contents Generations Tasks 视频生成接口。使用普通方舟 API Key 和 Endpoint，可接入 Seedance 视频模型。",
 
-  baseUrl: "https://ark.cn-beijing.volces.com", auth: bearer, params: arkSeedanceParams("volcengine-ark-video"), requiresPublicMediaUrls: true,
-  validations: arkSeedanceValidations("volcengine-ark-video"),
-  notes: "官方 Ark 推理接入：创建/查询/取消走 /api/v3/contents/generations/tasks；插件不根据图片下标推断首尾帧，role 由业务层确定。API Key 来自方舟推理接入控制台。",
-  create: jsonCreate("/api/v3/contents/generations/tasks", arkSeedanceBody("volcengine-ark-video")),
+  baseUrl: "https://ark.cn-beijing.volces.com", auth: bearer, params: arkSeedanceParams(arkOfficialNamespace), requiresPublicMediaUrls: true,
+  validations: arkSeedanceValidations(arkOfficialNamespace),
+  notes: "官方 Ark 推理接入：创建/查询/取消走 /api/v3/contents/generations/tasks；role 由业务层确定。API Key 来自方舟推理接入控制台。Seedance 2.0 系列与 2.5 支持 webSearch，映射为 tools；usage.tool_usage.web_search 记录实际搜索次数。2.5 最多 30 图、10 视频、10 音频，2.0 最多 9 图、3 视频、3 音频。2160p 按官方请求档位发送为 4k。",
+  create: jsonCreate("/api/v3/contents/generations/tasks", arkSeedanceBody(arkOfficialNamespace, {
+    resolution: conditional(eq(arkSeedanceResolution, "2160p"), "4k", arkSeedanceResolution),
+    searchEnabled: coalesce(arkOfficialWebSearch, ref(`request.providerOptions.${arkOfficialNamespace}.web_search`))
+  })),
   poll: { method: "GET", path: "/api/v3/contents/generations/tasks/{{taskId}}" },
   cancel: { method: "DELETE", path: "/api/v3/contents/generations/tasks/{{taskId}}" },
   response: arkSeedanceResponse

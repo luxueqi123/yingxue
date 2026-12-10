@@ -35,6 +35,7 @@
 | `camera_fixed` | boolean | 否 | `providerOptions.volcengine-ark-video.camera_fixed` | 是否固定机位。 |
 | `frames` | integer | 否 | `providerOptions.volcengine-ark-video.frames` | 输出总帧数（满足 25 + 4n，传入时优先于默认时长）。 |
 | `return_last_frame` | boolean | 否 | `providerOptions.volcengine-ark-video.return_last_frame` | 是否返回生成视频的无水印尾帧图。 |
+| `webSearch` | boolean | 否 | `providerOptions.volcengine-ark-video.webSearch` | 站内联网开关，适用于 Seedance 2.0 系列与 2.5。 |
 | `web_search` | boolean | 否 | `providerOptions.volcengine-ark-video.web_search` | 是否启用联网搜索工具（映射为 tools=[{type:"web_search"}]）。 |
 | `tools` | array | 否 | `providerOptions.volcengine-ark-video.tools` | 火山方舟工具列表（如 [{type:"web_search"}]）。 |
 | `service_tier` | string | 否 | `providerOptions.volcengine-ark-video.service_tier` | 推理服务等级：default（在线实时）或 flex（离线闲时）。 |
@@ -54,7 +55,7 @@
 | `create.body.model` | `{"$ref":"request.model"}` |
 | `create.body.content` | `{"$concatArrays":[{"$if":{"condition":{"$gt":[{"$len":{"$trim":{"$ref":"request.prompt"}}},0]},"then":[{"type":"text","text":{"$ref":"request.prompt"}}],"else":[]}},{"$map":{"from":{"$sortByOrder":{"$ref":"request.images"}},"as":"media","in":{"type":"image_url","image_url":{"url":{"$ref":"media.value"}},"role":{"$coalesce":[{"$ref":"media.role"},"reference_image"]}}}},{"$map":{"from":{"$sortByOrder":{"$ref":"request.videos"}},"as":"media","in":{"type":"video_url","video_url":{"url":{"$ref":"media.value"}},"role":{"$coalesce":[{"$ref":"media.role"},"reference_video"]}}}},{"$map":{"from":{"$sortByOrder":{"$ref":"request.audios"}},"as":"media","in":{"type":"audio_url","audio_url":{"url":{"$ref":"media.value"}},"role":{"$coalesce":[{"$ref":"media.role"},"reference_audio"]}}}}]}` |
 | `create.body.ratio` | `{"$coalesce":[{"$ref":"request.aspectRatio"},"adaptive"]}` |
-| `create.body.resolution` | `{"$lower":{"$coalesce":[{"$ref":"request.resolution"},"720p"]}}` |
+| `create.body.resolution` | `{"$if":{"condition":{"$eq":[{"$lower":{"$coalesce":[{"$ref":"request.resolution"},"720p"]}},"2160p"]},"then":"4k","else":{"$lower":{"$coalesce":[{"$ref":"request.resolution"},"720p"]}}}}` |
 | `create.body.duration` | `{"$omitEmpty":{"$if":{"condition":{"$or":[{"$eq":[{"$ref":"request.duration"},-1]},{"$eq":[{"$trim":{"$ref":"request.extra.videoSeconds"}},"-1"]},{"$eq":[{"$toInt":{"$ref":"request.providerOptions.volcengine-ark-video.duration"}},-1]}]},"then":-1,"else":{"$if":{"condition":{"$gt":[{"$ref":"request.duration"},0]},"then":{"$ref":"request.duration"},"else":{"$if":{"condition":{"$gt":[{"$toInt":{"$ref":"request.providerOptions.volcengine-ark-video.duration"}},0]},"then":{"$toInt":{"$ref":"request.providerOptions.volcengine-ark-video.duration"}},"else":{"$if":{"condition":{"$gt":[{"$toInt":{"$ref":"request.providerOptions.volcengine-ark-video.frames"}},0]},"then":null,"else":5}}}}}}}}}` |
 | `create.body.frames` | `{"$omitEmpty":{"$ref":"request.providerOptions.volcengine-ark-video.frames"}}` |
 | `create.body.generate_audio` | `{"$ref":"request.generateAudio"}` |
@@ -62,7 +63,7 @@
 | `create.body.seed` | `{"$omitEmpty":{"$ref":"request.providerOptions.volcengine-ark-video.seed"}}` |
 | `create.body.camera_fixed` | `{"$omitEmpty":{"$ref":"request.providerOptions.volcengine-ark-video.camera_fixed"}}` |
 | `create.body.return_last_frame` | `{"$omitEmpty":{"$ref":"request.providerOptions.volcengine-ark-video.return_last_frame"}}` |
-| `create.body.tools` | `{"$omitEmpty":{"$coalesce":[{"$ref":"request.providerOptions.volcengine-ark-video.tools"},{"$if":{"condition":{"$eq":[{"$ref":"request.providerOptions.volcengine-ark-video.web_search"},true]},"then":[{"type":"web_search"}],"else":null}}]}}` |
+| `create.body.tools` | `{"$omitEmpty":{"$coalesce":[{"$ref":"request.providerOptions.volcengine-ark-video.tools"},{"$if":{"condition":{"$eq":[{"$coalesce":[{"$ref":"request.providerOptions.volcengine-ark-video.webSearch"},{"$ref":"request.providerOptions.volcengine-ark-video.web_search"}]},true]},"then":[{"type":"web_search"}],"else":null}}]}}` |
 | `create.body.service_tier` | `{"$omitEmpty":{"$lower":{"$ref":"request.providerOptions.volcengine-ark-video.service_tier"}}}` |
 | `create.body.execution_expires_after` | `{"$omitEmpty":{"$ref":"request.providerOptions.volcengine-ark-video.execution_expires_after"}}` |
 | `create.body.priority` | `{"$omitEmpty":{"$ref":"request.providerOptions.volcengine-ark-video.priority"}}` |
@@ -84,6 +85,7 @@
 - `providerOptions.volcengine-ark-video.seed`
 - `providerOptions.volcengine-ark-video.service_tier`
 - `providerOptions.volcengine-ark-video.tools`
+- `providerOptions.volcengine-ark-video.webSearch`
 - `providerOptions.volcengine-ark-video.web_search`
 
 动态模型或工作流允许使用文档声明的完整 `parameters/input/extra_body` 对象；该对象是协议本身的开放 schema，不会被宿主裁剪。
@@ -107,7 +109,7 @@
 
 ## 兼容边界
 
-官方 Ark 推理接入：创建/查询/取消走 /api/v3/contents/generations/tasks；插件不根据图片下标推断首尾帧，role 由业务层确定。API Key 来自方舟推理接入控制台。
+官方 Ark 推理接入：创建/查询/取消走 /api/v3/contents/generations/tasks；role 由业务层确定。API Key 来自方舟推理接入控制台。Seedance 2.0 系列与 2.5 支持 webSearch，映射为 tools；usage.tool_usage.web_search 记录实际搜索次数。2.5 最多 30 图、10 视频、10 音频，2.0 最多 9 图、3 视频、3 音频。2160p 按官方请求档位发送为 4k。
 
 <!-- YINGCE_MANIFEST_CONTRACT_START -->
 ## Manifest 完整接口定义
@@ -262,6 +264,13 @@
             "description": "是否返回生成视频的无水印尾帧图。"
           },
           {
+            "name": "webSearch",
+            "type": "boolean",
+            "required": false,
+            "mapping": "providerOptions.volcengine-ark-video.webSearch",
+            "description": "站内联网开关，适用于 Seedance 2.0 系列与 2.5。"
+          },
+          {
             "name": "web_search",
             "type": "boolean",
             "required": false,
@@ -356,10 +365,126 @@
                     "$ref": "request.images"
                   }
                 },
-                9
+                {
+                  "$if": {
+                    "condition": {
+                      "$and": [
+                        {
+                          "$and": [
+                            {
+                              "$eq": [
+                                {
+                                  "$at": [
+                                    {
+                                      "$split": [
+                                        {
+                                          "$lower": {
+                                            "$ref": "request.model"
+                                          }
+                                        },
+                                        "-"
+                                      ]
+                                    },
+                                    0
+                                  ]
+                                },
+                                "doubao"
+                              ]
+                            },
+                            {
+                              "$eq": [
+                                {
+                                  "$at": [
+                                    {
+                                      "$split": [
+                                        {
+                                          "$lower": {
+                                            "$ref": "request.model"
+                                          }
+                                        },
+                                        "-"
+                                      ]
+                                    },
+                                    1
+                                  ]
+                                },
+                                "seedance"
+                              ]
+                            },
+                            {
+                              "$eq": [
+                                {
+                                  "$at": [
+                                    {
+                                      "$split": [
+                                        {
+                                          "$lower": {
+                                            "$ref": "request.model"
+                                          }
+                                        },
+                                        "-"
+                                      ]
+                                    },
+                                    2
+                                  ]
+                                },
+                                "2"
+                              ]
+                            },
+                            {
+                              "$in": [
+                                {
+                                  "$at": [
+                                    {
+                                      "$split": [
+                                        {
+                                          "$lower": {
+                                            "$ref": "request.model"
+                                          }
+                                        },
+                                        "-"
+                                      ]
+                                    },
+                                    3
+                                  ]
+                                },
+                                [
+                                  "0",
+                                  "5"
+                                ]
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "$eq": [
+                            {
+                              "$at": [
+                                {
+                                  "$split": [
+                                    {
+                                      "$lower": {
+                                        "$ref": "request.model"
+                                      }
+                                    },
+                                    "-"
+                                  ]
+                                },
+                                3
+                              ]
+                            },
+                            "5"
+                          ]
+                        }
+                      ]
+                    },
+                    "then": 30,
+                    "else": 9
+                  }
+                }
               ]
             },
-            "message": "Seedance 最多支持 9 张参考图片"
+            "message": "参考图片数量超过当前 Seedance 版本上限"
           },
           {
             "assert": {
@@ -369,10 +494,126 @@
                     "$ref": "request.videos"
                   }
                 },
-                3
+                {
+                  "$if": {
+                    "condition": {
+                      "$and": [
+                        {
+                          "$and": [
+                            {
+                              "$eq": [
+                                {
+                                  "$at": [
+                                    {
+                                      "$split": [
+                                        {
+                                          "$lower": {
+                                            "$ref": "request.model"
+                                          }
+                                        },
+                                        "-"
+                                      ]
+                                    },
+                                    0
+                                  ]
+                                },
+                                "doubao"
+                              ]
+                            },
+                            {
+                              "$eq": [
+                                {
+                                  "$at": [
+                                    {
+                                      "$split": [
+                                        {
+                                          "$lower": {
+                                            "$ref": "request.model"
+                                          }
+                                        },
+                                        "-"
+                                      ]
+                                    },
+                                    1
+                                  ]
+                                },
+                                "seedance"
+                              ]
+                            },
+                            {
+                              "$eq": [
+                                {
+                                  "$at": [
+                                    {
+                                      "$split": [
+                                        {
+                                          "$lower": {
+                                            "$ref": "request.model"
+                                          }
+                                        },
+                                        "-"
+                                      ]
+                                    },
+                                    2
+                                  ]
+                                },
+                                "2"
+                              ]
+                            },
+                            {
+                              "$in": [
+                                {
+                                  "$at": [
+                                    {
+                                      "$split": [
+                                        {
+                                          "$lower": {
+                                            "$ref": "request.model"
+                                          }
+                                        },
+                                        "-"
+                                      ]
+                                    },
+                                    3
+                                  ]
+                                },
+                                [
+                                  "0",
+                                  "5"
+                                ]
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "$eq": [
+                            {
+                              "$at": [
+                                {
+                                  "$split": [
+                                    {
+                                      "$lower": {
+                                        "$ref": "request.model"
+                                      }
+                                    },
+                                    "-"
+                                  ]
+                                },
+                                3
+                              ]
+                            },
+                            "5"
+                          ]
+                        }
+                      ]
+                    },
+                    "then": 10,
+                    "else": 3
+                  }
+                }
               ]
             },
-            "message": "Seedance 最多支持 3 个参考视频"
+            "message": "参考视频数量超过当前 Seedance 版本上限"
           },
           {
             "assert": {
@@ -382,14 +623,241 @@
                     "$ref": "request.audios"
                   }
                 },
-                3
+                {
+                  "$if": {
+                    "condition": {
+                      "$and": [
+                        {
+                          "$and": [
+                            {
+                              "$eq": [
+                                {
+                                  "$at": [
+                                    {
+                                      "$split": [
+                                        {
+                                          "$lower": {
+                                            "$ref": "request.model"
+                                          }
+                                        },
+                                        "-"
+                                      ]
+                                    },
+                                    0
+                                  ]
+                                },
+                                "doubao"
+                              ]
+                            },
+                            {
+                              "$eq": [
+                                {
+                                  "$at": [
+                                    {
+                                      "$split": [
+                                        {
+                                          "$lower": {
+                                            "$ref": "request.model"
+                                          }
+                                        },
+                                        "-"
+                                      ]
+                                    },
+                                    1
+                                  ]
+                                },
+                                "seedance"
+                              ]
+                            },
+                            {
+                              "$eq": [
+                                {
+                                  "$at": [
+                                    {
+                                      "$split": [
+                                        {
+                                          "$lower": {
+                                            "$ref": "request.model"
+                                          }
+                                        },
+                                        "-"
+                                      ]
+                                    },
+                                    2
+                                  ]
+                                },
+                                "2"
+                              ]
+                            },
+                            {
+                              "$in": [
+                                {
+                                  "$at": [
+                                    {
+                                      "$split": [
+                                        {
+                                          "$lower": {
+                                            "$ref": "request.model"
+                                          }
+                                        },
+                                        "-"
+                                      ]
+                                    },
+                                    3
+                                  ]
+                                },
+                                [
+                                  "0",
+                                  "5"
+                                ]
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "$eq": [
+                            {
+                              "$at": [
+                                {
+                                  "$split": [
+                                    {
+                                      "$lower": {
+                                        "$ref": "request.model"
+                                      }
+                                    },
+                                    "-"
+                                  ]
+                                },
+                                3
+                              ]
+                            },
+                            "5"
+                          ]
+                        }
+                      ]
+                    },
+                    "then": 10,
+                    "else": 3
+                  }
+                }
               ]
             },
-            "message": "Seedance 最多支持 3 个参考音频"
+            "message": "参考音频数量超过当前 Seedance 版本上限"
           },
           {
             "assert": {
               "$or": [
+                {
+                  "$and": [
+                    {
+                      "$and": [
+                        {
+                          "$eq": [
+                            {
+                              "$at": [
+                                {
+                                  "$split": [
+                                    {
+                                      "$lower": {
+                                        "$ref": "request.model"
+                                      }
+                                    },
+                                    "-"
+                                  ]
+                                },
+                                0
+                              ]
+                            },
+                            "doubao"
+                          ]
+                        },
+                        {
+                          "$eq": [
+                            {
+                              "$at": [
+                                {
+                                  "$split": [
+                                    {
+                                      "$lower": {
+                                        "$ref": "request.model"
+                                      }
+                                    },
+                                    "-"
+                                  ]
+                                },
+                                1
+                              ]
+                            },
+                            "seedance"
+                          ]
+                        },
+                        {
+                          "$eq": [
+                            {
+                              "$at": [
+                                {
+                                  "$split": [
+                                    {
+                                      "$lower": {
+                                        "$ref": "request.model"
+                                      }
+                                    },
+                                    "-"
+                                  ]
+                                },
+                                2
+                              ]
+                            },
+                            "2"
+                          ]
+                        },
+                        {
+                          "$in": [
+                            {
+                              "$at": [
+                                {
+                                  "$split": [
+                                    {
+                                      "$lower": {
+                                        "$ref": "request.model"
+                                      }
+                                    },
+                                    "-"
+                                  ]
+                                },
+                                3
+                              ]
+                            },
+                            [
+                              "0",
+                              "5"
+                            ]
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "$eq": [
+                        {
+                          "$at": [
+                            {
+                              "$split": [
+                                {
+                                  "$lower": {
+                                    "$ref": "request.model"
+                                  }
+                                },
+                                "-"
+                              ]
+                            },
+                            3
+                          ]
+                        },
+                        "5"
+                      ]
+                    }
+                  ]
+                },
                 {
                   "$eq": [
                     {
@@ -421,7 +889,135 @@
                 }
               ]
             },
-            "message": "Seedance 不支持纯音频或文本+音频，请同时添加参考图片或参考视频"
+            "message": "当前 Seedance 版本不支持纯音频或文本+音频，请同时添加参考图片或参考视频"
+          },
+          {
+            "assert": {
+              "$or": [
+                {
+                  "$eq": [
+                    {
+                      "$ref": "request.providerOptions.volcengine-ark-video.webSearch"
+                    },
+                    null
+                  ]
+                },
+                {
+                  "$in": [
+                    {
+                      "$ref": "request.providerOptions.volcengine-ark-video.webSearch"
+                    },
+                    [
+                      true,
+                      false
+                    ]
+                  ]
+                }
+              ]
+            },
+            "message": "视频联网参数必须是布尔值"
+          },
+          {
+            "assert": {
+              "$or": [
+                {
+                  "$ne": [
+                    {
+                      "$ref": "request.providerOptions.volcengine-ark-video.webSearch"
+                    },
+                    true
+                  ]
+                },
+                {
+                  "$and": [
+                    {
+                      "$eq": [
+                        {
+                          "$at": [
+                            {
+                              "$split": [
+                                {
+                                  "$lower": {
+                                    "$ref": "request.model"
+                                  }
+                                },
+                                "-"
+                              ]
+                            },
+                            0
+                          ]
+                        },
+                        "doubao"
+                      ]
+                    },
+                    {
+                      "$eq": [
+                        {
+                          "$at": [
+                            {
+                              "$split": [
+                                {
+                                  "$lower": {
+                                    "$ref": "request.model"
+                                  }
+                                },
+                                "-"
+                              ]
+                            },
+                            1
+                          ]
+                        },
+                        "seedance"
+                      ]
+                    },
+                    {
+                      "$eq": [
+                        {
+                          "$at": [
+                            {
+                              "$split": [
+                                {
+                                  "$lower": {
+                                    "$ref": "request.model"
+                                  }
+                                },
+                                "-"
+                              ]
+                            },
+                            2
+                          ]
+                        },
+                        "2"
+                      ]
+                    },
+                    {
+                      "$in": [
+                        {
+                          "$at": [
+                            {
+                              "$split": [
+                                {
+                                  "$lower": {
+                                    "$ref": "request.model"
+                                  }
+                                },
+                                "-"
+                              ]
+                            },
+                            3
+                          ]
+                        },
+                        [
+                          "0",
+                          "5"
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "message": "视频联网搜索需要 Seedance 2.0 系列或 2.5 模型"
           },
           {
             "assert": {
@@ -569,13 +1165,33 @@
               ]
             },
             "resolution": {
-              "$lower": {
-                "$coalesce": [
-                  {
-                    "$ref": "request.resolution"
-                  },
-                  "720p"
-                ]
+              "$if": {
+                "condition": {
+                  "$eq": [
+                    {
+                      "$lower": {
+                        "$coalesce": [
+                          {
+                            "$ref": "request.resolution"
+                          },
+                          "720p"
+                        ]
+                      }
+                    },
+                    "2160p"
+                  ]
+                },
+                "then": "4k",
+                "else": {
+                  "$lower": {
+                    "$coalesce": [
+                      {
+                        "$ref": "request.resolution"
+                      },
+                      "720p"
+                    ]
+                  }
+                }
               }
             },
             "duration": {
@@ -704,7 +1320,14 @@
                       "condition": {
                         "$eq": [
                           {
-                            "$ref": "request.providerOptions.volcengine-ark-video.web_search"
+                            "$coalesce": [
+                              {
+                                "$ref": "request.providerOptions.volcengine-ark-video.webSearch"
+                              },
+                              {
+                                "$ref": "request.providerOptions.volcengine-ark-video.web_search"
+                              }
+                            ]
                           },
                           true
                         ]
