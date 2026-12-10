@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { zhCN as canvasBZh } from "../src/i18n/messages/areas/canvasB/zh-CN";
+import { interfaceTranslator } from "../src/lib/interface-locale";
 import { readFileSync } from "node:fs";
 
 import { formatAbsoluteDateTime, formatRelativeTime } from "../src/lib/relative-time";
@@ -13,10 +13,10 @@ const css = read("../src/styles/workspace-product.css")
 describe("relative time", () => {
     const now = Date.parse("2026-10-24T12:00:00+08:00");
     test("formats recent times relatively and older ones as dates", () => {
-        expect(formatRelativeTime(now - 20_000, now)).toBe("刚刚");
-        expect(formatRelativeTime(now - 5 * 60_000, now)).toBe("5 分钟前");
-        expect(formatRelativeTime(now - 3 * 3_600_000, now)).toBe("3 小时前");
-        expect(formatRelativeTime(now - 2 * 86_400_000, now)).toBe("2 天前");
+        expect(formatRelativeTime(now - 20_000, now, "zh-CN")).toBe("现在");
+        expect(formatRelativeTime(now - 5 * 60_000, now, "zh-CN")).toBe("5分钟前");
+        expect(formatRelativeTime(now - 3 * 3_600_000, now, "zh-CN")).toBe("3小时前");
+        expect(formatRelativeTime(now - 2 * 86_400_000, now, "zh-CN")).toBe("前天");
         expect(formatRelativeTime(now - 30 * 86_400_000, now)).not.toContain("前");
         expect(formatRelativeTime("", now)).toBe("时间未知");
         expect(formatAbsoluteDateTime("not-a-date")).toBe("时间未知");
@@ -40,15 +40,16 @@ describe("skill identity", () => {
 describe("canvas library card", () => {
     const card = read("../src/components/canvas/canvas-folder-card.tsx");
     const page = read("../src/pages/canvas/index.tsx");
-    test("footer shows project ownership (or free canvas) with relative update time", () => {
-        expect(card).toContain("formatRelativeTime(project.updatedAt)");
-        expect(card).toContain("title={updatedTitle}");
-        expect(card).toContain('{projectName || t("canvasB.folderCard.freeCanvas")}');
-        expect(canvasBZh.folderCard.freeCanvas).toBe("自由画布");
+    test("footer shows project ownership or free canvas with localized timestamps", () => {
+        expect(card).toContain("dateTime={project.updatedAt}");
+        expect(card).toContain('t("canvasLibraryUpdated", { date: formatCanvasDate(project.updatedAt, locale) })');
+        expect(card).toContain('t("canvasLibraryCreated", { date: formatCanvasDate(project.createdAt, locale) })');
+        expect(card).toContain('t("canvasLibraryIndependent")');
+        expect(interfaceTranslator("zh-CN")("canvasLibraryIndependent")).toBe("自由画布");
         expect(card).toContain("canvas-collection-badge");
         expect(page).toContain('projectName={project.projectId ? projectNames.get(project.projectId) || "未同步项目" : undefined}');
-        expect(page).not.toContain("已加载全部");
-        expect(page).toContain('aria-label="正在加载更多画布"');
+        expect(page).toContain('aria-live="polite"');
+        expect(page).toContain('t("canvasLibraryLoadMore")');
     });
     test("page header no longer offers deleting every loaded canvas", () => {
         expect(page).not.toContain("删除当前已加载画布");
@@ -76,7 +77,8 @@ describe("skills library", () => {
         expect(page).not.toContain("skills-tabs");
     });
     test("cards label their stats and keep add as a compact toggle", () => {
-        expect(page).toContain("人加入");
+        expect(page).toContain('t("skillsUi.joinedCount",');
+        expect(interfaceTranslator("zh-CN")("skillsUi.joinedCount", { count: 2 })).toBe("2 人已加入");
         expect(page).toContain("aria-pressed={skill.isAdded}");
         expect(page).toContain("aria-pressed={skill.isLike}");
         expect(page).toContain("/skills/${encodeURIComponent(skill.skillId)}/edit");

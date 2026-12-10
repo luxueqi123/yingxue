@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, test } from "bun:test";
 
 import { assetPickerItemsToInsertPayloads } from "@/components/canvas/asset-picker-modal";
-import { assetPickerLocalPage, pickerItemMediaKind, type AssetLibraryPickerItem } from "@/components/assets/asset-library-picker-modal";
+import { assetPickerLocalPage, filterPickerItems, pickerItemMediaKind, type AssetLibraryPickerItem } from "@/components/assets/asset-library-picker-modal";
 import type { ImageAsset, TextAsset } from "@/stores/use-asset-store";
 
 const timestamp = "2026-08-28T00:00:00.000Z";
@@ -128,7 +128,13 @@ describe("asset picker bounded cache rendering", () => {
 
     test("clamps a stale page after filtering and retains the final partial page", () => {
         expect(assetPickerLocalPage([1, 2, 3], 8, 40)).toEqual({ items: [1, 2, 3], current: 1, pageSize: 40, total: 3 });
-        expect(assetPickerLocalPage(Array.from({ length: 83 }, (_, id) => id), 3, 40).items).toEqual([80, 81, 82]);
+        expect(
+            assetPickerLocalPage(
+                Array.from({ length: 83 }, (_, id) => id),
+                3,
+                40,
+            ).items,
+        ).toEqual([80, 81, 82]);
         expect(assetPickerLocalPage([], 5, 40)).toEqual({ items: [], current: 1, pageSize: 40, total: 0 });
     });
 

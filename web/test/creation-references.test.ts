@@ -5,6 +5,7 @@ import { creationAttachmentKind, creationFileAccepted, creationMediaAspectRatio,
 import {
     buildCreationMentionReferences,
     displayCreationPrompt,
+    expandCreationPrompt,
     includeCreationReferences,
     reconcileCreationAttachmentLimit,
     reconcileCreationAttachmentLimits,

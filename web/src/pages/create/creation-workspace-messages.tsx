@@ -787,9 +787,10 @@ export function CreationMessageReferences({
             {references.map(reference => {
       const Icon = reference.kind === "skill" ? Sparkles : reference.kind === "image" ? ImageIcon : reference.kind === "video" ? Film : reference.kind === "audio" ? Music2 : FileText;
       const imageUrl = reference.kind === "image" ? resolveResourceUrl(reference.storageKey, reference.previewUrl) : reference.previewUrl;
-      return <span key={reference.id} className="creation-user-message-reference">
-                        {imageUrl && reference.kind === "video" ? <video src={imageUrl} muted playsInline preload="metadata" aria-label={reference.label} /> : imageUrl && reference.kind === "image" ? <CachedResourceImage storageKey={reference.storageKey} src={imageUrl} alt="" loading="lazy" decoding="async" /> : <Icon />}
-                        <span>{reference.label}</span>
+      const label = reference.displayLabel || reference.label;
+      return <span key={reference.id} className="creation-user-message-reference" title={label}>
+                        {imageUrl && reference.kind === "video" ? <CreationSignedVideo storageKey={reference.storageKey} src={imageUrl} muted playsInline preload="metadata" aria-label={label} /> : imageUrl && reference.kind === "image" ? <CachedResourceImage storageKey={reference.storageKey} src={imageUrl} alt="" loading="lazy" decoding="async" /> : <Icon />}
+                        <span>{label}</span>
                     </span>;
     })}
         </div>;
@@ -854,14 +855,14 @@ export function CreationAttachmentThumbnail({
                 <em>{item.name}</em>
             </span>;
   return <div className="creation-reference-card-content">
-            {previewable ? <button type="button" className="creation-reference-card-preview" onClick={() => onPreview(kind === "video" ? "video" : "image", previewUrl)} aria-label={t("createUiEnlargeNamed", {
+            {previewable ? <button type="button" className="creation-reference-card-preview" title={item.name} onClick={() => onPreview(kind === "video" ? "video" : "image", previewUrl)} aria-label={t("createUiEnlargeNamed", {
       name: item.name
     })} disabled={!previewUrl}>
                     {content}
                     <span aria-hidden="true">
                         <Maximize2 />
                     </span>
-                </button> : <div className="creation-reference-card-preview is-file" aria-label={item.name}>
+                </button> : <div className="creation-reference-card-preview is-file" aria-label={item.name} title={item.name}>
                     {content}
                 </div>}
             <button type="button" className="creation-reference-card-remove" onPointerDownCapture={event => event.stopPropagation()} onMouseDownCapture={event => event.stopPropagation()} onClick={event => {
