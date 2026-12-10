@@ -130,8 +130,17 @@ export default function SystemUpdatePage() {
 
     useEffect(() => {
         if (status?.operation.phase !== "waiting_release" || operationActive || starting || checking || sourceDirty) return;
-        const timer = window.setTimeout(() => void requestCheck(false), 60_000);
-        return () => window.clearTimeout(timer);
+        let timer: number;
+        const schedule = () => {
+            window.clearTimeout(timer);
+            if (document.visibilityState === "visible") timer = window.setTimeout(() => void requestCheck(false), 10 * 60_000);
+        };
+        schedule();
+        document.addEventListener("visibilitychange", schedule);
+        return () => {
+            window.clearTimeout(timer);
+            document.removeEventListener("visibilitychange", schedule);
+        };
     }, [checking, operationActive, requestCheck, sourceDirty, starting, status?.operation.phase]);
 
     const requestStart = async () => {

@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import type { AxiosResponse, InternalAxiosRequestConfig } from "axios";
 import { Window } from "happy-dom";
 import type { SystemUpdateStatus } from "../../src/services/api/system-update";
@@ -187,7 +187,23 @@ test("等待安装包时显示同步记录，通过检查后允许一键更新",
         updateAvailable: false,
         operation: { ...server.operation, phase: "waiting_release" },
     };
-    await mount();
+    const visibilityDescriptor = Object.getOwnPropertyDescriptor(document, "visibilityState");
+    let visibility = "hidden";
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visibility });
+    const timers = spyOn(window, "setTimeout");
+    try {
+        await mount();
+        expect(timers.mock.calls.some(([, delay]) => delay === 60_000 || delay === 600_000)).toBe(false);
+        visibility = "visible";
+        await act(async () => {
+            document.dispatchEvent(new Event("visibilitychange"));
+        });
+        expect(timers.mock.calls.some(([, delay]) => delay === 600_000)).toBe(true);
+    } finally {
+        timers.mockRestore();
+        if (visibilityDescriptor) Object.defineProperty(document, "visibilityState", visibilityDescriptor);
+        else Reflect.deleteProperty(document, "visibilityState");
+    }
     expect(host.textContent).toContain("暂无对应上游 v1.9.2 的可安装版本");
     expect(host.querySelector('a[href="https://github.com/luxueqi123/yingxue/actions/workflows/sync-upstream-release.yml"]')).not.toBeNull();
     expect(button("一键更新").disabled).toBe(true);
