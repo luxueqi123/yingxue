@@ -12,6 +12,7 @@ import { StoryboardAssetsCell } from "@/components/canvas/storyboard-assets-cell
 import { StoryboardReferenceCell } from "@/components/canvas/storyboard-reference-cell";
 import "./canvas-script-node.css";
 import { ModelPicker } from "@/components/model-picker";
+import { CANVAS_SCREEN_CONTROL_SCALE, registerCanvasScreenControl } from "@/lib/canvas/canvas-live-viewport";
 import { buildGenerationConfig } from "@/lib/canvas/canvas-project-generation";
 import { copyStoryboardRow } from "@/lib/canvas/canvas-node-copy";
 import { storyboardCsv } from "@/lib/canvas/canvas-storyboard-export";
@@ -44,7 +45,6 @@ export function CanvasScriptNodeContent({
     nodes,
     batch,
     pipeline,
-    scale,
     mentionReferences,
     onOpen,
     onCreateImageNodes,
@@ -75,7 +75,6 @@ export function CanvasScriptNodeContent({
     nodes: CanvasNodeData[];
     batch?: CanvasGenerationBatch;
     pipeline: CanvasStoryboardPipelineProgress;
-    scale: number;
     mentionReferences: CanvasResourceReference[];
     onOpen: () => void;
     onCreateImageNodes: () => void;
@@ -537,15 +536,15 @@ onEditAssets: (rowId: string) => void;}) {
                         onClick={submitPrompt}
                     />
                 </div>
-                <RowHandle side="left" top={composerHeight / 2} scale={scale} tone="idle" theme={theme} title={t("canvasScriptUi040")} onPointerDown={(event) => onConnectStart(event, "context", "target")} />
+                <RowHandle side="left" top={composerHeight / 2} tone="idle" theme={theme} title={t("canvasScriptUi040")} onPointerDown={(event) => onConnectStart(event, "context", "target")} />
             </div>
             {rows.map((row, index) => {
                 const top = STORYBOARD_HEADER_HEIGHT + index * STORYBOARD_ROW_HEIGHT + STORYBOARD_ROW_HEIGHT / 2 - scrollTop;
                 if (top < STORYBOARD_HEADER_HEIGHT + 4 || top > STORYBOARD_HEADER_HEIGHT + tableHeight - 4) return null;
                 return (
                     <div key={`ports-${row.id}`}>
-                        <RowHandle side="left" top={top} scale={scale} tone={batchRowTone(batchItemsByRowId.get(row.id)) || row.status} theme={theme} onPointerDown={(event) => onConnectStart(event, row.id, "target")} />
-                        <RowHandle side="right" top={top} scale={scale} tone={batchRowTone(batchItemsByRowId.get(row.id)) || row.status} theme={theme} onPointerDown={(event) => onConnectStart(event, row.id, "source")} />
+                        <RowHandle side="left" top={top} tone={batchRowTone(batchItemsByRowId.get(row.id)) || row.status} theme={theme} onPointerDown={(event) => onConnectStart(event, row.id, "target")} />
+                        <RowHandle side="right" top={top} tone={batchRowTone(batchItemsByRowId.get(row.id)) || row.status} theme={theme} onPointerDown={(event) => onConnectStart(event, row.id, "source")} />
                     </div>
                 );
             })}
@@ -602,7 +601,6 @@ function HeaderCell({ children, borderColor, align = "left" }: { children: React
 function RowHandle({
     side,
     top,
-    scale,
     tone,
     theme,
     title,
@@ -610,7 +608,6 @@ function RowHandle({
 }: {
     side: "left" | "right";
     top: number;
-    scale: number;
     tone?: StoryboardRow["status"];
     theme: (typeof canvasThemes)[keyof typeof canvasThemes];
     title?: string;
@@ -618,14 +615,14 @@ function RowHandle({
 }) {
     const { t } = useInterfaceTranslation();
     const color = tone === "loading" ? theme.accent.primary : tone === "error" ? theme.accent.danger : tone === "success" ? theme.node.activeStroke : theme.node.muted;
-    const inverseHitScale = 1 / Math.max(scale, 0.05);
     return (
         <button
+            ref={registerCanvasScreenControl}
             type="button"
             aria-label={t("canvasScriptDyn014", { label: title || (side === "left" ? t("studioUi.input") : t("studioUi.output")) })}
             title={title || `${side === "left" ? t("canvasScriptUi089") : t("canvasScriptUi090")}`}
             className={`canvas-connection-handle absolute z-[var(--node-z-handle)] flex -translate-y-1/2 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 ${side === "left" ? "left-0 -translate-x-1/2" : "right-0 translate-x-1/2"}`}
-            style={{ top, width: 32 * inverseHitScale, height: 32 * inverseHitScale, "--tw-ring-color": theme.accent.primary } as CSSProperties}
+            style={{ top, width: 32, height: 32, transform: CANVAS_SCREEN_CONTROL_SCALE, "--tw-ring-color": theme.accent.primary } as CSSProperties}
             onPointerDown={onPointerDown}
         >
             <span className="block size-2.5 rounded-full border-2 shadow-sm transition-transform hover:scale-110" style={{ boxSizing: "border-box", borderColor: theme.node.panel, background: color }} />

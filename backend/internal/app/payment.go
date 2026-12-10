@@ -87,6 +87,7 @@ type TopupProductRequest struct {
 }
 
 type CreatePaymentOrderRequest struct {
+	MembershipVersion string              `json:"membershipVersion,omitempty"`
 	CustomCredits     int64               `json:"customCredits,omitempty"`
 	TeamID            string              `json:"teamId,omitempty"`
 	SeatCount         int                 `json:"seatCount,omitempty"`
@@ -110,6 +111,9 @@ type PaymentCheckoutView struct {
 }
 
 type PaymentOrderView struct {
+	model.MembershipTerms
+	MembershipStartsAt     *time.Time               `json:"membershipStartsAt,omitempty"`
+	MembershipEndsAt       *time.Time               `json:"membershipEndsAt,omitempty"`
 	TeamID                 string                   `json:"teamId,omitempty"`
 	SeatCount              int                      `json:"seatCount,omitempty"`
 	MembershipMonths       int                      `json:"membershipMonths,omitempty"`
@@ -211,7 +215,7 @@ func (s *Service) CreatePaymentOrder(ctx context.Context, actor *model.User, req
 		return nil, err
 	}
 	// 积分功能关闭时积分商品不可购买；存储空间商品不依赖积分功能。
-	if topupProductKind(product.Kind) != model.TopupProductKindStorage && product.Kind != model.TopupProductKindStudioPass {
+	if topupProductKind(product.Kind) != model.TopupProductKindStorage && product.Kind != model.TopupProductKindStudioPass && (product.MembershipDays == 0 || product.CreditsMicrocredits > 0) {
 		if err := s.RequireFeature(FeatureCredits); err != nil {
 			return nil, err
 		}
@@ -253,6 +257,7 @@ func (s *Service) CreatePaymentOrder(ctx context.Context, actor *model.User, req
 	}
 	now := time.Now()
 	order := &model.PaymentOrder{
+		MembershipTerms:     product.MembershipTerms,
 		PurchaseFingerprint: fingerprint, TeamID: request.TeamID, SeatCount: request.SeatCount, SeatRenewalID: request.SeatRenewalID,
 		ID: newID(), UserID: actor.ID, IdempotencyKey: idempotencyKey, MerchantOrderNo: newID(),
 		ProductID: product.ID, ProductName: product.Name, ProductKind: topupProductKind(product.Kind),
@@ -796,6 +801,7 @@ func paymentOrderView(order model.PaymentOrder) PaymentOrderView {
 		_ = json.Unmarshal([]byte(order.MembershipSnapshotJSON), &plan)
 	}
 	return PaymentOrderView{
+		MembershipTerms: order.MembershipTerms, MembershipStartsAt: order.MembershipStartsAt, MembershipEndsAt: order.MembershipEndsAt,
 		TeamID: order.TeamID, SeatCount: order.SeatCount, MembershipMonths: order.MembershipMonths, TemplateTaskID: order.TemplateTaskID, TemplateCreditReturned: order.TemplateCreditReturned, CreditsAtPurchase: plan.CreditsAtPurchase,
 		CanClose: order.ProviderID != PaymentProviderCloudCatEPay && order.ProviderConfigID != "" && order.Status != model.PaymentOrderCredited && order.Status != model.PaymentOrderClosed,
 		ID:       order.ID, UserID: order.UserID, MerchantOrderNo: order.MerchantOrderNo, ProductID: order.ProductID, ProductName: order.ProductName,

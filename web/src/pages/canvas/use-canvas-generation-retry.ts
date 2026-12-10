@@ -598,6 +598,7 @@ export function useCanvasGenerationRetry({
                                           generateAudio: generationConfig.videoGenerateAudio,
                                           watermark: generationConfig.videoWatermark,
                                           ...videoGenerationMetadata,
+                                          ...(generationConfig.videoDraftMode ? { videoDraftStage: "draft_generating" as const, videoDraftSourceTaskId: undefined, videoDraftResolution: undefined, videoDraftError: undefined } : {}),
                                           ...styleMetadata,
                                           ...skillMetadata,
                                           references: videoContext ? generationReferenceUrls(videoContext) : item.metadata?.references,

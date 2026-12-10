@@ -1,6 +1,7 @@
 import { formatCredits } from "@/constant/credits";
 import { formatStorageCapacity, formatStorageDuration } from "@/lib/account-storage-usage";
 import type { PaymentOrder } from "@/services/api/payments";
+import { translate } from "@/i18n";
 
 /** 订单发放的权益描述：积分数量或扩容容量与有效期。 */
 export function paymentOrderGrantLabel(order: Pick<PaymentOrder, "productKind" | "creditsMicrocredits" | "storageBytes" | "storageDurationDays" | "creditsAtPurchase" | "seatCount" | "membershipMonths">) {

@@ -13,6 +13,8 @@ export type RuntimeLimits = {
     recycleBinRetentionDays?: number;
 };
 
+export type HomeHallMode = "inspirations" | "discover" | "both";
+
 export type FeatureAvailability = {
     welcomeEnabled: boolean;
     shortDramaEnabled: boolean;
@@ -25,6 +27,7 @@ export type FeatureAvailability = {
     pluginCenterEnabled: boolean;
     systemPluginsVisibleToUsers: boolean;
     inspirationSourcesVisible: boolean;
+    homeHallMode: HomeHallMode;
     imageWorkbenchEnabled: boolean;
     videoWorkbenchEnabled: boolean;
     ecommerceEnabled: boolean;
@@ -47,6 +50,7 @@ export const defaultFeatureAvailability: FeatureAvailability = {
     pluginCenterEnabled: true,
     systemPluginsVisibleToUsers: true,
     inspirationSourcesVisible: true,
+    homeHallMode: "inspirations",
     imageWorkbenchEnabled: false,
     videoWorkbenchEnabled: false,
     ecommerceEnabled: false,

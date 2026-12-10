@@ -31,7 +31,7 @@ describe("首页创作：页面没跟上 ≠ 生成失败", () => {
         const originalAdapter = apiClient.defaults.adapter;
         const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
         const requests: string[] = [];
-        if (!originalWindow) Object.defineProperty(globalThis, "window", { configurable: true, value: new EventTarget() });
+        if (typeof globalThis.window?.dispatchEvent !== "function") Object.defineProperty(globalThis, "window", { configurable: true, value: new EventTarget() });
         apiClient.defaults.adapter = async (config) => {
             requests.push(`${config.method} ${config.url}`);
             return { config, status: 200, statusText: "OK", headers: {}, data: { code: 0, data: { task: saved, recovered: true, billingSettled: true, providerStatus: "succeeded" } } };
@@ -46,7 +46,8 @@ describe("首页创作：页面没跟上 ≠ 生成失败", () => {
             expect(requests).toEqual(["post /tasks/task-1/query-provider"]);
         } finally {
             apiClient.defaults.adapter = originalAdapter;
-            if (!originalWindow) Reflect.deleteProperty(globalThis, "window");
+            if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+            else Reflect.deleteProperty(globalThis, "window");
         }
     });
 
@@ -102,6 +103,25 @@ describe("首页创作：页面没跟上 ≠ 生成失败", () => {
         expect(reconcileCreationTaskMessages(runtime, source, [first])).toBe(source);
         const second = task({ id: "task-b", type: "canvas_image", status: "failed", error: "上游拒绝", clientContext: { conversationId: "conversation-1", messageId: "assistant-1", batchIndex: 1, batchCount: 2 } });
         expect(messageOf(reconcileCreationTaskMessages(runtime, source, [first, second]))).toMatchObject({ status: "done", resultStorageKeys: ["resource:a"], content: "1 张图片已生成，1 张失败" });
+    });
+
+    test("批量生成中单张先完成不会提前结束消息，慢任务结果随后合并", () => {
+        const source = conversations(assistant({ mode: "image", status: "pending", taskIds: ["task-a", "task-b"] }));
+        const first = task({ id: "task-a", type: "canvas_image", status: "succeeded", creationResultStorageKeys: ["resource:a"], clientContext: { conversationId: "conversation-1", messageId: "assistant-1", batchIndex: 0, batchCount: 2 } });
+        const secondRunning = task({ id: "task-b", type: "canvas_image", status: "running", clientContext: { conversationId: "conversation-1", messageId: "assistant-1", batchIndex: 1, batchCount: 2 } });
+        const partial = reconcileCreationTaskMessages(runtime, source, [first, secondRunning]);
+        expect(messageOf(partial).status).toBe("pending");
+        expect(messageOf(partial).resultStorageKeys).toBeUndefined();
+
+        const second = { ...secondRunning, status: "succeeded" as const, creationResultStorageKeys: ["resource:b"] };
+        expect(messageOf(reconcileCreationTaskMessages(runtime, partial, [first, second]))).toMatchObject({ status: "done", resultStorageKeys: ["resource:a", "resource:b"] });
+    });
+
+    test("后完成任务汇总时保留之前已物化的结果", () => {
+        const source = conversations(assistant({ mode: "image", status: "pending", taskIds: ["task-a", "task-b"], resultStorageKeys: ["resource:a"] }));
+        const first = task({ id: "task-a", type: "canvas_image", status: "succeeded", clientContext: { conversationId: "conversation-1", messageId: "assistant-1", batchIndex: 0, batchCount: 2 } });
+        const second = task({ id: "task-b", type: "canvas_image", status: "succeeded", creationResultStorageKeys: ["resource:b"], clientContext: { conversationId: "conversation-1", messageId: "assistant-1", batchIndex: 1, batchCount: 2 } });
+        expect(messageOf(reconcileCreationTaskMessages(runtime, source, [first, second]))).toMatchObject({ status: "done", resultStorageKeys: ["resource:a", "resource:b"] });
     });
 
     test("手动重新获取可以重算已完成但没有可预览结果的消息", () => {

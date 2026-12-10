@@ -1,3 +1,4 @@
+import type { PaymentCurrency } from "./payments";
 import { http } from "./request";
 
 export type MembershipPlan = {
@@ -59,7 +60,16 @@ export type MembershipRenewal = {
     approvalUrl?: string;
     nextBillingAt?: string;
 };
-export type Membership = { plans: MembershipPlan[]; active: MembershipPlan | null; subscriptions: MembershipSubscription[]; lots: MembershipLot[]; home?: HomeEntitlement; renewal?: MembershipRenewal | null; renewalProvider?: { id: string } | null };
+export type Membership = {
+    plans: MembershipPlan[];
+    active: MembershipPlan | null;
+    subscriptions: MembershipSubscription[];
+    lots: MembershipLot[];
+    home?: HomeEntitlement;
+    renewal?: MembershipRenewal | null;
+    renewalProvider?: { id: string } | null;
+    membershipCardsEnabled?: boolean;
+};
 export const startHomeTrial = () => http.post<{ home: HomeEntitlement }>("/membership/home/trial");
 export const quoteMembershipRenewal = (productId: string, signal?: AbortSignal) => http.post<RenewalQuote>("/membership/renewals/quote", { productId }, { signal });
 export const createMembershipRenewal = (productId: string, quote: RenewalQuote, idempotencyKey: string) =>
@@ -72,3 +82,13 @@ export const getMembership = (signal?: AbortSignal) => http.get<Membership>("/me
 export const getAdminMembershipPlans = (signal?: AbortSignal) => http.get<{ plans: MembershipPlan[] }>("/admin/membership/plans", { signal });
 export const saveMembershipPlan = (id: string | undefined, input: MembershipPlanInput) =>
     id ? http.patch<{ plan: MembershipPlan }>(`/admin/membership/plans/${encodeURIComponent(id)}`, input) : http.post<{ plan: MembershipPlan }>("/admin/membership/plans", input);
+
+export type MembershipPeriod = { productName: string; membershipGroup: string; startsAt: string; endsAt: string };
+export type MembershipStatus = { salesEnabled: boolean; baseGroup: string; periods: MembershipPeriod[] };
+export const getMembershipCardStatus = (signal?: AbortSignal) => http.get<MembershipStatus>("/payments/membership", { signal });
+export const setMembershipSales = (enabled: boolean) => http.put("/admin/payments/membership/sales", { enabled });
+export const membershipTerms = { week: "周卡", month: "月卡", quarter: "季卡", year: "年卡" } as const;
+export type MembershipTerm = keyof typeof membershipTerms;
+export function saveMembershipCard(term: MembershipTerm, input: { enabled: boolean; amountFen: number; currency: PaymentCurrency; creditsMicrocredits: number; membershipGroup: string }) {
+    return http.put(`/admin/payments/membership/cards/${term}`, input);
+}

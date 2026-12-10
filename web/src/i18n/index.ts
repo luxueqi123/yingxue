@@ -9,6 +9,7 @@ import { personalAvatarMessages } from "./personal-avatar-messages";
 import { communityWorkMessages } from "./community-work-messages";
 import { creatorCommerceMessages } from "./creator-commerce-messages";
 import { browserDepthMessages } from "./browser-depth-messages";
+import { membershipMessages } from "./membership-messages";
 
 function messages(locale: AppLocale) {
     const legacy = Object.fromEntries(Object.entries(getLoadedInterfaceLocale(locale) ?? {}).map(([key, text]) => [key, typeof text === "string" ? text.replace(/\{\{?(\w+)\}?\}/g, "{{$1}}") : text]));
@@ -20,6 +21,7 @@ function messages(locale: AppLocale) {
         communityWorks: communityWorkMessages[locale],
         creator: creatorCommerceMessages(locale),
         browserDepth: browserDepthMessages(locale),
+        membership: membershipMessages[locale] ?? membershipMessages[locale.startsWith("zh-") ? "zh-CN" : "en-US"],
     };
 }
 export const i18n = i18next.createInstance();

@@ -497,6 +497,9 @@ func normalizeLibTVRawNode(item any) (libTVRawNode, bool) {
 	case string:
 		raw.Data = libTVNodeJSON(data)
 	case map[string]any:
+		if strings.TrimSpace(raw.Name) == "" {
+			raw.Name = kernel.FirstNonEmpty(stringFromAny(data["name"]), stringFromAny(data["title"]), stringFromAny(data["nodeName"]), stringFromAny(data["label"]))
+		}
 		encoded, err := json.Marshal(data)
 		if err == nil {
 			raw.Data = libTVNodeJSON(encoded)

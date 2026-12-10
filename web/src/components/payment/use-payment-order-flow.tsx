@@ -182,6 +182,11 @@ export function usePaymentOrderFlow({ onGranted }: { onGranted: (order: PaymentO
                     <p>
                         {order.productName} · {paymentOrderGrantLabel(order)}
                     </p>
+                    {order.membershipStartsAt && order.membershipEndsAt && (
+                        <p>
+                            {new Date(order.membershipStartsAt).toLocaleString()} – {new Date(order.membershipEndsAt).toLocaleString()}
+                        </p>
+                    )}
                     {order.status === "pending" && order.checkout.mode === "qr_code" && order.checkout.value ? (
                         <>
                             <PaymentCheckoutCode value={order.checkout.value} />

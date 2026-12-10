@@ -1,7 +1,7 @@
 import { Button } from "antd";
 import { useQuery } from "@tanstack/react-query";
 import { listReferralRewards } from "@/services/api/referral";
-import { ArrowUpRight, Coins, Gift, History, LogOut, RefreshCw, Send, Settings, ShieldCheck, Users } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Coins, Gift, History, LogOut, RefreshCw, Send, Settings, ShieldCheck, Users } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { currentLocale } from "@/i18n";
@@ -13,7 +13,7 @@ import { UserGroupAvatarRing, UserGroupBadge } from "./user-group-badge";
 import "./workspace-account-card.css";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 
-export function WorkspaceAccountCard({ onWallet, onNavigate }: { onWallet: () => void; onNavigate: () => void }) {
+export function WorkspaceAccountCard({ onWallet, onNavigate, onSpaceCredits }: { onWallet: () => void; onNavigate: () => void; onSpaceCredits?: () => void }) {
     const location = useLocation();
     const { locale, t } = useInterfaceTranslation();
     const { t: translate } = useTranslation();
@@ -59,6 +59,13 @@ export function WorkspaceAccountCard({ onWallet, onNavigate }: { onWallet: () =>
                         <button type="button" onClick={onWallet}>
                             {t("shell.account.topup")}
                             <ArrowUpRight />
+                        </button>
+                    )}
+                    {onSpaceCredits && (
+                        <button type="button" className="workspace-topbar-account-space-credits" onClick={onSpaceCredits}>
+                            <Coins aria-hidden />
+                            <span className="workspace-account-card-copy">查看各空间额度</span>
+                            <ChevronRight aria-hidden />
                         </button>
                     )}
                 </div>

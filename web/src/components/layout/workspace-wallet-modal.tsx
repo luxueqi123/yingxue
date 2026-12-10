@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { WalletTopupPanel } from "@/components/layout/workspace-wallet-topup";
 import { WalletHistoryRow } from "@/components/layout/workspace-wallet-history-row";
 import { WalletMembershipPanel } from "@/components/layout/workspace-wallet-membership";
+import { MembershipSchedule, membershipQueryKey, refreshMembershipAccess } from "@/components/payment/membership";
 import { usePaymentOrderFlow } from "@/components/payment/use-payment-order-flow";
 import { useCheckoutChannels } from "@/components/payment/purchase-method-picker";
 import { PaymentOrdersPanel, paymentOrdersQueryKey } from "@/components/payment/payment-orders-panel";
@@ -17,6 +18,7 @@ import { useAccountFileStorageUsage } from "@/hooks/use-account-file-storage-usa
 import { useWalletBalance } from "@/hooks/use-wallet-balance";
 import { accountFileStorageUsageQueryKey, accountStorageMeter } from "@/lib/account-storage-usage";
 import { estimatePaymentCharge, type PaymentOption } from "@/lib/payment-options";
+import { getMembership, getMembershipCardStatus } from "@/services/api/membership";
 import { listTopupProducts, type PaymentOrder, type TopupProduct } from "@/services/api/payments";
 import { listMyStorageGrants } from "@/services/api/storage-grants";
 import { getWallet, redeemCredits, type CreditLedgerEntry, type WalletHistoryType, type WalletSummary } from "@/services/api/wallet";
@@ -73,14 +75,23 @@ export function WorkspaceWalletModal({
     const grantsQuery = useQuery({ queryKey: storageGrantsQueryKey, queryFn: listMyStorageGrants, enabled: storageView });
     const storageMeter = accountStorageMeter(storageQuery.data);
 
-    const productsView = realView && (activeTab === "topup" || activeTab === "storage");
+    const membershipView = realView && activeTab === "membership";
+    const subscription = useQuery({ queryKey: ["membership", userId], queryFn: ({ signal }) => getMembership(signal), enabled: membershipView });
+    const membershipSales = membershipView && subscription.data?.membershipCardsEnabled === true;
+    const productsView = realView && (activeTab === "topup" || activeTab === "storage" || membershipSales);
     const productQueryKey = ["wallet-shop-products", userId] as const;
     const productQuery = useQuery({ queryKey: productQueryKey, queryFn: ({ signal }) => listTopupProducts(signal), enabled: productsView });
-    const productKind = activeTab === "storage" ? "storage" : "credits";
+    const productKind = activeTab === "storage" ? "storage" : activeTab === "membership" ? "membership" : "credits";
     const catalog = preview?.creditProducts ?? productQuery.data?.products ?? emptyProducts;
     const categoryProducts = useMemo(() => catalog.filter((item) => item.enabled && item.kind === productKind), [catalog, productKind]);
+    const membershipEnd = useUserStore((state) => state.userGroup?.membershipEndsAt);
+    const membership = useQuery({
+        queryKey: [...membershipQueryKey, userId],
+        queryFn: ({ signal }) => getMembershipCardStatus(signal),
+        enabled: membershipView && Boolean(userId && (membershipEnd || categoryProducts.length)),
+    });
     const selectedProduct = categoryProducts.find((item) => item.id === selectedProductId) ?? categoryProducts.find((item) => item.canPurchase);
-    const checkoutEnabled = productsView && (!productQuery.data || categoryProducts.some((item) => item.canPurchase));
+    const checkoutEnabled = productsView && ((!productQuery.data && !membershipView) || categoryProducts.some((item) => item.canPurchase));
     const { query: checkout, options: paymentOptions, rates, usdCnyRate } = useCheckoutChannels(checkoutEnabled, selectedProduct?.currency);
     const selectedOption = useMemo(() => paymentOptions.find((item) => item.key === selectedOptionKey), [paymentOptions, selectedOptionKey]);
     const historyType = activeTab === "income" ? "income" : "expenses";
@@ -137,6 +148,10 @@ export function WorkspaceWalletModal({
         void queryClient.invalidateQueries({ queryKey: productQueryKey });
         if (order.productKind === "storage") {
             await Promise.all([queryClient.invalidateQueries({ queryKey: accountFileStorageUsageQueryKey }), queryClient.invalidateQueries({ queryKey: storageGrantsQueryKey })]);
+            return;
+        }
+        if (order.productKind === "membership" && order.membershipDays) {
+            await Promise.all([announceWalletUpdated(), refreshMembershipAccess(), membership.refetch({ throwOnError: true }), queryClient.invalidateQueries({ queryKey: ["drama-models"] })]);
             return;
         }
         await announceWalletUpdated();
@@ -199,7 +214,7 @@ export function WorkspaceWalletModal({
             message.error(t("creator.exchangeUnavailable", { from: selectedProduct.currency, to: selectedOption.settlementCurrency }));
             return;
         }
-        await payment.start(selectedProduct.id, selectedOption.providerId, selectedOption.method);
+        await payment.start(selectedProduct.id, selectedOption.providerId, selectedOption.method, selectedProduct.kind === "membership" ? { membershipVersion: selectedProduct.updatedAt } : undefined);
     };
 
     const title = t(creditsEnabled ? "account.wallet.shop.title" : "account.wallet.titleStorage");
@@ -209,6 +224,34 @@ export function WorkspaceWalletModal({
     const hasRestrictedCredits = Boolean(account && ((account.imageAvailableMicrocredits || 0) > 0 || (account.videoAvailableMicrocredits || 0) > 0));
     const totalPages = Math.max(1, Math.ceil((historyWallet?.total || 0) / 20));
 
+    const topupPanel = (
+        <WalletTopupPanel
+            loading={!preview && productQuery.isPending}
+            kind={productKind}
+            products={categoryProducts}
+            paymentOptions={paymentOptions}
+            usdCnyRate={usdCnyRate}
+            rateLoading={rates.isFetching}
+            previewDescription={preview && t("account.wallet.shop.previewTopup", { credits: preview.creditsPerYuan })}
+            selectedProduct={selectedProduct}
+            onSelectProduct={setSelectedProductId}
+            selectedOptionKey={selectedOptionKey}
+            onSelectOption={setSelectedOptionKey}
+            creating={payment.creating}
+            checkoutLoading={checkoutEnabled && checkout.isPending}
+            checkoutError={checkoutEnabled && checkout.isError ? checkout.error.message : undefined}
+            onRetryCheckout={() => void checkout.refetch()}
+            onPay={() => void startPayment()}
+            storageUsage={storageQuery.data}
+            storageGrants={grantsQuery.data?.grants || []}
+            membership={membership.data}
+            membershipError={membership.error?.message}
+            onCleanAssets={() => {
+                onClose();
+                navigate("/assets");
+            }}
+        />
+    );
     return (
         <>
             <AppModal
@@ -304,12 +347,16 @@ export function WorkspaceWalletModal({
 
                     {activeTab === "membership" ? (
                         (preview?.membership ?? (
-                            <WalletMembershipPanel
-                                onManage={() => {
-                                    onClose();
-                                    navigate("/membership");
-                                }}
-                            />
+                            <>
+                                <WalletMembershipPanel
+                                    membership={subscription}
+                                    onManage={() => {
+                                        onClose();
+                                        navigate("/membership");
+                                    }}
+                                />
+                                {membershipSales && (categoryProducts.length > 0 || productQuery.isPending) ? topupPanel : membership.data?.periods.length ? <MembershipSchedule state={membership.data} /> : null}
+                            </>
                         ))
                     ) : activeTab === "unlimited" ? (
                         <div className="workspace-wallet-content">
@@ -324,30 +371,7 @@ export function WorkspaceWalletModal({
                                 <Alert type="error" title={t("account.wallet.configLoadFailed")} description={productQuery.error.message} action={<Button onClick={() => void productQuery.refetch()}>{t("common.refresh")}</Button>} />
                             </div>
                         ) : (
-                            <WalletTopupPanel
-                                loading={!preview && productQuery.isPending}
-                                kind={productKind}
-                                products={categoryProducts}
-                                paymentOptions={paymentOptions}
-                                usdCnyRate={usdCnyRate}
-                                rateLoading={rates.isFetching}
-                                previewDescription={preview && t("account.wallet.shop.previewTopup", { credits: preview.creditsPerYuan })}
-                                selectedProduct={selectedProduct}
-                                onSelectProduct={setSelectedProductId}
-                                selectedOptionKey={selectedOptionKey}
-                                onSelectOption={setSelectedOptionKey}
-                                creating={payment.creating}
-                                checkoutLoading={checkoutEnabled && checkout.isPending}
-                                checkoutError={checkoutEnabled && checkout.isError ? checkout.error.message : undefined}
-                                onRetryCheckout={() => void checkout.refetch()}
-                                onPay={() => void startPayment()}
-                                storageUsage={storageQuery.data}
-                                storageGrants={grantsQuery.data?.grants || []}
-                                onCleanAssets={() => {
-                                    onClose();
-                                    navigate("/assets");
-                                }}
-                            />
+                            topupPanel
                         )
                     ) : preview ? (
                         <div className="workspace-wallet-content">

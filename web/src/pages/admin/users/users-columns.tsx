@@ -11,7 +11,7 @@ import { AdminFieldTag, AdminRecordCell, AdminRecordTime } from "../ui/record";
 export type UserColumnKey = "user" | "email" | "credits" | "recharged" | "consumed" | "role" | "group" | "status" | "lastLoginAt" | "createdAt" | "actions";
 export const userColumnOptions: Array<{ key: UserColumnKey; label: string; locked?: boolean }> = [
     { key: "user", label: "用户", locked: true },
-    { key: "group", label: "分组" },
+    { key: "group", label: "基础分组" },
     { key: "role", label: "角色" },
     { key: "status", label: "状态" },
     { key: "credits", label: "可用积分" },
@@ -103,7 +103,7 @@ export function createUserColumns({
         },
         {
             key: "group",
-            title: "分组",
+            title: "基础分组",
             dataIndex: "userGroup",
             width: 120,
             render: (_, user) => {

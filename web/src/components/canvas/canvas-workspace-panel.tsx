@@ -126,6 +126,8 @@ export function CanvasWorkspacePanel({
                                 className="canvas-workspace-rail-button"
                                 title={t(open && tab === id ? "workspaceCloseTab" : "workspaceOpenTab", { label })}
                                 aria-pressed={open && tab === id}
+                                aria-expanded={open && tab === id}
+                                aria-controls={open && tab === id ? "canvas-workspace-details" : undefined}
                                 onPointerDown={markPointer}
                                 onKeyDown={markKeyboard}
                                 onClick={() => {

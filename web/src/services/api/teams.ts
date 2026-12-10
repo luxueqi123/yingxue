@@ -68,8 +68,8 @@ export function setTeamMemberBudget(teamId: string, membershipId: string, monthl
 export function getTeamWallet(teamId: string, signal?: AbortSignal) {
     return http.get<TeamWallet>(`${teamPath(teamId)}/wallet`, { signal });
 }
-export function getTeamLedger(teamId: string, page: number, signal?: AbortSignal) {
-    return http.get<{ entries: TeamLedgerEntry[]; total: number; page: number; limit: number }>(`${teamPath(teamId)}/wallet/ledger`, { params: { page, limit: 20 }, signal });
+export function getTeamLedger(teamId: string, page: number, pageSize: number, signal?: AbortSignal) {
+    return http.get<{ entries: TeamLedgerEntry[]; total: number; page: number; limit: number }>(`${teamPath(teamId)}/wallet/ledger`, { params: { page, pageSize }, signal });
 }
 export function transferTeamCredits(teamId: string, input: { action: "fund" | "withdraw" | "allocate" | "reclaim"; membershipId?: string; amountMicrocredits: number; idempotencyKey: string }) {
     const path = input.action === "allocate" || input.action === "reclaim" ? `${teamPath(teamId)}/members/${encodeURIComponent(input.membershipId!)}/${input.action}` : `${teamPath(teamId)}/wallet/${input.action}`;

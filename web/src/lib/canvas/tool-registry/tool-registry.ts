@@ -84,7 +84,7 @@ export function resolveToolbarEntries(toolbar: ToolbarId, ctx: ToolContext, pref
     return buildEntriesWithSeparators(tools, ctx);
 }
 
-export function resolveMainToolbarLayout(ctx: ToolContext, prefs: ToolbarPrefs | null) {
+export function resolveMainToolbarLayout(ctx: ToolContext, prefs: ToolbarPrefs | null, quickCommandLimit = 4) {
     const dock: FloatingDockEntry[] = [];
     const more: FloatingDockCommand[] = [];
     const destructive: FloatingDockCommand[] = [];
@@ -97,7 +97,7 @@ export function resolveMainToolbarLayout(ctx: ToolContext, prefs: ToolbarPrefs |
                 destructive.push(entry);
                 continue;
             }
-            if (quickCommands >= 4) {
+            if (quickCommands >= quickCommandLimit) {
                 more.push(entry);
                 continue;
             }

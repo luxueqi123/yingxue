@@ -9,6 +9,7 @@ import { withReferenceImageSize, type ImageDimensions } from "@/lib/canvas/canva
 import { normalizeVideoDuration, normalizeVideoResolution } from "@/lib/video-generation-options";
 import { resolveImageBackgroundTransparency } from "@/lib/canvas/ltv-image-background";
 import { resolvedMediaConfig } from "@/lib/media-settings";
+import { videoDraftCapabilityFor } from "@/lib/model-capabilities";
 import type { CanvasAudioSettingKey } from "./canvas-audio-settings-popover";
 import type { CanvasNodeGenerationMode } from "./canvas-node-prompt-panel";
 export function modeDisplayName(mode: CanvasNodeGenerationMode) {

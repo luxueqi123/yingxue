@@ -5,6 +5,7 @@ import { Ellipsis, Palette, Info, Settings2 } from "lucide-react";
 
 import { FloatingDock } from "@/components/ui/aceternity/floating-dock";
 import { SpotlightSurface } from "@/components/ui/aceternity/spotlight-surface";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { CanvasAppearanceControls } from "@/components/canvas/canvas-appearance-controls";
 import { useCanvasOverlayLayer } from "@/components/canvas/canvas-overlay-layer";
 import { CanvasCreateMenu, type CanvasCreateCommand } from "@/components/canvas/canvas-create-menu";
@@ -253,7 +254,8 @@ export function CanvasToolbar({
         handlers,
     };
 
-    const { dock, more, destructive } = resolveMainToolbarLayout(ctx, prefs);
+    const mobile = useMediaQuery("(max-width: 767px)");
+    const { dock, more, destructive } = resolveMainToolbarLayout(ctx, prefs, mobile ? 1 : 4);
     const settingsCommand = { id: "tool-settings", label: t("canvasC.toolbar.settings", "工具栏设置"), icon: <Settings2 />, onClick: handlers.onToggleSettingsPanel };
 
     // 中央空白起点与主工具栏共用同一份命令解析，避免素材类型和插件节点逐渐分叉。

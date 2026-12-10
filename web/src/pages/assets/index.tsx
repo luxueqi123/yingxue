@@ -702,7 +702,7 @@ export default function AssetsPage() {
     return (
         <>
             <WorkspacePage grid className="library-page assets-library-page canvas-library-page">
-                <header className="assets-library-header">
+                <div className="studio-band assets-library-header">
                     <div className="assets-header-main">
                         <div className="assets-header-identity">
                             <div className="assets-header-title-row">
@@ -813,7 +813,7 @@ export default function AssetsPage() {
                             }}
                         />
                     </CollectionToolbar>
-                </header>
+                </div>
 
                 <div className="collection-content assets-collection-content">
                     <div className="assets-collection-layout">

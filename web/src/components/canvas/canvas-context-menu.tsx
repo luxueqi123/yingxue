@@ -1,5 +1,6 @@
 import type { InterfaceTranslate } from "@/lib/interface-locale";
 import { AnimatePresence } from "motion/react";
+import { createPortal } from "react-dom";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import {
     ArrowLeft,
@@ -215,7 +216,7 @@ export function CanvasNodeContextMenu({
         />
     ) : null;
 
-    return (
+    return createPortal(
         <>
             <SpotlightSurface
                 spotlightColor={theme.toolbar.itemHover}
@@ -388,7 +389,8 @@ export function CanvasNodeContextMenu({
                     />
                 ) : null}
             </AnimatePresence>
-        </>
+        </>,
+        document.body,
     );
 }
 

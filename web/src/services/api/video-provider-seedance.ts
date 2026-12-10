@@ -145,7 +145,10 @@ async function buildSeedanceVideosPayload(config: AiConfig, model: string, promp
     if (options?.videoEditOperation === "reference_to_video") {
         if (imageUrls.length) imagePayload.reference_image_urls = imageUrls;
     } else if (hasExplicitVideoFrames(options)) {
-        imagePayload.image_urls = orderedImageUrls(imageUrls, imagePlan.map(({ role }) => role));
+        imagePayload.image_urls = orderedImageUrls(
+            imageUrls,
+            imagePlan.map(({ role }) => role),
+        );
     } else if (imageUrls.length) {
         imagePayload.image_url = imageUrls[0];
         if (imageUrls.length > 1) imagePayload.reference_image_urls = imageUrls.slice(1);

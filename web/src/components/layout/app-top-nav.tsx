@@ -44,6 +44,7 @@ export function AppWorkspaceShell({ children }: { children: ReactNode }) {
     const ltvHome = pathname === "/" || pathname === "/home";
     const sidebarCollapsed = !mobileViewport && desktopSidebarCollapsed;
     const teamWorkspace = pathname.startsWith("/teams/");
+    const effectiveSidebarCollapsed = !mobileViewport && desktopSidebarCollapsed;
 
     const isMobileViewport = () => mobileViewport;
 
@@ -55,11 +56,11 @@ export function AppWorkspaceShell({ children }: { children: ReactNode }) {
         return () => viewport.removeEventListener("change", update);
     }, []);
     useEffect(() => {
-        if (dramaStudio) setMobileSidebarExpanded(false);
-    }, [dramaStudio]);
+        setMobileSidebarExpanded(false);
+    }, [pathname, search, mobileViewport]);
 
     const toggleSidebar = () => {
-        if (isMobileViewport()) {
+        if (mobileViewport) {
             setMobileSidebarExpanded((current) => !current);
             return;
         }
@@ -85,7 +86,7 @@ export function AppWorkspaceShell({ children }: { children: ReactNode }) {
     };
 
     const handleNavClick = () => {
-        if (isMobileViewport()) setMobileSidebarExpanded(false);
+        if (mobileViewport) setMobileSidebarExpanded(false);
     };
 
     // ⌘K / Ctrl+K 全局呼出搜索面板。

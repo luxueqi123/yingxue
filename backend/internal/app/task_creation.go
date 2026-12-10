@@ -46,6 +46,10 @@ func (s *Service) CreateTask(userID string, req CreateTaskRequest) (*model.Task,
 	if err != nil {
 		return nil, err
 	}
+	draftBinding, err := s.prepareVideoDraftTask(userID, &req, normalizedInput)
+	if err != nil {
+		return nil, err
+	}
 	if err := s.requireTaskGenerationFeatures(userID, req.ProjectID, taskType, req.Operation, req.workbenchKind, normalizedInput); err != nil {
 		return nil, err
 	}
@@ -196,6 +200,11 @@ func (s *Service) CreateTask(userID string, req CreateTaskRequest) (*model.Task,
 	task.ProtocolBindingJSON, err = s.captureTaskProtocolBinding(normalizedInput, selected)
 	if err != nil {
 		return nil, err
+	}
+	if draftBinding != nil {
+		if err := requireSameVideoDraftBinding(*draftBinding, task.ProtocolBindingJSON); err != nil {
+			return nil, err
+		}
 	}
 	if req.admission != nil {
 		task.ID = req.admission.ID
@@ -368,7 +377,8 @@ func (s *Service) resolveTaskModelSelection(userID string, input map[string]any,
 			return nil, input, err
 		}
 		intent := ModelRequestIntentFromTaskInput(input, taskType, operation)
-		routed, err := s.ResolveLogicalModel(access, logicalModelID, intent)
+		metadata, _ := input["metadata"].(map[string]any)
+		routed, err := s.resolveLogicalModel(access, logicalModelID, intent, metadataString(metadata, "videoDraftRouteId"))
 		if err != nil {
 			return nil, input, err
 		}

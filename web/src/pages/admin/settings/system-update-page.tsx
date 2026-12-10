@@ -14,7 +14,7 @@ const phaseLabels: Record<UpdatePhase, string> = {
     checking: "正在检查",
     ready: "可更新",
     no_update: "已是最新",
-    waiting_release: "等待自动构建",
+    waiting_release: "等待安装包",
     preflight: "前置检查",
     backing_up: "正在备份",
     pulling: "拉取镜像",
@@ -88,7 +88,22 @@ export default function SystemUpdatePage() {
     }, [load, status]);
 
     const operationActive = Boolean(status && (activePhases.has(status.operation.phase) || status.sourceProbe?.status === "running")) || sourceBusy;
-    const blockingCheckFailed = status?.checks.some((check) => check.blocking && check.status === "failed") ?? true;
+    const blockingCheck = status?.checks.find((check) => check.blocking && check.status === "failed");
+    const waitingForRelease = status?.operation.phase === "waiting_release";
+    const syncRunsURL = waitingForRelease && status?.upstreamVersion && /^[\w.-]+\/[\w.-]+$/.test(status.repository) ? `https://github.com/${status.repository}/actions/workflows/sync-upstream-release.yml` : undefined;
+    const installStatus = !status?.connected
+        ? "请先恢复与更新器的连接。"
+        : sourceDirty
+          ? "保存更新来源后，请重新检查版本。"
+          : waitingForRelease
+            ? `映雪TV 暂无对应上游 ${status?.upstreamVersion || "新版"} 的可安装版本。`
+            : blockingCheck
+              ? `${blockingCheck.label}未通过。`
+              : status?.operation.phase === "no_update"
+                ? "当前已安装最新可用版本。"
+                : status?.rolling
+                  ? "新版通过检查后切换，期间可继续使用网站。"
+                  : "更新切换期间，站点会暂时不可用。";
 
     const requestCheck = useCallback(
         async (notify = true) => {
@@ -99,7 +114,7 @@ export default function SystemUpdatePage() {
                 setStatus(next);
                 setLoadError("");
                 if (notify) {
-                    if (next.operation.phase === "waiting_release") message.info("已发现影策新版，构建通过后可安装");
+                    if (next.operation.phase === "waiting_release") message.info("已发现上游新版，映雪TV 安装包尚未发布");
                     else message.success(next.updateAvailable ? `发现新版本 ${next.latestRelease?.version}` : "当前已是最新版本");
                 }
             } catch (error) {
@@ -120,11 +135,12 @@ export default function SystemUpdatePage() {
     }, [checking, operationActive, requestCheck, sourceDirty, starting, status?.operation.phase]);
 
     const requestStart = async () => {
-        if (!status?.latestRelease || !status.updateAvailable || starting) return;
+        if (!status?.latestRelease || !status.updateAvailable || starting || operationActive || checking || sourceDirty || blockingCheck) return;
         setStarting(true);
         try {
             const next = await startSystemUpdate(status.latestRelease.version);
             setStatus(next);
+            message.success(`更新任务已启动，目标版本 ${status.latestRelease.version}`);
         } catch (error) {
             message.error(error instanceof Error ? error.message : "无法开始更新");
             await load(false);
@@ -176,7 +192,7 @@ export default function SystemUpdatePage() {
             description="检查 GitHub Release，并在完成备份、迁移和健康验证后切换版本。"
             scroll
             actions={
-                <Button icon={<RefreshCw className="size-4" />} loading={checking} disabled={operationActive || sourceDirty || !status?.supported} onClick={() => void requestCheck()}>
+                <Button icon={<RefreshCw className="size-4" />} loading={checking} disabled={operationActive || sourceDirty || starting} onClick={() => void requestCheck()}>
                     检查更新
                 </Button>
             }
@@ -201,12 +217,24 @@ export default function SystemUpdatePage() {
                         layout="stacked"
                         icon={<ServerCog className="size-4" />}
                         title="可用版本"
-                        description={status?.operation.phase === "waiting_release" ? `影策 ${status.upstreamVersion} 构建通过后可安装。` : undefined}
                         status={<PhaseBadge phase={status?.operation.phase ?? "idle"} />}
                         footer={
                             <>
-                                <span className="text-xs leading-5 text-foreground/50">{status?.rolling ? "新版通过检查后切换，期间可继续使用网站。" : "更新切换期间，站点会暂时不可用。"}</span>
-                                <Button type="primary" loading={starting} disabled={!status?.connected || !status.updateAvailable || operationActive || checking || sourceDirty || blockingCheckFailed} onClick={() => void requestStart()}>
+                                <span id="system-update-availability" className="text-xs leading-5 text-foreground/65">
+                                    {installStatus}
+                                    {syncRunsURL ? (
+                                        <a className="ml-2 underline" href={syncRunsURL} target="_blank" rel="noreferrer">
+                                            查看上游同步记录
+                                        </a>
+                                    ) : null}
+                                </span>
+                                <Button
+                                    type="primary"
+                                    loading={starting}
+                                    disabled={!status?.connected || !status.updateAvailable || operationActive || checking || sourceDirty || Boolean(blockingCheck)}
+                                    aria-describedby="system-update-availability"
+                                    onClick={() => void requestStart()}
+                                >
                                     一键更新
                                 </Button>
                             </>
@@ -227,7 +255,7 @@ export default function SystemUpdatePage() {
                                 ) : null}
                                 <div>
                                     <span>最新发布</span>
-                                    <strong>{status?.latestRelease?.version || (status?.operation.phase === "waiting_release" ? "等待自动构建" : "尚未检查")}</strong>
+                                    <strong>{status?.latestRelease?.version || (waitingForRelease ? "尚无安装包" : "尚未检查")}</strong>
                                     {status?.latestRelease?.prerelease ? <AdminStatusBadge label="预览版" tone="warning" /> : null}
                                     {status?.updateAvailable ? <AdminStatusBadge label="可更新" tone="success" /> : null}
                                 </div>

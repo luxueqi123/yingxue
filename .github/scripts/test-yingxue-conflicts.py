@@ -48,9 +48,11 @@ class ConflictResolution(unittest.TestCase):
         return f'''package database
 
 const CurrentSchemaVersion int64 = {2 if extra else 1}
+const baseMigrationVersion int64 = 1
+const baseMigrationName = "base"
 
 var schemaMigrations = []migration{{
-\t{{version: 1, name: "base", checksum: "sha256:base", apply: applybase}},{suffix}
+\t{{version: baseMigrationVersion, name: baseMigrationName, checksum: "sha256:base", apply: applybase}},{suffix}
 }}
 
 var yingceSchemaMigrations = []migration{{

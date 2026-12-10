@@ -47,7 +47,7 @@ import { loadAssetsForUse, saveRemoteUserDataNow } from "@/services/user-data-sy
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useThemePack } from "@/themes/use-theme-pack";
 import { cn } from "@/lib/utils";
-import { useUserStore } from "@/stores/use-user-store";
+import { useUserStore, type HomeHallMode } from "@/stores/use-user-store";
 import type { PromptOptimizerProvider } from "@/lib/plugins/plugin-types";
 import { promptOptimizerPlugin, PROMPT_OPTIMIZER_PLUGIN_ID } from "@/lib/plugins/builtin/prompt-optimizer";
 import { createPluginHostContext } from "@/services/plugin-host";
@@ -108,8 +108,12 @@ import { useCreationConversationRoute } from "./use-creation-conversation-route"
 import { creationVideoConfig, creationVideoSettings } from "./creation-generation-config";
 import { trackSiteTrafficAction } from "@/services/site-traffic";
 import { creationCollectionCapabilities, creationInputIssues } from "./creation-input-policy";
+import { getPublicHomeHallConfig } from "@/services/api/auth";
+import { SegmentedControl } from "@/components/ui/base/segmented-control";
 
 const AssetLibraryPickerModal = lazy(() => import("@/components/assets/asset-library-picker-modal").then((module) => ({ default: module.AssetLibraryPickerModal })));
+const DiscoverHall = lazy(() => import("@/pages/discover"));
+const InspirationHall = lazy(() => import("@/pages/inspirations"));
 const loadCreationRuntime = () => import("./creation-runtime");
 type CreationRuntime = Awaited<ReturnType<typeof loadCreationRuntime>>;
 
@@ -201,7 +205,29 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
     const historyTimerRef = useRef<number | null>(null);
     const remoteHistorySnapshots = useRef(new WeakSet<CreationConversation[]>());
     const [historySync, setHistorySync] = useState<HistorySyncStatus>({ phase: "local" });
-    const inspirationSourcesVisible = useUserStore((state) => state.features.inspirationSourcesVisible);
+    const storeInspirationSourcesVisible = useUserStore((state) => state.features.inspirationSourcesVisible);
+    const storeHomeHallMode = useUserStore((state) => state.features.homeHallMode);
+    const [publicHomeHall, setPublicHomeHall] = useState<{ homeHallMode: HomeHallMode; inspirationSourcesVisible: boolean } | null>(null);
+    const [bothActiveHall, setBothActiveHall] = useState<"discover" | "inspirations">("discover");
+
+    useEffect(() => {
+        if (workspaceTeamId || userId) {
+            setPublicHomeHall(null);
+            return;
+        }
+        const controller = new AbortController();
+        void getPublicHomeHallConfig(controller.signal)
+            .then((res) => {
+                if (!controller.signal.aborted) setPublicHomeHall(res);
+            })
+            .catch(() => {
+                // 保持默认配置兜底
+            });
+        return () => controller.abort();
+    }, [userId, workspaceTeamId]);
+
+    const effectiveHomeHallMode: HomeHallMode = userId ? storeHomeHallMode : publicHomeHall?.homeHallMode || storeHomeHallMode;
+    const inspirationSourcesVisible = userId ? storeInspirationSourcesVisible : (publicHomeHall?.inspirationSourcesVisible ?? storeInspirationSourcesVisible);
     const [conversationScope, setConversationScope] = useState<string | null>(() => (initialConversationSnapshot ? activeConversationScope : null));
     const [mode, setMode] = useState<CreationMode>(() =>
         workspaceTeamId ? initialComposerPreferences.mode || "text" : initialComposerPreferences.mode || defaultCreationMode,
@@ -629,7 +655,7 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
                                 (item) =>
                                     runtime.applyGenerationConsumerEffect(item, effectKey, (current) => ({
                                         ...current,
-                                        status: "done" as const,
+                                        status: current.mode === "image" ? current.status : ("done" as const),
                                         content: current.mode === "video" ? t("create.status.videoGenerated") : t("create.status.imageGenerated"),
                                         error: undefined,
                                         errorKind: undefined,
@@ -1420,7 +1446,6 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
                                     (item) =>
                                         runtime.applyGenerationConsumerEffect(item, effectKey, (current) => ({
                                             ...current,
-                                            status: "done" as const,
                                             content: t("create.status.imageGenerated"),
                                             ...(resultUrls.length ? { resultUrls: Array.from(new Set([...(current.resultUrls || []), ...resultUrls])) } : {}),
                                             ...(resultStorageKeys.length ? { resultStorageKeys: Array.from(new Set([...(current.resultStorageKeys || []), ...resultStorageKeys])) } : {}),
@@ -1430,21 +1455,31 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
                             { signal: requestLifecycle.signal },
                         );
                         const urls = runtime.generationTaskMaterializedUrls(materialized);
-                        if (!urls.length) throw new Error(t("create.page.imageResultUnavailable"));
-                        return urls;
+                        const storageKeys = runtime.generationTaskMaterializedStorageKeys(materialized);
+                        if (!urls.length && !storageKeys.length) throw new Error(t("create.page.imageResultUnavailable"));
+                        return { urls, storageKeys };
                     }),
                 );
-                const resultUrls = storedImages.flatMap((entry) => (entry.status === "fulfilled" ? entry.value : []));
+                const results = storedImages.flatMap((entry) => (entry.status === "fulfilled" ? [entry.value] : []));
+                const resultUrls = results.flatMap(({ urls }) => urls);
+                const resultStorageKeys = results.flatMap(({ storageKeys }) => storageKeys);
                 const resourceFailures = storedImages.filter((entry): entry is PromiseRejectedResult => entry.status === "rejected");
                 const failedCount = taskFailures.length + resourceFailures.length;
-                if (!resultUrls.length) {
-                    // 只要有一张图是“页面没跟上”而不是后端确认失败，就交给恢复监听继续跟进，而不是整条判失败。
-                    const reasons = [...taskFailures, ...resourceFailures].map((entry) => entry.reason);
-                    const reason = reasons.find((candidate) => !runtime.isGenerationTaskTerminalError(candidate)) ?? reasons[0];
+                const reasons = [...taskFailures, ...resourceFailures].map((entry) => entry.reason);
+                const interrupted = reasons.find((reason) => !runtime.isGenerationTaskTerminalError(reason));
+                if (interrupted || !results.length) {
+                    // 一张图连接中断时，已返回的图片也不能让整批任务提前结束。
+                    const reason = interrupted ?? reasons[0];
                     throw reason instanceof Error ? reason : new Error(t("create.page.noImageResult"));
                 }
-                if (failedCount) toast.warning(t("create.page.imagesPartiallyGenerated", { done: resultUrls.length, failed: failedCount }));
-                updateOriginAssistant((item) => ({ ...item, content: failedCount ? t("create.status.imagesPartiallyGenerated", { done: resultUrls.length, failed: failedCount }) : t("create.status.imageGenerated") }));
+                const done = resultStorageKeys.length || resultUrls.length;
+                if (failedCount) toast.warning(t("create.page.imagesPartiallyGenerated", { done, failed: failedCount }));
+                updateOriginAssistant((item) => ({
+                    ...item,
+                    content: failedCount ? t("create.status.imagesPartiallyGenerated", { done, failed: failedCount }) : t("create.status.imageGenerated"),
+                    ...(resultUrls.length ? { resultUrls: Array.from(new Set([...(item.resultUrls || []), ...resultUrls])) } : {}),
+                    ...(resultStorageKeys.length ? { resultStorageKeys: Array.from(new Set([...(item.resultStorageKeys || []), ...resultStorageKeys])) } : {}),
+                }));
             } else {
                 const result = await runtime.runGenerationOperationOnce(retryContext?.clientOperationId, () =>
                     runtime.runBackendGenerationTask({
@@ -1869,6 +1904,14 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
         },
     };
 
+    const showHistorySyncBanner = historySync.phase === "error" || historySync.phase === "conflict" || Boolean(historySync.unresolvedCount) || Boolean(historySync.message);
+    const historyTrigger = (
+        <button type="button" className="creation-history-entry" aria-label={t("create.page.viewHistory")} aria-expanded={historyOpen} onClick={() => setHistoryOpen(true)}>
+            <History aria-hidden="true" />
+            <span>{t("create.history.title")}</span>
+        </button>
+    );
+
     return (
         <>
             <div className={cn("creation-home relative flex min-h-0 flex-col overflow-hidden", embedded ? "creation-home-embedded" : focused ? "creation-home-focused" : "h-full")}>
@@ -1885,7 +1928,7 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
                 </p>
                 ) : null}
                 {conversationStorageError ? (
-                    <p role="status" className="mx-auto mb-3 max-w-3xl px-4 text-xs text-foreground/55">
+                    <p role="status" className="relative z-10 mx-auto mb-3 max-w-3xl px-4 text-xs text-foreground/55">
                         本地历史读取失败，当前会话仍保留。 {conversationStorageError}{" "}
                         <button
                             type="button"
@@ -1935,6 +1978,40 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
                 </section>
                 {!embedded && !focused && <CreationRecentCanvases onRequireLogin={requestLogin} />}
                 {!embedded && !focused && !workspaceTeamId && <FeaturedCreations />}
+                {!embedded && !focused && !workspaceTeamId && effectiveHomeHallMode !== "inspirations" && (
+                    <>
+                        {effectiveHomeHallMode === "both" && (
+                            <div className="mx-auto mt-8 flex w-[min(1180px,100%)]">
+                                <SegmentedControl
+                                    ariaLabel="切换发现广场与灵感大厅"
+                                    value={bothActiveHall}
+                                    options={[{ value: "discover", label: "发现广场" }, { value: "inspirations", label: "灵感大厅" }]}
+                                    onChange={(value) => setBothActiveHall(value as "discover" | "inspirations")}
+                                />
+                            </div>
+                        )}
+                        <Suspense fallback={null}>
+                            {effectiveHomeHallMode === "discover" || bothActiveHall === "discover" ? (
+                                <DiscoverHall />
+                            ) : (
+                                <InspirationHall onUse={(item) => startPrompt(item.mode, fillablePrompt(item))} />
+                            )}
+                        </Suspense>
+                        {effectiveHomeHallMode === "both" && bothActiveHall === "inspirations" && inspirationSourcesVisible && (
+                            <div className="creation-source-notice">
+                                <details>
+                                    <summary>{t("create.page.sourcesSummary")}</summary>
+                                    {declaredInspirationSources().map((source) => (
+                                        <p key={source.name ?? source.label}>
+                                            {source.notice}
+                                            {source.repository && <a href={source.repository} target="_blank" rel="noreferrer">{source.name ?? source.label}</a>}
+                                        </p>
+                                    ))}
+                                </details>
+                            </div>
+                        )}
+                    </>
+                )}
             </main>
             </>
                 ) : (

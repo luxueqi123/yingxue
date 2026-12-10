@@ -16,6 +16,7 @@ import { useCanvasStore } from "@/stores/canvas/use-canvas-store";
 import { cinematicStoryboardColumns } from "@/lib/canvas/canvas-project-domain";
 import { restoreStoryboardTaskResult } from "@/services/storyboard-task-result";
 import { generationTaskMetadata } from "@/lib/canvas/canvas-project-generation";
+import { restoreVideoDraftAfterUpgradeFailure } from "@/lib/canvas/canvas-task-state";
 import { nodeGenerationPrompt } from "@/lib/canvas/generation-contract";
 import { generationFailureMetadata } from "@/lib/generation-error";
 import { runGenerationConsumer } from "@/services/generation-consumer-lifecycle";
@@ -113,7 +114,18 @@ export async function recoverCanvasGenerationTaskNode(input: {
         if (input.completed.projectId && input.completed.projectId !== input.projectId) throw new Error(translate("canvasPage.taskRecovery.notThisCanvas"));
         if (!isCurrentProject()) return;
         if (input.completed.status === "failed" || input.completed.status === "cancelled") {
-            throw new Error(input.completed.error || (input.completed.status === "cancelled" ? translate("canvasPage.taskStatus.canceled") : translate("canvasPage.taskStatus.failed")));
+            const details = input.completed.error || (input.completed.status === "cancelled" ? translate("canvasPage.taskStatus.canceled") : translate("canvasPage.taskStatus.failed"));
+            if (!input.continuationOnly && input.node.metadata?.videoDraftStage === "final_generating") {
+                input.setNodes((current) =>
+                    current.map((node) =>
+                        node.id === input.node.id && node.metadata?.taskId === input.completed.id && node.metadata.videoDraftStage === "final_generating"
+                            ? { ...node, metadata: restoreVideoDraftAfterUpgradeFailure({ ...node.metadata, ...generationTaskMetadata(input.completed) }, details) }
+                            : node,
+                    ),
+                );
+                return;
+            }
+            throw new Error(details);
         }
         if (!input.continuationOnly) {
                 if (input.node.type === CanvasNodeType.Script && (input.completed.type === "agent_storyboard_rows" || (input.completed.type === "canvas_text" && input.completed.operation === "storyboard"))) {

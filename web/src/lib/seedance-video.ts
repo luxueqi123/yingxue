@@ -4,7 +4,7 @@ import type { ReferenceImage } from "@/types/image";
 import type { ReferenceAudio, ReferenceVideo } from "@/types/media";
 
 // Existing channel contract values; these are not a claim about every provider's current limits.
-export const SEEDANCE_REFERENCE_LIMITS = { images: 9, videos: 3, audios: 3, imageMaxBytes: 30 * 1048576, videoMaxBytes: 50 * 1048576, audioMaxBytes: 15 * 1048576 };
+export const SEEDANCE_REFERENCE_LIMITS = { images: 9, videos: 3, audios: 3, imageMaxBytes: 30 * 1048576, videoMaxBytes: 200 * 1048576, audioMaxBytes: 15 * 1048576 };
 export const seedanceResolutionOptions = [
     { label: "480P", value: "480p" },
     { label: "720P", value: "720p" },
@@ -38,7 +38,7 @@ export function isSeedanceVideoModel(model: string): boolean {
     return /seedance/i.test(model);
 }
 export function isSeedanceFastModel(model: string): boolean {
-    return isSeedanceVideoModel(model) && /fast/i.test(model);
+    return isSeedanceVideoModel(model) && /(?:^|[-_.])(fast|mini|flash)(?:$|[-_.0-9])/i.test(model);
 }
 export function isArkPlanBaseUrl(baseUrl: string): boolean {
     return /\/api\/plan\/v3/i.test(baseUrl);

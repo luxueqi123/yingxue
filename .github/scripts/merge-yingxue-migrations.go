@@ -229,7 +229,15 @@ func readEntry(positions *token.FileSet, source []byte, item ast.Expr) (migratio
 		if !ok {
 			continue
 		}
-		value, ok := pair.Value.(*ast.BasicLit)
+		field := pair.Value
+		if key.Name == "name" || key.Name == "version" {
+			if ref, ok := field.(*ast.Ident); ok && ref.Obj != nil && ref.Obj.Kind == ast.Con {
+				if declaration, ok := ref.Obj.Decl.(*ast.ValueSpec); ok && len(declaration.Names) == 1 && len(declaration.Values) == 1 {
+					field = declaration.Values[0]
+				}
+			}
+		}
+		value, ok := field.(*ast.BasicLit)
 		if !ok {
 			continue
 		}
@@ -239,15 +247,15 @@ func readEntry(positions *token.FileSet, source []byte, item ast.Expr) (migratio
 			result.name, err = strconv.Unquote(value.Value)
 		case "version":
 			result.version, err = strconv.ParseInt(value.Value, 10, 64)
-			result.versionStart = positions.Position(value.Pos()).Offset - start
-			result.versionEnd = positions.Position(value.End()).Offset - start
+			result.versionStart = positions.Position(pair.Value.Pos()).Offset - start
+			result.versionEnd = positions.Position(pair.Value.End()).Offset - start
 		}
 		if err != nil {
 			return result, err
 		}
 	}
 	if result.name == "" || result.version <= 0 {
-		return result, fmt.Errorf("expected a literal version and name for each migration")
+		return result, fmt.Errorf("expected a positive integer version and a string name for each migration")
 	}
 	var canonical bytes.Buffer
 	if err := format.Node(&canonical, positions, entry); err != nil {
@@ -282,7 +290,7 @@ func mergeLedgers(base, left, right []byte) ([]byte, error) {
 	for _, name := range ledgers {
 		ancestor, local, incoming := previous.ledgers[name], ours.ledgers[name], theirs.ledgers[name]
 		count := len(ancestor.entries)
-		if len(incoming.entries) < count || !slices.EqualFunc(ancestor.entries, incoming.entries[:count], func(a, b migration) bool { return a.canonical == b.canonical }) {
+		if len(incoming.entries) < count || !slices.EqualFunc(ancestor.entries, incoming.entries[:count], sameMigration) {
 			return nil, fmt.Errorf("upstream changed published %s entries", name)
 		}
 		var version int64
@@ -322,6 +330,10 @@ func withoutLedgers(file migrations) []byte {
 	return apply(file.source, edits)
 }
 
+func sameMigration(a, b migration) bool {
+	return a.version == b.version && a.name == b.name && a.canonical == b.canonical
+}
+
 func checkLedgerPrefixes(beforePath, afterPath string) error {
 	beforeBytes, err := os.ReadFile(beforePath)
 	if err != nil {
@@ -341,7 +353,7 @@ func checkLedgerPrefixes(beforePath, afterPath string) error {
 	}
 	for _, name := range ledgers {
 		old, next := before.ledgers[name].entries, after.ledgers[name].entries
-		if len(next) < len(old) || !slices.EqualFunc(old, next[:len(old)], func(a, b migration) bool { return a.canonical == b.canonical }) {
+		if len(next) < len(old) || !slices.EqualFunc(old, next[:len(old)], sameMigration) {
 			return fmt.Errorf("published entries in %s must be preserved", name)
 		}
 	}

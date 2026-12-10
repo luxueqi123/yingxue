@@ -56,6 +56,7 @@ export function UserOSSSettingsForm() {
     const isQiniuKodo = provider === "qiniu";
     const isVolcengineTOS = provider === "volcengine";
     const isS3 = provider === "s3";
+    const personalOSSAllowed = setting?.allowUserS3 !== false;
     const s3Preset = Form.useWatch("s3Preset", form) || "custom";
     const hasCurrentProviderSecret = Boolean(setting && setting.provider === provider && setting.hasAccessKeySecret);
     const accessKeyIdLabel = isTencentCOS ? "SecretId" : isQiniuKodo ? "AccessKey" : isVolcengineTOS ? "Access Key ID" : "AccessKey ID";
@@ -118,6 +119,7 @@ export function UserOSSSettingsForm() {
     };
 
     const testConnection = async () => {
+        if (!personalOSSAllowed) return message.error(t("account.layout.oss.s3NotAllowed"));
         const values = await form.validateFields();
         const validationError = validateOSSConnectionDraft(values);
         if (validationError) {
@@ -139,7 +141,7 @@ export function UserOSSSettingsForm() {
     };
 
     return (
-        <Form form={form} layout="vertical" requiredMark={false} disabled={loading} onValuesChange={(changed) => changesRequireOSSRetest(changed) && setTestStale(true)}>
+        <Form form={form} layout="vertical" requiredMark={false} disabled={loading || !personalOSSAllowed} onValuesChange={(changed) => changesRequireOSSRetest(changed) && setTestStale(true)}>
             <div className="mb-3 flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
                 <div className="min-w-0">
                     <div className="flex items-center gap-2 text-sm font-semibold">
@@ -147,6 +149,7 @@ export function UserOSSSettingsForm() {
                         {t("account.layout.oss.title")}
                     </div>
                     <p className="mt-1 max-w-3xl text-xs leading-5 text-foreground/55">{t("account.layout.oss.description")}</p>
+                    {!personalOSSAllowed ? <p className="mt-1 text-xs text-amber-600">平台管理员已关闭个人对象存储，当前配置仅供查看。</p> : null}
                 </div>
                 <div className="flex shrink-0 gap-2">
                     <StatusBadge tone={setting?.enabled ? "success" : "neutral"} label={setting?.enabled ? t("layoutExtrasUi.ossEnabled" as InterfaceMessageKey) : t("layoutExtrasUi.ossDisabled" as InterfaceMessageKey)} />
@@ -162,9 +165,29 @@ export function UserOSSSettingsForm() {
                 </Form.Item>
                 <Form.Item name="provider" label={t("layoutExtrasUi.ossProviderLabel" as InterfaceMessageKey)} rules={[{ required: true, message: t("layoutExtrasUi.ossProviderRequired" as InterfaceMessageKey) }]} className="mb-3">
                     <Select
-                        options={[{ label: t("account.layout.oss.providers.aliyun"), value: "aliyun" }, { label: t("account.layout.oss.providers.tencent"), value: "tencent" }, { label: t("account.layout.oss.providers.qiniu"), value: "qiniu" }, { label: t("account.layout.oss.providers.volcengine"), value: "volcengine" }, { label: t("account.layout.oss.providers.s3"), value: "s3", disabled: setting?.allowUserS3 === false }]}
+                        options={[
+                            { label: t("account.layout.oss.providers.aliyun"), value: "aliyun" },
+                            { label: t("account.layout.oss.providers.tencent"), value: "tencent" },
+                            { label: t("account.layout.oss.providers.qiniu"), value: "qiniu" },
+                            { label: t("account.layout.oss.providers.volcengine"), value: "volcengine" },
+                            { label: t("account.layout.oss.providers.s3"), value: "s3", disabled: setting?.allowUserS3 === false },
+                        ]}
                         onChange={(nextProvider: OSSFormValues["provider"]) => {
-                            if (nextProvider !== provider) form.setFieldsValue({ s3Preset: "custom", region: "", endpoint: "", cdnBaseUrl: "", cdnAuthMode: "", requireCDN: false, allowPrivateProxy: false, bucket: "", accessKeyId: "", accessKeySecret: "", sessionToken: "", pathStyle: false });
+                            if (nextProvider !== provider)
+                                form.setFieldsValue({
+                                    s3Preset: "custom",
+                                    region: "",
+                                    endpoint: "",
+                                    cdnBaseUrl: "",
+                                    cdnAuthMode: "",
+                                    requireCDN: false,
+                                    allowPrivateProxy: false,
+                                    bucket: "",
+                                    accessKeyId: "",
+                                    accessKeySecret: "",
+                                    sessionToken: "",
+                                    pathStyle: false,
+                                });
                         }}
                     />
                 </Form.Item>
@@ -179,15 +202,7 @@ export function UserOSSSettingsForm() {
                 <Form.Item
                     name="endpoint"
                     label={isQiniuKodo ? t("account.layout.oss.uploadEndpoint") : "Endpoint"}
-                    extra={
-                        isS3
-                            ? getS3PresetHints(s3Preset).help
-                            : isTencentCOS
-                              ? t("account.layout.oss.endpointHintTencent")
-                              : isVolcengineTOS
-                                ? t("account.layout.oss.endpointHintVolcengine")
-                                : undefined
-                    }
+                    extra={isS3 ? getS3PresetHints(s3Preset).help : isTencentCOS ? t("account.layout.oss.endpointHintTencent") : isVolcengineTOS ? t("account.layout.oss.endpointHintVolcengine") : undefined}
                     className="mb-3"
                 >
                     <Input
@@ -209,15 +224,7 @@ export function UserOSSSettingsForm() {
                 <Form.Item
                     name="cdnBaseUrl"
                     label={isQiniuKodo ? t("account.layout.oss.cdnQiniu") : isS3 ? t("account.layout.oss.cdnS3") : t("account.layout.oss.cdnDefault")}
-                    extra={
-                        isTencentCOS
-                            ? t("account.layout.oss.cdnHintTencent")
-                            : isQiniuKodo
-                              ? t("account.layout.oss.cdnHintQiniu")
-                              : isVolcengineTOS
-                                ? t("account.layout.oss.cdnHintVolcengine")
-                                : t("account.layout.oss.cdnHintAliyun")
-                    }
+                    extra={isTencentCOS ? t("account.layout.oss.cdnHintTencent") : isQiniuKodo ? t("account.layout.oss.cdnHintQiniu") : isVolcengineTOS ? t("account.layout.oss.cdnHintVolcengine") : t("account.layout.oss.cdnHintAliyun")}
                     rules={[{ type: "url", message: t("account.layout.oss.cdnInvalid") }]}
                     className="mb-3"
                 >
@@ -244,10 +251,28 @@ export function UserOSSSettingsForm() {
                     <Input spellCheck={false} placeholder={DEFAULT_OSS_PATH_PREFIX} />
                 </Form.Item>
                 <Form.Item name="accessKeyId" label={accessKeyIdLabel} className="mb-3 xl:col-span-1">
-                    <Input autoComplete="off" spellCheck={false} placeholder={isTencentCOS ? t("account.layout.oss.keyIdTencent") : isQiniuKodo ? t("account.layout.oss.keyIdQiniu") : isVolcengineTOS ? t("account.layout.oss.keyIdVolcengine") : t("account.layout.oss.keyIdAliyun")} />
+                    <Input
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder={isTencentCOS ? t("account.layout.oss.keyIdTencent") : isQiniuKodo ? t("account.layout.oss.keyIdQiniu") : isVolcengineTOS ? t("account.layout.oss.keyIdVolcengine") : t("account.layout.oss.keyIdAliyun")}
+                    />
                 </Form.Item>
                 <Form.Item name="accessKeySecret" label={hasCurrentProviderSecret ? t("account.layout.oss.keepBlank", { label: accessKeySecretLabel }) : accessKeySecretLabel} className="mb-3 xl:col-span-2">
-                    <Input.Password autoComplete="new-password" spellCheck={false} placeholder={hasCurrentProviderSecret ? t("account.layout.oss.keepSecret") : isTencentCOS ? t("account.layout.oss.secretTencent") : isQiniuKodo ? t("account.layout.oss.secretQiniu") : isVolcengineTOS ? t("account.layout.oss.secretVolcengine") : t("account.layout.oss.secretAliyun")} />
+                    <Input.Password
+                        autoComplete="new-password"
+                        spellCheck={false}
+                        placeholder={
+                            hasCurrentProviderSecret
+                                ? t("account.layout.oss.keepSecret")
+                                : isTencentCOS
+                                  ? t("account.layout.oss.secretTencent")
+                                  : isQiniuKodo
+                                    ? t("account.layout.oss.secretQiniu")
+                                    : isVolcengineTOS
+                                      ? t("account.layout.oss.secretVolcengine")
+                                      : t("account.layout.oss.secretAliyun")
+                        }
+                    />
                 </Form.Item>
                 {isS3 ? (
                     <>
@@ -262,8 +287,18 @@ export function UserOSSSettingsForm() {
             </div>
 
             <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-                <div className="flex flex-wrap items-center gap-2"><span className="text-xs text-foreground/50">{savedAt ? t("account.layout.oss.savedAt", { time: savedAt }) : t("account.layout.oss.notSaved")}</span><ConnectionTestStatus result={testResult} stale={testStale} /></div>
-                <div className="flex flex-wrap gap-2"><Button loading={testing} onClick={() => void testConnection()}>{t("account.layout.oss.test")}</Button><Button type="primary" loading={saving} onClick={() => void save()}>{t("account.layout.oss.save")}</Button></div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-foreground/50">{savedAt ? t("account.layout.oss.savedAt", { time: savedAt }) : t("account.layout.oss.notSaved")}</span>
+                    <ConnectionTestStatus result={testResult} stale={testStale} />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    <Button loading={testing} onClick={() => void testConnection()}>
+                        {t("account.layout.oss.test")}
+                    </Button>
+                    <Button type="primary" loading={saving} onClick={() => void save()}>
+                        {t("account.layout.oss.save")}
+                    </Button>
+                </div>
             </div>
         </Form>
     );
@@ -316,5 +351,10 @@ function ConnectionTestStatus({ result, stale }: { result: OSSConnectionTestResu
     const { locale, t } = useInterfaceTranslation();
     if (stale) return <StatusBadge tone="warning" label={t("layoutExtrasUi.ossNeedsRetest" as InterfaceMessageKey)} />;
     if (!result) return null;
-    return <StatusBadge tone={result.ok ? "success" : "error"} label={result.ok ? (result.testedAt ? t("account.layout.oss.testPassedAt", { time: formatSavedAt(result.testedAt) }) : t("account.layout.oss.testPassedShort")) : result.message || t("account.layout.oss.testFailedShort")} />;
+    return (
+        <StatusBadge
+            tone={result.ok ? "success" : "error"}
+            label={result.ok ? (result.testedAt ? t("account.layout.oss.testPassedAt", { time: formatSavedAt(result.testedAt) }) : t("account.layout.oss.testPassedShort")) : result.message || t("account.layout.oss.testFailedShort")}
+        />
+    );
 }

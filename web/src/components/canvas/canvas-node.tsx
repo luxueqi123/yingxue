@@ -2,6 +2,7 @@ import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { type CSSProperties, type ReactNode } from "react";
 import { agentNodeEntranceDelay } from "@/lib/canvas/agent-canvas-entrance";
+import { registerCanvasScreenControl } from "@/lib/canvas/canvas-live-viewport";
 import {
     AlertCircle,
     BookOpenCheck,
@@ -306,6 +307,9 @@ export const CanvasNode = React.memo(function CanvasNode({
                     } as React.CSSProperties
                 }
                 onMouseDown={(event) => onMouseDown(event, data.id)}
+                onPointerDown={(event) => {
+                    if (event.pointerType === "touch") onMouseDown(event, data.id);
+                }}
                 onDoubleClick={(event) => {
                     if (isBatchRoot) {
                         event.stopPropagation();
@@ -976,14 +980,9 @@ function ConnectionSideRail({ side, scale, theme, visible = false, onPointerDown
     const { t } = useInterfaceTranslation();
     const handleRef = useRef<HTMLSpanElement>(null);
     const [railHovered, setRailHovered] = useState(false);
-    const inverseScale = 1 / Math.max(scale, 0.05);
     const railSize = 80;
-    // Keep the control responsive to zoom, but avoid sub-pixel circles and
-    // strokes at far zoom levels where the plus sign appears visually off-center.
-    const handleSize = Math.max(20, 8 * inverseScale);
-    // LibTV centers the visual quick-add icon in an approximately 80px
-    // circular hit zone, then offsets it toward the node edge. Keep that
-    // visual layer separate from the real centered connection anchor.
+    const handleSize = 20;
+    // 加号靠近节点边缘，连线锚点仍取边缘中点。
     const sideOffset = side === "left" ? 25 : -25;
     const resetHandle = useCallback(() => {
         if (!handleRef.current) return;
@@ -994,20 +993,14 @@ function ConnectionSideRail({ side, scale, theme, visible = false, onPointerDown
         const width = Math.max(bounds.width, 1);
         const height = Math.max(bounds.height, 1);
         const followLimit = 30;
-        const deltaX = event.clientX - (bounds.left + width / 2);
-        const deltaY = event.clientY - (bounds.top + height / 2);
-        const offsetScreenX = Math.max(-followLimit, Math.min(followLimit, deltaX));
-        const offsetScreenY = Math.max(-followLimit, Math.min(followLimit, deltaY));
-        const focus = 1 + Math.max(0, 1 - Math.hypot(offsetScreenX, offsetScreenY) / followLimit) * 0.1;
-        // While the pointer is inside the rail LibTV uses the rail center as
-        // the origin. The side-specific +/-25px offset is only the resting
-        // position used after leaving the rail.
-        const offsetX = offsetScreenX * inverseScale;
-        const offsetY = offsetScreenY * inverseScale;
+        const offsetX = Math.max(-followLimit, Math.min(followLimit, event.clientX - (bounds.left + width / 2)));
+        const offsetY = Math.max(-followLimit, Math.min(followLimit, event.clientY - (bounds.top + height / 2)));
+        const focus = 1 + Math.max(0, 1 - Math.hypot(offsetX, offsetY) / followLimit) * 0.1;
         if (handleRef.current) handleRef.current.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${focus})`;
     };
     return (
         <button
+            ref={registerCanvasScreenControl}
             type="button"
             data-canvas-connection-rail={side}
             className={`group pointer-events-auto absolute top-1/2 z-[var(--node-z-overlay)] flex -translate-y-1/2 items-center justify-center touch-none cursor-crosshair rounded-full outline-none transition-opacity duration-150 ${visible || railHovered ? "opacity-100" : "opacity-0"}`}

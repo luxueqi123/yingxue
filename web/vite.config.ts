@@ -37,6 +37,7 @@ export default defineConfig({
         browserDepthModel(webDir),
         ltvCaseLibraryPlugin(resolve(webDir, "../.local/ltv-case-library")),
     ],
+    worker: { format: "es" },
     define: {
         __APP_VERSION__: JSON.stringify(appVersion),
         __APP_CHANGELOG__: JSON.stringify(appChangelog),

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Skeleton } from "antd";
 import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
+import { useMembershipBoundary } from "@/components/payment/membership";
 import { AppModal } from "@/components/ui/product/app-modal";
 import { openWorkspaceWallet, WORKSPACE_WALLET_OPEN_EVENT, type WorkspaceWalletOpenDetail } from "@/lib/workspace-wallet";
 import { useUserStore } from "@/stores/use-user-store";
@@ -9,6 +10,7 @@ import { useUserStore } from "@/stores/use-user-store";
 const WorkspaceWalletModal = lazy(() => import("./workspace-wallet-modal").then(module => ({ default: module.WorkspaceWalletModal })));
 
 export function WorkspaceWalletHost() {
+    useMembershipBoundary();
     const creditsEnabled = useUserStore(state => state.features.creditsEnabled);
     const loggedIn = useUserStore(state => Boolean(state.user));
     const { t } = useTranslation();

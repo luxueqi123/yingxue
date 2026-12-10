@@ -569,12 +569,15 @@ export function getFeatureAvailability() {
     features: FeatureAvailability;
   }>("/features");
 }
+export function getPublicHomeHallConfig(signal?: AbortSignal) {
+  return http.get<Pick<FeatureAvailability, "homeHallMode" | "inspirationSourcesVisible">>("/public/home-hall", { session: "public", signal });
+}
 export function getAdminFeatureAvailability() {
   return http.get<{
     features: FeatureAvailability;
   }>("/admin/settings/features");
 }
-export function updateAdminFeatureAvailability(features: Partial<Pick<FeatureAvailability, "welcomeEnabled" | "shortDramaEnabled" | "taskCenterEnabled" | "creditsEnabled" | "teamsEnabled" | "customChannelsEnabled" | "creatorMcpEnabled" | "frontendModelsEnabled" | "pluginCenterEnabled" | "systemPluginsVisibleToUsers" | "inspirationSourcesVisible" | "imageWorkbenchEnabled" | "videoWorkbenchEnabled" | "ecommerceEnabled" | "ecommerceVideoEnabled">>) {
+export function updateAdminFeatureAvailability(features: Partial<Pick<FeatureAvailability, "welcomeEnabled" | "shortDramaEnabled" | "taskCenterEnabled" | "creditsEnabled" | "teamsEnabled" | "customChannelsEnabled" | "creatorMcpEnabled" | "frontendModelsEnabled" | "pluginCenterEnabled" | "systemPluginsVisibleToUsers" | "inspirationSourcesVisible" | "imageWorkbenchEnabled" | "videoWorkbenchEnabled" | "ecommerceEnabled" | "ecommerceVideoEnabled" | "homeHallMode">>) {
   return http.patch<{
     features: FeatureAvailability;
   }>("/admin/settings/features", features);

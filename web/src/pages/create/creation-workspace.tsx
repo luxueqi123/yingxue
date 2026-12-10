@@ -428,6 +428,15 @@ export function CreationComposer(props: ComposerProps) {
         return undefined;
     };
     const embedded = props.variant === "empty";
+    const clearButton =
+        props.prompt.trim() || props.attachments.length || props.references.some((reference) => reference.active) ? (
+            <Tooltip title="清空提示词和参考内容">
+                <button type="button" className="creation-chat-control is-clear" onClick={props.onClearComposer} disabled={interactionBusy} aria-label="清空提示词和参考内容">
+                    <Trash2 />
+                    <span>清空</span>
+                </button>
+            </Tooltip>
+        ) : null;
     const surface = (
         <SpotlightSurface
             className={`creation-chat-composer is-${props.variant}${referenceDragOver ? " is-reference-drag-over" : ""}`}
@@ -488,6 +497,7 @@ export function CreationComposer(props: ComposerProps) {
                             value={props.prompt}
                             references={props.references}
                             mentionMenuWidth={400}
+                            mentionMenuLabels={{ connected: t("create.references.currentTitle") }}
                             sendOnEnter
                             onFocus={props.onPromptFocus}
                             onChange={props.setPrompt}
@@ -687,6 +697,7 @@ export function CreationComposer(props: ComposerProps) {
                         </Tooltip>
                     ) : null}
                 </div>
+                {embedded && clearButton}
                 <Button
                     type="text"
                     className={`creation-submit ${showCost ? "has-cost" : ""}`}
@@ -743,9 +754,9 @@ export function CreationComposer(props: ComposerProps) {
     const composer = embedded ? (
         surface
     ) : (
-        <HoverBorderGradient as="div" duration={2.2} containerClassName="creation-composer-shell" className="creation-composer-shell-inner">
-            {surface}
-        </HoverBorderGradient>
+        <div className="creation-composer-shell">
+            <div className="creation-composer-shell-inner">{surface}</div>
+        </div>
     );
 
     if (!promptOptimizerOpen) return composer;
@@ -795,9 +806,9 @@ export function CreationModeCard({ mode, agentActive, onModeChange, onAgentSelec
     const tabTransition: Transition = reducedMotion
         ? { duration: 0 }
         : {
-              left: slide.direction < 0 ? folderTabLeadingSpring : folderTabTrailingSpring,
-              right: slide.direction > 0 ? folderTabLeadingSpring : folderTabTrailingSpring,
-          };
+            left: slide.direction < 0 ? folderTabLeadingSpring : folderTabTrailingSpring,
+            right: slide.direction > 0 ? folderTabLeadingSpring : folderTabTrailingSpring,
+        };
     return (
         <HoverBorderGradient as="div" duration={2.2} containerClassName="creation-mode-card" className="creation-mode-card-inner">
             <div className="creation-mode-folder" role="group" aria-label={t("creationModes")} data-active-mode={activeKey} style={{ "--creation-mode-count": homeModeOptions.length } as CSSProperties}>

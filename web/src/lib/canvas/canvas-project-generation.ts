@@ -59,6 +59,7 @@ import {
     workflowOutputSizeValue,
     workflowVideoFieldsFromJson,
     videoDurationAllowed,
+    videoDraftCapabilityFor,
 } from "@/lib/model-capabilities";
 import { isSeedanceVideoConfig } from "@/lib/seedance-video";
 import { modelRequestOptions, resolveCompatibleModel, resolveModelGenerationDefaults, resolveVideoOperation, type ModelGenerationDefaults, type ModelRequirements } from "@/lib/model-selection";
@@ -76,6 +77,10 @@ import type { ReferenceImage } from "@/types/image";
 import type { ReferenceAudio, ReferenceVideo } from "@/types/media";
 import { generationSpecMetadata, readNodeGenerationSpec, resolveGenerationSelection } from "@/lib/canvas/generation-contract";
 import { withReferenceImageSize, type ImageDimensions } from "@/lib/canvas/canvas-reference-image-size";
+
+export function videoDraftFinalResolutions(config: AiConfig, model: string) {
+    return videoDraftCapabilityFor(config, model)?.finalResolutions ?? [];
+}
 
 export async function runBackendCanvasGenerationTask(
     {
@@ -114,6 +119,17 @@ export async function runBackendCanvasGenerationTask(
     dependencies?: GenerationTaskDependencies,
 ) {
     if (mode === "image") assertCanvasImageReferenceLimit(config, referenceImages);
+    if (mode === "video" && config.videoDraftMode) {
+        const draft = videoDraftCapabilityFor(config, config.model);
+        if (!draft) throw new Error("当前渠道未开放样片模式");
+        config = { ...config, vquality: draft.resolution };
+        metadata = { ...metadata, videoDraft: true };
+        if (!prompt.trim()) {
+            if (!draft.referenceOnly || (!referenceImages?.length && !referenceVideos?.length && !referenceAudios?.length)) throw new Error("请填写样片提示词");
+            prompt = "生成样片";
+            metadata.videoDraftReferenceOnly = true;
+        }
+    }
     return runBackendGenerationTask(
         {
             projectId,
@@ -610,6 +626,7 @@ export function buildGenerationConfig(config: AiConfig, node: CanvasNodeData | u
                   )
                 : config.runningHub.workflows,
     };
+    const draft = mode === "video" && workflowProvider === "model" && node?.metadata?.videoDraftMode ? videoDraftCapabilityFor(config, model) : undefined;
     const result: AiConfig = {
         ...requestedConfig,
         taskWorkflowProvider: workflowProvider,

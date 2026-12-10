@@ -13878,9 +13878,18 @@
     .canvas-node-reference-chip,
     .canvas-node-reference-add {
         width: var(--canvas-reference-chip-size);
-        height: var(--canvas-reference-chip-size);
         flex: none;
         border-radius: var(--r-md);
+    }
+
+    .canvas-node-reference-chip {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+    }
+
+    .canvas-node-reference-add {
+        height: var(--canvas-reference-chip-size);
         background: var(--canvas-composer-control-surface);
     }
 
@@ -13941,7 +13950,7 @@
 
   .canvas-node-reference-drag-handle {
         position: absolute;
-        inset: 0 auto auto 0;
+        inset: var(--space-half) auto auto var(--space-half);
         z-index: 2;
     display: grid;
     width: 18px;
@@ -13959,8 +13968,9 @@
     cursor: grab;
   }
 
-    .canvas-node-reference-chip:is(:hover, :focus-within) :is(.canvas-node-reference-drag-handle, .canvas-node-reference-label, .canvas-node-reference-remove) {
+    .canvas-node-reference-chip:is(:hover, :focus-within) :is(.canvas-node-reference-drag-handle, .canvas-node-reference-remove) {
         opacity: 1;
+        pointer-events: auto;
     }
 
   .canvas-node-reference-drag-handle:hover,
@@ -14028,6 +14038,8 @@
         inset: auto 0 0;
         z-index: 1;
         display: flex;
+        width: 100%;
+        min-width: 0;
         height: var(--space-5);
     align-items: center;
     gap: 2px;
@@ -14072,8 +14084,16 @@
   }
 
     @media (hover: none) {
-        .canvas-node-reference-chip :is(.canvas-node-reference-label, .canvas-node-reference-remove) {
+        .canvas-node-reference-chip :is(.canvas-node-reference-drag-handle, .canvas-node-reference-remove) {
             opacity: 1;
+            pointer-events: auto;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .canvas-node-reference-chip button,
+        .canvas-node-reference-preview-hint {
+            transition: none;
         }
     }
 
@@ -25326,12 +25346,18 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
     gap: var(--space-half);
 }
 
-.app-workspace-topbar-wallet + .app-workspace-topbar-utilities::before {
+.app-workspace-topbar-wallet + .workspace-topbar-secondary-actions .app-workspace-topbar-utilities::before {
     content: "";
     width: var(--stroke-1);
     height: var(--space-4);
     margin-inline-end: var(--space-1);
     background: var(--user-border);
+}
+.workspace-topbar-secondary-actions {
+    display: contents;
+}
+.workspace-topbar-utility-container {
+    position: relative;
 }
 
 .app-user-workspace .app-workspace-topbar-credit-pill {

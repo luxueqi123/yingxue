@@ -29,25 +29,39 @@ const (
 	FeatureVideoWorkbench        = "videoWorkbench"
 	FeatureEcommerce             = "ecommerce"
 	FeatureEcommerceVideo        = "ecommerceVideo"
+
+	HomeHallModeInspirations = "inspirations"
+	HomeHallModeDiscover     = "discover"
+	HomeHallModeBoth         = "both"
 )
 
+func IsValidHomeHallMode(mode string) bool {
+	switch strings.TrimSpace(mode) {
+	case HomeHallModeInspirations, HomeHallModeDiscover, HomeHallModeBoth:
+		return true
+	default:
+		return false
+	}
+}
+
 type FeatureAvailability struct {
-	WelcomeEnabled               bool `json:"welcomeEnabled"`
-	ShortDramaEnabled            bool `json:"shortDramaEnabled"`
-	TaskCenterEnabled            bool `json:"taskCenterEnabled"`
-	CreditsEnabled               bool `json:"creditsEnabled"`
-	TeamsEnabled                 bool `json:"teamsEnabled"`
-	CustomChannelsEnabled        bool `json:"customChannelsEnabled"`
-	CreatorMCPEnabled            bool `json:"creatorMcpEnabled"`
-	FrontendModelsEnabled        bool `json:"frontendModelsEnabled"`
-	PluginCenterEnabled          bool `json:"pluginCenterEnabled"`
-	SystemPluginsVisibleToUsers  bool `json:"systemPluginsVisibleToUsers"`
-	TimelineTranscriptionEnabled bool `json:"timelineTranscriptionEnabled"`
-	ImageWorkbenchEnabled        bool `json:"imageWorkbenchEnabled"`
-	VideoWorkbenchEnabled        bool `json:"videoWorkbenchEnabled"`
-	EcommerceEnabled             bool `json:"ecommerceEnabled"`
-	EcommerceVideoEnabled        bool `json:"ecommerceVideoEnabled"`
-	InspirationSourcesVisible    bool `json:"inspirationSourcesVisible"`
+	WelcomeEnabled               bool   `json:"welcomeEnabled"`
+	ShortDramaEnabled            bool   `json:"shortDramaEnabled"`
+	TaskCenterEnabled            bool   `json:"taskCenterEnabled"`
+	CreditsEnabled               bool   `json:"creditsEnabled"`
+	TeamsEnabled                 bool   `json:"teamsEnabled"`
+	CustomChannelsEnabled        bool   `json:"customChannelsEnabled"`
+	CreatorMCPEnabled            bool   `json:"creatorMcpEnabled"`
+	FrontendModelsEnabled        bool   `json:"frontendModelsEnabled"`
+	PluginCenterEnabled          bool   `json:"pluginCenterEnabled"`
+	SystemPluginsVisibleToUsers  bool   `json:"systemPluginsVisibleToUsers"`
+	TimelineTranscriptionEnabled bool   `json:"timelineTranscriptionEnabled"`
+	ImageWorkbenchEnabled        bool   `json:"imageWorkbenchEnabled"`
+	VideoWorkbenchEnabled        bool   `json:"videoWorkbenchEnabled"`
+	EcommerceEnabled             bool   `json:"ecommerceEnabled"`
+	EcommerceVideoEnabled        bool   `json:"ecommerceVideoEnabled"`
+	InspirationSourcesVisible    bool   `json:"inspirationSourcesVisible"`
+	HomeHallMode                 string `json:"homeHallMode"`
 }
 
 type PublicFeatureAvailability struct {
@@ -76,6 +90,7 @@ func DefaultFeatureAvailability() FeatureAvailability {
 		VideoWorkbenchEnabled:        false,
 		EcommerceEnabled:             false,
 		EcommerceVideoEnabled:        false,
+		HomeHallMode:                 HomeHallModeInspirations,
 	}
 }
 
@@ -101,6 +116,16 @@ func (s *Service) UpdateFeatureAvailability(actor *model.User, value FeatureAvai
 	current, before, err := s.readFeatureAvailability()
 	if err != nil {
 		return nil, err
+	}
+	if strings.TrimSpace(value.HomeHallMode) == "" {
+		value.HomeHallMode = before.HomeHallMode
+		if !IsValidHomeHallMode(value.HomeHallMode) {
+			value.HomeHallMode = HomeHallModeInspirations
+		}
+	} else if !IsValidHomeHallMode(value.HomeHallMode) {
+		return nil, kernel.BadAuthRequest("首页发现板块模式无效")
+	} else {
+		value.HomeHallMode = strings.TrimSpace(value.HomeHallMode)
 	}
 	encoded, err := json.Marshal(value)
 	if err != nil {
@@ -218,6 +243,9 @@ func (s *Service) readFeatureAvailability() (*model.SystemSetting, FeatureAvaila
 	value := DefaultFeatureAvailability()
 	if strings.TrimSpace(setting.ValueJSON) == "" || json.Unmarshal([]byte(setting.ValueJSON), &value) != nil {
 		return nil, FeatureAvailability{}, errors.New("功能开放配置格式无效")
+	}
+	if !IsValidHomeHallMode(value.HomeHallMode) {
+		value.HomeHallMode = HomeHallModeInspirations
 	}
 	return setting, value, nil
 }

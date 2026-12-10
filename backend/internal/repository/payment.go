@@ -152,7 +152,19 @@ func (r *Repository) ReservePurchase(order *model.PaymentOrder, template *Templa
 				order.MembershipMonths = product.MembershipMonths
 			}
 		}
-		if product.Kind == model.TopupProductKindMembership {
+		if product.Kind == model.TopupProductKindMembership && product.MembershipDays > 0 {
+			var sales model.SystemSetting
+			err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Where("key = ?", model.MembershipSalesKey).Take(&sales).Error
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrTopupUnavailable
+			}
+			if err != nil {
+				return err
+			}
+			if sales.ValueJSON != "true" || order.ProductKind != product.Kind || product.MembershipTerms != order.MembershipTerms || product.AmountFen != order.AmountFen || product.Currency != order.Currency || product.CreditsMicrocredits != order.CreditsMicrocredits {
+				return ErrTopupUnavailable
+			}
+		} else if product.Kind == model.TopupProductKindMembership {
 			quantity := int64(1)
 			if order.ProductKind == model.TopupProductKindTeamSeats {
 				root, err := New(tx).LockTeam(order.TeamID)
@@ -390,7 +402,8 @@ func (r *Repository) SettleVerifiedPurchase(providerID, merchantOrderNo string, 
 		}
 		storageOrder := order.ProductKind == model.TopupProductKindStorage
 		studioOrder := order.ProductKind == model.TopupProductKindStudioPass
-		if order.AmountFen <= 0 || (storageOrder && order.StorageBytes <= 0) || (studioOrder && (order.ProductID != model.StudioPassProductID || order.CreditsMicrocredits != 0)) || (!storageOrder && !studioOrder && order.CreditsMicrocredits <= 0) {
+		membershipCardOrder := order.ProductKind == model.TopupProductKindMembership && order.MembershipDays > 0
+		if order.AmountFen <= 0 || (storageOrder && order.StorageBytes <= 0) || (studioOrder && (order.ProductID != model.StudioPassProductID || order.CreditsMicrocredits != 0)) || (!storageOrder && !studioOrder && !membershipCardOrder && order.CreditsMicrocredits <= 0) {
 			return ErrPaymentOrderStateConflict
 		}
 		if order.Status == model.PaymentOrderCredited {
@@ -412,7 +425,7 @@ func (r *Repository) SettleVerifiedPurchase(providerID, merchantOrderNo string, 
 			if err := grantStudioTerm(tx, order.UserID, "payment:"+order.ID, "purchase", 3, now); err != nil {
 				return err
 			}
-		} else if order.ProductKind == model.TopupProductKindMembership {
+		} else if order.ProductKind == model.TopupProductKindMembership && !membershipCardOrder {
 			if err := activateMembership(tx, &order, now); err != nil {
 				return err
 			}
@@ -428,8 +441,17 @@ func (r *Repository) SettleVerifiedPurchase(providerID, merchantOrderNo string, 
 			if err := grantPaymentStorage(tx, &order, referenceKey, now); err != nil {
 				return err
 			}
-		} else if err := creditPaymentTopup(tx, &order, referenceKey, now); err != nil {
-			return err
+		} else {
+			if membershipCardOrder {
+				if err := grantMembership(tx, &order, now); err != nil {
+					return err
+				}
+			}
+			if order.CreditsMicrocredits > 0 {
+				if err := creditPaymentTopup(tx, &order, referenceKey, now); err != nil {
+					return err
+				}
+			}
 		}
 		paidAt := evidence.PaidAt
 		if paidAt.IsZero() {
@@ -484,6 +506,10 @@ func creditPaymentTopup(tx *gorm.DB, order *model.PaymentOrder, referenceKey str
 		ID: newRepositoryID(), UserID: order.UserID, Type: model.CreditLedgerPaymentTopup,
 		AmountMicrocredits: order.CreditsMicrocredits, PaymentOrderID: order.ID,
 		ReferenceKey: &referenceKey, Note: order.ProductName + " · 在线支付充值",
+	}
+	if order.ProductKind == model.TopupProductKindMembership {
+		entry.Type = model.CreditLedgerMembershipBonus
+		entry.Note = order.ProductName + " · 购买会员赠送"
 	}
 	created := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "reference_key"}}, DoNothing: true}).Create(&entry)
 	if created.Error != nil {

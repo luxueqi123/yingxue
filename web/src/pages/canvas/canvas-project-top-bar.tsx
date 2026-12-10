@@ -7,6 +7,8 @@ import { AntTooltip as Tooltip } from "@/components/ui/base/tooltip/ant-tooltip"
 import { workspaceBackTarget } from "@/lib/workspace-navigation";
 
 import { WorkspaceCreditGiftMark } from "@/components/layout/workspace-credit-gift-mark";
+import { WorkspaceAccountMenu } from "@/components/layout/workspace-account-menu";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useWalletBalance } from "@/hooks/use-wallet-balance";
 import { YingxueBrandMark } from "@/components/brand/yingxue-brand-mark";
 import { openWorkspaceWallet } from "@/lib/workspace-wallet";
@@ -110,7 +112,9 @@ export function CanvasProjectHeading({
             <CanvasTopBarTooltip label={t("canvasToolbarMenu")}>
                 <Dropdown
                     trigger={["click"]}
+                    rootClassName="canvas-project-menu"
                     menu={{
+                        style: { maxHeight: "calc(100dvh - var(--canvas-topbar-h) - var(--space-4))", overflowY: "auto", overscrollBehavior: "contain" },
                         items: [
                             {
                                 key: "view",

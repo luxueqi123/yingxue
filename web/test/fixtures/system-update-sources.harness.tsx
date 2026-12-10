@@ -120,7 +120,9 @@ beforeEach(() => {
         } else if (config.url === `${endpoint}/sources/test`) {
             server = { ...server, sourceProbe: { id: "probe-1", status: "running", sources: server.sources!, startedAt: "2026-11-12T00:00:00Z", checks: [{ key: "backend", label: "Backend 镜像清单", status: "pending", blocking: false }] } };
         } else if (config.url === `${endpoint}/check`) {
-            server = { ...server, latestRelease: availableRelease(), updateAvailable: true };
+            if (server.operation.phase !== "waiting_release") {
+                server = { ...server, latestRelease: availableRelease(), updateAvailable: true };
+            }
         } else if (config.url === `${endpoint}/start`) {
             server = { ...server, operation: { ...server.operation, phase: "preflight" } };
         }
@@ -174,6 +176,28 @@ test("打开页面自动检查，点一次更新直接提交目标版本", async
     expect(starts).toHaveLength(1);
     expect(JSON.parse(starts[0].data)).toEqual({ targetVersion: "v2.0.0" });
     expect(button("一键更新").disabled).toBe(true);
+});
+
+test("等待安装包时显示同步记录，通过检查后允许一键更新", async () => {
+    server = {
+        ...server,
+        repository: "luxueqi123/yingxue",
+        upstreamVersion: "v1.9.2",
+        latestRelease: undefined,
+        updateAvailable: false,
+        operation: { ...server.operation, phase: "waiting_release" },
+    };
+    await mount();
+    expect(host.textContent).toContain("暂无对应上游 v1.9.2 的可安装版本");
+    expect(host.querySelector('a[href="https://github.com/luxueqi123/yingxue/actions/workflows/sync-upstream-release.yml"]')).not.toBeNull();
+    expect(button("一键更新").disabled).toBe(true);
+    expect(calls.some((call) => call.url === `${endpoint}/start`)).toBe(false);
+
+    server = { ...server, operation: { ...server.operation, phase: "ready" } };
+    await click("检查更新");
+    await click("一键更新");
+    expect(calls.filter((call) => call.url === `${endpoint}/start`)).toHaveLength(1);
+    expect(host.textContent).toContain("前置检查");
 });
 
 test("来源检测异步轮询，运行中锁定控件，失败详情可见", async () => {

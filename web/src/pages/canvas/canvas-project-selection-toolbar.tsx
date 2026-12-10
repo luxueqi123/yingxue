@@ -23,6 +23,7 @@ type CanvasProjectSelectionToolbarProps = {
     onBatchConnect: () => void;
     onMergeVideos: () => void;
     onCompareImages?: () => void;
+    onCreateImageCollage?: () => void;
     onSendSelectionToAgent: () => void;
 };
 
@@ -40,6 +41,7 @@ export function CanvasProjectSelectionToolbar({
     onBatchConnect,
     onMergeVideos,
     onCompareImages,
+    onCreateImageCollage,
     onSendSelectionToAgent,
 }: CanvasProjectSelectionToolbarProps) {
     const { t } = useTranslation();
@@ -54,6 +56,7 @@ export function CanvasProjectSelectionToolbar({
         onBatchConnect,
         onMergeVideos,
         onCompareImages,
+        onCreateImageCollage,
         onSendSelectionToAgent,
     } as Partial<ToolbarHandlers> as ToolbarHandlers;
 

@@ -69,9 +69,25 @@ func (s *Service) TopupProducts(actor *model.User) ([]model.TopupProduct, error)
 		return nil, err
 	}
 	visible := make([]model.TopupProduct, 0, len(products))
+	var membershipEnabled *bool
 	for _, product := range products {
-		if product.Kind == model.TopupProductKindMembership || product.Kind == model.TopupProductKindTeamSeats || product.Kind == model.TopupProductKindStudioPass {
+		if product.Kind == model.TopupProductKindTeamSeats || product.Kind == model.TopupProductKindStudioPass {
 			continue
+		}
+		if product.Kind == model.TopupProductKindMembership {
+			if product.MembershipDays <= 0 {
+				continue
+			}
+			if membershipEnabled == nil {
+				enabled, err := s.membershipSalesEnabled()
+				if err != nil {
+					return nil, err
+				}
+				membershipEnabled = &enabled
+			}
+			if !*membershipEnabled || (!creditsEnabled && product.CreditsMicrocredits > 0) {
+				continue
+			}
 		}
 		if topupProductKind(product.Kind) == model.TopupProductKindCredits && !creditsEnabled {
 			continue
@@ -96,7 +112,7 @@ func (s *Service) AdminTopupProducts(actor *model.User) ([]model.TopupProduct, e
 	}
 	visible := make([]model.TopupProduct, 0, len(products))
 	for _, product := range products {
-		if product.Kind != model.TopupProductKindMembership {
+		if product.Kind != model.TopupProductKindMembership || product.MembershipDays > 0 {
 			visible = append(visible, product)
 		}
 	}

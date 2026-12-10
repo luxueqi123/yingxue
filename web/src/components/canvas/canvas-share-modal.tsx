@@ -3,10 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { App, Button, Input, Modal, Spin } from "antd";
 import { Copy, Link2, RefreshCw, Share2, Unlink } from "lucide-react";
 
+import { Select } from "@/components/ui/base/select";
 import { canvasThemes } from "@/lib/canvas-theme";
 import { createCanvasShare, deleteCanvasShare, getCanvasShare, type CanvasShareStatus } from "@/services/api/canvas-share";
+import { createAdminDiscoverCanvas } from "@/services/api/discover";
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
-import { Select } from "@/components/ui/base/select";
+import { useUserStore } from "@/stores/use-user-store";
 import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 
@@ -17,6 +19,9 @@ export function CanvasShareModal({ projectId, open, onClose, beforeCreate }: { p
     const navigate = useNavigate();
     const { message, modal } = App.useApp();
     const theme = canvasThemes[useActiveTheme()];
+    const isAdmin = useUserStore((state) => state.user?.role === "admin");
+
+    const [activeTab, setActiveTab] = useState<"share" | "discover">("share");
     const [share, setShare] = useState<CanvasShareStatus>({ enabled: false });
     const [expiresDays, setExpiresDays] = useState(0);
     const [loading, setLoading] = useState(false);
@@ -38,7 +43,10 @@ export function CanvasShareModal({ projectId, open, onClose, beforeCreate }: { p
     }, [message, projectId]);
 
     useEffect(() => {
-        if (open) void load();
+        if (open) {
+            setActiveTab("share");
+            void load();
+        }
     }, [load, open]);
 
     const copy = async (value = shareUrl) => {

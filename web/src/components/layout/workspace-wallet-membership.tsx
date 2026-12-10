@@ -1,16 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { Alert, Button, Skeleton } from "antd";
 import { useTranslation } from "react-i18next";
 
 import { formatCredits } from "@/constant/credits";
-import { getMembership } from "@/services/api/membership";
+import type { Membership } from "@/services/api/membership";
 import { formatPaymentAmount } from "@/services/api/payments";
-import { useUserStore } from "@/stores/use-user-store";
 
-export function WalletMembershipPanel({ onManage }: { onManage: () => void }) {
+export function WalletMembershipPanel({ membership, onManage }: { membership: UseQueryResult<Membership>; onManage: () => void }) {
     const { t } = useTranslation();
-    const userId = useUserStore((state) => state.user?.id);
-    const membership = useQuery({ queryKey: ["membership", userId], queryFn: ({ signal }) => getMembership(signal) });
     if (membership.isPending) {
         return (
             <div className="workspace-wallet-content">

@@ -124,7 +124,7 @@ func (s *Service) importTemplateFile(userID string, ref *workbench.TemplateRefer
 }
 
 func purchaseFingerprint(req CreatePaymentOrderRequest) (string, error) {
-	if req.Template == nil && req.TeamID == "" && req.SeatCount == 0 && req.SeatRenewalID == "" && req.ExpectedAmountFen == 0 && req.CustomCredits == 0 {
+	if req.Template == nil && req.TeamID == "" && req.SeatCount == 0 && req.SeatRenewalID == "" && req.ExpectedAmountFen == 0 && req.CustomCredits == 0 && req.MembershipVersion == "" {
 		return "", nil
 	}
 	req.ClientIP, req.Method, req.PaymentMethod, req.IdempotencyKey = "", "", "", ""
@@ -172,6 +172,14 @@ func (s *Service) purchaseProduct(actor *model.User, id string, req CreatePaymen
 	}
 	if !product.Enabled {
 		return nil, nil, BadAuthRequest("商品已下架")
+	}
+	if product.Kind == model.TopupProductKindMembership && product.MembershipDays > 0 {
+		if req.TeamID != "" || req.SeatCount != 0 || req.SeatRenewalID != "" {
+			return nil, nil, BadAuthRequest("会员卡仅供个人购买")
+		}
+		if req.MembershipVersion != product.UpdatedAt.Format(time.RFC3339Nano) {
+			return nil, nil, BadAuthRequest("会员卡配置已变更，请重新打开钱包查看后购买")
+		}
 	}
 	if req.TeamID != "" {
 		if err = s.RequireFeature(FeatureTeams); err != nil {

@@ -30,9 +30,11 @@ export type PaymentMethod = {
 export type TopupSaleStrategy = "unlimited" | "periodic" | "inventory" | "timed";
 
 /** storageDurationDays 为 0 时，存储扩容永久有效。 */
-export type TopupProductKind = "credits" | "storage";
+export type TopupProductKind = "credits" | "storage" | "membership";
 
 export type TopupProduct = {
+    membershipGroup?: string;
+    membershipDays?: number;
     id: string;
     name: string;
     description?: string;
@@ -63,6 +65,10 @@ export type TopupProduct = {
 export type PaymentOrderStatus = "created" | "pending" | "closing" | "closed" | "credited" | "create_failed";
 
 export type PaymentOrder = {
+    membershipGroup?: string;
+    membershipDays?: number;
+    membershipStartsAt?: string;
+    membershipEndsAt?: string;
     id: string;
     userId?: string;
     merchantOrderNo: string;
@@ -162,7 +168,7 @@ export function getCustomCreditQuote(credits: number, signal?: AbortSignal) {
     return http.get<CustomCreditQuote>("/public/credit-packs/quote", { params: { credits }, signal });
 }
 
-export type PurchaseDetails = { teamId?: string; seatCount?: number; seatRenewalId?: string; template?: CreateWorkbenchTaskInput; expectedAmountFen?: number; customCredits?: number };
+export type PurchaseDetails = { teamId?: string; seatCount?: number; seatRenewalId?: string; template?: CreateWorkbenchTaskInput; expectedAmountFen?: number; customCredits?: number; membershipVersion?: string };
 
 export function createPaymentOrder(input: { productId: string; providerId: string; method?: string; paymentMethod?: string; idempotencyKey: string } & PurchaseDetails) {
     return http.post<{ order: PaymentOrder }>("/payments/topup-orders", input);
