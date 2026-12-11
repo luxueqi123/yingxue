@@ -8,7 +8,8 @@ import { Link, Navigate } from "react-router";
 import { PageHeader, PaginationBar, WorkspacePage } from "@/components/layout/workspace-page";
 import { SegmentedControl } from "@/components/ui/base/segmented-control";
 import { ApiError } from "@/services/api/request";
-import { formatReferralCredits, formatReferralRate, formatReferralYuan, getReferralOverview, listReferralCommissions, listReferralInvitees, listReferralRewards, referralLink } from "@/services/api/referral";
+import { authPageURL } from "@/lib/auth-entry";
+import { formatReferralCredits, formatReferralRate, formatReferralYuan, getPublicReferral, getReferralOverview, listReferralCommissions, listReferralInvitees, listReferralRewards, referralLink } from "@/services/api/referral";
 import { useUserStore } from "@/stores/use-user-store";
 import "./referral-page.css";
 import { ReferralActivity } from "./referral-activity";
@@ -27,6 +28,7 @@ export default function ReferralPage() {
     const hydrated = useUserStore((state) => state.hydrated);
     const userId = useUserStore((state) => state.user?.id);
     const personalRewards = useQuery({ queryKey: ["referral-activity", userId, false, 1], queryFn: () => listReferralRewards(1), enabled: hydrated && Boolean(userId) && !referralAvailable });
+    const publicPolicy = useQuery({ queryKey: ["referral", "public-policy"], queryFn: getPublicReferral, enabled: !userId });
     const [tab, setTab] = useState<RecordTab>("invitees");
     const [page, setPage] = useState(1);
     const enabled = Boolean(userId && referralAvailable);
@@ -34,8 +36,129 @@ export default function ReferralPage() {
     const invitees = useQuery({ queryKey: ["referral", "invitees", userId, page], queryFn: () => listReferralInvitees({ page, pageSize: PAGE_SIZE }), enabled: enabled && tab === "invitees" });
     const commissions = useQuery({ queryKey: ["referral", "commissions", userId, page], queryFn: () => listReferralCommissions({ page, pageSize: PAGE_SIZE }), enabled: enabled && tab === "commissions" });
 
+    if (!userId) {
+        const policy = publicPolicy.data;
+        const rateBasisPoints = policy?.commissionRateBasisPoints ?? 1000;
+        const rewards = policy?.rewards;
+        const rewardWord = (key: Parameters<typeof referralRewardLabel>[1]) => referralRewardLabel(locale, key);
+        const loginHref = authPageURL("login", "/referral");
+        if (publicPolicy.isSuccess && !policy?.available && !referralAvailable) {
+            return <Navigate to="/home" replace />;
+        }
+        return (
+            <WorkspacePage className="referral-page" fluid>
+                <div className="referral-page-shell">
+                    <PageHeader
+                        title={translate("creator.inviteCredits")}
+                        description={t("followupUi.referralDescription")}
+                        actions={
+                            <Link className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground" to={loginHref}>
+                                登录获取我的专属邀请链接
+                            </Link>
+                        }
+                    />
+                    <div className="mt-4 grid gap-4">
+                        {publicPolicy.isPending ? (
+                            <Skeleton active paragraph={{ rows: 4 }} />
+                        ) : (
+                            <>
+                                <section className="referral-invitation-hero" aria-label={translate("creator.inviteCredits")}>
+                                    <h2>{translate("creator.referralHeadline")}</h2>
+                                    <div className="referral-invitation-rewards">
+                                        <div className="referral-invitation-reward">
+                                            <span>
+                                                <Users size={15} />
+                                                {translate("creator.inviterReceives")}
+                                            </span>
+                                            <strong>{formatReferralRate(Math.max(rateBasisPoints, ...(rewards?.tiers || []).map((tier) => tier.rateBasisPoints)))}</strong>
+                                            <p>
+                                                <Check size={14} />
+                                                {t("followupUi.referralRate", { rate: formatReferralRate(rateBasisPoints) })}
+                                            </p>
+                                            {!!rewards?.registrationCredits && (
+                                                <p>
+                                                    <Check size={14} />
+                                                    {rewardWord("registration")} {rewards.registrationCredits.toLocaleString(locale)} {t("credits")}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <div className="referral-invitation-reward">
+                                            <span>
+                                                <Gift size={15} />
+                                                {translate("creator.friendReceives")}
+                                            </span>
+                                            <strong>{rewards?.welcomeCredits ? `${rewards.welcomeCredits.toLocaleString(locale)} ${t("credits")}` : "专属新手创作积分"}</strong>
+                                            {rewards?.firstOrderRateBasisPoints ? (
+                                                <p>
+                                                    <Check size={14} />
+                                                    {rewardWord("first_order")} {formatReferralRate(rewards.firstOrderRateBasisPoints)} · {rewardWord("cap")} {rewards.firstOrderCapCredits.toLocaleString(locale)} {t("credits")}
+                                                </p>
+                                            ) : (
+                                                <p>
+                                                    <Check size={14} />
+                                                    通过你的专属链接注册即可绑定好友关系并享受平台福利
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                </section>
+                                <section className="referral-page-link-card" aria-label={t("followupUi.myReferralLink")}>
+                                    <h2>{t("followupUi.myReferralLink")}</h2>
+                                    <p className="text-sm text-foreground/70">登录后即可立即生成你的专属邀请链接和邀请码，实时查看邀请人数与积分返佣明细。</p>
+                                    <div className="mt-2">
+                                        <Link className="inline-flex h-10 items-center rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90" to={loginHref}>
+                                            立即登录生成专属链接
+                                        </Link>
+                                    </div>
+                                </section>
+                                <section className="referral-page-link-card">
+                                    <h2>{translate("creator.referralFlow")}</h2>
+                                    <ol className="referral-steps">
+                                        <li>{translate("creator.referralShareStep")}</li>
+                                        <li>{translate("creator.referralRegisterStep")}</li>
+                                        <li>{translate("creator.referralPurchaseStep")}</li>
+                                    </ol>
+                                </section>
+                                {rewards?.tiers?.length ? (
+                                    <section className="referral-page-link-card">
+                                        <h2>{translate("creator.referralTiers")}</h2>
+                                        <ul className="referral-steps">
+                                            {[{ paidFriends: 0, rateBasisPoints }, ...rewards.tiers].map((tier) => (
+                                                <li key={tier.paidFriends}>
+                                                    <strong>{formatReferralRate(tier.rateBasisPoints)}</strong>
+                                                    <span>{translate("creator.referralTierThreshold", { count: tier.paidFriends })}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </section>
+                                ) : null}
+                                <section className="referral-page-link-card">
+                                    <h2>{translate("creator.referralRules")}</h2>
+                                    <details className="pt-2" open>
+                                        <summary className="cursor-pointer">{translate("creator.referralWhichOrders")}</summary>
+                                        <p className="mt-2">{t("followupUi.referralRule")}</p>
+                                    </details>
+                                    <details className="pt-2">
+                                        <summary className="cursor-pointer">{translate("creator.referralCreditsRules")}</summary>
+                                        <div className="mt-2 flex flex-wrap gap-4 text-sm">
+                                            <Link className="underline underline-offset-4" to="/pricing">
+                                                {translate("creator.pricing")}
+                                            </Link>
+                                            <Link className="underline underline-offset-4" to="/legal/refund">
+                                                {translate("creator.refundPolicy")}
+                                            </Link>
+                                        </div>
+                                    </details>
+                                </section>
+                            </>
+                        )}
+                    </div>
+                </div>
+            </WorkspacePage>
+        );
+    }
+
     if (hydrated && !referralAvailable) {
-        if (!userId) return <Navigate to="/home" replace />;
         if (personalRewards.isPending)
             return (
                 <WorkspacePage>

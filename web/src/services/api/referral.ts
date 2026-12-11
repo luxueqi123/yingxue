@@ -33,6 +33,14 @@ export type ReferralSetting = {
     commissionRateBasisPoints: number;
 };
 
+export type PublicReferralPolicy = {
+    available: boolean;
+    enabled: boolean;
+    mode: ReferralMode;
+    commissionRateBasisPoints: number;
+    rewards?: ReferralRewardPolicy | null;
+};
+
 export type ReferralStats = {
     inviteeCount: number;
     paidInviteeCount: number;
@@ -72,6 +80,10 @@ export function listReferralRewards(page: number, admin = false) {
 
 export function revokeReferralReward(id: string, reason: string) {
     return http.post(`/admin/referral/rewards/${encodeURIComponent(id)}/revoke`, { reason });
+}
+
+export function getPublicReferral() {
+    return http.get<PublicReferralPolicy>("/public/referral");
 }
 
 export function getReferralOverview() {

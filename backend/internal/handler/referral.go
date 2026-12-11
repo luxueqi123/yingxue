@@ -11,6 +11,22 @@ import (
 
 // RegisterReferralRoutes 注册推广中心接口；开放资格和管理员权限都在 service 校验。
 func RegisterReferralRoutes(r *gin.RouterGroup, svc *service.Service) {
+	r.GET("/public/referral", func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		setting, err := svc.PublicReferralSetting()
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		available := setting.Enabled && setting.Mode == service.ReferralModeAll
+		ok(c, gin.H{
+			"available":                 available,
+			"enabled":                   setting.Enabled,
+			"mode":                      setting.Mode,
+			"commissionRateBasisPoints": setting.CommissionRateBasisPoints,
+			"rewards":                   setting.Rewards,
+		})
+	})
 	for _, route := range []struct {
 		path  string
 		admin bool

@@ -1,5 +1,5 @@
-import { ChevronRight, Coins, Ellipsis, PanelLeftClose, PanelLeftOpen, UserPlus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Blocks, ChevronRight, CodeXml, Coins, Ellipsis, KeyRound, PanelLeftClose, PanelLeftOpen, UserPlus } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { currentLocale } from "@/i18n";
@@ -23,6 +23,8 @@ import { teamCredits, teamIdFromPath } from "@/lib/team-query-keys";
 import { TeamInvitationTrigger } from "./team-invitation-center";
 import { openSpaceDirectory } from "./team-space-directory";
 
+const McpQuickConnectModal = lazy(() => import("./mcp-quick-connect-modal").then((module) => ({ default: module.McpQuickConnectModal })));
+
 export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen: boolean; onToggleSidebar: () => void }) {
     const brandName = useAppearanceStore((state) => state.appearance.brandName);
     const { t } = useTranslation();
@@ -31,6 +33,9 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
     const user = useUserStore((state) => state.user);
     const creditsEnabled = useUserStore((state) => state.features.creditsEnabled);
     const teamsEnabled = useUserStore((state) => state.features.teamsEnabled);
+    const creatorMcpEnabled = useUserStore((state) => state.features.creatorMcpEnabled);
+    const customChannelsEnabled = useUserStore((state) => state.features.customChannelsEnabled);
+    const pluginCenterEnabled = useUserStore((state) => state.features.pluginCenterEnabled);
     const BalanceMark = useThemePack()?.creditMark ?? Coins;
     const { pathname } = useLocation();
     const teamId = teamIdFromPath(pathname);
@@ -54,6 +59,8 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
     const navigate = useNavigate();
     const balance = availableMicrocredits === null ? "--" : (availableMicrocredits / 1_000_000).toLocaleString(currentLocale(), { maximumFractionDigits: 2 });
     const compact = useMediaQuery("(max-width: 640px)");
+    const showQuickLinks = useMediaQuery("(min-width: 1120px)");
+    const [mcpOpen, setMcpOpen] = useState(false);
     const [utilitiesOpen, setUtilitiesOpen] = useState(false);
     const utilityRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -93,6 +100,28 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
             </button>
             <WorkspaceTopBarExtensionSlot />
             <div className="app-workspace-topbar-actions">
+                {showQuickLinks && !teamId && (
+                    <div className="workspace-topbar-quick-links">
+                        {creatorMcpEnabled && (
+                            <button type="button" className="workspace-topbar-quick-link" onClick={() => setMcpOpen(true)} title="让 AI Agent 帮你做片 · MCP / API">
+                                <CodeXml className="size-3.5" aria-hidden />
+                                <span>MCP / API</span>
+                            </button>
+                        )}
+                        {pluginCenterEnabled && (
+                            <Link className="workspace-topbar-quick-link" to="/plugins">
+                                <Blocks className="size-3.5" aria-hidden />
+                                <span>{t("nav.tools.plugins")}</span>
+                            </Link>
+                        )}
+                        {customChannelsEnabled && (
+                            <Link className="workspace-topbar-quick-link" to="/api-keys">
+                                <KeyRound className="size-3.5" aria-hidden />
+                                <span>{t("creator.byok")}</span>
+                            </Link>
+                        )}
+                    </div>
+                )}
                 {creditsEnabled && !compact && (
                     <div className="app-workspace-topbar-wallet">
                         {teamsEnabled && user ? (
@@ -144,6 +173,11 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
                     <WorkspaceAccountMenu showSpaceCredits={compact && creditsEnabled && teamsEnabled} />
                 </div>
             </div>
+            {mcpOpen && (
+                <Suspense fallback={null}>
+                    <McpQuickConnectModal open={mcpOpen} onClose={() => setMcpOpen(false)} />
+                </Suspense>
+            )}
         </header>
     );
 }

@@ -163,12 +163,7 @@ export function GuideAbout({ brand }: { brand: string }) {
                 <h2>{t("creator.aboutEditorial")}</h2>
                 <div className="guide-about-policy">
                     <p>{t("creator.aboutEditorialWorkflow")}</p>
-                    <p>
-                        {t("creator.blogSource")}{" "}
-                        <a className="guide-about-link" href="https://dramacanva.com/zh/about" rel="noreferrer">
-                            {t("creator.aboutVideoSource")}
-                        </a>
-                    </p>
+                    <p>页面所有功能说明、工作流教程和产品演进记录均基于 {brand} 实际版本整理，不虚构作者或数据。</p>
                     <p>
                         {t("creator.aboutEditorialCorrection")}{" "}
                         <a className="guide-about-link" href={`mailto:${PRIVACY_CONTACT}`}>

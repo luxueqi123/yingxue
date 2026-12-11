@@ -106,6 +106,7 @@ export default function CreatorCatalog() {
                 <header className="ctb-header">
                     <div className="ctb-heading">
                         <h1>{t("creator.toolbox")}</h1>
+                        <p>挑一个工具，进入画布即可开始创作。无需登录即可浏览和试用。</p>
                     </div>
                     <label className="ctb-search">
                         <Search aria-hidden />
@@ -148,11 +149,15 @@ export default function CreatorCatalog() {
                         </div>
                     </div>
                     <div className="ctb-chips" role="group" aria-label={t("creator." + (group.id === "ecommerce" ? "shop" : group.id))}>
-                        {["", ...group.categories.filter((id) => inGroup.some((tool) => tool.categoryId === id))].map((id) => (
-                            <button type="button" key={id} aria-pressed={id === category} className={id === category ? "is-active" : ""} onClick={() => edit({ category: id })}>
-                                {id ? toolboxLabel(id, locale) : t("creator.all")}
-                            </button>
-                        ))}
+                        {["", ...group.categories.filter((id) => inGroup.some((tool) => tool.categoryId === id))].map((id) => {
+                            const count = id ? inGroup.filter((tool) => tool.categoryId === id && (!kind || kind === tool.kind)).length : inGroup.filter((tool) => !kind || kind === tool.kind).length;
+                            return (
+                                <button type="button" key={id} aria-pressed={id === category} className={id === category ? "is-active" : ""} onClick={() => edit({ category: id })}>
+                                    {id ? toolboxLabel(id, locale) : t("creator.all")}
+                                    <span className="ml-1 opacity-65">{count}</span>
+                                </button>
+                            );
+                        })}
                         {result.isSuccess && (
                             <span className="ctb-count" role="status">
                                 {toolboxLabel("count", locale).replace("{count}", visible.length.toLocaleString(locale))}

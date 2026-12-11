@@ -179,10 +179,26 @@ func RegisterAuthRoutes(r *gin.RouterGroup, svc *service.Service) {
 				failService(c, featureErr)
 				return
 			}
-			ok(c, gin.H{"user": nil, "features": gin.H{
-				"creatorMcpEnabled":     features.CreatorMCPEnabled,
-				"customChannelsEnabled": features.CustomChannelsEnabled,
-			}})
+			referralSetting, referralErr := svc.PublicReferralSetting()
+			referralAvailable := referralErr == nil && referralSetting.Enabled && referralSetting.Mode == service.ReferralModeAll
+			ok(c, gin.H{
+				"user": nil,
+				"features": gin.H{
+					"welcomeEnabled":        features.WelcomeEnabled,
+					"shortDramaEnabled":     features.ShortDramaEnabled,
+					"taskCenterEnabled":     features.TaskCenterEnabled,
+					"creditsEnabled":        features.CreditsEnabled,
+					"teamsEnabled":          features.TeamsEnabled,
+					"customChannelsEnabled": features.CustomChannelsEnabled,
+					"creatorMcpEnabled":     features.CreatorMCPEnabled,
+					"pluginCenterEnabled":   features.PluginCenterEnabled,
+					"imageWorkbenchEnabled": features.ImageWorkbenchEnabled,
+					"videoWorkbenchEnabled": features.VideoWorkbenchEnabled,
+					"ecommerceEnabled":      features.EcommerceEnabled,
+					"ecommerceVideoEnabled": features.EcommerceVideoEnabled,
+				},
+				"referralAvailable": referralAvailable,
+			})
 			return
 		}
 		publicUser, err := svc.PublicAuthUser(user)

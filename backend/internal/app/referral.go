@@ -118,6 +118,11 @@ func (s *Service) AdminReferralSetting(actor *model.User) (ReferralSetting, erro
 	return s.referralSetting()
 }
 
+// PublicReferralSetting 返回公开的推广返佣政策（不含用户敏感数据），用于游客访问邀请返积分落地页与导航显示判断。
+func (s *Service) PublicReferralSetting() (ReferralSetting, error) {
+	return s.referralSetting()
+}
+
 func (s *Service) UpdateReferralSetting(actor *model.User, setting ReferralSetting) (ReferralSetting, error) {
 	if err := s.RequireAdmin(actor); err != nil {
 		return ReferralSetting{}, err

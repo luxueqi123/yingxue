@@ -104,9 +104,18 @@ function AccessKeys({ userId }: { userId: string }) {
                     {t("creator.production")}
                 </Checkbox>
                 {generate && (
-                    <label>
-                        {t("creator.spendCap")} <InputNumber value={limit} min={0} max={100_000_000} precision={2} placeholder="∞" onChange={setLimit} />
-                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <label className="flex items-center gap-2">
+                            {t("creator.spendCap")} <InputNumber value={limit} min={0} max={100_000_000} precision={2} placeholder="∞" onChange={setLimit} />
+                        </label>
+                        <div className="flex items-center gap-1">
+                            {[null, 200, 500, 1000].map((preset) => (
+                                <Button key={preset ?? "unlimited"} size="small" type={limit === preset ? "primary" : "default"} onClick={() => setLimit(preset)}>
+                                    {preset === null ? "不限" : preset}
+                                </Button>
+                            ))}
+                        </div>
+                    </div>
                 )}
                 <Button type="primary" htmlType="submit" loading={busy} disabled={!name.trim()}>
                     {t(editing ? "common.save" : "creator.newKey")}
@@ -166,7 +175,9 @@ function CreatorAccessContent() {
         ["creator.mcpBatch", "list_tools_catalog", "generate_media", "get_task"],
         ["creator.mcpWorkflow", "list_canvases", "get_canvas", "apply_canvas_operations"],
         ["creator.mcpRender", "render_timeline", "get_task"],
+        ["creator.mcpDelegate", "agent_start", "agent_status"],
     ] as const;
+    const codexConfig = `[mcp_servers.yingxue]\nurl = "${endpoint}"\nbearer_token_env_var = "YINGXUE_API_KEY"\ndefault_tools_approval_mode = "auto"`;
     const examples = [
         ["creator.mcpScript", "creator.mcpPromptScript", "create_project"],
         ["creator.mcpCharacters", "creator.mcpPromptQuote", "list_models → quote_media"],
@@ -281,11 +292,29 @@ function CreatorAccessContent() {
                             </button>
                         </div>
                     )}
+                    {client === "Codex" && (
+                        <div className="space-y-2">
+                            <p className="text-sm text-muted-foreground">
+                                也可直接写入 <code>~/.codex/config.toml</code> 并配置默认审批模式：
+                            </p>
+                            <div className="creator-mcp-code-row">
+                                <pre tabIndex={0}>
+                                    <code>{codexConfig}</code>
+                                </pre>
+                                <button type="button" onClick={() => void copy(codexConfig)}>
+                                    {t("creator.copy")}
+                                </button>
+                            </div>
+                        </div>
+                    )}
                     <p>{t("creator.mcpVerify")}</p>
                 </section>
                 <section className="space-y-3">
                     <h2>{t("creator.mcpBilling")}</h2>
                     <p>{t("creator.mcpCostSummary")}</p>
+                    <p className="text-sm text-muted-foreground">
+                        所有扣费型生成接口均要求提供 8–128 字符的 <code>idempotencyKey</code>（幂等键）防止重试重复扣费；本地时间线渲染与语音转写不额外消耗模型积分。需要完整进阶工具时可在端点后追加 <code>?profile=expert</code>。
+                    </p>
                     <a className="font-medium underline underline-offset-4" href={keyLink}>
                         {t(userId ? "creator.apiKeys" : "creator.signInKeys")}
                     </a>
@@ -293,6 +322,7 @@ function CreatorAccessContent() {
                 <section id="creator-api-keys" className="space-y-3">
                     <h2>{t("creator.mcpKeySafety")}</h2>
                     <p>{t("creator.mcpSecretHandling")}</p>
+                    <p className="text-sm text-muted-foreground">新建密钥默认不设消费上限，你也可以按需设置为 200 / 500 / 1000 或自定义积分额度；上限按单把密钥累计统计，不会按月重置，随时可在下方修改或吊销。</p>
                     {userId ? (
                         <AccessKeys key={userId} userId={userId} />
                     ) : (
@@ -303,14 +333,22 @@ function CreatorAccessContent() {
                 </section>
                 <section className="space-y-3">
                     <h2>{t("creator.aboutFaq")}</h2>
-                    <article className="rounded-xl border border-border bg-surface p-5">
-                        <h3>{t("creator.mcpCredentials")}</h3>
-                        <p>{t("creator.mcpSecretHandling")}</p>
-                    </article>
-                    <article className="rounded-xl border border-border bg-surface p-5">
-                        <h3>{t("creator.mcpBudgetQuestion")}</h3>
-                        <p>{t("creator.mcpCostSummary")}</p>
-                    </article>
+                    <details className="rounded-xl border border-border bg-surface p-5" open>
+                        <summary className="cursor-pointer font-semibold">{t("creator.mcpCredentials")}</summary>
+                        <p className="mt-2">{t("creator.mcpSecretHandling")}</p>
+                    </details>
+                    <details className="rounded-xl border border-border bg-surface p-5">
+                        <summary className="cursor-pointer font-semibold">{t("creator.mcpBudgetQuestion")}</summary>
+                        <p className="mt-2">{t("creator.mcpCostSummary")}</p>
+                    </details>
+                    <details className="rounded-xl border border-border bg-surface p-5">
+                        <summary className="cursor-pointer font-semibold">为什么调用生成接口需要 idempotencyKey？</summary>
+                        <p className="mt-2">当 Agent 客户端因网络抖动自动重试请求时，相同的 8–128 字符幂等键会直接返回同一次任务结果，确保不会重复扣费。</p>
+                    </details>
+                    <details className="rounded-xl border border-border bg-surface p-5">
+                        <summary className="cursor-pointer font-semibold">是否支持自带模型与站内 Agent 联动？</summary>
+                        <p className="mt-2">支持。你可以先在「自带模型」配置个人渠道，再通过 MCP 的 agent_start 与 agent_status 工具一键委派站内画布助手执行全流程。</p>
+                    </details>
                 </section>
             </div>
         </WorkspacePage>

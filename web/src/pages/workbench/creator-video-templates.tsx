@@ -9,9 +9,17 @@ import { getVideoTemplateRankings } from "@/services/api/creator-catalog";
 import { videoTemplateCatalogQuery } from "./creator-catalog-query";
 import { creatorTemplatePath } from "./creator-template-links";
 import { matchingTemplates, rankedTemplates, videoTemplateDirectory, type DirectoryTemplate } from "./creator-video-directory";
+import { CreatorVideoTemplateModal, heatStageBadge } from "./creator-video-template-modal";
 import "./creator-video-templates.css";
 
-function TemplateTile({ item, rank, listSearch, eager }: { item: DirectoryTemplate; rank?: number; listSearch: string; eager?: boolean }) {
+const TEMPLATE_FAQS = [
+    ["AI 视频模板需要上传几张照片？", "大多数模板只需要 1 张清晰的正面人物、萌宠或目标场景照片即可生成同款短片。"],
+    ["生成后原版视频的声音和节奏会保留吗？", "会保留原版视频的运镜节奏、动作动态和原声配乐，只把主体或场景替换成你的目标素材。"],
+    ["生成失败会扣除积分吗？", "不会。如果任务生成失败或超时，系统会自动全额退还本次预扣积分，可在积分明细中随时查验。"],
+    ["支持哪些模型与清晰度？", "支持 Seedance 2.5、Seedance 2.0、Kling 等主流视频生成模型，默认支持 720p 及以上高清导出。"],
+] as const;
+
+function TemplateTile({ item, rank, listSearch, eager, onPreview }: { item: DirectoryTemplate; rank?: number; listSearch: string; eager?: boolean; onPreview: (id: string) => void }) {
     const { t } = useTranslation();
     const [playing, setPlaying] = useState(false);
     const { tool, cover, preview, plays } = item;
@@ -19,12 +27,18 @@ function TemplateTile({ item, rank, listSearch, eager }: { item: DirectoryTempla
     const title = item.title;
     const compact = (value: number) => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value);
     const count = plays === undefined ? "" : t("creator.templateViews", { value: compact(plays) });
+    const badge = heatStageBadge(item.heatStage);
     return (
         <Link
             className="vt-tile"
             to={creatorTemplatePath(tool.id)}
             state={{ listSearch }}
             aria-label={title}
+            onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+                event.preventDefault();
+                onPreview(tool.id);
+            }}
             onPointerEnter={(event) => {
                 if (event.pointerType === "mouse") start();
             }}
@@ -44,7 +58,7 @@ function TemplateTile({ item, rank, listSearch, eager }: { item: DirectoryTempla
                 />
             )}
             {playing && preview && <video key={preview} autoPlay loop muted playsInline aria-hidden src={preview} onError={() => setPlaying(false)} />}
-            {!rank && item.heatStage === "rising" && <span className="vt-rising">{t("creator.risingTemplates")}</span>}
+            {badge && <span className={badge.hot ? "vt-rising is-hot" : "vt-rising"}>{badge.label}</span>}
             <span className="vt-tile-caption">
                 {rank && (
                     <span className="vt-rank" aria-hidden>
@@ -65,7 +79,7 @@ function TemplateTile({ item, rank, listSearch, eager }: { item: DirectoryTempla
     );
 }
 
-function RankingRail({ items, overall, listSearch }: { items: DirectoryTemplate[]; overall: boolean; listSearch: string }) {
+function RankingRail({ items, overall, listSearch, onPreview }: { items: DirectoryTemplate[]; overall: boolean; listSearch: string; onPreview: (id: string) => void }) {
     const { t } = useTranslation();
     const title = t("creator.weeklyTemplateChart");
     const rail = useRef<HTMLDivElement>(null);
@@ -112,7 +126,7 @@ function RankingRail({ items, overall, listSearch }: { items: DirectoryTemplate[
             </div>
             <div ref={rail} className="vt-rail">
                 {items.map((item, index) => (
-                    <TemplateTile key={item.tool.id} item={item} rank={item.ranks.hot} eager={index < 6} listSearch={listSearch} />
+                    <TemplateTile key={item.tool.id} item={item} rank={item.ranks.hot} eager={index < 6} listSearch={listSearch} onPreview={onPreview} />
                 ))}
             </div>
         </section>
@@ -149,6 +163,8 @@ export default function CreatorVideoTemplates() {
         });
     const categories = [...new Set(rows.flatMap(({ tool }) => tool.categories ?? []))];
     const filtered = matchingTemplates(selectedRows, category, query, label, range);
+    const activeTemplateId = params.get("template") ?? "";
+    const activeTemplate = activeTemplateId ? (rows.find((row) => row.tool.id === activeTemplateId) ?? null) : null;
     const listSearch = params.toString();
     function change(key: string, value: string) {
         const next = new URLSearchParams(params);
@@ -159,6 +175,7 @@ export default function CreatorVideoTemplates() {
     return (
         <WorkspacePage fluid className="vt-page">
             <header className="vt-hero">
+                <span className="vt-eyebrow">模板</span>
                 <h1>{t("creator.templates")}</h1>
                 <p>{t("creator.templateIntro")}</p>
                 <label className="vt-search">
@@ -173,7 +190,7 @@ export default function CreatorVideoTemplates() {
             </header>
             <div className="vt-body">
                 {catalog.isError && <Alert type="error" title={catalog.error.message} action={<Button onClick={() => void catalog.refetch()}>{t("common.retry")}</Button>} />}
-                {showRail && popular.length > 0 && <RankingRail items={popular} overall={period === "all"} listSearch={listSearch} />}
+                {showRail && popular.length > 0 && <RankingRail items={popular} overall={period === "all"} listSearch={listSearch} onPreview={(id) => change("template", id)} />}
                 {needsLiveRanks && rankings.isError && <Alert type="warning" title={t("creator.chartUnavailable")} action={<Button onClick={() => void rankings.refetch()}>{t("common.retry")}</Button>} />}
                 <section className="vt-section">
                     <h2 className="sr-only">{t("creator.templateLibrary")}</h2>
@@ -219,7 +236,7 @@ export default function CreatorVideoTemplates() {
                     </div>
                     <div className="vt-grid" aria-busy={catalog.isPending}>
                         {filtered.map((item) => (
-                            <TemplateTile key={item.tool.id} item={item} listSearch={listSearch} />
+                            <TemplateTile key={item.tool.id} item={item} listSearch={listSearch} onPreview={(id) => change("template", id)} />
                         ))}
                     </div>
                     {catalog.isPending && (
@@ -233,7 +250,17 @@ export default function CreatorVideoTemplates() {
                         </p>
                     )}
                 </section>
+                <section className="vt-detail-guide vt-faq-section" aria-label={t("creator.faq")}>
+                    <h2>{t("creator.faq")}</h2>
+                    {TEMPLATE_FAQS.map(([question, answer]) => (
+                        <details key={question} className="py-3">
+                            <summary className="cursor-pointer font-medium">{question}</summary>
+                            <p className="mt-2 text-sm leading-6">{answer}</p>
+                        </details>
+                    ))}
+                </section>
             </div>
+            <CreatorVideoTemplateModal item={activeTemplate} allItems={rows} listSearch={listSearch} onSelect={(id) => change("template", id)} onClose={() => change("template", "")} />
         </WorkspacePage>
     );
 }

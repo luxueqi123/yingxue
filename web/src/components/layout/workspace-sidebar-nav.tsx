@@ -12,16 +12,20 @@ import {
     Images,
     KeyRound,
     LibraryBig,
+    Newspaper,
     PanelLeftClose,
     PanelsTopLeft,
     PenTool,
     Plus,
     ShoppingBag,
+    SlidersHorizontal,
+    Tag,
     Users,
     Video,
     Wallet,
+    X,
 } from "lucide-react";
-import { Tooltip } from "antd";
+import { Popover, Tooltip } from "antd";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState, type ComponentType, type CSSProperties } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
@@ -29,6 +33,8 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 
 import { Kbd } from "@/components/ui/base/kbd";
+import { Switch } from "@/components/ui/base/switch";
+import { InterfaceLanguageSelect } from "@/components/layout/interface-language-select";
 import { useWorkspaceLogout } from "@/hooks/use-workspace-logout";
 import { aceternityMotion } from "@/lib/aceternity-motion";
 import { authPageURL } from "@/lib/auth-entry";
@@ -79,27 +85,28 @@ function buildNav(features: FeatureAvailability, t: TFunction, canUseSkills: boo
         {
             items: [
                 { id: "home", title: t("nav.sidebar.home"), description: t("creator.navHomeHint"), icon: PenTool, to: "/" },
-                { id: "assets", title: t("nav.sidebar.assets"), description: t("creator.navAssetsHint"), icon: Images, to: "/assets" },
                 { id: "canvas", title: t("nav.sidebar.canvas"), description: t("creator.navCanvasHint"), icon: PanelsTopLeft, to: "/canvas" },
-                ...(features.teamsEnabled ? [{ id: "teams", title: "公司与团队", icon: Users, to: "/teams" }] : []),
-                ...(features.shortDramaEnabled ? [{ id: "projects", title: t("nav.sidebar.projects"), description: t("creator.navProjectsHint"), icon: Clapperboard, to: "/projects" }] : []),
                 ...(features.ecommerceEnabled ? [{ id: "ecommerce", title: t("nav.sidebar.ecommerce"), description: t("creator.navProductHint"), icon: ShoppingBag, to: "/ecommerce" }] : []),
+                ...(features.videoWorkbenchEnabled ? [{ id: "video-templates", title: t("creator.templates"), description: t("creator.navTemplatesHint"), icon: Clapperboard, to: "/video-templates" }] : []),
+                { id: "assets", title: t("nav.sidebar.assets"), description: t("creator.navAssetsHint"), icon: Images, to: "/assets" },
+                ...(features.shortDramaEnabled ? [{ id: "projects", title: t("nav.sidebar.projects"), description: t("creator.navProjectsHint"), icon: Clapperboard, to: "/projects" }] : []),
+                ...(features.teamsEnabled ? [{ id: "teams", title: "公司与团队", icon: Users, to: "/teams" }] : []),
             ],
         },
         {
             heading: t("nav.sidebar.headingTools"),
             items: [
+                ...(canUseSkills ? [{ id: "skills", title: t("nav.sidebar.skills"), description: t("creator.navSkillsHint"), icon: LibraryBig, to: "/skills" }] : []),
                 ...(features.imageWorkbenchEnabled || features.videoWorkbenchEnabled ? [{ id: "toolbox", title: t("creator.toolbox"), description: t("creator.navToolboxHint"), icon: BriefcaseBusiness, to: "/toolbox" }] : []),
-                ...(features.videoWorkbenchEnabled ? [{ id: "video-templates", title: t("creator.templates"), description: t("creator.navTemplatesHint"), icon: Clapperboard, to: "/video-templates" }] : []),
                 ...(features.creatorMcpEnabled ? [{ id: "mcp", title: "MCP / API", description: t("creator.navMcpHint"), icon: CodeXml, to: "/mcp" }] : []),
-                ...(features.customChannelsEnabled ? [{ id: "api-keys", title: t("creator.byok"), description: t("creator.navModelsHint"), icon: KeyRound, to: "/settings?section=channels" }] : []),
+                ...(features.customChannelsEnabled ? [{ id: "api-keys", title: t("creator.byok"), description: t("creator.navModelsHint"), icon: KeyRound, to: "/api-keys" }] : []),
+                ...(features.creditsEnabled ? [{ id: "pricing", title: t("creator.pricing"), description: t("creator.navPricingHint"), icon: Tag, to: "/pricing" }] : []),
+                ...(referralAvailable ? [{ id: "referral", title: t("creator.inviteCredits"), description: t("creator.navReferralHint"), icon: Gift, to: "/referral" }] : []),
+                { id: "blog", title: "Blog", description: t("creator.navBlogHint"), icon: Newspaper, to: "/blog" },
+                { id: "about", title: t("creator.aboutUs"), description: t("creator.navAboutHint"), icon: BookOpen, to: "/about" },
                 ...(features.imageWorkbenchEnabled ? [{ id: "toolbox-image", title: t("nav.sidebar.toolboxImage"), icon: ImageIcon, to: "/toolbox/image" }] : []),
                 ...(features.videoWorkbenchEnabled ? [{ id: "toolbox-video", title: t("nav.sidebar.toolboxVideo"), icon: Video, to: "/toolbox/video" }] : []),
-                ...(canUseSkills ? [{ id: "skills", title: t("nav.sidebar.skills"), description: t("creator.navSkillsHint"), icon: LibraryBig, to: "/skills" }] : []),
                 ...(features.taskCenterEnabled ? [{ id: "tasks", title: t("nav.sidebar.history"), icon: HistoryIcon, to: "/tasks" }] : []),
-                ...(referralAvailable ? [{ id: "referral", title: t("creator.inviteCredits"), description: t("creator.navReferralHint"), icon: Gift, to: "/referral" }] : []),
-                { id: "blog", title: t("creator.journal"), description: t("creator.navBlogHint"), icon: BookOpen, to: "/blog" },
-                { id: "about", title: t("creator.aboutUs"), description: t("creator.navAboutHint"), icon: BookOpen, to: "/about" },
             ],
         },
     ];
@@ -296,6 +303,9 @@ export function workspaceNavActiveId(pathname: string, section?: string | null) 
     const segments = pathname.split("/").filter(Boolean);
     const slug = segments[0] || "home";
     if (slug === "create") return "home";
+    if (slug === "ai-video-templates") return "video-templates";
+    if (slug === "workbench") return "toolbox";
+    if (slug === "membership") return "pricing";
     if (slug === "toolbox" && (segments[1] === "image" || segments[1] === "video")) return `toolbox-${segments[1]}`;
     if (slug === "settings" && section === "channels") return "api-keys";
     return slug === "settings" && section ? `settings:${section}` : slug;
@@ -310,10 +320,12 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
     const { handleLogout } = useWorkspaceLogout();
     const { t, i18n } = useTranslation();
     const canUseSkills = useSkillLibraryAccess();
-    const personalNav = useMemo(() => buildNav(features, t, canUseSkills, Boolean(user && referralAvailable)), [features, t, i18n.language, canUseSkills, user, referralAvailable]);
+    const personalNav = useMemo(() => buildNav(features, t, canUseSkills, Boolean(referralAvailable)), [features, t, i18n.language, canUseSkills, referralAvailable]);
     const preferenceOwner = user?.id || "guest";
     const showDescriptions = useAppearancePreferencesStore((state) => state.byUser[preferenceOwner]?.showNavDescriptions ?? true);
     const animateIcons = useAppearancePreferencesStore((state) => state.byUser[preferenceOwner]?.animateNavIcons ?? true);
+    const savePreferences = useAppearancePreferencesStore((state) => state.update);
+    const [displayOpen, setDisplayOpen] = useState(false);
     const teamId = features.teamsEnabled ? teamIdFromPath(pathname) : undefined;
     const base = teamId ? `/teams/${encodeURIComponent(teamId)}` : "";
     const groups: WorkspaceNavGroup[] = teamId
@@ -378,6 +390,51 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
             {!teamId && (
                 <div className="app-workspace-sidebar-footer grid shrink-0 gap-1.5">
                     <AppChangelogButton showLabel={!collapsed} icon={<Bell aria-hidden size={16} />} className={footerActionClass} sidebar={collapsed ? "collapsed" : "expanded"} />
+                    <Popover
+                        trigger="click"
+                        placement="rightBottom"
+                        arrow={false}
+                        open={displayOpen}
+                        onOpenChange={setDisplayOpen}
+                        rootClassName="workspace-nav-preferences"
+                        content={
+                            <div role="dialog" aria-label={t("creator.navigation")} className="workspace-nav-preferences-body">
+                                <div className="workspace-nav-preferences-heading">
+                                    <strong>{t("creator.navigation")}</strong>
+                                    <button type="button" aria-label={t("common.cancel")} onClick={() => setDisplayOpen(false)}>
+                                        <X size={16} />
+                                    </button>
+                                </div>
+                                <div className="workspace-nav-preferences-row">
+                                    <label htmlFor="workspace-nav-descriptions">
+                                        <strong>{t("creator.navDescriptions")}</strong>
+                                        <span>{t("creator.navDescriptionsHint")}</span>
+                                    </label>
+                                    <Switch id="workspace-nav-descriptions" checked={showDescriptions} onChange={(checked) => savePreferences(preferenceOwner, { showNavDescriptions: checked })} aria-label={t("creator.navDescriptions")} />
+                                </div>
+                                <div className="workspace-nav-preferences-row">
+                                    <label htmlFor="workspace-nav-motion">
+                                        <strong>{t("creator.navIconMotion")}</strong>
+                                        <span>{t("creator.navIconMotionHint")}</span>
+                                    </label>
+                                    <Switch id="workspace-nav-motion" checked={animateIcons} onChange={(checked) => savePreferences(preferenceOwner, { animateNavIcons: checked })} aria-label={t("creator.navIconMotion")} />
+                                </div>
+                                <div className="workspace-nav-preferences-row workspace-nav-preferences-lang">
+                                    <label>
+                                        <strong>界面语言</strong>
+                                        <span>切换工作台与导航菜单显示语言</span>
+                                    </label>
+                                    <InterfaceLanguageSelect showLabel />
+                                </div>
+                                <p>{t("creator.navPreferencesHint")}</p>
+                            </div>
+                        }
+                    >
+                        <button type="button" aria-label={t("creator.navigation")} aria-expanded={displayOpen} aria-haspopup="dialog" title={t("creator.navigation")} className={footerActionClass}>
+                            <SlidersHorizontal aria-hidden size={16} />
+                            {!collapsed && t("creator.navigation")}
+                        </button>
+                    </Popover>
                     <WorkspaceHelpMenu collapsed={collapsed} onNavigate={onNavigate} className={footerActionClass} />
                 </div>
             )}

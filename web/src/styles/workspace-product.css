@@ -2838,6 +2838,222 @@ html.dark:not([data-skin="longying-ink"]) .app-user-workspace .app-workspace-nav
     font-size: 12px;
 }
 
+.app-changelog-bars {
+    display: grid;
+    grid-template-columns: repeat(30, minmax(0, 1fr));
+    align-items: end;
+    gap: 3px;
+    height: 44px;
+    margin: 10px 0 16px;
+    padding: 4px 2px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.app-changelog-bar {
+    display: flex;
+    align-items: flex-end;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.app-changelog-bar > span {
+    width: 100%;
+    border-radius: 3px 3px 0 0;
+    background: color-mix(in srgb, var(--fg-muted) 18%, transparent);
+    transition:
+        transform 140ms ease,
+        background-color 140ms ease;
+}
+
+.app-changelog-bar.is-active {
+    cursor: pointer;
+}
+
+.app-changelog-bar.is-active > span {
+    background: #16a34a;
+}
+
+.app-changelog-bar.is-active:hover > span {
+    background: #22c55e;
+    transform: scaleY(1.06);
+}
+
+.app-changelog-overview-card {
+    margin-top: 16px;
+    padding: 16px 18px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+}
+
+.app-changelog-overview-stats {
+    margin: 0 0 12px;
+    font-size: 13.5px;
+    color: var(--fg-muted);
+}
+
+.app-changelog-overview-stats strong {
+    color: var(--fg-default);
+}
+
+.app-changelog-heatmap {
+    display: grid;
+    grid-template-columns: repeat(30, minmax(0, 1fr));
+    gap: 4px;
+}
+
+.app-changelog-heat-cell {
+    display: block;
+    aspect-ratio: 1;
+    border-radius: 3px;
+    border: 0;
+    padding: 0;
+    background: color-mix(in srgb, var(--fg-muted) 14%, transparent);
+}
+
+button.app-changelog-heat-cell {
+    cursor: pointer;
+}
+
+.app-changelog-heat-cell.level-1 {
+    background: #bbf7d0;
+}
+
+.app-changelog-heat-cell.level-2 {
+    background: #4ade80;
+}
+
+.app-changelog-heat-cell.level-3 {
+    background: #16a34a;
+}
+
+.app-changelog-heat-cell.level-4 {
+    background: #15803d;
+}
+
+.dark .app-changelog-heat-cell.level-1 {
+    background: #14532d;
+}
+
+.dark .app-changelog-heat-cell.level-2 {
+    background: #166534;
+}
+
+.dark .app-changelog-heat-cell.level-3 {
+    background: #16a34a;
+}
+
+.dark .app-changelog-heat-cell.level-4 {
+    background: #4ade80;
+}
+
+.app-changelog-heatmap-legend {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-top: 10px;
+    font-size: 11px;
+    color: var(--fg-muted);
+}
+
+.app-changelog-heatmap-legend .app-changelog-heat-cell {
+    width: 11px;
+    height: 11px;
+}
+
+.app-changelog-part {
+    margin-top: 8px;
+}
+
+.app-changelog-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.app-changelog-badge.is-added {
+    background: rgb(22 163 74 / 14%);
+    color: #15803d;
+}
+
+.app-changelog-badge.is-improved {
+    background: rgb(37 99 235 / 14%);
+    color: #1d4ed8;
+}
+
+.app-changelog-badge.is-fixed {
+    background: rgb(234 88 12 / 14%);
+    color: #c2410c;
+}
+
+.app-changelog-badge.is-models {
+    background: rgb(147 51 234 / 14%);
+    color: #7e22ce;
+}
+
+.dark .app-changelog-badge.is-added {
+    color: #4ade80;
+}
+
+.dark .app-changelog-badge.is-improved {
+    color: #60a5fa;
+}
+
+.dark .app-changelog-badge.is-fixed {
+    color: #fb923c;
+}
+
+.dark .app-changelog-badge.is-models {
+    color: #c084fc;
+}
+
+.app-changelog-footer-stack {
+    display: grid;
+    gap: 10px;
+    text-align: left;
+}
+
+.app-changelog-feedback-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--fg-muted);
+}
+
+.app-changelog-feedback-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.app-changelog-feedback-actions button {
+    height: 26px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--fg-default);
+    font-size: 11.5px;
+    cursor: pointer;
+}
+
+.app-changelog-feedback-actions button[aria-pressed="true"],
+.app-changelog-feedback-actions button:hover {
+    background: var(--surface-hover);
+    border-color: var(--fg-muted);
+}
+
 .app-changelog-archive {
     width: min(100%, 920px);
     margin-inline: auto;

@@ -20,6 +20,7 @@ import { parsePaymentRateMicros } from "@/lib/payment-options";
 import "./pricing.css";
 const CreditShop = lazy(() => import("./credit-shop"));
 const PricingReferencePanel = lazy(() => import("./pricing-reference").then((module) => ({ default: module.PricingReferencePanel })));
+const PricingStudioCalculator = lazy(() => import("./pricing-studio-calculator").then((module) => ({ default: module.PricingStudioCalculator })));
 const StudioProjects = lazy(() => import("./studio-projects"));
 const ExistingRenewal = lazy(() => import("./renewal").then((m) => ({ default: m.ExistingRenewal })));
 const RenewalOffer = lazy(() => import("./renewal").then((m) => ({ default: m.RenewalOffer })));
@@ -62,6 +63,8 @@ export default function MembershipPage() {
     const seats = useQuery({ queryKey: ["team-seats", userId, company?.id], queryFn: ({ signal }) => getTeamSeats(company!.id, signal), enabled: Boolean(company && teamMode) });
     const [quantities, setQuantities] = useState<Record<string, number | null>>({});
     const [renewId, setRenewId] = useState("");
+    const [promoOpen, setPromoOpen] = useState(false);
+    const [promoCode, setPromoCode] = useState("");
     const selectedGrant = seats.data?.grants.find((g) => g.orderId === renewId);
     const min = !selectedGrant && !seats.data?.capacity ? Math.max(2, seats.data?.used ?? 0) : 1;
     const seatCountFor = (planId: string) => (teamMode ? Math.max(min, Math.min(MAX_TEAM_SEATS, quantities[planId] ?? selectedGrant?.seats ?? min)) : 1);
@@ -152,6 +155,41 @@ export default function MembershipPage() {
                         </button>
                     ))}
                 </nav>
+                <div className="mx-auto mt-3 flex flex-col items-center gap-2">
+                    <button type="button" className="text-xs font-medium text-foreground/65 underline underline-offset-4 hover:text-foreground" onClick={() => setPromoOpen((open) => !open)}>
+                        有优惠码？
+                    </button>
+                    {promoOpen && (
+                        <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-xs">
+                            <input
+                                type="text"
+                                value={promoCode}
+                                onChange={(event) => setPromoCode(event.target.value)}
+                                placeholder="优惠码（可选）"
+                                className="h-8 w-44 rounded-lg border border-border bg-transparent px-2.5 text-xs outline-none focus:border-primary"
+                            />
+                            <Link to={userId ? "/wallet" : `/login?next=${encodeURIComponent("/wallet")}`} className="inline-flex h-8 items-center rounded-lg bg-primary px-3 font-medium text-primary-foreground">
+                                前往核销
+                            </Link>
+                            <span className="text-foreground/60">自动选择更省钱的优惠，不叠加。</span>
+                        </div>
+                    )}
+                </div>
+                {teamMode && (
+                    <div className="mx-auto mt-4 grid w-full max-w-5xl gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                        {[
+                            ["共享积分池", "团队成员共用额度，按项目高效流转"],
+                            ["角色与权限", "支持管理员、创作者与协作者分级管理"],
+                            ["集中管理", "统一管理团队画布、资产库与工作流"],
+                            ["统一账单与发票", "席位清晰可扩缩，企业采购更省心"],
+                        ].map(([title, desc]) => (
+                            <div key={title} className="rounded-xl border border-border bg-surface px-3.5 py-2.5">
+                                <strong className="block text-sm font-semibold">{title}</strong>
+                                <span className="text-xs text-foreground/65">{desc}</span>
+                            </div>
+                        ))}
+                    </div>
+                )}
                 {!homeMode && (
                     <div className="pricing-switches">
                         <div aria-label={t("creator.billingPeriod")} role="group" className="pricing-periods">
@@ -225,7 +263,7 @@ export default function MembershipPage() {
                                     <div className="pricing-studio-intro">
                                         <h2>{t("creator.byok")}</h2>
                                         <p>{t("creator.homeModelBilling")}</p>
-                                        <Link to="/settings?section=channels" className="pricing-pack-link">
+                                        <Link to="/api-keys" className="pricing-pack-link">
                                             {t("creator.projectModel")} <ChevronRight aria-hidden size={16} />
                                         </Link>
                                     </div>
@@ -316,6 +354,11 @@ export default function MembershipPage() {
                             </div>
                         ) : (
                             <EmptyState description={t("creator.noPlans")} />
+                        )}
+                        {homeMode && (
+                            <Suspense fallback={null}>
+                                <PricingStudioCalculator />
+                            </Suspense>
                         )}
                         {homeMode && homeTrial.isError && <Alert type="error" title={homeTrial.error.message} />}
                         {returnRenewalId && returnedRenewal.isError && <Alert type="error" title={returnedRenewal.error.message} action={<Button onClick={() => void returnedRenewal.refetch()}>{t("common.retry")}</Button>} />}

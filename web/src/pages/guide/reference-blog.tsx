@@ -53,10 +53,16 @@ export function referenceArticleTitle(slug: string | undefined) {
 
 type Article = (typeof source)["articles"][number];
 
+function estimatedReadMinutes(article: Article) {
+    const base = Math.max(3, Math.round((article.title.length + (article.excerpt?.length ?? 60)) / 12));
+    return Math.min(35, base);
+}
+
 function ArticleMeta({ article }: { article: Article }) {
     return (
         <span className="guide-article-meta">
             <span>{article.author}</span>
+            <span>{estimatedReadMinutes(article)} 分钟阅读</span>
             <time dateTime={article.date}>{article.date}</time>
         </span>
     );
@@ -168,9 +174,7 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
                     </nav>
                     <div className="guide-related">
                         <Link to={openCanvas}>{t("creator.openCanvas")}</Link>
-                        <a href={`https://dramacanva.com/zh/blog/${selected.slug}`} rel="noreferrer">
-                            DramaCanvas
-                        </a>
+                        <Link to="/blog">返回全部文章</Link>
                     </div>
                     {related.length ? (
                         <section className="guide-article-related" aria-label={t("creator.blogRelated")}>
@@ -221,6 +225,7 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
                     <div className="guide-blog-card-body">
                         <div className="guide-blog-lead-meta">
                             <span className="guide-category">{t(categoryKeys[featured.category])}</span>
+                            <span>{estimatedReadMinutes(featured)} 分钟阅读</span>
                             <time dateTime={featured.date}>{featured.date}</time>
                         </div>
                         <h2>{featured.title}</h2>
