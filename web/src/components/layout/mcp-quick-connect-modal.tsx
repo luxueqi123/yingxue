@@ -91,13 +91,16 @@ export function McpQuickConnectModal({ open, onClose }: { open: boolean; onClose
                             ]}
                         />
                     </div>
-                    <div className="relative">
-                        <pre className="max-h-48 overflow-auto rounded-xl border border-border bg-surface-subtle p-3.5 pr-20 font-mono text-xs leading-relaxed text-foreground">
+                    <div className="overflow-hidden rounded-xl border border-border bg-surface-subtle">
+                        <div className="flex items-center justify-between border-b border-border/70 px-3.5 py-2 text-xs text-foreground/65">
+                            <span>{client === "other" ? "Streamable HTTP JSON" : `${client} 配置命令`}</span>
+                            <Button size="small" icon={copiedKey === "command" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} onClick={() => void copyText(commands[client], "command")}>
+                                {copiedKey === "command" ? t("creator.copied") : t("creator.copy")}
+                            </Button>
+                        </div>
+                        <pre className="m-0 max-h-48 overflow-auto p-3.5 font-mono text-xs leading-relaxed text-foreground">
                             <code>{commands[client]}</code>
                         </pre>
-                        <Button size="small" className="!absolute right-2.5 top-2.5" icon={copiedKey === "command" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} onClick={() => void copyText(commands[client], "command")}>
-                            {copiedKey === "command" ? t("creator.copied") : t("creator.copy")}
-                        </Button>
                     </div>
                 </div>
 

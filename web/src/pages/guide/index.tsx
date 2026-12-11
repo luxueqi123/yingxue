@@ -32,7 +32,7 @@ export default function GuidePage() {
     const brand = useAppearanceStore((s) => s.appearance.brandName);
     const legacy = existingGuides.findIndex((article) => article.slug === slug);
     const legacyCopy = guideCopy[locale].guides[legacy];
-    const importedTitle = referenceArticleTitle(slug);
+    const importedTitle = referenceArticleTitle(slug, brand);
     const section = pathname === "/about" ? "about" : pathname === "/help" ? "help" : "blog";
     const wideBlog = section === "blog" && (!slug || Boolean(importedTitle));
     const title = legacyCopy?.[0] || importedTitle || t(section === "blog" ? "creator.blog" : section === "about" ? "creator.aboutUs" : "creator.helpCenter");

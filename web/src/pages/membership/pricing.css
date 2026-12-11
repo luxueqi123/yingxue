@@ -323,10 +323,10 @@
 }
 
 .pricing-plans {
-    --price-rail-gutter: min(32px, var(--price-inset));
+    --price-rail-gutter: min(24px, var(--price-inset));
     position: relative;
     isolation: isolate;
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
     gap: 13px;
     margin: 0 calc(-1 * var(--price-inset));
     padding: 12px var(--price-rail-gutter) 30px;

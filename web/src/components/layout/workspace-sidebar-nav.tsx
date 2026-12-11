@@ -408,7 +408,7 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
                                 <div className="workspace-nav-preferences-row">
                                     <label htmlFor="workspace-nav-descriptions">
                                         <strong>{t("creator.navDescriptions")}</strong>
-                                        <span>{t("creator.navDescriptionsHint")}</span>
+                                        <span>{t("creator.navDescriptionHover")}</span>
                                     </label>
                                     <Switch id="workspace-nav-descriptions" checked={showDescriptions} onChange={(checked) => savePreferences(preferenceOwner, { showNavDescriptions: checked })} aria-label={t("creator.navDescriptions")} />
                                 </div>

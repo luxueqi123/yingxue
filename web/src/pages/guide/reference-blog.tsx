@@ -6,8 +6,13 @@ import { useTranslation } from "react-i18next";
 import { AppModal } from "@/components/ui/product/app-modal/app-modal";
 import { ArrowRight } from "lucide-react";
 import { authPageURL } from "@/lib/auth-entry";
+import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useUserStore } from "@/stores/use-user-store";
 import source from "./reference-blog/index.json";
+
+function localizeBrandText(text: string, brand: string) {
+    return text.replace(/DramaCanvas|DramaCanva/gi, brand);
+}
 
 type ArticleBody = { html: string; headings: { id: string; title: string }[] };
 
@@ -47,8 +52,9 @@ function articleWithCopyActions(article: ArticleBody, copyLabel: string) {
     return template.innerHTML;
 }
 
-export function referenceArticleTitle(slug: string | undefined) {
-    return source.articles.find((article) => article.slug === slug)?.title;
+export function referenceArticleTitle(slug: string | undefined, brand = "映雪TV") {
+    const title = source.articles.find((article) => article.slug === slug)?.title;
+    return title ? localizeBrandText(title, brand) : undefined;
 }
 
 type Article = (typeof source)["articles"][number];
@@ -58,10 +64,10 @@ function estimatedReadMinutes(article: Article) {
     return Math.min(35, base);
 }
 
-function ArticleMeta({ article }: { article: Article }) {
+function ArticleMeta({ article, brand }: { article: Article; brand: string }) {
     return (
         <span className="guide-article-meta">
-            <span>{article.author}</span>
+            <span>{localizeBrandText(article.author, brand)}</span>
             <span>{estimatedReadMinutes(article)} 分钟阅读</span>
             <time dateTime={article.date}>{article.date}</time>
         </span>
@@ -80,6 +86,7 @@ function ArticlePreview({ article, eager = false, children }: { article: Article
 export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
     const { t } = useTranslation();
     const { message } = App.useApp();
+    const brand = useAppearanceStore((state) => state.appearance.brandName) || "映雪TV";
     const signedIn = useUserStore((state) => Boolean(state.user));
     const [params, setParams] = useSearchParams();
     const category = source.categories.find((item) => categoryRoutes[item] === params.get("category"));
@@ -94,7 +101,7 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
         staleTime: Infinity,
     });
     const copyLabel = t("agentLocalUiCopy");
-    const articleHTML = useMemo(() => (data ? articleWithCopyActions(data, copyLabel) : ""), [data, copyLabel]);
+    const articleHTML = useMemo(() => (data ? localizeBrandText(articleWithCopyActions(data, copyLabel), brand) : ""), [brand, data, copyLabel]);
     useEffect(() => {
         if (data && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
     }, [data, hash]);
@@ -128,7 +135,7 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
         const contents = data?.headings.map((entry) => (
             <li key={entry.id}>
                 <a href={`#${entry.id}`} aria-current={hash === `#${entry.id}` ? "location" : undefined}>
-                    {entry.title}
+                    {localizeBrandText(entry.title, brand)}
                 </a>
             </li>
         ));
@@ -147,8 +154,8 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
                         <Link to={`/blog?category=${categoryRoutes[selected.category]}`}>{t(categoryKeys[selected.category])}</Link>
                     </nav>
                     <header className="guide-article-heading">
-                        <h1 className="guide-title">{selected.title}</h1>
-                        <ArticleMeta article={selected} />
+                        <h1 className="guide-title">{localizeBrandText(selected.title, brand)}</h1>
+                        <ArticleMeta article={selected} brand={brand} />
                     </header>
                     <img className="guide-article-cover" src={selected.cover} alt="" referrerPolicy="no-referrer" />
                     {contents?.length ? (
@@ -169,8 +176,8 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
                         </AppModal>
                     )}
                     <nav className="guide-related" aria-label={t("creator.blog")}>
-                        {previous ? <Link to={`/blog/${previous.slug}`}>← {previous.title}</Link> : null}
-                        {next ? <Link to={`/blog/${next.slug}`}>{next.title} →</Link> : null}
+                        {previous ? <Link to={`/blog/${previous.slug}`}>← {localizeBrandText(previous.title, brand)}</Link> : null}
+                        {next ? <Link to={`/blog/${next.slug}`}>{localizeBrandText(next.title, brand)} →</Link> : null}
                     </nav>
                     <div className="guide-related">
                         <Link to={openCanvas}>{t("creator.openCanvas")}</Link>
@@ -183,7 +190,7 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
                                 {related.map((article) => (
                                     <Link key={article.slug} className="guide-blog-card" to={`/blog/${article.slug}`}>
                                         <ArticlePreview article={article} />
-                                        <h3>{article.title}</h3>
+                                        <h3>{localizeBrandText(article.title, brand)}</h3>
                                     </Link>
                                 ))}
                             </div>
@@ -228,9 +235,9 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
                             <span>{estimatedReadMinutes(featured)} 分钟阅读</span>
                             <time dateTime={featured.date}>{featured.date}</time>
                         </div>
-                        <h2>{featured.title}</h2>
-                        <p>{featured.excerpt}</p>
-                        <span className="guide-article-meta">{featured.author}</span>
+                        <h2>{localizeBrandText(featured.title, brand)}</h2>
+                        <p>{localizeBrandText(featured.excerpt, brand)}</p>
+                        <span className="guide-article-meta">{localizeBrandText(featured.author, brand)}</span>
                         <span className="guide-blog-read">
                             {t("creator.blogRead")}
                             <ArrowRight aria-hidden size={16} />
@@ -250,8 +257,8 @@ export function ReferenceBlog({ slug, hash }: { slug?: string; hash: string }) {
                                 <span className="guide-category">{t(categoryKeys[article.category])}</span>
                             </ArticlePreview>
                             <div className="guide-blog-card-body">
-                                <h3>{article.title}</h3>
-                                <ArticleMeta article={article} />
+                                <h3>{localizeBrandText(article.title, brand)}</h3>
+                                <ArticleMeta article={article} brand={brand} />
                             </div>
                         </Link>
                     ))}
