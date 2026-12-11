@@ -51,10 +51,10 @@ export const defaultFeatureAvailability: FeatureAvailability = {
     systemPluginsVisibleToUsers: true,
     inspirationSourcesVisible: true,
     homeHallMode: "inspirations",
-    imageWorkbenchEnabled: true,
-    videoWorkbenchEnabled: true,
-    ecommerceEnabled: true,
-    ecommerceVideoEnabled: true,
+    imageWorkbenchEnabled: false,
+    videoWorkbenchEnabled: false,
+    ecommerceEnabled: false,
+    ecommerceVideoEnabled: false,
     desktopLocalChannelsEnabled: false,
 };
 

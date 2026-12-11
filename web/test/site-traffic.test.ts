@@ -271,7 +271,7 @@ describe("site traffic page lifecycle and privacy", () => {
 
     test("anonymous direct protected routes wait for auth and never count the redirecting page", async () => {
         const clock = makeClock();
-        for (const pathname of ["/ecommerce", "/referral", "/canvas/guest-project", "/assets"]) {
+        for (const pathname of ["/ecommerce", "/wallet", "/canvas/guest-project", "/assets"]) {
             useUserStore.setState({ hydrated: false, user: null });
             const tab = makeTab(clock);
             const router = makeRouter(pathname);
