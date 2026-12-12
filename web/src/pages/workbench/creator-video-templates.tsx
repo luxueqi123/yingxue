@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button } from "antd";
 import { ArrowLeft, ArrowRight, Search, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import { WorkspacePage } from "@/components/layout/workspace-page";
@@ -137,12 +137,12 @@ export default function CreatorVideoTemplates() {
     const { t } = useTranslation();
     const [params, setParams] = useSearchParams();
     const catalog = useQuery(videoTemplateCatalogQuery);
-    const published = catalog.data?.tools ?? [];
-    const needsLiveRanks = published.some((tool) => tool.sourceSlug && (!tool.ranks || tool.plays === undefined || !tool.hotPeriod));
+    const published = catalog.data?.tools;
+    const needsLiveRanks = useMemo(() => published?.some((tool) => tool.sourceSlug && (!tool.ranks || tool.plays === undefined || !tool.hotPeriod)) ?? false, [published]);
     const rankings = useQuery({ queryKey: ["public-video-template-rankings"], queryFn: ({ signal }) => getVideoTemplateRankings(signal), enabled: needsLiveRanks, staleTime: 600_000, retry: false });
     const live = needsLiveRanks ? rankings.data : undefined;
-    const rows = videoTemplateDirectory(published, live);
-    const popular = rankedTemplates(rows, "hot").slice(0, 7);
+    const rows = useMemo(() => videoTemplateDirectory(published ?? [], live), [published, live]);
+    const popular = useMemo(() => rankedTemplates(rows, "hot").slice(0, 7), [rows]);
     const period = live?.hotPeriod ?? popular[0]?.tool.hotPeriod;
     const chart = params.get("chart");
     const category = params.get("category") ?? "";
@@ -150,10 +150,9 @@ export default function CreatorVideoTemplates() {
     const label = (key: string) => t("creator." + key, { defaultValue: key });
     const range = params.get("period") ?? "";
     const showRail = !query && !category && !range && !chart;
-    const leadIds = new Set(showRail ? popular.map((item) => item.tool.id) : []);
-    const selectedRows = rows
-        .filter((item) => !leadIds.has(item.tool.id))
-        .sort((a, b) => {
+    const selectedRows = useMemo(() => {
+        const leadIds = new Set(showRail ? popular.map((item) => item.tool.id) : []);
+        return rows.filter((item) => !leadIds.has(item.tool.id)).sort((a, b) => {
             if (chart === "new") {
                 const rank = (a.ranks.new ?? Infinity) - (b.ranks.new ?? Infinity);
                 if (rank) return rank;
@@ -161,7 +160,8 @@ export default function CreatorVideoTemplates() {
             }
             return (b.plays ?? -1) - (a.plays ?? -1);
         });
-    const categories = [...new Set(rows.flatMap(({ tool }) => tool.categories ?? []))];
+    }, [chart, popular, rows, showRail]);
+    const categories = useMemo(() => [...new Set(rows.flatMap(({ tool }) => tool.categories ?? []))], [rows]);
     const filtered = matchingTemplates(selectedRows, category, query, label, range);
     const activeTemplateId = params.get("template") ?? "";
     const activeTemplate = activeTemplateId ? (rows.find((row) => row.tool.id === activeTemplateId) ?? null) : null;

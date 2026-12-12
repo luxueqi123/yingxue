@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { preload } from "react-dom";
 import { Link, useLocation } from "react-router";
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import "./home-highlights.css";
@@ -69,6 +70,7 @@ export function HomeHighlights() {
     const homeActive = /^\/(?:home\/?)?$/.test(pathname);
     const previewActive = useFilmPlaybackStore(state => state.activePreviews > 0);
     const [index, setIndex] = useState(0);
+    if (homeActive && index === 0 && !previewActive) preload(`${root}${campaigns[0].posters[0]}.jpg`, { as: "image", fetchPriority: "high" });
     const [paused, setPaused] = useState(false);
     const [focused, setFocused] = useState(false);
     const [hovered, setHovered] = useState(false);

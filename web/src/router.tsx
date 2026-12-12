@@ -18,7 +18,7 @@ import { isGuestWorkspacePath } from "@/lib/guest-workspace";
 import { isIsolatedDevRepro } from "@/lib/dev-repro";
 import { teamIdFromPath } from "@/lib/team-query-keys";
 import { workspacePagePath, workspaceTeamId } from "@/lib/workspace-routes";
-import { startVideoTemplateCatalog } from "@/pages/workbench/creator-catalog-query";
+import { startContentToolboxCatalog, startVideoTemplateCatalog } from "@/pages/workbench/creator-catalog-query";
 
 function RouteErrorPage() {
     return (
@@ -58,11 +58,11 @@ const AdminPaymentsPage = lazyAdminPage(() => import("@/pages/admin/payments/pay
 const AdminMembershipPage = lazyAdminPage(() => import("@/pages/admin/membership"));
 const AdminMembershipPreviewPage = lazyAdminPage(() => import("@/pages/dev/membership-preview-lab"));
 const MembershipPage = workspaceRoutePages.pricing;
-const CreatorCatalog = lazy(() => import("@/pages/workbench/creator-catalog"));
-const CreatorVideoTemplates = lazy(() => import("@/pages/workbench/creator-video-templates"));
-const CreatorTemplateDetail = lazy(() => import("@/pages/workbench/creator-template-detail"));
-const GuidePage = lazy(() => import("@/pages/guide"));
-const ChangelogPage = lazy(() => import("@/pages/changelog"));
+const CreatorCatalog = workspaceRoutePages.toolbox;
+const CreatorVideoTemplates = workspaceRoutePages.videoTemplates;
+const CreatorTemplateDetail = workspaceRoutePages.templateDetail;
+const GuidePage = workspaceRoutePages.guide;
+const ChangelogPage = workspaceRoutePages.changelog;
 const CreatorAccessPage = lazy(() => import("@/pages/settings/creator-access-page"));
 const CreatorByokPage = lazy(() => import("@/pages/settings/creator-byok-page"));
 const LogsPage = lazyAdminPage(() => import("@/pages/admin/logs/logs-page"));
@@ -220,8 +220,8 @@ const routes: RouteObject[] = [
             { path: "/help", element: deferred(<GuidePage />) },
             { path: "/about", element: deferred(<GuidePage />) },
             { path: "/changelog", element: deferred(<ChangelogPage />) },
-            { path: "/toolbox", element: deferred(<CreatorCatalog />) },
-            { path: "/workbench", element: deferred(<CreatorCatalog />) },
+            { path: "/toolbox", loader: startContentToolboxCatalog, element: deferred(<CreatorCatalog />) },
+            { path: "/workbench", loader: startContentToolboxCatalog, element: deferred(<CreatorCatalog />) },
             { path: "/video-templates", loader: startVideoTemplateCatalog, element: deferred(<CreatorVideoTemplates />) },
             { path: "/video-templates/:templateId", loader: startVideoTemplateCatalog, element: deferred(<CreatorTemplateDetail />) },
             { path: "/ai-video-templates", loader: startVideoTemplateCatalog, element: deferred(<CreatorVideoTemplates />) },

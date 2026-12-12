@@ -45,7 +45,7 @@ export function FloatingAssistantMascot() {
                 <div className="yingxue-mascot-popover" role="dialog" aria-label={`${agentName} · 智能助手`}>
                     <div className="yingxue-mascot-popover-head">
                         <div className="yingxue-mascot-popover-title">
-                            <img src="/brand/yingxue-mark-color.png" alt="" className="yingxue-mascot-avatar-sm" />
+                            <img src="/brand/yingxue-mark-color-144.png" alt="" className="yingxue-mascot-avatar-sm" />
                             <div>
                                 <strong>{agentName} · 智能助手</strong>
                                 <span>{brandName} AI 影视创作搭档</span>
@@ -85,7 +85,7 @@ export function FloatingAssistantMascot() {
 
             <button type="button" className="yingxue-mascot-trigger" aria-expanded={popoverOpen} aria-haspopup="dialog" onClick={() => setPopoverOpen((open) => !open)}>
                 <span className="yingxue-mascot-figure" aria-hidden>
-                    <img src="/brand/yingxue-mark-color.png" alt="" />
+                    <img src="/brand/yingxue-mark-color-144.png" fetchPriority="low" alt="" />
                     <span className="yingxue-mascot-sparkle">
                         <Sparkles size={11} />
                     </span>

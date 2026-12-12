@@ -18,3 +18,8 @@ export function startVideoTemplateCatalog() {
     void appQueryClient.prefetchQuery(videoTemplateCatalogQuery);
     return null;
 }
+
+export function startContentToolboxCatalog() {
+    void appQueryClient.prefetchQuery(contentToolboxCatalogQuery);
+    return null;
+}

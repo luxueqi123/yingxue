@@ -9,9 +9,9 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sync"
 	"time"
 
-	"golang.org/x/sync/singleflight"
 	"infinite-canvas/backend/internal/outbound"
 )
 
@@ -52,47 +52,69 @@ type TemplateRankings struct {
 	CheckedAt time.Time                      `json:"checkedAt"`
 }
 type rankingCache struct {
+	mu      sync.Mutex
 	data    TemplateRankings
 	err     error
 	retryAt time.Time
-	fetch   singleflight.Group
+	pending chan struct{}
 }
 
 var publicVideoRanks rankingCache
 
 // Older catalog workers store the selected clips without their individual chart positions.
 func CurrentTemplateRankings(ctx context.Context) (TemplateRankings, error) {
-	ch := publicVideoRanks.fetch.DoChan("rankings", func() (any, error) {
-		cache := &publicVideoRanks
-		if time.Now().Before(cache.retryAt) {
-			return cache.data, cache.err
-		}
-		requestCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		client := outbound.OutboundHTTPClient(6 * time.Second)
-		snapshot, err := loadRankings(requestCtx, client)
-		if err != nil {
-			cache.retryAt = time.Now().Add(time.Minute)
-			if cache.data.CheckedAt.IsZero() {
-				cache.err = err
-			}
-		} else {
-			cache.data = snapshot
-			cache.err = nil
-			cache.retryAt = time.Now().Add(time.Hour)
-		}
-		return cache.data, cache.err
+	return publicVideoRanks.current(ctx, func(ctx context.Context) (TemplateRankings, error) {
+		return loadRankings(ctx, outbound.OutboundHTTPClient(6*time.Second))
 	})
+}
+
+func (cache *rankingCache) current(ctx context.Context, load func(context.Context) (TemplateRankings, error)) (TemplateRankings, error) {
+	if err := ctx.Err(); err != nil {
+		return TemplateRankings{}, err
+	}
+	cache.mu.Lock()
+	if cache.pending == nil && !time.Now().Before(cache.retryAt) {
+		cache.pending = make(chan struct{})
+		go cache.refresh(load)
+	}
+	data, err, pending := cache.data, cache.err, cache.pending
+	cache.mu.Unlock()
+
+	// Only a cold cache needs to wait. Published snapshots remain immutable during refresh.
+	if pending == nil || !data.CheckedAt.IsZero() {
+		return data, err
+	}
 	select {
 	case <-ctx.Done():
 		return TemplateRankings{}, ctx.Err()
-	case out := <-ch:
-		if out.Err != nil {
-			return TemplateRankings{}, out.Err
-		}
-		return out.Val.(TemplateRankings), nil
+	case <-pending:
+		cache.mu.Lock()
+		defer cache.mu.Unlock()
+		return cache.data, cache.err
 	}
 }
+
+func (cache *rankingCache) refresh(load func(context.Context) (TemplateRankings, error)) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	snapshot, err := load(ctx)
+
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if err == nil {
+		cache.data = snapshot
+		cache.err = nil
+		cache.retryAt = time.Now().Add(time.Hour)
+	} else {
+		cache.retryAt = time.Now().Add(time.Minute)
+		if cache.data.CheckedAt.IsZero() {
+			cache.err = err
+		}
+	}
+	close(cache.pending)
+	cache.pending = nil
+}
+
 func loadRankings(ctx context.Context, client *http.Client) (TemplateRankings, error) {
 	templates := make(map[string]RankedVideoTemplate)
 	read := func(sort, period string) ([]string, error) {

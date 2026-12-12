@@ -1,4 +1,4 @@
-import type { Plugin } from "vite";
+import type { HtmlTagDescriptor, Plugin } from "vite";
 
 /** Keep the startup dependency graph together without pulling in lazy routes. */
 export function startupChunks(): Plugin {
@@ -7,6 +7,25 @@ export function startupChunks(): Plugin {
     return {
         name: "canvas-startup-chunks",
         apply: "build",
+        // The entry mounts the same application for every route. Start fetching its
+        // hashed assets while parsing HTML, without evaluating any lazy editor.
+        transformIndexHtml: {
+            order: "post",
+            handler(html, { bundle }) {
+                if (!bundle) return;
+                const tags: HtmlTagDescriptor[] = [];
+                for (const file of Object.keys(bundle)) {
+                    if (!/^assets\/(?:workspace-startup|workspace-controls|vendor-react|vendor-babel-runtime)-[\w-]+\.(?:js|css)$/.test(file)) continue;
+                    const href = "/" + file;
+                    if (html.includes('href="' + href + '"')) continue;
+                    const attrs = file.endsWith(".css")
+                        ? { rel: "preload", as: "style", href, crossorigin: "" }
+                        : { rel: "modulepreload", href, crossorigin: "" };
+                    tags.push({ tag: "link", attrs, injectTo: "head" });
+                }
+                return tags;
+            },
+        },
         buildEnd(error) {
             if (error) return;
             const visit = (id: string, target: Set<string>) => {

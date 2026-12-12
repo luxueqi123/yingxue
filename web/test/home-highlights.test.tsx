@@ -16,6 +16,8 @@ test("home highlights expose real destinations and individually selectable slide
     expect(html).not.toContain("实时排名");
     expect(html).not.toContain("倒计时");
     expect(html.match(/<video\b/g)).toHaveLength(3);
+    expect(html.match(/poster="[^"]+"/g)).toEqual(['poster="/showcase/home-motion/v1/ranking-01-poster.jpg"']);
+    expect(html).toMatch(/<link[^>]+ranking-01-poster\.jpg[^>]+fetchPriority="high"/i);
     expect(html.match(/<video\b[^>]*aria-hidden="true"/g)).toHaveLength(3);
     expect(html.match(/inert=""/g)).toHaveLength(2);
     expect(html).toContain('home-motion-turning-page');

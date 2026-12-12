@@ -140,6 +140,12 @@
 .ltv-recommendations > :is(button, a):hover { background: var(--nt-bg-overlay-hover); }
 
 /* Native feed: sticky filters, 32px pills, 4 columns, 16px gutters. */
+/* Reserve the launchpad and tool rows so lower cards don't appear in view while the composer downloads. */
+.home-creation-placeholder { min-height: calc(384px + var(--home-tool-height)); }
+@media (max-width: 760px) {
+    .home-creation-placeholder { min-height: calc(700px + 2 * var(--home-tool-height)); }
+}
+.ltv-show:has(#ltv-show-title:target) { min-height: 100dvh; }
 .ltv-show-header { position: sticky; z-index: 20; top: 0; display: flex; flex-direction: column; gap: 16px; margin-bottom: 8px; padding: 12px 0; background: var(--bg-page); }
 .ltv-show-header::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 12px; background: var(--bg-page); pointer-events: none; }
 .ltv-show-header h2 { font-size: 18px; }

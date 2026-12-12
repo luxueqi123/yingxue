@@ -80,8 +80,12 @@ const localeLoads = new Map<InterfaceLocale, Promise<InterfaceMessages>>();
 export function loadInterfaceLocale(locale: InterfaceLocale): Promise<InterfaceMessages> {
     const existing = localeLoads.get(locale);
     if (existing) return existing;
-    const pending = registry.load(locale).then(async bundle => {
-        await loadNativeLocale(locale, bundle);
+    // These catalogs are independent; mapped locales still need the legacy bundle first.
+    const native = locale === "en-US" || locale === "ja-JP" || locale === "ko-KR"
+        ? loadNativeLocale(locale)
+        : undefined;
+    const pending = Promise.all([registry.load(locale), native]).then(async ([bundle]) => {
+        if (!native) await loadNativeLocale(locale, bundle);
         return bundle;
     }).catch(error => {
         localeLoads.delete(locale);

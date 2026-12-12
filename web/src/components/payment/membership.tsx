@@ -4,7 +4,6 @@ import { CalendarDays } from "lucide-react";
 import { currentLocale } from "@/i18n";
 import { useQueryClient } from "@tanstack/react-query";
 import { getAuthSession, invalidateAuthSessionCache } from "@/services/api/auth";
-import { refreshSystemChannels } from "@/lib/user-session";
 import { useUserStore } from "@/stores/use-user-store";
 import type { MembershipStatus } from "@/services/api/membership";
 import type { TopupProduct } from "@/services/api/payments";
@@ -15,7 +14,8 @@ export async function refreshMembershipAccess() {
     const session = await getAuthSession();
     if (!userId || session.user?.id !== userId || useUserStore.getState().user?.id !== userId) return;
     useUserStore.getState().setUserGroup(session.userGroup);
-    await refreshSystemChannels();
+    const { refreshSystemChannels } = await import("@/lib/user-session");
+    if (useUserStore.getState().user?.id === userId) await refreshSystemChannels();
 }
 
 export const membershipQueryKey = ["wallet-membership"] as const;

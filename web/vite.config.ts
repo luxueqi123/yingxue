@@ -79,6 +79,8 @@ export default defineConfig({
                     includeDependenciesRecursively: false,
                     minSize: 40 * 1024,
                     groups: [
+                        // An invitation tab must not import the creation editor and its media catalog.
+                        { name: "segmented-control", test: /[\\/]src[\\/]components[\\/]ui[\\/]base[\\/]segmented-control[\\/]/, priority: 26, minSize: 0 },
                         workspaceStartupChunks(webDir),
                         canvasRouteChunks(webDir),
                         { name: "motion-runtime", test: /node_modules[\\/](?:motion|framer-motion|motion-dom|motion-utils)[\\/]/ },

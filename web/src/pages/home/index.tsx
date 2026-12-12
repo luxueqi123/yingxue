@@ -3,9 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Modal } from "antd";
 import { ArrowUp, ArrowUpRight, BookOpen, Bot, ChevronRight, Layers3, Sparkles } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { EntryShowcasePlayer } from "@/components/brand/entry-showcase-player";
 import { WorkspaceErrorState } from "@/components/layout/workspace-state";
-import { InspirationGallery } from "@/components/production/inspiration-gallery";
+import { useMediaInView } from "@/components/production/use-media-in-view";
 import { useProductionLaunch } from "@/hooks/use-production-launch";
 import { createClientId } from "@/lib/client-id";
 import { loadCreatePage } from "@/lib/workspace-route-modules";
@@ -19,6 +18,8 @@ import { CreatorShowcaseStrip } from "./creator-showcase-strip";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import { useUserStore } from "@/stores/use-user-store";
 const CommunitySharedWork = lazy(() => import("@/components/production/community-shared-work"));
+const EntryShowcasePlayer = lazy(() => import("@/components/brand/entry-showcase-player").then(({ EntryShowcasePlayer }) => ({ default: EntryShowcasePlayer })));
+const InspirationGallery = lazy(() => import("@/components/production/inspiration-gallery").then(({ InspirationGallery }) => ({ default: InspirationGallery })));
 
 const CreationEntry = lazy(loadCreatePage);
 
@@ -70,7 +71,9 @@ export default function IndexPage() {
         );
     }, [location.hash, location.pathname, location.search, location.state, navigate]);
     const catalog = useQuery({ queryKey: ["ltv-home-catalog"], queryFn: ({ signal }) => loadLtvHomeCatalog(signal), staleTime: Infinity });
-    const inspiration = useQuery({ queryKey: ["production-library"], queryFn: ({ signal }) => loadProductionCatalog(false, signal), staleTime: Infinity });
+    const [observeGallery, galleryVisible] = useMediaInView();
+    const showGallery = galleryVisible || Boolean(location.state?.casePreview) || location.hash === "#ltv-show-title";
+    const inspiration = useQuery({ queryKey: ["production-library"], queryFn: ({ signal }) => loadProductionCatalog(false, signal), staleTime: Infinity, enabled: showGallery });
     const chooseSkill = (item: ProductionItem) => {
         if (!useUserStore.getState().user) {
             navigate(`/login?next=${encodeURIComponent("/studio?tab=skills&resource=" + encodeURIComponent(item.id))}`);
@@ -85,9 +88,11 @@ export default function IndexPage() {
 
     return (
         <main ref={scroll} className="ltv-home ltv-home-page" aria-label={t("homeWorkspaceLabel")}>
-            <Suspense fallback={null}>
-                <CommunitySharedWork />
-            </Suspense>
+            {sharedCaseId?.startsWith("work-") && (
+                <Suspense fallback={null}>
+                    <CommunitySharedWork />
+                </Suspense>
+            )}
             <div className="ltv-home-content">
                 <HomeHighlights />
                 {catalog.data?.items.some((item) => item.cover && item.available) && (
@@ -107,14 +112,12 @@ export default function IndexPage() {
                 {catalog.isError && <WorkspaceErrorState title={t("homeSkillLoadFailed")} description={catalog.error.message} onRetry={() => void catalog.refetch()} />}
 
                 <section ref={composerSection} className="ltv-creation-workspace" aria-label={t("homeCreationInput")}>
-                    <Suspense fallback={null}>
+                    <Suspense fallback={<div className="home-creation-placeholder" aria-hidden="true" />}>
                         <CreationEntry embedded seed={composerSeed} />
                     </Suspense>
                 </section>
-
                 <CreatorShowcaseStrip />
-
-                <section className="ltv-show" aria-labelledby="ltv-show-title">
+                <section ref={observeGallery} className="ltv-show" aria-labelledby="ltv-show-title">
                     <header className="ltv-show-header">
                         <div className="ltv-section-heading">
                             <h2 id="ltv-show-title" tabIndex={-1}>
@@ -126,15 +129,20 @@ export default function IndexPage() {
                             </Link>
                         </div>
                     </header>
-                    <InspirationGallery
-                        items={inspiration.data?.items || []}
-                        loading={inspiration.isPending}
-                        error={inspiration.error}
-                        mediaWarning={inspiration.data?.mediaWarning}
-                        onRetry={() => void inspiration.refetch()}
-                        compact
-                        onUseCase={actions.caseProject}
-                    />
+                    {showGallery && (
+                        <Suspense fallback={<div role="status">{t("galleryLoading")}</div>}>
+                            <InspirationGallery
+                                items={inspiration.data?.items || []}
+                                loading={inspiration.isPending}
+                                error={inspiration.error}
+                                mediaWarning={inspiration.data?.mediaWarning}
+                                onRetry={() => void inspiration.refetch()}
+                                compact
+                                deferOffscreenCovers
+                                onUseCase={actions.caseProject}
+                            />
+                        </Suspense>
+                    )}
                 </section>
                 <footer className="ltv-home-footer">
                     <span>{t("homeTagline")}</span>
@@ -163,19 +171,21 @@ export default function IndexPage() {
                     </button>
                 </footer>
             </div>
-            {selectedShowcase && (
-                <EntryShowcasePlayer
-                    work={selectedShowcase}
-                    onClose={() => {
-                        setSelectedShowcase(undefined);
-                        if (sharedCaseId) {
-                            const search = new URLSearchParams(location.search);
-                            search.delete("case");
-                            navigate({ pathname: location.pathname, search: search.toString(), hash: location.hash }, { replace: true, state: location.state });
-                        }
-                    }}
-                />
-            )}
+            <Suspense fallback={null}>
+                {selectedShowcase && (
+                    <EntryShowcasePlayer
+                        work={selectedShowcase}
+                        onClose={() => {
+                            setSelectedShowcase(undefined);
+                            if (sharedCaseId) {
+                                const search = new URLSearchParams(location.search);
+                                search.delete("case");
+                                navigate({ pathname: location.pathname, search: search.toString(), hash: location.hash }, { replace: true, state: location.state });
+                            }
+                        }}
+                    />
+                )}
+            </Suspense>
             <Modal
                 open={Boolean(selected)}
                 onCancel={() => setSelected(undefined)}

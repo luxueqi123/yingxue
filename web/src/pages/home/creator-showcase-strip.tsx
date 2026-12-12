@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, MoveHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { useMediaInView } from "@/components/production/use-media-in-view";
 
 import { formatCountdownLabel, nextAnnualEventTimestamp } from "@/lib/announcements/commerce-banner-feed";
 import { canvasToolLaunchPath } from "@/lib/canvas/canvas-tool-launch";
@@ -165,15 +166,17 @@ const TOOL_CARDS: ToolShowcaseCard[] = [
 
 function CompareMedia({ cover, beforeCover }: { cover: string; beforeCover?: string }) {
     const [ratio, setRatio] = useState(50);
+    const [observe, visible] = useMediaInView();
     if (!beforeCover) {
         return (
-            <span className="home-strip-thumb">
-                <img src={cover} alt="" loading="lazy" />
+            <span ref={observe} className="home-strip-thumb">
+                {visible && <img src={cover} alt="" decoding="async" />}
             </span>
         );
     }
     return (
         <span
+            ref={observe}
             className="home-strip-thumb is-compare"
             onPointerMove={(event) => {
                 if (event.buttons === 1 || event.pointerType === "mouse") {
@@ -185,9 +188,9 @@ function CompareMedia({ cover, beforeCover }: { cover: string; beforeCover?: str
                 }
             }}
         >
-            <img src={cover} alt="" loading="lazy" className="home-strip-compare-after" />
+            {visible && <img src={cover} alt="" decoding="async" className="home-strip-compare-after" />}
             <span className="home-strip-compare-before" style={{ clipPath: `inset(0 ${100 - ratio}% 0 0)` }}>
-                <img src={beforeCover} alt="" loading="lazy" />
+                {visible && <img src={beforeCover} alt="" decoding="async" />}
             </span>
             <span className="home-strip-compare-divider" style={{ left: `${ratio}%` }} aria-hidden>
                 <span className="home-strip-compare-handle">
@@ -199,6 +202,7 @@ function CompareMedia({ cover, beforeCover }: { cover: string; beforeCover?: str
 }
 
 export function CreatorShowcaseStrip() {
+    const [observePromo, promoVisible] = useMediaInView();
     const [slideIndex, setSlideIndex] = useState(0);
     const [paused, setPaused] = useState(false);
     const [nowMs, setNowMs] = useState(() => Date.now());
@@ -209,12 +213,12 @@ export function CreatorShowcaseStrip() {
     const hasCountdown = Boolean(activeSlide.countdownMonth && activeSlide.countdownDay);
 
     useEffect(() => {
-        if (paused) return;
+        if (paused || !promoVisible) return;
         const timer = window.setInterval(() => {
             setSlideIndex((value) => (value + 1) % PROMO_SLIDES.length);
         }, 4800);
         return () => window.clearInterval(timer);
-    }, [paused]);
+    }, [paused, promoVisible]);
 
     useEffect(() => {
         if (!hasCountdown) return;
@@ -252,9 +256,9 @@ export function CreatorShowcaseStrip() {
 
     return (
         <section className="home-creator-strip" aria-label="精选活动与新功能">
-            <div className="home-strip-promo" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+            <div ref={observePromo} className="home-strip-promo" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
                 <Link to={activeSlide.to} className="home-strip-promo-card">
-                    <img src={activeSlide.cover} alt="" className="home-strip-promo-bg" />
+                    {promoVisible && <img src={activeSlide.cover} alt="" decoding="async" className="home-strip-promo-bg" />}
                     <span className="home-strip-promo-scrim" aria-hidden />
                     <span className="home-strip-promo-eyebrow">{activeSlide.eyebrow}</span>
                     <div className="home-strip-promo-copy">

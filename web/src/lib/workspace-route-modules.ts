@@ -32,6 +32,11 @@ export const workspaceRoutePages = {
     tasks: preloadableLazy(() => import("@/pages/tasks")),
     settings: preloadableLazy(() => import("@/pages/settings")),
     referral: preloadableLazy(() => import("@/pages/referral")),
+    guide: preloadableLazy(() => import("@/pages/guide")),
+    changelog: preloadableLazy(() => import("@/pages/changelog")),
+    toolbox: preloadableLazy(() => import("@/pages/workbench/creator-catalog")),
+    videoTemplates: preloadableLazy(() => import("@/pages/workbench/creator-video-templates")),
+    templateDetail: preloadableLazy(() => import("@/pages/workbench/creator-template-detail")),
 };
 
 export const loadCanvasProjectPage = workspaceRoutePages.canvasProject.preload;
@@ -47,6 +52,14 @@ home: "home", studio: "studio", prompts: "prompts", wallet: "wallet", dramas: "d
     plugins: "plugins",
     settings: "settings",
     referral: "referral",
+    blog: "guide",
+    help: "guide",
+    about: "guide",
+    changelog: "changelog",
+    workbench: "toolbox",
+    toolbox: "toolbox",
+    "video-templates": "videoTemplates",
+    "ai-video-templates": "videoTemplates",
     pricing: "pricing",
     membership: "pricing",
     ecommerce: "ecommerce",
@@ -55,6 +68,14 @@ home: "home", studio: "studio", prompts: "prompts", wallet: "wallet", dramas: "d
 function warm(key: keyof typeof workspaceRoutePages) {
     // 预取失败不打断交互；真正打开页面时会重新拉取并交给路由错误页。
     void workspaceRoutePages[key].preload().catch(() => undefined);
+    // Reuse the same public query and freshness window as the destination.
+    if (key === "videoTemplates" || key === "templateDetail" || key === "toolbox") {
+        void import("@/pages/workbench/creator-catalog-query")
+            .then(module => key === "toolbox" ? module.startContentToolboxCatalog() : module.startVideoTemplateCatalog())
+            .catch(() => undefined);
+    } else if (key === "pricing") {
+        void import("@/pages/membership/catalog").then(module => module.prefetchPublicPlans()).catch(() => undefined);
+    }
 }
 
 export function preloadWorkspaceRoute(pathnameOrSlug: string) {
@@ -81,7 +102,11 @@ export function preloadWorkspaceRoute(pathnameOrSlug: string) {
         warm("eagleLibrary");
         return;
     }
-    if (slug === "toolbox") {
+    if ((slug === "video-templates" || slug === "ai-video-templates") && segments[1]) {
+        warm("templateDetail");
+        return;
+    }
+    if (slug === "toolbox" && segments[1]) {
         if (segments[1] === "image") warm("imageWorkbench");
         if (segments[1] === "video") warm("videoWorkbench");
         return;

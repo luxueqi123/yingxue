@@ -18,6 +18,7 @@ import { communityWorksQueryKey, getPublicWorks } from "@/services/api/community
 import { communityWorkItem } from "@/lib/community-works";
 import { CommunityWorkPreview } from "./community-work-preview";
 import "./inspiration-gallery.css";
+import { useMediaInView } from "./use-media-in-view";
 
 const CaseProjectViewer = lazy(() => import("./case-project-preview").then((module) => ({ default: module.CaseProjectViewer })));
 
@@ -39,11 +40,12 @@ export type InspirationGalleryProps = {
     onRetry: () => void;
     mediaWarning?: string;
     compact?: boolean;
+    deferOffscreenCovers?: boolean;
     itemKind?: "case" | "template";
     onUseCase?: (item: ProductionItem, returnState?: unknown) => void | Promise<void>;
 };
 
-export function InspirationGallery({ items, loading, error, onRetry, mediaWarning, compact = false, itemKind = "case", onUseCase }: InspirationGalleryProps) {
+export function InspirationGallery({ items, loading, error, onRetry, mediaWarning, compact = false, deferOffscreenCovers = false, itemKind = "case", onUseCase }: InspirationGalleryProps) {
     const { t, locale } = useInterfaceTranslation();
     const location = useLocation();
     const community = useQuery({ queryKey: [...communityWorksQueryKey, "featured"], queryFn: ({ signal }) => getPublicWorks(signal), enabled: itemKind === "case", staleTime: 15000, refetchInterval: 30000 });
@@ -234,7 +236,7 @@ export function InspirationGallery({ items, loading, error, onRetry, mediaWarnin
             {visible.length ? (
                 <div className="inspiration-gallery-grid">
                     {visible.map((item) => (
-                        <InspirationCard key={item.id} item={item} variantCount={variantCounts.get(item.id) || 1} onOpen={() => setActive(item)} />
+                        <InspirationCard key={item.id} item={item} deferCover={deferOffscreenCovers} variantCount={variantCounts.get(item.id) || 1} onOpen={() => setActive(item)} />
                     ))}
                 </div>
             ) : (
@@ -293,7 +295,8 @@ export function InspirationGallery({ items, loading, error, onRetry, mediaWarnin
     );
 }
 
-function InspirationCard({ item, variantCount, onOpen }: { item: ProductionItem; variantCount: number; onOpen: () => void }) {
+function InspirationCard({ item, variantCount, onOpen, deferCover }: { item: ProductionItem; variantCount: number; onOpen: () => void; deferCover: boolean }) {
+    const [observeCover, showCover] = useMediaInView(deferCover);
     const { t } = useInterfaceTranslation();
     const previewBlocked = useFilmPlaybackStore((state) => state.activePreviews > 0);
     const [coverFailed, setCoverFailed] = useState(false);
@@ -343,10 +346,10 @@ function InspirationCard({ item, variantCount, onOpen }: { item: ProductionItem;
             onBlur={stop}
             aria-label={t(item.kind === "template" ? "galleryViewNamedTemplate" : "galleryViewNamedCase", { name: item.name })}
         >
-            <span className="inspiration-card-media">
+            <span ref={observeCover} className="inspiration-card-media">
                 {!coverFailed && cover ? (
                     <img
-                        src={cover}
+                        src={showCover ? cover : undefined}
                         alt={item.name}
                         loading="lazy"
                         decoding="async"

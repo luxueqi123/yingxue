@@ -32,6 +32,7 @@ export function rankedTemplates(rows: DirectoryTemplate[], chart: TemplateChart)
 
 export function matchingTemplates(rows: DirectoryTemplate[], category: string, query: string, label: (key: string) => string, period = "", now = Date.now()) {
     const words = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
+    if (!words.length && !category && !period) return rows;
     const date = new Date(now);
     const today = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
     const periodStart = period === "month" ? Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) : period === "week" ? today - ((date.getUTCDay() + 6) % 7) * 86400000 : period === "today" ? today : undefined;
@@ -39,6 +40,7 @@ export function matchingTemplates(rows: DirectoryTemplate[], category: string, q
         if (periodStart !== undefined && (!publishedAt || !(Date.parse(publishedAt) >= periodStart))) return false;
         const categories = tool.categories ?? [];
         if (category && !categories.includes(category)) return false;
+        if (!words.length) return true;
         const text = [title, tool.name, tool.sourceSlug?.replaceAll("-", " "), tool.author, tool.subtitle, ...categories, ...categories.map(label), ...tool.presets.map((preset) => preset.name)].join(" ").toLocaleLowerCase();
         return words.every((word) => text.includes(word));
     });
