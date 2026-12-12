@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"gorm.io/gorm"
+	"infinite-canvas/backend/internal/rolloutschema"
 )
 
 type rollingObject struct {
@@ -61,7 +62,7 @@ SELECT 'index:' || i.indexrelid, jsonb_build_array(pg_get_indexdef(i.indexrelid)
   CASE WHEN i.indisunique OR i.indisexclusion THEN i.indrelid::bigint ELSE 0 END, 0
 FROM pg_index i JOIN relations c ON c.oid=i.indrelid
 UNION ALL
-SELECT 'trigger:' || t.oid, jsonb_build_array(pg_get_triggerdef(t.oid),t.tgenabled)::text, t.tgrelid::bigint, 0
+SELECT 'trigger:' || t.oid, jsonb_build_array(pg_get_triggerdef(t.oid),t.tgenabled,pg_get_functiondef(t.tgfoid))::text, t.tgrelid::bigint, 0
 FROM pg_trigger t JOIN relations c ON c.oid=t.tgrelid WHERE NOT t.tgisinternal
 UNION ALL
 SELECT 'rule:' || r.oid, pg_get_ruledef(r.oid), r.ev_class::bigint, 0
@@ -115,9 +116,10 @@ ORDER BY c.oid,a.attnum`).Scan(&columns).Error; err != nil {
 	return catalog, nil
 }
 
-func (before rollingCatalog) verifyAdditions(after rollingCatalog) error {
+func (before rollingCatalog) verifyAdditions(after rollingCatalog, schema string, plan rolloutschema.Plan) error {
+	contract := newRollingContract(before, after, schema, plan)
 	for id, object := range before.objects {
-		if after.objects[id] != object {
+		if after.objects[id] != object && !contract.allowsBillWidening(object, after.objects[id]) {
 			return fmt.Errorf("在线迁移修改或移除了原有 PostgreSQL 对象 %s", id)
 		}
 	}
@@ -130,7 +132,7 @@ func (before rollingCatalog) verifyAdditions(after rollingCatalog) error {
 			continue
 		}
 		for _, relation := range []int64{object.Restricts, object.References} {
-			if name := oldTables[relation]; name != "" {
+			if name := oldTables[relation]; name != "" && !contract.allowsTaskIndex(object) {
 				return fmt.Errorf("在线迁移给旧版使用的表 %s 增加了写入限制", name)
 			}
 		}

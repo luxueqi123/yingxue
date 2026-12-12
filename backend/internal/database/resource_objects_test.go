@@ -4,27 +4,44 @@ import (
 	"fmt"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"infinite-canvas/backend/internal/model"
 )
 
-func TestResourceObjectsMigrationQueriesEachStorageLocationOnce(t *testing.T) {
+func resourceObjectsTestDB(t *testing.T) *gorm.DB {
+	t.Helper()
 	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "objects.db")), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
+	pool, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := pool.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return db
+}
+
+func TestResourceObjectsMigrationQueriesEachStorageLocationOnce(t *testing.T) {
+	db := resourceObjectsTestDB(t)
 	if err := db.AutoMigrate(&model.Resource{}, &model.StorageLocation{}); err != nil {
 		t.Fatal(err)
 	}
+	original := time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)
 	for _, scope := range []string{"platform", "user"} {
 		if err := db.Create(&model.StorageLocation{ID: scope, Scope: scope, Provider: "s3", LocationDigest: scope}).Error; err != nil {
 			t.Fatal(err)
 		}
 		for i := 0; i < 3; i++ {
 			id := fmt.Sprintf("%s-%d", scope, i)
-			if err := db.Create(&model.Resource{ID: id, UserID: "alice", Provider: "s3", StorageSettingID: scope, ObjectKey: id, Status: model.ResourceStatusReady}).Error; err != nil {
+			if err := db.Create(&model.Resource{ID: id, UserID: "alice", Provider: "s3", StorageSettingID: scope, ObjectKey: id, Status: model.ResourceStatusReady, UpdatedAt: original}).Error; err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -48,6 +65,9 @@ func TestResourceObjectsMigrationQueriesEachStorageLocationOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, resource := range resources {
+		if !resource.UpdatedAt.Equal(original) {
+			t.Fatalf("resource %s modification time changed to %v", resource.ID, resource.UpdatedAt)
+		}
 		if (resource.ObjectID != "") != (resource.StorageSettingID == "platform") {
 			t.Fatalf("平台归属判断错误：%+v", resource)
 		}
@@ -55,10 +75,7 @@ func TestResourceObjectsMigrationQueriesEachStorageLocationOnce(t *testing.T) {
 }
 
 func TestResourceObjectsMigrationMapsPlatformWithoutMovingFiles(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "objects.db")), &gorm.Config{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := resourceObjectsTestDB(t)
 	if err := db.AutoMigrate(&model.Resource{}, &model.StorageLocation{}, &model.ResourceOffloadJob{}); err != nil {
 		t.Fatal(err)
 	}

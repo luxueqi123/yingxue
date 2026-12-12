@@ -54,7 +54,8 @@ func migrateResourceObjects(tx *gorm.DB) error {
 		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&object).Error; err != nil {
 			return err
 		}
-		if err := tx.Model(&resource).Update("object_id", object.ID).Error; err != nil {
+		// An internal storage backfill must not change the user's modification time.
+		if err := tx.Model(&resource).UpdateColumn("object_id", object.ID).Error; err != nil {
 			return err
 		}
 	}

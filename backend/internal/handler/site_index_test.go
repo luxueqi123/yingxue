@@ -1,11 +1,30 @@
 package handler
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	"infinite-canvas/backend/internal/service"
 )
+
+func TestSiteIndexHeadUsesGetFallback(t *testing.T) {
+	t.Setenv("CANVAS_WEB_INDEX_PATH", filepath.Join(t.TempDir(), "missing.html"))
+	router := gin.New()
+	RegisterSiteIndexRoutes(router, nil)
+	for _, path := range []string{"/", "/index.html"} {
+		for _, method := range []string{http.MethodHead, http.MethodGet} {
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, httptest.NewRequest(method, path, nil))
+			if response.Code != http.StatusServiceUnavailable {
+				t.Fatalf("%s %s returned %d instead of the Nginx fallback status", method, path, response.Code)
+			}
+		}
+	}
+}
 
 func TestRenderSiteMetadataDefaults(t *testing.T) {
 	block := renderSiteMetadata("https://canvas.example", "/", nil)

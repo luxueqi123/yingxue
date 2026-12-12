@@ -110,7 +110,7 @@ func ApplyRollingMigration(db *gorm.DB, expected rolloutschema.Plan) error {
 		if err != nil {
 			return err
 		}
-		if err := catalog.verifyAdditions(nextCatalog); err != nil {
+		if err := catalog.verifyAdditions(nextCatalog, schema, expected); err != nil {
 			return err
 		}
 		nextData, err := fingerprintRollingTables(tx, catalog.tables, schema, ledgerLimits)
@@ -127,7 +127,7 @@ func ApplyRollingMigration(db *gorm.DB, expected rolloutschema.Plan) error {
 }
 
 // RevertRollingMigration is used only before the new slot receives traffic.
-// Additive structures stay in PostgreSQL. The exact suffix can be replayed.
+// Backward-compatible structures stay in PostgreSQL. The exact suffix can be replayed.
 func RevertRollingMigration(db *gorm.DB, expected rolloutschema.Plan) error {
 	return rollingMigrationTransaction(db, expected, func(tx *gorm.DB) error {
 		status, err := ReadSchemaStatus(tx)

@@ -72,9 +72,13 @@ func RegisterSiteIndexRoutes(r *gin.Engine, svc *service.Service) {
 	}
 	template := &indexTemplate{path: path}
 	serve := func(c *gin.Context) { serveSiteIndex(c, svc, template) }
-	r.GET("/", serve)
-	r.GET("/index.html", serve)
-	r.GET("/brand-icon", func(c *gin.Context) { serveBrandIcon(c, svc) })
+	for _, path := range []string{"/", "/index.html"} {
+		r.GET(path, serve)
+		r.HEAD(path, serve)
+	}
+	icon := func(c *gin.Context) { serveBrandIcon(c, svc) }
+	r.GET("/brand-icon", icon)
+	r.HEAD("/brand-icon", icon)
 }
 
 func serveSiteIndex(c *gin.Context, svc *service.Service, template *indexTemplate) {

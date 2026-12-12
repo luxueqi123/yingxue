@@ -35,10 +35,8 @@ func migrateTaskResourceReferences(tx *gorm.DB) error {
 			$$`).Error; err != nil {
 			return err
 		}
-		if err := tx.Exec(`DROP TRIGGER IF EXISTS invalidate_task_resource_index ON tasks`).Error; err != nil {
-			return err
-		}
-		return tx.Exec(`CREATE TRIGGER invalidate_task_resource_index
+		// Replaying the ledger after a pre-switch rollback must preserve the trigger OID.
+		return tx.Exec(`CREATE OR REPLACE TRIGGER invalidate_task_resource_index
 			BEFORE UPDATE OF input_json, result_json ON tasks
 			FOR EACH ROW WHEN (OLD.input_json IS DISTINCT FROM NEW.input_json OR OLD.result_json IS DISTINCT FROM NEW.result_json)
 			EXECUTE FUNCTION invalidate_task_resource_index()`).Error
