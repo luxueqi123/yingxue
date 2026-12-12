@@ -47,6 +47,9 @@ describe("applyGeneratedMediaResultMetadata", () => {
             expect(task.resultJson).toBe(before);
             const repeated = await applyMaterializedGenerationTaskResultToNodes(applied.nodes, task, output, "batch-second", node.id);
             expect(repeated.node).toBe(applied.node);
+            const unbound = { ...applied.node!, metadata: { ...applied.node?.metadata, assetId: undefined } };
+            const repaired = await applyMaterializedGenerationTaskResultToNodes([unbound], task, output, "batch-second", node.id);
+            expect(repaired.node?.metadata?.assetId).toBe(asset.id);
         } finally { useAssetStore.setState({ assets }); apiClient.defaults.adapter = adapter; }
     });
     test("text output uses the asset already persisted by the task", async () => {

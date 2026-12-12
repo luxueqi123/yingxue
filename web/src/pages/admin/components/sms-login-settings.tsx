@@ -18,7 +18,7 @@ export function aliyunPNSChannelInput(values: Values, channel: SMSChannel | null
     return {
         ...values, name: values.name.trim(), signName: values.signName.trim(), accessId: values.accessId.trim(), accessKey: values.accessKey.trim(),
         provider: "aliyun-pns", appId: "", version: channel?.version ?? 0,
-        templates: (["register", "login", "bind"] as const).map((purpose) => ({
+        templates: channel?.templates.length ? channel.templates : (["register", "login", "bind"] as const).map((purpose) => ({
             purpose, templateId: purpose === "bind" ? "100004" : "100001",
             parameters: [{ name: "code", value: "code" }, { name: "min", value: "minutes" }],
         })),

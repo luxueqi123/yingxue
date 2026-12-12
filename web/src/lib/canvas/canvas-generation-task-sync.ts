@@ -33,11 +33,14 @@ export function generationTaskInput(task: GenerationTask) {
   try {
     return JSON.parse(task.inputJson) as {
       mode?: CanvasGenerationMode;
+      operation?: string;
+      layering?: { layerCount?: number; layerDescriptions?: string[] };
       metadata?: {
         nodeId?: string;
         sourceNodeId?: string;
         domainProjectId?: string;
         layerDecomposition?: boolean;
+        layeredGeneration?: { enabled?: boolean; layerCount?: number; layerDescriptions?: string[] };
         edit?: string;
         outpaint?: CanvasNodeMetadata["outpaintEdit"];
       };
@@ -372,7 +375,9 @@ export async function applyMaterializedGenerationTaskResultToNodes(nodes: Canvas
     node: null
   };
   const singleOutput = selectedOutputOnly || Boolean(node.metadata?.imageGroupOutput) || !task.outputs?.length;
-  if (generationEffectApplied(node.metadata || {}, effectKey) && (singleOutput || generationTaskOutputsApplied(node, task, nodes))) {
+  if (generationEffectApplied(node.metadata || {}, effectKey) && (singleOutput
+    ? node.metadata?.assetId === output.materializedAssetId && Boolean(node.metadata?.assetId) && findCanvasNodeAsset(useAssetStore.getState().assets, node, task.projectId || "")?.id === node.metadata?.assetId
+    : generationTaskOutputsApplied(node, task, nodes))) {
     return {
       nodes,
       updated: true,
@@ -444,10 +449,18 @@ export async function applyMaterializedGenerationTaskResultToNodes(nodes: Canvas
     ...updatedNode,
     metadata: {
       ...updatedNode.metadata,
-      assetId: updatedNode.metadata?.outpaintEdit ? undefined : updatedNode.metadata?.assetId || asset.id
+      assetId: updatedNode.metadata?.outpaintEdit ? undefined : updatedNode.metadata?.assetId || (updatedNode.metadata?.storageKey === asset.data.storageKey ? asset.id : undefined)
     }
   });
-  const durableChildren = additionalNodes.map(stamp);
+  // 已交付的图层组只补绑定，不能重建合成图或复活用户删除的图层。
+  const children = updatedNode.metadata?.imageLayerGroup && !additionalNodes.length ? nodes.filter(item => item.metadata?.batchRootId === updatedNode.id) : additionalNodes;
+  const durableChildren = children.map(child => {
+    if (!child.metadata?.imageLayer) return stamp(child);
+    const childOutput = task.outputs?.find(item => item.outputIndex === child.metadata?.imageLayer?.outputIndex);
+    const childAsset = useAssetStore.getState().assets.find(item => item.id === childOutput?.materializedAssetId);
+    const assetId = childAsset?.kind === "image" && childAsset.data.storageKey === child.metadata.storageKey ? childAsset.id : child.metadata.assetId;
+    return stamp({ ...child, metadata: { ...child.metadata, assetId } });
+  });
   const committedNodes = commitCanvasGenerationResult(nodes, node, durableNode, task.id, durableChildren);
   return {
     nodes: committedNodes,
@@ -481,14 +494,17 @@ export function shouldRecoverCanvasImageOutputs(node: CanvasNodeData) {
   return node.type === CanvasNodeType.Image && node.metadata?.status === "success" && Boolean(node.metadata.taskId) && node.metadata.generationOutputCount === undefined && !node.metadata.isBatchRoot && !node.metadata.batchRootId && /(?:midjourney|(?:^|::)mj-)/i.test(node.metadata.producedModel || node.metadata.model || "");
 }
 async function buildGenerationTaskNodeResults(node: CanvasNodeData, task: GenerationTask, nodes: CanvasNodeData[], signal?: AbortSignal) {
-  if (generationTaskInput(task)?.metadata?.layerDecomposition) {
+  const taskInput = generationTaskInput(task);
+  const images = generationTaskMode(task) === "image" ? parseBackendGenerationResult(task).images || [] : [];
+  // 任务入参是首选口径；节点兜底只接受真实多图结果，旧任务或重试丢参时不会把单图误当图层组。
+  const layered = Boolean(taskInput?.operation === "layered_generation" || taskInput?.layering?.layerCount || taskInput?.metadata?.layeredGeneration?.enabled || (node.metadata?.layeredGeneration?.enabled && images.length > 1));
+  if (taskInput?.metadata?.layerDecomposition || layered) {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
     const result = await buildImageLayerTaskResult(node, task, nodes);
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
     return result;
   }
   const resultNode = await buildGenerationTaskNodeResult(node, task, nodes, signal);
-  const images = generationTaskMode(task) === "image" ? parseBackendGenerationResult(task).images || [] : [];
   if (images.length <= 1) return {
     node: resultNode,
     additionalNodes: [] as CanvasNodeData[]
@@ -681,6 +697,8 @@ export async function buildSourceImageLayerNodeResult(node: CanvasNodeData, imag
 }
 export async function buildImageLayerTaskResult(node: CanvasNodeData, task: GenerationTask, nodes: CanvasNodeData[]) {
   const images = parseBackendGenerationResult(task).images || [];
+  const taskInput = generationTaskInput(task);
+  const layerDescriptions = taskInput?.layering?.layerDescriptions || taskInput?.metadata?.layeredGeneration?.layerDescriptions || node.metadata?.layeredGeneration?.layerDescriptions || [];
   if (node.metadata?.taskId === task.id && node.metadata.content && node.metadata.imageLayerGroup && node.metadata.generationOutputCount === images.length) return {
     node: node.metadata.status === "success" ? node : {
       ...node,
@@ -742,7 +760,7 @@ export async function buildImageLayerTaskResult(node: CanvasNodeData, task: Gene
     children.push({
       id,
       type: CanvasNodeType.Image,
-      title: decoded.layers[index].transparent ? `图层 ${index + 1}` : "底图",
+      title: layerDescriptions[index]?.trim() || (decoded.layers[index].transparent ? `图层 ${index + 1}` : "底图"),
       ...size,
       position: (() => {
         const position = imageGenerationChildPosition(node.position, size.width, size, index);

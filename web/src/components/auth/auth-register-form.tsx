@@ -10,7 +10,7 @@ import { emptyVerification, registrationVerificationRequired, verificationMethod
 import type { AuthSettingsFormProps } from "./auth-login-form";
 import { AuthAgreementDialog, AuthNotice, AuthTabs, useAuthAgreement } from "./auth-form-parts";
 import { VerificationFields } from "./verification-fields";
-import { TurnstileWidget } from "./turnstile-widget";
+import { CaptchaCancelledError, useAuthCaptcha } from "./use-auth-captcha";
 
 export function AuthRegisterForm({ settings, settingsFailed, onReloadSettings, onAuthenticated, onSubmittingChange, onViewChange }: AuthSettingsFormProps) {
     const { message } = App.useApp();
@@ -28,8 +28,6 @@ export function AuthRegisterForm({ settings, settingsFailed, onReloadSettings, o
     const submitInFlight = useRef(false);
     const [createdUserId, setCreatedUserId] = useState("");
     const recoveryNoticeRef = useRef<HTMLSpanElement>(null);
-    const [turnstileToken, setTurnstileToken] = useState("");
-    const [turnstileResetKey, setTurnstileResetKey] = useState(0);
     const [retryCountdown, setRetryCountdown] = useState(0);
     const [referralCode] = useState(readReferralCode);
     const agreement = useAuthAgreement(settings);
@@ -40,7 +38,7 @@ export function AuthRegisterForm({ settings, settingsFailed, onReloadSettings, o
     const verificationUnavailable = verificationRequired && !method;
     const showEmail = Boolean(!settings?.firstUser && settings?.emailRequired && method !== "email" && method !== "sms_email");
     const blocked = !canRegister || settingsFailed || verificationUnavailable;
-    const turnstileRequired = Boolean(settings?.turnstileEnabled && settings.turnstileSiteKey);
+    const captcha = useAuthCaptcha(settings?.captcha, `register:${method}`);
     useEffect(() => { onSubmittingChange?.(submitting); }, [submitting, onSubmittingChange]);
     useEffect(() => { if (createdUserId) recoveryNoticeRef.current?.focus(); }, [createdUserId]);
     useEffect(() => {
@@ -60,8 +58,7 @@ export function AuthRegisterForm({ settings, settingsFailed, onReloadSettings, o
             if (!expectedUserId) {
                 if (password !== confirmPassword) throw new Error(t("auth.register.mismatch"));
                 if (verificationRequired && !verification.ticket) throw new Error(t("auth.register.needCode"));
-                if (turnstileRequired && !turnstileToken) throw new Error(t("auth.turnstile.required", { defaultValue: "请完成安全验证" }));
-                const result = await register({ username: username.trim(), password, ...(verificationRequired ? verification : {}), ...(showEmail ? { email: email.trim() } : {}), acceptedTerms: agreementAccepted, ...(referralCode ? { referralCode } : {}), turnstileToken });
+                const result = await captcha.run((proof) => register({ username: username.trim(), password, ...(verificationRequired ? verification : {}), ...(showEmail ? { email: email.trim() } : {}), acceptedTerms: agreementAccepted, ...(referralCode ? { referralCode } : {}), ...proof }));
                 expectedUserId = result.user.id;
                 setCreatedUserId(expectedUserId);
                 clearReferralCode();
@@ -77,11 +74,8 @@ export function AuthRegisterForm({ settings, settingsFailed, onReloadSettings, o
             message.success(settings?.firstUser ? t("auth.register.adminCreated") : t("auth.register.success"));
             await onAuthenticated();
         } catch (error) {
+            if (error instanceof CaptchaCancelledError) return;
             if (!expectedUserId) {
-                if (turnstileRequired) {
-                    setTurnstileToken("");
-                    setTurnstileResetKey((value) => value + 1);
-                }
                 if (error instanceof ApiError && error.status === 429) setRetryCountdown(Math.max(1, Math.ceil((error.retryAfterMs ?? 60000) / 1000)));
             }
             message.error(error instanceof Error ? error.message : t("auth.register.failed"));
@@ -113,11 +107,11 @@ export function AuthRegisterForm({ settings, settingsFailed, onReloadSettings, o
                 <Input.Password size="large" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} aria-label={t("auth.register.confirmPassword")} placeholder={t("auth.register.confirmPlaceholder")} autoComplete="new-password" required disabled={submitting || blocked} />
                 {showEmail ? <Input size="large" type="email" value={email} onChange={(event) => setEmail(event.target.value)} aria-label={t("auth.verification.email")} placeholder={t("auth.login.emailRequiredPlaceholder")} autoComplete="email" required disabled={submitting || blocked} /> : null}
                 {methods.length > 1 ? <AuthTabs id={tabsId} label={t("auth.register.method")} items={methods.map((value) => ({ value, label: value === "sms" ? t("auth.register.smsTab") : t("auth.register.emailTab") }))} value={method} disabled={submitting} onChange={(value) => { setChosenMethod(value); setVerification({ ...emptyVerification }); }} /> : null}
-                {method ? <VerificationFields key={method} purpose="register" method={method} value={verification} onChange={setVerification} disabled={submitting || blocked} /> : null}
+                {method ? <VerificationFields key={method} purpose="register" method={method} value={verification} onChange={setVerification} captcha={captcha} disabled={submitting || blocked} /> : null}
             </div>
-            {turnstileRequired ? <TurnstileWidget siteKey={settings?.turnstileSiteKey ?? ""} resetKey={turnstileResetKey} onToken={setTurnstileToken} /> : null}
+            {captcha.widget}
             {settings ? <div className="auth-agreement-row" data-accepted={agreementAccepted ? "true" : "false"}><Checkbox checked={agreementAccepted} onChange={(event) => setAgreementAccepted(event.target.checked)}><span className="auth-agreement-label">{t("auth.register.agree")}</span></Checkbox><button type="button" className="auth-agreement-link" onClick={() => setAgreementOpen(true)}>《{agreement.title}》</button></div> : null}
-            <Button type="primary" htmlType="submit" size="large" block loading={submitting} disabled={blocked || retryCountdown > 0 || !agreementAccepted}>{retryCountdown > 0 ? t("auth.register.retryIn", { seconds: retryCountdown }) : t("auth.register.submit")}</Button>
+            <Button type="primary" htmlType="submit" size="large" block loading={submitting} disabled={captcha.busy || captcha.blocked || blocked || retryCountdown > 0 || !agreementAccepted}>{retryCountdown > 0 ? t("auth.register.retryIn", { seconds: retryCountdown }) : t("auth.register.submit")}</Button>
             <p className="auth-form-switch">{t("auth.register.hasAccount")} <button type="button" className="auth-form-link is-strong" onClick={() => onViewChange("login")} disabled={submitting}>{t("auth.register.toLogin")}</button></p>
             <AuthAgreementDialog open={agreementOpen} title={agreement.title} paragraphs={agreement.paragraphs} onClose={() => setAgreementOpen(false)} />
         </form>

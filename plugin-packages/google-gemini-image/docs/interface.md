@@ -43,6 +43,8 @@
 | `create.body.generationConfig.responseModalities` | `{"$coalesce":[{"$ref":"request.providerOptions.gemini-image.responseModalities"},["TEXT","IMAGE"]]}` |
 | `create.body.generationConfig.imageConfig.aspectRatio` | `{"$omitEmpty":{"$ref":"request.aspectRatio"}}` |
 | `create.body.generationConfig.imageConfig.imageSize` | `{"$omitEmpty":{"$coalesce":[{"$switch":{"cases":[{"when":{"$in":[{"$lower":{"$ref":"request.quality"}},["1k","low"]]},"then":"1K"},{"when":{"$in":[{"$lower":{"$ref":"request.quality"}},["2k","medium"]]},"then":"2K"},{"when":{"$in":[{"$lower":{"$ref":"request.quality"}},["4k","high"]]},"then":"4K"}],"default":null}},{"$switch":{"cases":[{"when":{"$in":[{"$lower":{"$ref":"request.resolution"}},["1k","low"]]},"then":"1K"},{"when":{"$in":[{"$lower":{"$ref":"request.resolution"}},["2k","medium"]]},"then":"2K"},{"when":{"$in":[{"$lower":{"$ref":"request.resolution"}},["4k","high"]]},"then":"4K"}],"default":null}}]}}` |
+| `create.body.generationConfig.imageConfig.imageOutputOptions` | `{"$omitEmpty":{"$if":{"condition":{"$eq":[{"$ref":"request.operation"},"layered_generation"]},"then":{"mimeType":"image/png"},"else":null}}}` |
+| `create.body.generationConfig.thinkingConfig` | `{"$omitEmpty":{"$if":{"condition":{"$eq":[{"$ref":"request.operation"},"layered_generation"]},"then":{"thinkingLevel":"HIGH","includeThoughts":false},"else":null}}}` |
 | `create.body.generationConfig.temperature` | `{"$omitEmpty":{"$ref":"request.providerOptions.gemini-image.temperature"}}` |
 | `create.body.generationConfig.topP` | `{"$omitEmpty":{"$ref":"request.providerOptions.gemini-image.topP"}}` |
 | `create.body.generationConfig.topK` | `{"$omitEmpty":{"$ref":"request.providerOptions.gemini-image.topK"}}` |
@@ -69,8 +71,8 @@
 | 映射位置 | 上游路径或转换表达式 |
 | --- | --- |
 | `response.status` | `"succeeded"` |
-| `response.images` | `{"$map":{"from":{"$filter":{"from":{"$ref":"response.candidates.0.content.parts"},"as":"part","where":{"$or":[{"$ref":"part.inlineData"},{"$ref":"part.inline_data"}]}}},"as":"part","in":{"dataUrl":{"$concat":["data:",{"$coalesce":[{"$ref":"part.inlineData.mimeType"},{"$ref":"part.inline_data.mime_type"},"image/png"]},";base64,",{"$coalesce":[{"$ref":"part.inlineData.data"},{"$ref":"part.inline_data.data"}]}]}}}}` |
-| `response.text` | `{"$map":{"from":{"$filter":{"from":{"$ref":"response.candidates.0.content.parts"},"as":"part","where":{"$ref":"part.text"}}},"as":"part","in":{"$ref":"part.text"}}}` |
+| `response.images` | `{"$map":{"from":{"$filter":{"from":{"$ref":"response.candidates.0.content.parts"},"as":"part","where":{"$and":[{"$or":[{"$ref":"part.inlineData"},{"$ref":"part.inline_data"}]},{"$ne":[{"$ref":"part.thought"},true]}]}}},"as":"part","in":{"dataUrl":{"$concat":["data:",{"$coalesce":[{"$ref":"part.inlineData.mimeType"},{"$ref":"part.inline_data.mime_type"},"image/png"]},";base64,",{"$coalesce":[{"$ref":"part.inlineData.data"},{"$ref":"part.inline_data.data"}]}]}}}}` |
+| `response.text` | `{"$map":{"from":{"$filter":{"from":{"$ref":"response.candidates.0.content.parts"},"as":"part","where":{"$and":[{"$ref":"part.text"},{"$ne":[{"$ref":"part.thought"},true]}]}}},"as":"part","in":{"$ref":"part.text"}}}` |
 | `response.groundingMetadata` | `{"$ref":"response.candidates.0.groundingMetadata"}` |
 | `response.usage` | `{"$ref":"response.usageMetadata"}` |
 | `response.errorPaths[0]` | `"error.code"` |
@@ -84,10 +86,6 @@
 
 imageSize 只映射 1K/2K/4K；未知质量值（如视频清晰度 720）必须省略。多图输出由宿主按次创建，不映射 candidateCount。googleSearch=true 映射 Google 搜索工具，仅用于支持联网的 Gemini 3 Pro Image / 3.1 Flash Image。groundingMetadata 随产物保存，客户端展示搜索建议及来源。
 
-## 动态图片参数
-
-`contributes.providers[].imageParameters` 是渠道模型、前台模型与生成界面共用的参数合同。`name` 为稳定身份，`type`、`values`、`min/max/step`、`default` 描述输入；`models` 限定适用上游模型，`enabled` 为初始启用状态。只有 `pricing: true` 的启用字段允许作为价格条件；其他参数仍参与生成。渠道可收窄范围，绑定与计价资格由插件拥有。`binding` 映射到统一请求或插件自己的 `providerOptions` 命名空间。
-
 <!-- YINGCE_MANIFEST_CONTRACT_START -->
 ## Manifest 完整接口定义
 
@@ -98,7 +96,7 @@ imageSize 只映射 1K/2K/4K；未知质量值（如视频清晰度 720）必须
   "apiVersion": "yingce.plugin/v2",
   "id": "google-gemini-image",
   "name": "Google Gemini Image",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "author": "Google / 影策",
   "description": "Google Gemini Image 独立请求协议插件。",
   "documentation": "<当前插件的完整 documentation，由 README.md 与 docs/interface.md 拼接而成；为避免 JSON 递归，此处不重复展开正文。>",
@@ -451,6 +449,43 @@ imageSize 只映射 1K/2K/4K；未知质量值（如视频清晰度 720）必须
                       }
                     ]
                   }
+                },
+                "imageOutputOptions": {
+                  "$omitEmpty": {
+                    "$if": {
+                      "condition": {
+                        "$eq": [
+                          {
+                            "$ref": "request.operation"
+                          },
+                          "layered_generation"
+                        ]
+                      },
+                      "then": {
+                        "mimeType": "image/png"
+                      },
+                      "else": null
+                    }
+                  }
+                }
+              },
+              "thinkingConfig": {
+                "$omitEmpty": {
+                  "$if": {
+                    "condition": {
+                      "$eq": [
+                        {
+                          "$ref": "request.operation"
+                        },
+                        "layered_generation"
+                      ]
+                    },
+                    "then": {
+                      "thinkingLevel": "HIGH",
+                      "includeThoughts": false
+                    },
+                    "else": null
+                  }
                 }
               },
               "temperature": {
@@ -471,6 +506,26 @@ imageSize 只映射 1K/2K/4K；未知质量值（如视频清晰度 720）必须
               "seed": {
                 "$omitEmpty": {
                   "$ref": "request.providerOptions.gemini-image.seed"
+                }
+              }
+            },
+            "tools": {
+              "$omitEmpty": {
+                "$if": {
+                  "condition": {
+                    "$eq": [
+                      {
+                        "$ref": "request.providerOptions.gemini-image.googleSearch"
+                      },
+                      true
+                    ]
+                  },
+                  "then": [
+                    {
+                      "googleSearch": {}
+                    }
+                  ],
+                  "else": null
                 }
               }
             },
@@ -504,26 +559,6 @@ imageSize 只映射 1K/2K/4K；未知质量值（如视频清晰度 720）必须
                   }
                 ]
               }
-            },
-            "tools": {
-              "$omitEmpty": {
-                "$if": {
-                  "condition": {
-                    "$eq": [
-                      {
-                        "$ref": "request.providerOptions.gemini-image.googleSearch"
-                      },
-                      true
-                    ]
-                  },
-                  "then": [
-                    {
-                      "googleSearch": {}
-                    }
-                  ],
-                  "else": null
-                }
-              }
             }
           }
         },
@@ -538,12 +573,24 @@ imageSize 只映射 1K/2K/4K；未知质量值（如视频清晰度 720）必须
                   },
                   "as": "part",
                   "where": {
-                    "$or": [
+                    "$and": [
                       {
-                        "$ref": "part.inlineData"
+                        "$or": [
+                          {
+                            "$ref": "part.inlineData"
+                          },
+                          {
+                            "$ref": "part.inline_data"
+                          }
+                        ]
                       },
                       {
-                        "$ref": "part.inline_data"
+                        "$ne": [
+                          {
+                            "$ref": "part.thought"
+                          },
+                          true
+                        ]
                       }
                     ]
                   }
@@ -590,7 +637,19 @@ imageSize 只映射 1K/2K/4K；未知质量值（如视频清晰度 720）必须
                   },
                   "as": "part",
                   "where": {
-                    "$ref": "part.text"
+                    "$and": [
+                      {
+                        "$ref": "part.text"
+                      },
+                      {
+                        "$ne": [
+                          {
+                            "$ref": "part.thought"
+                          },
+                          true
+                        ]
+                      }
+                    ]
                   }
                 }
               },
@@ -600,6 +659,9 @@ imageSize 只映射 1K/2K/4K；未知质量值（如视频清晰度 720）必须
               }
             }
           },
+          "groundingMetadata": {
+            "$ref": "response.candidates.0.groundingMetadata"
+          },
           "usage": {
             "$ref": "response.usageMetadata"
           },
@@ -608,10 +670,7 @@ imageSize 只映射 1K/2K/4K；未知质量值（如视频清晰度 720）必须
           ],
           "messagePaths": [
             "error.message"
-          ],
-          "groundingMetadata": {
-            "$ref": "response.candidates.0.groundingMetadata"
-          }
+          ]
         }
       }
     ]

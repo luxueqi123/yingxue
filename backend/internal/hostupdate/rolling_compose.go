@@ -71,7 +71,8 @@ func buildSlotCompose(base, target rolloutCompose, slot, active appSlot, revisio
 		if source == nil || old == nil || len(networks) != 1 || !hasDefault || source["container_name"] != nil || source["network_mode"] != nil {
 			return rolloutCompose{}, fmt.Errorf("%s 的部署拓扑不支持在线切换", name)
 		}
-		if !reflect.DeepEqual(old["volumes"], source["volumes"]) {
+		if !reflect.DeepEqual(old["volumes"], source["volumes"]) &&
+			!(name == "backend" && addsReadOnlyWebRoot(old, source, base.Services["web"])) {
 			return rolloutCompose{}, fmt.Errorf("%s 的挂载有变更，需要维护窗口", name)
 		}
 		volumes, _ := source["volumes"].([]any)
@@ -122,6 +123,7 @@ func buildSlotCompose(base, target rolloutCompose, slot, active appSlot, revisio
 			environment["YINGCE_AGENT_URL"] = "http://slot-yingce-agent:8081"
 			environment["YINGCE_AGENT_BRIDGE_HOST"] = "slot-backend"
 			environment["CANVAS_WORKER_ACTIVATION_FILE"] = workerMount + "/workers"
+			environment["CANVAS_WEB_INDEX_PATH"] = "/srv/web/.canvas-slots/" + slot.Name + "/index.html"
 			service["volumes"] = append(append([]any(nil), volumes...), map[string]any{
 				"type": "bind", "source": workerDir, "target": workerMount, "read_only": true,
 			})
@@ -137,6 +139,43 @@ func buildSlotCompose(base, target rolloutCompose, slot, active appSlot, revisio
 		project.Services["slot-"+name] = service
 	}
 	return project, nil
+}
+
+// A rolling upgrade may give the metadata handler read-only access to the
+// existing Nginx root. Any other change to storage still needs maintenance.
+func addsReadOnlyWebRoot(old, next, web map[string]any) bool {
+	before, ok := old["volumes"].([]any)
+	after, nextOK := next["volumes"].([]any)
+	if !ok || !nextOK || len(after) != len(before)+1 {
+		return false
+	}
+	for _, item := range before {
+		if mount, _ := item.(map[string]any); mount["target"] == "/srv/web" {
+			return false
+		}
+	}
+	webVolumes, _ := web["volumes"].([]any)
+	for _, item := range webVolumes {
+		root, _ := item.(map[string]any)
+		if root["target"] != "/usr/share/nginx/html" || (root["type"] != "bind" && root["type"] != "volume") {
+			continue
+		}
+		if source, _ := root["source"].(string); source == "" {
+			return false
+		}
+		expected := make(map[string]any, len(root)+1)
+		for key, value := range root {
+			expected[key] = value
+		}
+		expected["target"] = "/srv/web"
+		expected["read_only"] = true
+		for i, mount := range after {
+			if reflect.DeepEqual(mount, expected) {
+				return reflect.DeepEqual(before[:i], after[:i]) && reflect.DeepEqual(before[i:], after[i+1:])
+			}
+		}
+	}
+	return false
 }
 
 func composeEnvironment(service map[string]any) map[string]any {

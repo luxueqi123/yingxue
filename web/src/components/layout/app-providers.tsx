@@ -16,7 +16,7 @@ import deDE from "antd/locale/de_DE";
 import { AppFeedbackProvider } from "@/components/layout/app-feedback";
 import { lazy, Suspense, useEffect, useLayoutEffect } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { App, ConfigProvider } from "antd";
+import { ConfigProvider } from "antd";
 import zhCN from "antd/locale/zh_CN";
 import enUS from "antd/locale/en_US";
 import zhHK from "antd/locale/zh_HK";
@@ -38,6 +38,18 @@ import { applyAppearanceMetadata, useAppearanceStore } from "@/stores/use-appear
 import { useUserStore } from "@/stores/use-user-store";
 import { refreshPublicAppearance } from "@/services/appearance-bootstrap";
 import { useEffectiveSkin } from "@/stores/use-appearance-preferences-store";
+import { useCanvasTransferStore } from "@/stores/canvas/use-canvas-transfer-store";
+
+const CanvasTransferDialogs = lazy(() => import("@/components/canvas/canvas-transfer-dialogs"));
+
+function CanvasTransferOverlay() {
+    const open = useCanvasTransferStore((state) => !!state.exportChoice || !!state.importRequest);
+    return open ? (
+        <Suspense fallback={null}>
+            <CanvasTransferDialogs />
+        </Suspense>
+    ) : null;
+}
 import { applyThemePackCanvas } from "@/themes/apply";
 
 const ClientRootInit = lazy(() => import("@/components/layout/client-root-init").then((module) => ({ default: module.ClientRootInit })));
@@ -59,7 +71,6 @@ function ClientRootBoundary({ children }: { children: ReactNode }) {
 
 export function AppProviders({ children }: { children: ReactNode }) {
     const locale = useInterfaceLocaleStore((state) => state.locale);
-    const localeReady = useInterfaceLocaleStore((state) => state.ready);
     useLayoutEffect(() => { document.documentElement.lang = locale; dayjs.locale(locale === "en-US" ? "en" : locale === "ko-KR" ? "ko" : locale === "ja-JP" ? "ja" : locale === "es-ES" ? "es" : locale === "fr-FR" ? "fr" : locale === "de-DE" ? "de" : locale.toLowerCase()); }, [locale]);
     const theme = useActiveTheme();
     const dark = theme === "dark";
@@ -108,12 +119,23 @@ export function AppProviders({ children }: { children: ReactNode }) {
     }, [isolateDevRepro]);
 
     return (
-        <I18nextProvider i18n={i18n}><ConfigProvider button={{ autoInsertSpace: false }} locale={componentLocales[locale]} theme={getAntThemeConfig(dark, skin)} wave={{ disabled: true }}>
-            <AppFeedbackProvider>
-                <QueryClientProvider client={appQueryClient}>
-                    {isolateDevRepro ? children : <ClientRootBoundary>{children}</ClientRootBoundary>}
-                </QueryClientProvider>
-            </AppFeedbackProvider>
-        </ConfigProvider></I18nextProvider>
+        // 两个汉字的按钮（取消、确定）不再被 antd 拉开字距，与其他按钮的文字节奏一致。
+        // I18nextProvider 放在最外层，antd 浮层与懒加载模块都能取到同一实例。
+        <I18nextProvider i18n={i18n}>
+            <ConfigProvider locale={componentLocales[locale]} theme={getAntThemeConfig(dark, skin)} wave={{ disabled: true }} button={{ autoInsertSpace: false }}>
+                <AppFeedbackProvider>
+                    <QueryClientProvider client={appQueryClient}>
+                        {isolateDevRepro ? (
+                            children
+                        ) : (
+                            <ClientRootBoundary>
+                                {children}
+                                <CanvasTransferOverlay />
+                            </ClientRootBoundary>
+                        )}
+                    </QueryClientProvider>
+                </AppFeedbackProvider>
+            </ConfigProvider>
+        </I18nextProvider>
     );
 }

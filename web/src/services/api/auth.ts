@@ -7,6 +7,7 @@ import type { FeatureAvailability } from "@/stores/use-user-store";
 import { http, apiBaseURL } from "@/services/api/request";
 import type { OSSConnectionTestInput, OSSConnectionTestResult, OSSProvider, S3Preset } from "@/lib/oss-settings";
 import type { VerificationPolicy } from "./verification";
+import type { CaptchaProof, PublicCaptchaSetting } from "./captcha";
 import type { AccountFileStorageUsage } from "@/services/api/resources";
 let authSessionRequest: Promise<AuthSessionPayload> | null = null;
 let authSessionCache: { payload: AuthSessionPayload; expiresAt: number } | null = null;
@@ -513,9 +514,8 @@ export type AuthSettings = VerificationPolicy & {
   agreementTitle?: string;
   agreementContent?: string;
   loginMode: AuthLoginMode;
-    wechatEnabled?: boolean;
-    turnstileEnabled: boolean;
-    turnstileSiteKey: string;
+  wechatEnabled?: boolean;
+  captcha: PublicCaptchaSetting;
 };
 export function getAuthSettings() {
   return http.get<AuthSettings>("/auth/settings", { session: "public" });
@@ -584,37 +584,39 @@ export function updateAdminFeatureAvailability(features: Partial<Pick<FeatureAva
 }
 
 /** autoRegister：一体表单在账号不存在且允许注册时收到 reason=account_not_registered，而不是“密码不正确”。 */
-export async function login(input: { username: string; password: string; autoRegister?: boolean; turnstileToken?: string }) {
+export async function login(input: { username: string; password: string; autoRegister?: boolean } & CaptchaProof) {
     const result = await http.post<{ user: LocalUser }>("/auth/login", input, { session: "public" });
     // 登录会改变服务端会话身份，不能让登录前缓存的游客 session 污染后续恢复。
     invalidateAuthSessionCache();
     return result;
 }
 
-export function sendRegistrationEmailCode(email: string) {
-    return http.post<{ sent: boolean }>("/auth/email-code", { email }, { session: "public" });
-}
-export function sendPasswordResetEmailCode(email: string) {
-    return http.post<{ sent: boolean }>("/auth/password-reset-code", { email }, { session: "public" });
+export function sendRegistrationEmailCode(email: string, proof: CaptchaProof = {}) {
+    return http.post<{ sent: boolean }>("/auth/email-code", { email, ...proof }, { session: "public" });
 }
 
-export function resetPassword(input: { email: string; emailCode: string; password: string }) {
+export function sendPasswordResetEmailCode(email: string, proof: CaptchaProof = {}) {
+    return http.post<{ sent: boolean }>("/auth/password-reset-code", { email, ...proof }, { session: "public" });
+}
+
+export function resetPassword(input: { email: string; emailCode: string; password: string } | { phone: string; ticket: string; smsCode: string; password: string }) {
     return http.post<{ reset: boolean }>("/auth/password-reset", input, { session: "public" });
 }
 
-export async function register(input: {
-    username: string;
-    email?: string;
-    emailCode?: string;
-    phone?: string;
-    smsCode?: string;
-    ticket?: string;
-    displayName?: string;
-    password: string;
-    acceptedTerms: boolean;
-    referralCode?: string;
-    turnstileToken?: string;
-}) {
+export async function register(
+    input: {
+        username: string;
+        email?: string;
+        emailCode?: string;
+        phone?: string;
+        smsCode?: string;
+        ticket?: string;
+        displayName?: string;
+        password: string;
+        acceptedTerms: boolean;
+        referralCode?: string;
+    } & CaptchaProof,
+) {
     const result = await http.post<{ user: LocalUser }>("/auth/register", input, { session: "public" });
     invalidateAuthSessionCache();
     return result;

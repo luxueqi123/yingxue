@@ -732,7 +732,8 @@ function tierSpecificationLabel(tier: NonNullable<NonNullable<AiConfig["channels
         image_to_video: "modelUi.imageToVideo",
         video_to_video: "modelUi.videoToVideo",
     };
-    const operation = selector.operation && selector.operation !== "*" ? (operationLabels[selector.operation] ? t(operationLabels[selector.operation]) : selector.operation) : "";
+    const layeredLabels: Record<string, string> = { layered_generation: "分层生成", layer_decomposition: "拆分已有图" };
+    const operation = selector.operation && selector.operation !== "*" ? (operationLabels[selector.operation] ? t(operationLabels[selector.operation]) : layeredLabels[selector.operation] || selector.operation) : "";
     const details = [
         operation,
         selector.quality && selector.quality !== "*" ? selector.quality.toUpperCase() : "",

@@ -22,7 +22,7 @@ const { createRoot } = await import("react-dom/client");
 const { App, ConfigProvider } = await import("antd");
 const { http } = await import("../src/services/api/request");
 const { useAuthSettingsStore } = await import("../src/stores/use-auth-settings-store");
-const { default: SMSLoginSettings } = await import("../src/pages/admin/components/sms-login-settings");
+const { default: SMSLoginSettings, aliyunPNSChannelInput } = await import("../src/pages/admin/components/sms-login-settings");
 const get = spyOn(http, "get"), put = spyOn(http, "put"), post = spyOn(http, "post");
 const refresh = spyOn(useAuthSettingsStore.getState(), "load").mockResolvedValue(null);
 const policy = { smsLogin: false, smsRegistration: false, smsAndEmailRegistration: false, emailLogin: true, emailRegistration: true };
@@ -71,6 +71,12 @@ afterAll(() => {
         if (descriptor) Object.defineProperty(globalThis, key, descriptor);
         else Reflect.deleteProperty(globalThis, key);
     }
+});
+
+test("editing a PNS channel preserves configured scenes and custom password reset template", () => {
+    const templates: SMSChannel["templates"] = [{ purpose: "password_reset", templateId: "custom", parameters: [{ name: "code", value: "code" }, { name: "min", value: "minutes" }] }];
+    const input = aliyunPNSChannelInput({ ...channel, accessId: "", accessKey: "" }, { ...channel, templates });
+    expect(input.templates).toEqual(templates);
 });
 
 test("loading an existing SMS channel neither writes configuration nor sends messages", async () => {

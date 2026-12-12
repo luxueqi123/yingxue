@@ -1,7 +1,7 @@
 import { type FormEvent, type MouseEvent, useEffect, useId, useState } from "react";
 import { App, Button, Checkbox, Divider, Input } from "antd";
 import { Info, MessageCircle, TriangleAlert } from "lucide-react";
-import { TurnstileWidget } from "@/components/auth/turnstile-widget";
+import { CaptchaCancelledError, useAuthCaptcha } from "./use-auth-captcha";
 import { wechatLoginURL } from "@/services/api/wechat";
 import { GithubOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
@@ -43,9 +43,7 @@ export function AuthLoginForm({ settings, settingsFailed, onReloadSettings, next
     const showLinuxDO = Boolean(settings?.linuxdoEnabled && !settings.smsAndEmailRegistration);
     const showOIDC = Boolean(settings?.oidcEnabled);
     const showWechat = Boolean(settings?.wechatEnabled);
-    const [turnstileToken, setTurnstileToken] = useState("");
-    const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-    const turnstileRequired = Boolean(settings?.turnstileEnabled && settings.turnstileSiteKey);
+    const captcha = useAuthCaptcha(settings?.captcha, `login:${method}`);
     const showThirdParty = showLinuxDO || showOIDC || showWechat || settings?.googleEnabled || settings?.githubEnabled;
     const showAgreement = Boolean(settings);
     const methodLabel = (value: LoginMethod) => value === "password" ? t("auth.login.password") : value === "sms" ? t("auth.login.smsTab") : t("auth.login.emailTab");
@@ -67,14 +65,13 @@ export function AuthLoginForm({ settings, settingsFailed, onReloadSettings, next
 
     const submit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (submitting || !checkAgreement()) return;
+        if (submitting || captcha.busy || !checkAgreement()) return;
         setSubmitting(true);
         try {
-            if (turnstileRequired && !turnstileToken) throw new Error(t("auth.turnstile.required", { defaultValue: "请完成安全验证" }));
-            if (method === "password") await login({ username: username.trim(), password, turnstileToken });
+            if (method === "password") await captcha.run((proof) => login({ username: username.trim(), password, ...proof }));
             else {
                 if (!verification.ticket) throw new Error(t("auth.login.needCode"));
-                await loginVerification({ ...verification, turnstileToken });
+                await captcha.run((proof) => loginVerification({ ...verification, ...proof }));
             }
             const { applyUserSession } = await import("@/lib/user-session");
             const session = await getAuthSession();
@@ -83,10 +80,7 @@ export function AuthLoginForm({ settings, settingsFailed, onReloadSettings, next
             message.success(t("auth.login.success"));
             await onAuthenticated();
         } catch (error) {
-            if (turnstileRequired) {
-                setTurnstileToken("");
-                setTurnstileResetKey((key) => key + 1);
-            }
+            if (error instanceof CaptchaCancelledError) return;
             message.error(error instanceof Error ? error.message : t("auth.login.failed"));
         } finally { setSubmitting(false); }
     };
@@ -107,11 +101,11 @@ export function AuthLoginForm({ settings, settingsFailed, onReloadSettings, next
                         <Input.Password size="large" value={password} onChange={(event) => setPassword(event.target.value)} aria-label={t("auth.login.passwordLabel")} placeholder={t("auth.login.passwordPlaceholder")} autoComplete="current-password" required disabled={submitting} />
                         <div className="auth-form-aside"><button type="button" className="auth-form-link" onClick={() => onViewChange("recovery")} disabled={submitting}>{t("auth.login.forgot")}</button></div>
                     </>
-                ) : <VerificationFields key={method} purpose="login" method={method} value={verification} onChange={setVerification} disabled={submitting} />}
+                ) : <VerificationFields key={method} purpose="login" method={method} value={verification} onChange={setVerification} captcha={captcha} disabled={submitting} />}
             </div>
-            {turnstileRequired ? <TurnstileWidget siteKey={settings?.turnstileSiteKey ?? ""} resetKey={turnstileResetKey} onToken={setTurnstileToken} /> : null}
+            {captcha.widget}
             {showAgreement ? <div className="auth-agreement-row" data-accepted={agreementAccepted ? "true" : "false"}><Checkbox checked={agreementAccepted} onChange={(event) => setAgreementAccepted(event.target.checked)}><span className="auth-agreement-label">{t("auth.register.agree")}</span></Checkbox><button type="button" className="auth-agreement-link" onClick={() => setAgreementOpen(true)}>《{agreement.title}》</button></div> : null}
-            <Button type="primary" htmlType="submit" size="large" block loading={submitting} onClick={guardLogin}>{t("auth.login.submit")}</Button>
+            <Button type="primary" htmlType="submit" size="large" block loading={submitting} disabled={captcha.busy || captcha.blocked} onClick={guardLogin}>{t("auth.login.submit")}</Button>
             {canRegister ? <p className="auth-form-switch">{t("auth.login.noAccount")} <button type="button" className="auth-form-link is-strong" onClick={() => onViewChange("register")} disabled={submitting}>{t("auth.login.toRegister")}</button></p> : null}
             {showThirdParty ? (
                 <>

@@ -15,6 +15,7 @@ import { imageGenerationReferenceConnections } from "@/lib/canvas/canvas-resourc
 import { followsReferenceImageSize } from "@/lib/canvas/canvas-reference-image-size";
 import { canvasGenerationPromptMetadata } from "@/lib/canvas/canvas-generation-submission";
 import { batchOutputResultPending } from "@/lib/canvas/canvas-batch-references";
+import { layeredGenerationCapability, parseLayeredGenerationMetadata } from "@/lib/canvas/canvas-image-layers";
 import { mediaVersionFieldsBeforeReplace } from "@/lib/canvas/canvas-media-versions";
 import { commitProducedModel } from "@/lib/canvas/produced-model";
 import { CONTENT_MODERATION_ERROR_CODE, generationFailureMetadata, type GenerationFailureMetadata } from "@/lib/generation-error";
@@ -58,7 +59,9 @@ export async function executeImageGeneration({
         showError(referenceLimitError);
         return;
     }
-    const count = getGenerationCount(generationConfig.count);
+    // 原生分层一次生成一组，不能按普通生图的拆单逻辑重复提交上游计费任务。
+    const layeredGeneration = parseLayeredGenerationMetadata(sourceNode?.metadata?.layeredGeneration, layeredGenerationCapability(generationConfig, generationConfig.model));
+    const count = layeredGeneration ? 1 : getGenerationCount(generationConfig.count);
     const isConfigNode = sourceNode?.type === CanvasNodeType.Config;
     const isImageNode = sourceNode?.type === CanvasNodeType.Image;
     const isExistingImageNode = isImageNode && hasImageBatchResult(sourceNode);
@@ -130,6 +133,7 @@ export async function executeImageGeneration({
             ...(reuseSourceNode && count <= 1 ? mediaVersionFieldsBeforeReplace(sourceNode) : {}),
             imageLayerGroup: undefined,
             layerDecomposition: undefined,
+            layeredGeneration: layeredGeneration ? { enabled: true, ...layeredGeneration } : undefined,
             imageLayerWorkflow: undefined,
             experimentalLayerPlan: undefined,
             layerExtraction: undefined,
@@ -247,6 +251,7 @@ export async function executeImageGeneration({
                             ...enhancementMetadata,
                             ...arkImageTaskMetadata(sourceNode?.metadata),
                             ...imageBackgroundTaskMetadata(sourceNode?.metadata),
+                            ...(layeredGeneration ? { layeredGeneration: { enabled: true, ...layeredGeneration } } : {}),
                             ...taskContext,
                             resolvedCharacterVersions: generationContext.resolvedCharacterVersions,
                             promptTemplateOperation: sourceNode?.metadata?.promptTemplateOperation,

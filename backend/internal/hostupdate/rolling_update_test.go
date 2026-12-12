@@ -50,6 +50,25 @@ func TestBuildSlotComposeIsolatesApplicationAndKeepsStorage(t *testing.T) {
 		composeEnvironment(project.Services["slot-web"])["CANVAS_WEB_ROLLOUT_PREVIOUS"] != legacySlot {
 		t.Fatal("unexpected candidate routing or activation")
 	}
+	root := map[string]any{"type": "volume", "source": "web-data", "target": "/srv/web", "read_only": true}
+	volumes := target.Services["backend"]["volumes"].([]any)
+	target.Services["backend"]["volumes"] = append(volumes, root)
+	withIndex, err := buildSlotCompose(base, target, candidate, current, "", t.TempDir())
+	if err != nil || composeEnvironment(withIndex.Services["slot-backend"])["CANVAS_WEB_INDEX_PATH"] != "/srv/web/.canvas-slots/blue/index.html" {
+		t.Fatalf("the backend must render the candidate slot's own index: %v", err)
+	}
+	for key, bad := range map[string]any{"read_only": false, "source": "backend-data", "target": "/srv", "type": "bind", "extra": true} {
+		saved, present := root[key]
+		root[key] = bad
+		if _, err := buildSlotCompose(base, target, candidate, current, "", t.TempDir()); err == nil {
+			t.Fatalf("accepted changed web mount %s", key)
+		}
+		if present {
+			root[key] = saved
+		} else {
+			delete(root, key)
+		}
+	}
 	target.Services["postgres"]["image"] = "postgres:18-alpine"
 	if _, err := buildSlotCompose(base, target, candidate, current, "", t.TempDir()); err == nil {
 		t.Fatal("the candidate must not replace the database service")

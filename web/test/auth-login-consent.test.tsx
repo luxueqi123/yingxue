@@ -31,6 +31,7 @@ const settings: AuthSettings = {
     registrationEnabled: true,
     linuxdoEnabled: false,
     googleEnabled: true,
+    captcha: { provider: "none" },
     githubEnabled: true,
     emailEnabled: false,
     emailCodeRequired: false,

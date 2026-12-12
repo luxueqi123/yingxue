@@ -19,6 +19,7 @@ import (
 )
 
 func RegisterUserDataRoutes(r *gin.RouterGroup, svc *service.Service) {
+	registerCanvasTransferRoutes(r, svc)
 	registerWorkspaceAssetBatchRoutes(r, svc)
 	registerWorkspaceContentRoutes(r, svc)
 	registerWorkspaceResourceRoutes(r, svc)

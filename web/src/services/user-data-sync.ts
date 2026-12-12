@@ -1117,6 +1117,8 @@ async function saveRemoteUserDataBatch(uploaded: Map<string, string>, options: R
         (project) =>
             (!selectedIds || selectedIds.has(project.id)) && (pendingProjectIds.has(project.id) || !sameCanvasContent(acknowledgedProjects.get(project.id), project)) && useSyncProgressStore.getState().syncingProjects[project.id]?.phase !== "conflict",
     );
+    // Capture edit versions with the project snapshot. Media uploads may outlive newer edits.
+    const projectSnapshots = dirtyProjects.map((source) => ({ source, versions: canvasEditLeases.versions(source.id) }));
     // A rehydrated cache is not proof that an imported asset reached the server.
     // Verify only references needed by pending documents, leaving other cached assets alone.
     const pendingAssetIds = new Set(dirtyProjects.flatMap((project) => [...collectAssetIds(project)]));
@@ -1330,7 +1332,7 @@ async function saveRemoteUserDataBatch(uploaded: Map<string, string>, options: R
     await flushRemoteAssets();
     assertCurrentSession();
     const errors: unknown[] = [...failedAssets.values()];
-    for (const source of dirtyProjects) {
+    for (const { source, versions } of projectSnapshots) {
         const keysToUpload = collectLocalMediaKeys(source);
         const total = keysToUpload.length;
         useSyncProgressStore.getState().setProjectProgress(source.id, {
@@ -1350,6 +1352,7 @@ async function saveRemoteUserDataBatch(uploaded: Map<string, string>, options: R
             const dependencyError = [...collectAssetIds(source)].map((id) => failedAssets.get(id)).find((error) => error !== undefined);
             if (dependencyError) throw dependencyError;
             let candidate = source;
+            let editVersions = versions;
             let entry = [...pendingCanvasMutations.values()].find((pending) => pending.projectId === source.id);
             let rejectedEntry: PendingCanvasMutation | undefined;
             let saved = false;
@@ -1419,7 +1422,7 @@ async function saveRemoteUserDataBatch(uploaded: Map<string, string>, options: R
                                     rejectedEntry = undefined;
                                 }
                                 acknowledgedProjects.set(source.id, acknowledged);
-                                canvasEditLeases.acknowledged(source.id, canvasEditLeases.versions(source.id));
+                                canvasEditLeases.acknowledged(source.id, editVersions);
                                 await canvasEditLeases.yield(source.id);
                                 assertCurrentSession();
                                 const pending = !sameCanvasContent(acknowledged, useCanvasStore.getState().openProject(source.id) || undefined);
@@ -1432,7 +1435,6 @@ async function saveRemoteUserDataBatch(uploaded: Map<string, string>, options: R
                             }
                             const mutationId = newCanvasMutationId();
                             const ids = new Set(operations.flatMap((operation) => (operation.type === "create_node" ? [operation.node.id] : "id" in operation ? [operation.id] : [])));
-                            const editVersions = canvasEditLeases.versions(source.id);
                             const editProofs = candidate.revision === 0 ? undefined : await canvasEditLeases.proofs(source.id, ids);
                             assertCurrentSession();
                             entry = {
@@ -1543,6 +1545,7 @@ async function saveRemoteUserDataBatch(uploaded: Map<string, string>, options: R
                         assertCurrentSession();
                         const current = useCanvasStore.getState().openProject(source.id);
                         if (!current || current !== useCanvasStore.getState().openProject(source.id)) throw error;
+                        editVersions = canvasEditLeases.versions(source.id);
                         if (sameCanvasContent(current, remote)) {
                             const remoteHash = await canvasContentHash(remote);
                             assertCurrentSession();
@@ -1582,7 +1585,6 @@ async function saveRemoteUserDataBatch(uploaded: Map<string, string>, options: R
                             assertCurrentSession();
                             const operations = buildCanvasOperations(remoteBaseline, prepared);
                             const ids = new Set(operations.flatMap((operation) => (operation.type === "create_node" ? [operation.node.id] : "id" in operation ? [operation.id] : [])));
-                            const editVersions = canvasEditLeases.versions(source.id);
                             const editProofs = await canvasEditLeases.proofs(source.id, ids);
                             assertCurrentSession();
                             const replacement: PendingCanvasMutation = {

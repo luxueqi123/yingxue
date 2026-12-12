@@ -13,8 +13,10 @@ writeFileSync(dependencies, `
 export const fixture = { scope: "poster-user", captures: [], uploads: [], capture: undefined, upload: undefined, cached: undefined, resolve: undefined };
 export const browserWindow = { requestIdleCallback: callback => { queueMicrotask(callback); return 1; }, cancelIdleCallback: () => {} };
 export const getActiveUserScope = () => fixture.scope;
-export const peekCachedResourceObjectUrl = () => "";
-export const getCachedResourceObjectUrl = async () => fixture.cached();
+export const loadCachedResourceObjectUrl = async () => {
+    const url = await fixture.cached();
+    return url ? { url, release: () => { fixture.releases += 1; } } : null;
+};
 export const resolveVideoMediaUrl = async (_key, content) => fixture.resolve(content);
 export const captureVideoPoster = async (...args) => { fixture.captures.push(args); return fixture.capture(...args); };
 export const uploadImage = async (...args) => { fixture.uploads.push(args); return fixture.upload(...args); };
@@ -35,6 +37,7 @@ function setup(): CanvasNodeData {
     fixture.capture = async () => ({ poster });
     fixture.upload = async () => uploaded;
     fixture.cached = async () => "";
+    fixture.releases = 0;
     fixture.resolve = async (content: string) => content;
     const id = `preview-${++sequence}`;
     return { id, type: CanvasNodeType.Video, title: id, position: { x: 0, y: 0 }, width: 320, height: 180, metadata: { content: `https://media.example/${id}.mp4` } };
@@ -132,6 +135,7 @@ for (const stage of ["cached", "resolve"] as const) {
         fixture.scope = "another-user";
         lookup.resolve("https://media.example/old-account.mp4");
         expect(await result).toBe("AbortError");
+        expect(fixture.releases).toBe(stage === "cached" ? 1 : 0);
         expect(fixture.captures).toHaveLength(0);
         expect(fixture.uploads).toHaveLength(0);
     });

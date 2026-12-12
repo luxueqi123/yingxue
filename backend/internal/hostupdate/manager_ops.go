@@ -537,9 +537,9 @@ func (m *Manager) createBackup(slot appSlot) (Backup, error) {
 		return Backup{}, err
 	}
 	if slot.Name == legacySlot {
-		err = m.composeSlot(slot, dataEntry, "run", "--rm", "--no-deps", "--pull", "never", "-T", "--user", "root", "--entrypoint", "tar", "backend", "-C", "/data", "-cf", "-", ".")
+		err = m.composeSlot(slot, dataEntry, "run", "--rm", "--no-deps", "--pull", "never", "-T", "--user", "root", "--entrypoint", "tar", "backend", "-C", "/data", "--exclude=./database-backups", "-cf", "-", ".")
 	} else {
-		err = m.composeSlot(slot, dataEntry, "exec", "-T", "--user", "root", "slot-backend", "tar", "-C", "/data", "-cf", "-", ".")
+		err = m.composeSlot(slot, dataEntry, "exec", "-T", "--user", "root", "slot-backend", "tar", "-C", "/data", "--exclude=./database-backups", "-cf", "-", ".")
 	}
 	if err != nil {
 		return Backup{}, fmt.Errorf("备份数据目录：%w", err)

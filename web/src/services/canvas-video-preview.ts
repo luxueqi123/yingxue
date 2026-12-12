@@ -85,6 +85,7 @@ async function generateCanvasVideoPreview(node: CanvasNodeData, userScope: strin
     try {
         throwIfStale(userScope, signal);
         const source = lease?.url || (await resolveVideoMediaUrl(node.metadata?.storageKey, node.metadata?.content || ""));
+        throwIfStale(userScope, signal);
         if (!source) return null;
         captured = await captureVideoPoster(source, { signal, maxWidth: 400 });
     } finally {
