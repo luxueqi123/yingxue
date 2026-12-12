@@ -9,15 +9,22 @@ import type { AppLocale } from "@/i18n/locales";
 
 const DRAWING_RENDER_MAX_DIMENSION = 2048;
 const DRAWING_RENDER_PADDING = 24;
+
+function drawingContent(api: ExcalidrawImperativeAPI) {
+    return JSON.stringify([api.getSceneElementsIncludingDeleted().map(({ id, version, versionNonce }) => [id, version, versionNonce]), api.getAppState().viewBackgroundColor, Object.keys(api.getFiles())]);
+}
+
 const EXCALIDRAW_LANG_CODES: Record<AppLocale, string> = { "zh-CN": "zh-CN", "zh-HK": "zh-TW", "zh-TW": "zh-TW", "en-US": "en", "fr-FR": "fr-FR", "de-DE": "de-DE", "ja-JP": "ja-JP", "ko-KR": "ko-KR", "es-ES": "es-ES", "pt-BR": "pt-BR" };
 
 export const CanvasDrawingExcalidrawEditor = forwardRef<CanvasDrawingEditorHandle, CanvasDrawingEditorProps>(function CanvasDrawingExcalidrawEditor({ snapshot, colorScheme, onReady }, ref) {
     const apiRef = useRef<ExcalidrawImperativeAPI | null>(null);
     const initializedRef = useRef(false);
+    const initialContent = useRef<string | null>(null);
 
     useImperativeHandle(
         ref,
         () => ({
+            isInitialDocument: () => !!apiRef.current && initialContent.current === drawingContent(apiRef.current),
             createSave: async () => {
                 const api = apiRef.current;
                 if (!api) throw new Error(translate("canvasA.drawing.excalidrawNotReady"));
@@ -67,6 +74,7 @@ export const CanvasDrawingExcalidrawEditor = forwardRef<CanvasDrawingEditorHandl
                 if (!api || initializedRef.current) return;
                 // 场景恢复会重置工具，首次 onChange 才表示恢复完成。
                 initializedRef.current = true;
+                initialContent.current = drawingContent(api);
                 api.setActiveTool({ type: "freedraw" });
                 onReady();
             }}

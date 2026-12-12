@@ -108,7 +108,10 @@ func (s *Service) CreateCanvasTransferExport(userID string, req CanvasTransferEx
 						metadata["drawingPreviewStorageKey"] = key
 					}
 				}
-				if metadata["drawingDocument"] == nil {
+				document, _ := metadata["drawingDocument"].(map[string]any)
+				revision, _ := metadata["drawingRevision"].(float64)
+				savedRevision, _ := document["revision"].(float64)
+				if document == nil || savedRevision < revision {
 					return result, transferError(409, "transfer_dependency_unavailable", "缺少本机绘图文档，请在保存绘图的设备上导出")
 				}
 			}

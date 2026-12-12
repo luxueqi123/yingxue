@@ -4,6 +4,7 @@ import type { CanvasDrawingEngine } from "@/lib/canvas/canvas-drawing-engine";
 import { readImageMeta } from "@/lib/image-utils";
 import { getActiveUserScope, captureUserSession, assertCurrentUserSession } from "@/lib/user-scope";
 import { imageToDataUrl } from "@/services/image-storage";
+import type { CanvasNodeMetadata } from "@/types/canvas";
 
 export type CanvasDrawingSnapshot = {
     version: 2;
@@ -74,12 +75,31 @@ export async function loadCanvasDrawing(projectId: string, drawingId: string, op
 
 async function importedDrawing(projectId: string, drawingId: string) {
     const { useCanvasStore } = await import("@/stores/canvas/use-canvas-store");
-    return (
-        useCanvasStore
-            .getState()
-            .openProject(projectId)
-            ?.nodes.find((node) => node.metadata?.drawingId === drawingId)?.metadata?.drawingDocument || null
-    );
+    const metadata = useCanvasStore
+        .getState()
+        .openProject(projectId)
+        ?.nodes.find((node) => node.metadata?.drawingId === drawingId)?.metadata;
+    return currentImportedDrawing(metadata);
+}
+
+export function currentImportedDrawing(metadata?: CanvasNodeMetadata) {
+    const document = metadata?.drawingDocument;
+    return document && document.revision >= (metadata?.drawingRevision ?? 0) ? document : null;
+}
+
+export function localDrawingMetadata(metadata: CanvasNodeMetadata | undefined, saved: Pick<CanvasDrawingSnapshot, "engine" | "revision" | "updatedAt" | "shapeCount" | "pageCount">): CanvasNodeMetadata {
+    // 编辑后的笔画只保存在本机，导入时的快照和派生图片不再代表当前绘图。
+    return {
+        ...metadata,
+        drawingDocument: undefined,
+        drawingPreviewStorageKey: undefined,
+        drawingPreviewUrl: undefined,
+        drawingEngine: saved.engine,
+        drawingRevision: saved.revision,
+        drawingUpdatedAt: saved.updatedAt,
+        drawingShapeCount: saved.shapeCount,
+        drawingPageCount: saved.pageCount,
+    };
 }
 
 export async function saveCanvasDrawing(projectId: string, drawingId: string, engine: CanvasDrawingEngine, snapshot: unknown, previous?: CanvasDrawingSnapshot | null, preview?: Blob | null, render?: CanvasDrawingRenderDraft | null) {

@@ -22,8 +22,10 @@ export const CanvasDrawingTldrawEditor = forwardRef<CanvasDrawingEditorHandle, C
         return next;
     }, [snapshot]);
     const editorRef = useRef<Editor | null>(null);
+    const initialContent = useRef<string | null>(null);
 
     useImperativeHandle(ref, () => ({
+        isInitialDocument: () => initialContent.current === JSON.stringify(getSnapshot(store).document),
         createSave: async () => {
             const editor = editorRef.current;
             if (!editor) throw new Error(translate("canvasA.drawing.tldrawNotReady"));
@@ -60,6 +62,7 @@ export const CanvasDrawingTldrawEditor = forwardRef<CanvasDrawingEditorHandle, C
                 if (primaryPage) editor.setCurrentPage(primaryPage.id);
                 extraPages.forEach((page) => editor.deletePage(page.id));
                 editor.setCurrentTool("draw");
+                initialContent.current = JSON.stringify(getSnapshot(store).document);
                 onReady();
                 return () => {
                     if (editorRef.current === editor) editorRef.current = null;

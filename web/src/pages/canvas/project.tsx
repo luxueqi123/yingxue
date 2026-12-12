@@ -179,7 +179,7 @@ import { CanvasRefreshShell } from "./canvas-refresh-shell";
 import { queryGenerationTask } from "@/services/api/task-center";
 import type { CanvasImageEmotionPayload } from "@/components/canvas/canvas-node-emotion-panel";
 import { CanvasEmotionWorkspace } from "@/components/canvas/canvas-emotion-workspace";
-import { removeCanvasDrawing } from "@/lib/canvas/canvas-drawing-storage";
+import { localDrawingMetadata, removeCanvasDrawing } from "@/lib/canvas/canvas-drawing-storage";
 import { useCanvasConnectionController } from "./use-canvas-connection-controller";
 import { useCanvasOperationHistory } from "./use-canvas-operation-history";
 import { useCanvasAssistantVisibility } from "./use-canvas-assistant-visibility";
@@ -4291,14 +4291,7 @@ function InfiniteCanvasPage() {
                                                     node.id === nodeId
                                                         ? {
                                                               ...node,
-                                                              metadata: {
-                                                                  ...node.metadata,
-                                                                  drawingEngine: summary.engine,
-                                                                  drawingRevision: summary.revision,
-                                                                  drawingUpdatedAt: summary.updatedAt,
-                                                                  drawingShapeCount: summary.shapeCount,
-                                                                  drawingPageCount: summary.pageCount,
-                                                              },
+                                                              metadata: localDrawingMetadata(node.metadata, summary),
                                                           }
                                                         : node,
                                                 ),

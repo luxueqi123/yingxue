@@ -41,7 +41,7 @@ export async function prepareCanvasTransferDrawings(projects: CanvasProject[], m
             const id = node.type === "drawing" ? node.metadata?.drawingId : undefined;
             if (!id || saved[id]) continue;
             const document = await loadCanvasDrawing(project.id, id, { hydrateImages: false });
-            if (!document) throw new Error(`绘图「${node.title}」的本机文档缺失，请在原设备导出`);
+            if (!document || document.revision < (node.metadata?.drawingRevision ?? 0)) throw new Error(`绘图「${node.title}」的本机文档缺失，请在原设备导出`);
             const result: Record<string, unknown> = { ...document, snapshot: await materialize(document.snapshot) };
             const previewKey = node.metadata?.drawingPreviewStorageKey;
             if (previewKey?.startsWith("resource:")) result.previewStorageKey = previewKey;

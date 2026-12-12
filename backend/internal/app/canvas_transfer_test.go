@@ -49,6 +49,24 @@ func canvasTransferTestService(t *testing.T, loggers ...logger.Interface) (*Serv
 	return svc, data
 }
 
+func TestCanvasTransferExportDrawingRevision(t *testing.T) {
+	svc, _ := canvasTransferTestService(t)
+	payload := `{"id":"drawing-canvas","nodes":[{"id":"node","type":"drawing","metadata":{"drawingId":"draw","drawingRevision":2,"drawingDocument":{"revision":1,"snapshot":{}}}}],"connections":[]}`
+	if err := svc.repo.Create(&model.CanvasProject{ID: "drawing-canvas", UserID: "alice", PayloadJSON: payload, Revision: 1}); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"internal", "portable"} {
+		req := CanvasTransferExportRequest{CanvasIDs: []string{"drawing-canvas"}, Mode: mode}
+		if _, err := svc.CreateCanvasTransferExport("alice", req); err == nil || !strings.Contains(err.Error(), "缺少本机绘图文档") {
+			t.Fatalf("%s: stale imported drawing accepted: %v", mode, err)
+		}
+		req.Drawings = map[string]map[string]json.RawMessage{"drawing-canvas": {"draw": json.RawMessage(`{"revision":2,"snapshot":{}}`)}}
+		if _, err := svc.CreateCanvasTransferExport("alice", req); err != nil {
+			t.Fatalf("%s: current drawing rejected: %v", mode, err)
+		}
+	}
+}
+
 type transferUsageQueryLogger struct {
 	logger.Interface
 	enabled     bool

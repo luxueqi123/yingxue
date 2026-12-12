@@ -1,6 +1,7 @@
 import type { CanvasDrawingRenderDraft } from "@/lib/canvas/canvas-drawing-storage";
 
 export type CanvasDrawingEditorHandle = {
+    isInitialDocument: () => boolean;
     createSave: () => Promise<{
         snapshot: unknown;
         preview: Blob | null;

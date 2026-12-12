@@ -46,9 +46,11 @@ export function CanvasDrawingEditorModal({ open, projectId, node, onClose, onSav
         setLoadError("");
         setSnapshot(null);
         currentRef.current = null;
+        const revision = node.metadata.drawingRevision ?? 0;
         void loadCanvasDrawing(projectId, node.metadata.drawingId)
             .then((saved) => {
                 if (cancelled) return;
+                if ((saved?.revision ?? 0) < revision) throw new Error(t("canvasA.drawingModal.localUnreadable"));
                 if (saved && saved.engine !== engine) throw new Error(t("canvasA.drawingModal.engineMismatch", { expected: drawingEngineLabel(engine), actual: drawingEngineLabel(saved.engine) }));
                 currentRef.current = saved;
                 setSnapshot(saved?.snapshot || null);
@@ -69,6 +71,8 @@ export function CanvasDrawingEditorModal({ open, projectId, node, onClose, onSav
         if (!node?.metadata?.drawingId || !ready || !editorRef.current) return false;
         setSaving(true);
         try {
+            // 关闭也会自动保存，单纯查看导入绘图时保留跨设备可用的原始文档。
+            if (node.metadata.drawingDocument && currentRef.current?.revision === node.metadata.drawingDocument.revision && editorRef.current.isInitialDocument()) return true;
             const draft = await editorRef.current.createSave();
             const saved = await saveCanvasDrawing(projectId, node.metadata.drawingId, engine, draft.snapshot, currentRef.current, draft.preview, draft.render);
             currentRef.current = saved;
