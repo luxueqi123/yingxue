@@ -22,7 +22,7 @@ const open = mock(() => {});
 mock.module("../src/services/user-data-sync", () => ({ loadCanvasProjectForEditing: load, saveRemoteUserDataNow: save }));
 mock.module("../src/stores/canvas/use-canvas-store", () => ({ useCanvasStore: (selector: (state: { renameProject: typeof rename }) => unknown) => selector({ renameProject: rename }) }));
 mock.module("../src/components/canvas/canvas-project-card", () => ({ ProjectPreview: () => <div /> }));
-mock.module("../src/lib/canvas/canvas-export", () => ({ exportCanvasProjects: mock(async () => {}) }));
+mock.module("../src/services/canvas-transfer", () => ({ exportCanvasTransfer: mock(async () => { throw new Error("Renaming must not export a canvas"); }) }));
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");

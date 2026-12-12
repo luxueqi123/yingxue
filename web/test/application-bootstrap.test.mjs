@@ -15,6 +15,7 @@ async function prepareEntry(dev, pathname) {
             {
                 name: "entry-side-effects",
                 setup(builder) {
+                    builder.onResolve({ filter: /^@\/pages\/(guide|referral|workbench\/creator-(catalog|catalog-query|template-detail|video-templates))$/ }, ({ path }) => ({ path, namespace: "entry-test" }));
                     builder.onResolve({ filter: /^(@fontsource-variable\/|@\/services\/appearance-bootstrap$|@\/layouts\/user-layout$|@\/pages\/(home|create|membership(?:\/catalog)?)$|\.\/(welcome-)?application$)/ }, ({ path }) => ({ path, namespace: "entry-test" }));
                     builder.onLoad({ filter: /.*/, namespace: "entry-test" }, ({ path }) => {
                         if (path.startsWith("@fontsource-variable/")) return { contents: "", loader: "js" };
@@ -22,6 +23,10 @@ async function prepareEntry(dev, pathname) {
                         if (path === "@/pages/create") return { contents: 'events.push("creation");', loader: "js" };
                         if (path === "@/pages/membership") return { contents: 'events.push("membership");', loader: "js" };
                         if (path === "@/pages/membership/catalog") return { contents: 'export function prefetchPublicPlans() { events.push("plans"); }', loader: "js" };
+                        if (path === "@/pages/workbench/creator-catalog-query") {
+                            return { contents: 'export function startVideoTemplateCatalog() { events.push("templates"); } export function startContentToolboxCatalog() { events.push("tools"); }', loader: "js" };
+                        }
+                        if (path.startsWith("@/pages/")) return { contents: 'events.push(' + JSON.stringify(path) + ');', loader: "js" };
                         if (path === "@/services/appearance-bootstrap") {
                             return { contents: 'export function bootstrapAppearance() { events.push("appearance"); return appearanceReady; }', loader: "js" };
                         }
@@ -116,6 +121,26 @@ for (const pathname of ["/pricing", "/membership"]) {
         expect(entry.events).toContain("membership");
         expect(entry.events).toContain("plans");
         expect(entry.events).not.toContain("creation");
+        entry.resolveAppearance();
+    });
+}
+
+for (const [pathname, route, catalog] of [
+    ["/video-templates", "workbench/creator-video-templates", "templates"],
+    ["/ai-video-templates/clip", "workbench/creator-template-detail", "templates"],
+    ["/toolbox", "workbench/creator-catalog", "tools"],
+    ["/workbench", "workbench/creator-catalog", "tools"],
+    ["/blog/article", "guide"],
+    ["/help", "guide"],
+    ["/about", "guide"],
+    ["/referral", "referral"],
+]) {
+    test("startup preloads only the requested screen and its catalog: " + pathname, async () => {
+        const entry = await prepareEntry(false, pathname);
+        await entry.loaded;
+        const expected = ["appearance", "./application", "@/pages/" + route];
+        if (catalog) expected.push(catalog);
+        expect([...entry.events].sort()).toEqual(expected.sort());
         entry.resolveAppearance();
     });
 }

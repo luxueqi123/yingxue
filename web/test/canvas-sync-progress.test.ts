@@ -201,8 +201,7 @@ const peerDir = join(dir, "peer");
 mkdirSync(peerDir);
 for (const name of ["dependencies.ts", "resources.ts", "media.ts", "content.ts", "rebase.ts", "progress.ts", "drafts.ts", "journal-database.ts", "journal-owner.ts", "journal.ts", "sync.ts"]) {
     const code = readFileSync(join(dir, name), "utf8")
-        .replaceAll(JSON.stringify(dir).slice(1, -1), JSON.stringify(peerDir).slice(1, -1))
-        .replaceAll(dir, peerDir);
+        .replaceAll(JSON.stringify(dir).slice(1, -1), JSON.stringify(peerDir).slice(1, -1));
     writeFileSync(join(peerDir, name), code);
 }
 const peerSync: typeof sync = await import(join(peerDir, "sync.ts"));

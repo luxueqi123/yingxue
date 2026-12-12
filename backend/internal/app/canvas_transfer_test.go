@@ -277,7 +277,8 @@ func TestCanvasTransferPortableRoundTrip(t *testing.T) {
 
 func TestCanvasTransferMergeAndRejectStaleTarget(t *testing.T) {
 	svc, _ := canvasTransferTestService(t)
-	target := model.CanvasProject{ID: "bob-canvas", UserID: "bob", Title: "已有画布", Revision: 3, PayloadJSON: `{"id":"bob-canvas","nodes":[{"id":"original","type":"text","title":"原节点","position":{"x":0,"y":0},"width":200,"height":100}],"connections":[],"previsScenes":[]}`}
+	const existingChats = `[{"id":"original-chat","messages":[{"id":"original-message","text":"原有对话"}]}]`
+	target := model.CanvasProject{ID: "bob-canvas", UserID: "bob", Title: "已有画布", Revision: 3, PayloadJSON: `{"id":"bob-canvas","nodes":[{"id":"original","type":"text","title":"原节点","position":{"x":0,"y":0},"width":200,"height":100}],"connections":[],"previsScenes":[],"chatSessions":` + existingChats + `}`}
 	if err := svc.repo.Create(&target); err != nil {
 		t.Fatal(err)
 	}
@@ -298,6 +299,9 @@ func TestCanvasTransferMergeAndRejectStaleTarget(t *testing.T) {
 	nodes := result.Result.Projects[0]["nodes"].([]any)
 	if len(nodes) != 3 || nodes[0].(map[string]any)["id"] != "original" || len(result.Result.NodeIDs) != 2 {
 		t.Fatalf("合并覆盖原图：%s", transferJSON(result))
+	}
+	if chats := transferJSON(result.Result.Projects[0]["chatSessions"]); chats != existingChats {
+		t.Fatalf("合并改变了目标画布的聊天记录：%s", chats)
 	}
 	req.RequestID = "stale"
 	if _, err := svc.PrepareCanvasTransferImport("bob", req); err == nil {

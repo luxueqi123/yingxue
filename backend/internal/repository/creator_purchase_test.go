@@ -106,15 +106,16 @@ func TestCreatorPurchaseVideoPaymentQueuesOnceOrCreditsWallet(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			db := memberDB(t)
 			repo := New(db)
-			if err := db.AutoMigrate(&model.User{}, &model.Task{}, &model.WorkbenchTool{}, &model.VideoTemplatePurchase{}); err != nil {
+			if err := db.AutoMigrate(&model.User{}, &model.Task{}, &model.Resource{}, &model.TaskResourceReference{}, &model.WorkbenchTool{}, &model.VideoTemplatePurchase{}); err != nil {
 				t.Fatal(err)
 			}
-			for _, v := range []any{&model.User{ID: "buyer", Username: "buyer", Status: model.UserStatusActive}, &model.WorkbenchTool{ID: "clip", Kind: "video", Enabled: true}} {
+			for _, v := range []any{&model.User{ID: "buyer", Username: "buyer", Status: model.UserStatusActive}, &model.WorkbenchTool{ID: "clip", Kind: "video", Enabled: true}, &model.Resource{ID: "input", UserID: "buyer", Status: model.ResourceStatusReady}} {
 				if err := db.Create(v).Error; err != nil {
 					t.Fatal(err)
 				}
 			}
 			spec := &TemplateTaskSnapshot{Task: model.Task{ID: "video", UserID: "buyer", Type: "canvas_video", Operation: "reference_to_video", Status: model.TaskStatusQueued, BillingOrderID: "bill"}, Billing: model.BillingOrder{ID: "bill", TaskID: "video", UserID: "buyer", AmountMicrocredits: 1_400_000, IdempotencyKey: "video"}}
+			spec.Task.InputJSON = `{"resourceIds":["input"]}`
 			order := model.PaymentOrder{ID: "paid", ProductID: "clip", ProductKind: model.TopupProductKindTemplateVideo, TemplateTaskID: "video", UserID: "buyer", ProviderID: "test", MerchantOrderNo: "charge", IdempotencyKey: "key", Status: model.PaymentOrderPending, AmountFen: 2, ChargeAmountFen: 2, Currency: "CNY", ChargeCurrency: "CNY", CreditsMicrocredits: 2_000_000, PurchaseFingerprint: "clip-intent"}
 			if _, created, err := repo.ReservePurchase(&order, spec); err != nil || !created {
 				t.Fatalf("reserve: %v", err)
@@ -145,6 +146,10 @@ func TestCreatorPurchaseVideoPaymentQueuesOnceOrCreditsWallet(t *testing.T) {
 			wantAvailable, wantReserved, wantTasks := int64(2_000_000), int64(0), int64(0)
 			if eligible {
 				wantAvailable, wantReserved, wantTasks = 600_000, 1_400_000, 1
+			}
+			var refs int64
+			if err := db.Model(&model.TaskResourceReference{}).Where("task_id = ? AND resource_id = ?", "video", "input").Count(&refs).Error; err != nil || refs != wantTasks {
+				t.Fatalf("template task references=%d, want %d: %v", refs, wantTasks, err)
 			}
 			if balance.AvailableMicrocredits != wantAvailable || balance.ReservedMicrocredits != wantReserved || tasks != wantTasks || prepared != 0 {
 				t.Fatalf("available=%d reserved=%d tasks=%d prepared=%d", balance.AvailableMicrocredits, balance.ReservedMicrocredits, tasks, prepared)

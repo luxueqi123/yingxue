@@ -1,7 +1,7 @@
 import { loadInterfaceLocale as preloadInterfaceLocale } from "../src/lib/interface-locale";
 await preloadInterfaceLocale("en-US");
 
-import { expect, mock, test } from "bun:test";
+import { afterAll, expect, mock, test } from "bun:test";
 import { renderInLocale } from "./helpers/locale-render";
 import { MemoryRouter } from "react-router";
 import { interfaceTranslator, type InterfaceLocale } from "../src/lib/interface-locale";
@@ -18,7 +18,12 @@ mock.module("../src/stores/use-interface-locale-store", () => ({
 mock.module("../src/hooks/use-wallet-balance", () => ({
     useWalletBalance: () => ({ availableMicrocredits: null, refreshing: false }),
 }));
-const { CanvasTopBar } = await import("../src/pages/canvas/canvas-project-top-bar");
+const globals = globalThis as Record<string, unknown>;
+if (!("__APP_VERSION__" in globals)) {
+    globals.__APP_VERSION__ = "test";
+    afterAll(() => { delete globals.__APP_VERSION__; });
+}
+const { CanvasProjectHeading, CanvasTopBar } = await import("../src/pages/canvas/canvas-project-top-bar");
 const { CanvasFocusModeBar } = await import("../src/components/canvas/canvas-focus-mode-bar");
 const noAction = () => { throw new Error("Rendering a translated control must not execute it"); };
 
@@ -38,13 +43,19 @@ test("real topbar labels switch language without translating or changing the can
     for (const language of ["en-US", "zh-CN"] as const) {
         locale = language;
         const html = renderToStaticMarkup(<MemoryRouter><CanvasTopBar
-            title="中文原工程 {name}" titleDraft="中文原工程 {name}" isTitleEditing={false}
-            versionsOpen={false} canUndo={false} canRedo={false} shortcutRequestNonce={0}
+            view="canvas" onViewChange={noAction}
+            projectHeading={<CanvasProjectHeading
+                view="canvas" onViewChange={noAction} onOpenSearch={noAction}
+                title="中文原工程 {name}" titleDraft="中文原工程 {name}" isTitleEditing={false}
+                canUndo={false} canRedo={false} onUndo={noAction} onRedo={noAction}
+                onTitleDraftChange={noAction} onStartTitleEditing={noAction}
+                onFinishTitleEditing={noAction} onCancelTitleEditing={noAction} onCreateProject={noAction}
+                onDeleteProject={noAction} onSave={noAction} onForceSave={noAction} onImportImage={noAction}
+            />}
+            versionsOpen={false} shortcutRequestNonce={0}
             mediaPerformanceMode="auto" onMediaPerformanceModeChange={noAction}
-            onToggleVersions={noAction} onTitleDraftChange={noAction} onStartTitleEditing={noAction}
-            onFinishTitleEditing={noAction} onCancelTitleEditing={noAction} onCreateProject={noAction}
-            onDeleteProject={noAction} onSave={noAction} onForceSave={noAction} onImportImage={noAction}
-            onImportLibTV={noAction} onImportTapNow={noAction} onUndo={noAction} onRedo={noAction}
+            onToggleVersions={noAction}
+            onImportLibTV={noAction} onImportTapNow={noAction} onImportJimeng={noAction}
             onShare={noAction} onOpenSearch={noAction} onEnterFocusMode={noAction}
         /></MemoryRouter>);
         const en = locale === "en-US";

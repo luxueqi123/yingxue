@@ -161,20 +161,20 @@ export function CanvasProjectHeading({
                         }}
                         className="h-8 w-auto min-w-12 max-w-[min(280px,42vw)] appearance-none border-0 bg-transparent p-0 text-left text-base font-semibold tracking-normal outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
                         style={{ color: theme.node.text, caretColor: theme.accent.primary, border: 0, boxShadow: "none", outline: "none" }}
-                        aria-label="画布名称"
+                        aria-label={t("canvasToolbarName")}
                     />
                 ) : (
                     <div className="canvas-topbar-title-row flex min-w-0 items-center gap-0.5">
-                        <button type="button" className="min-w-0 flex-1 truncate text-left text-base font-semibold tracking-normal transition-opacity hover:opacity-75" onClick={onStartTitleEditing} title="点击修改画布名称">
+                        <button type="button" className="min-w-0 flex-1 truncate text-left text-base font-semibold tracking-normal transition-opacity hover:opacity-75" onClick={onStartTitleEditing} title={t("canvasToolbarEditName")}>
                             {title}
                         </button>
-                        <CanvasTopBarTooltip label="重命名画布">
+                        <CanvasTopBarTooltip label={t("canvasToolbarRename")}>
                             <button
                                 type="button"
                                 className="canvas-topbar-action grid size-7 shrink-0 place-items-center rounded-md opacity-60 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2"
                                 style={{ color: theme.node.text }}
                                 onClick={onStartTitleEditing}
-                                aria-label="重命名画布"
+                                aria-label={t("canvasToolbarRename")}
                             >
                                 <Pencil className="size-3.5" />
                             </button>
@@ -186,16 +186,16 @@ export function CanvasProjectHeading({
                         <Link
                             to={`/projects/${encodeURIComponent(projectContext.projectId)}`}
                             className="inline-flex min-w-0 items-center gap-1 hover:underline"
-                            title={projectContext.kind === "drama" ? `打开短剧制作台：${projectContext.projectName}` : `返回项目：${projectContext.projectName}`}
+                            title={projectContext.kind === "drama" ? `打开短剧制作台：${projectContext.projectName}` : t("canvasToolbarBackProject", { name: projectContext.projectName })}
                         >
                             {projectContext.kind === "drama" ? <Clapperboard className="size-3 shrink-0" /> : <FolderKanban className="size-3 shrink-0" />}
                             <span className="max-w-[120px] truncate">{projectContext.projectName}</span>
                         </Link>
                         <span aria-hidden>·</span>
-                        <button type="button" className="min-w-0 truncate hover:underline" onClick={onOpenSearch} title="搜索并定位章节或镜头">
-                            {projectContext.chapterLabel || `${projectContext.nodeCount} 个节点`}
+                        <button type="button" className="min-w-0 truncate hover:underline" onClick={onOpenSearch} title={t("canvasToolbarFindShot")}>
+                            {projectContext.chapterLabel || t("canvasToolbarNodes", { count: projectContext.nodeCount })}
                             {projectContext.shotLabel ? ` · ${projectContext.shotLabel}` : ""}
-                            {projectContext.selectedCount ? ` · 已选 ${projectContext.selectedCount}` : ""}
+                            {projectContext.selectedCount ? ` · ${t("canvasToolbarSelected", { count: projectContext.selectedCount })}` : ""}
                         </button>
                     </div>
                 ) : null}
@@ -238,10 +238,10 @@ export function CanvasTopBar({ projectHeading, versionsOpen, onToggleVersions, m
                                 menu={{
                                     style: { maxHeight: "calc(100dvh - var(--canvas-topbar-h) - var(--space-4))", overflowY: "auto", overscrollBehavior: "contain" },
                                     items: [
-                                        { key: "search", icon: <Search className="size-4" />, label: "搜索节点", onClick: onOpenSearch },
-                                        { key: "focus", icon: <Focus className="size-4" />, label: "进入专注模式", onClick: onEnterFocusMode },
-                                        ...(onShare ? [{ key: "share", icon: <Share2 className="size-4" />, label: "分享画布", onClick: onShare }] : []),
-                                        ...(shortDramaGuide ? [{ key: "guide", icon: <Clapperboard className="size-4" />, label: shortDramaGuide.collapsed ? "展开短剧流程" : "收起短剧流程", onClick: shortDramaGuide.onToggle }] : []),
+                                        { key: "search", icon: <Search className="size-4" />, label: t("canvasToolbarSearch"), onClick: onOpenSearch },
+                                        { key: "focus", icon: <Focus className="size-4" />, label: t("canvasToolbarFocus"), onClick: onEnterFocusMode },
+                                        ...(onShare ? [{ key: "share", icon: <Share2 className="size-4" />, label: t("canvasToolbarShare"), onClick: onShare }] : []),
+                                        ...(shortDramaGuide ? [{ key: "guide", icon: <Clapperboard className="size-4" />, label: t(shortDramaGuide.collapsed ? "canvasToolbarExpandDrama" : "canvasToolbarCollapseDrama"), onClick: shortDramaGuide.onToggle }] : []),
                                         { type: "divider" },
                                         ...(onImportCanvas ? [{ key: "canvas-zip", icon: <CopyPlus className="size-4" />, label: "导入画布 ZIP", onClick: onImportCanvas }] : []),
                                         { key: "libtv", icon: <CopyPlus className="size-4" />, label: "导入 LibTV 画布", onClick: onImportLibTV },
@@ -268,7 +268,7 @@ export function CanvasTopBar({ projectHeading, versionsOpen, onToggleVersions, m
                                     aria-label={t("canvasToolbarSearchCanvas")}
                                 />
                             </CanvasTopBarTooltip>
-                            <CanvasTopBarTooltip label="导入第三方画布" suppressed={importMenuOpen}>
+                            <CanvasTopBarTooltip label={t("canvasToolbarImport")} suppressed={importMenuOpen}>
                                 <Dropdown
                                     trigger={["click"]}
                                     placement="bottomRight"
