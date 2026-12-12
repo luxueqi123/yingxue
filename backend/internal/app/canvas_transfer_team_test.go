@@ -3,12 +3,12 @@ package app
 import (
 	"bytes"
 	"errors"
-	"strings"
-	"testing"
 	"infinite-canvas/backend/internal/canvastransfer"
 	"infinite-canvas/backend/internal/kernel"
 	"infinite-canvas/backend/internal/model"
 	"infinite-canvas/backend/internal/repository"
+	"strings"
+	"testing"
 )
 
 func addTransferTeam(t *testing.T, s *Service, id, owner, member string) {

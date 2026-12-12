@@ -1,10 +1,10 @@
 package app
 
 import (
-	"net/url"
-	"strings"
 	"infinite-canvas/backend/internal/model"
 	"infinite-canvas/backend/internal/repository"
+	"net/url"
+	"strings"
 )
 
 type transferScope struct {

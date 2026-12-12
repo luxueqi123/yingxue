@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
+	"infinite-canvas/backend/internal/model"
 	"path/filepath"
 	"testing"
 	"time"
-	"infinite-canvas/backend/internal/model"
 )
 
 func TestResourceObjectDeletionSerializesNewClaims(t *testing.T) {

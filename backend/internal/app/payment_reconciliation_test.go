@@ -114,7 +114,7 @@ func TestPaymentReconciliationTemplatePurchaseReturnsCreditsOnceWhenWorkbenchDis
 		AmountFen: 1, Currency: "CNY", ChargeAmountFen: 1, ChargeCurrency: "CNY", CreditsMicrocredits: model.MicrocreditsPerCNYFen,
 	}
 	snapshot := repository.TemplateTaskSnapshot{
-		Task: model.Task{ID: order.TemplateTaskID, UserID: order.UserID},
+		Task:    model.Task{ID: order.TemplateTaskID, UserID: order.UserID},
 		Billing: model.BillingOrder{TaskID: order.TemplateTaskID, UserID: order.UserID, AmountMicrocredits: order.CreditsMicrocredits},
 	}
 	purchase, err := snapshot.Encode(order.ID)
