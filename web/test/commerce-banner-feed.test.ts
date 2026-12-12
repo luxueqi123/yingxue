@@ -16,18 +16,24 @@ const priced = {
 } as MembershipPlan;
 const translate = (key: string, args?: Record<string, string | number>) => [key, ...Object.values(args ?? {})].join(" ");
 
-test("commerce slides run on the public template and pricing paths only", () => {
-    expect(["/pricing", "/video-templates/", "/membership"].map(commerceBannerRoute)).toEqual([true, true, true]);
-    expect(["/", "/gallery", "/canvas", "/admin/settings"].some(commerceBannerRoute)).toBe(false);
+test("commerce slides run across public creator pages and stay off canvas/admin routes", () => {
+    expect(["/", "/pricing", "/video-templates/", "/membership", "/mcp", "/blog/build-log-01"].map(commerceBannerRoute)).toEqual([true, true, true, true, true, true]);
+    expect(["/gallery", "/canvas", "/admin/settings"].some(commerceBannerRoute)).toBe(false);
 });
-test("published annual prices and actual world-engine launch path are used", () => {
-    const [annual, world] = commerceBannerFeed([priced], translate);
-    expect(annual.title).toBe("creator.bannerAnnual Standard ¥2,022.08");
+test("published annual prices, holiday countdowns, and world-engine launch path are used", () => {
+    const feed = commerceBannerFeed([priced], translate, Date.UTC(2026, 11, 13, 0, 0, 0));
+    expect(feed.map((item) => item.id)).toEqual(["annual-membership", "holiday-christmas-promo", "holiday-newyear-promo", "mcp-agent-connect", "world-engine"]);
+    const [annual, christmas, newYear, mcp, world] = feed;
+    expect(annual.title).toContain("Standard");
+    expect(annual.title).toContain("¥2,022.08");
     expect(annual.link).toBe("/pricing?audience=personal&months=12");
+    expect(christmas.countdownTargetMs).toBeGreaterThan(Date.UTC(2026, 11, 13, 0, 0, 0));
+    expect(newYear.countdownTargetMs).toBeGreaterThan(christmas.countdownTargetMs ?? 0);
+    expect(mcp.link).toBe("/mcp");
     expect(world.link).toBe("/canvas?tool=world");
     expect(slideKey(annual)).not.toBe(slideKey(commerceBannerFeed([{ ...priced, version: 3, annualAmountFen: 199900 }], translate)[0]));
 });
-test("a plan without an enabled annual product does not become a promotion", () => {
+test("a plan without an enabled annual product falls back without leaking disabled plan pricing", () => {
     const feed = commerceBannerFeed(
         [
             { ...priced, enabled: false },
@@ -36,5 +42,6 @@ test("a plan without an enabled annual product does not become a promotion", () 
         ],
         translate,
     );
-    expect(feed.map((item) => item.id)).toEqual(["world-engine"]);
+    expect(feed.map((item) => item.id)).toEqual(["annual-membership-fallback", "holiday-christmas-promo", "holiday-newyear-promo", "mcp-agent-connect", "world-engine"]);
+    expect(feed[0].title).not.toContain("Standard");
 });
