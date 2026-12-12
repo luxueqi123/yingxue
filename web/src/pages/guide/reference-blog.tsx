@@ -11,7 +11,7 @@ import { useUserStore } from "@/stores/use-user-store";
 import source from "./reference-blog/index.json";
 
 function localizeBrandText(text: string, brand: string) {
-    return text.replace(/DramaCanvas|DramaCanva/gi, brand);
+    return text.replace(/(?:https?:\/\/)?(?:www\.)?dramacanvas?\.com/gi, "tianyayingxue.cn").replace(/DramaCanvas|DramaCanva/gi, brand);
 }
 
 type ArticleBody = { html: string; headings: { id: string; title: string }[] };

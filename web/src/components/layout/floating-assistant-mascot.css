@@ -1,0 +1,256 @@
+.yingxue-floating-mascot {
+    position: fixed;
+    bottom: 20px;
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+}
+
+.yingxue-floating-mascot.is-left {
+    left: 232px;
+    align-items: flex-start;
+}
+
+.yingxue-floating-mascot.is-right {
+    right: 22px;
+    align-items: flex-end;
+}
+
+.yingxue-floating-mascot > * {
+    pointer-events: auto;
+}
+
+.yingxue-mascot-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px 5px 6px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+    background: color-mix(in srgb, var(--surface) 95%, transparent);
+    color: var(--foreground);
+    box-shadow: 0 12px 32px rgb(15 23 42 / 14%);
+    backdrop-filter: blur(12px);
+    cursor: pointer;
+    transition:
+        transform 160ms ease,
+        box-shadow 160ms ease;
+}
+
+.yingxue-mascot-trigger:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 36px rgb(15 23 42 / 18%);
+}
+
+.yingxue-mascot-figure {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: linear-gradient(145deg, #dbeafe, #e0f2fe);
+    border: 1px solid rgb(37 99 235 / 18%);
+}
+
+.dark .yingxue-mascot-figure {
+    background: linear-gradient(145deg, #1e3a5f, #172b40);
+    border-color: rgb(147 197 253 / 28%);
+}
+
+.yingxue-mascot-figure img {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+}
+
+.yingxue-mascot-sparkle {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+}
+
+.yingxue-mascot-pill {
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.yingxue-mascot-bubble {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 290px;
+    padding: 8px 10px 8px 13px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--foreground);
+    box-shadow: 0 14px 32px rgb(15 23 42 / 12%);
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+.yingxue-mascot-bubble-hit {
+    text-align: left;
+    color: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.yingxue-mascot-bubble-close {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    color: color-mix(in srgb, var(--foreground) 55%, transparent);
+    cursor: pointer;
+}
+
+.yingxue-mascot-bubble-close:hover {
+    background: var(--surface-hover);
+    color: var(--foreground);
+}
+
+.yingxue-mascot-popover {
+    width: min(312px, calc(100vw - 32px));
+    padding: 16px;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--foreground);
+    box-shadow: 0 22px 54px rgb(15 23 42 / 22%);
+}
+
+.yingxue-mascot-popover-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.yingxue-mascot-popover-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.yingxue-mascot-avatar-sm {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    padding: 5px;
+    background: var(--surface-subtle);
+    object-fit: contain;
+}
+
+.yingxue-mascot-popover-title strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 650;
+}
+
+.yingxue-mascot-popover-title span {
+    display: block;
+    font-size: 11.5px;
+    color: color-mix(in srgb, var(--foreground) 62%, transparent);
+}
+
+.yingxue-mascot-icon-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    color: color-mix(in srgb, var(--foreground) 62%, transparent);
+    cursor: pointer;
+}
+
+.yingxue-mascot-icon-btn:hover {
+    background: var(--surface-hover);
+    color: var(--foreground);
+}
+
+.yingxue-mascot-popover-copy {
+    margin: 12px 0 10px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: color-mix(in srgb, var(--foreground) 76%, transparent);
+}
+
+.yingxue-mascot-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+
+.yingxue-mascot-tags span {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    font-size: 11px;
+    font-weight: 500;
+    color: color-mix(in srgb, var(--foreground) 78%, transparent);
+}
+
+.yingxue-mascot-popover-actions {
+    display: grid;
+    gap: 8px;
+}
+
+.yingxue-mascot-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--primary);
+    color: var(--primary-foreground) !important;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.yingxue-mascot-cta:hover {
+    opacity: 0.92;
+}
+
+.yingxue-mascot-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--foreground);
+}
+
+.yingxue-mascot-secondary:hover {
+    background: var(--surface-hover);
+}
+
+@media (max-width: 1023px) {
+    .yingxue-floating-mascot.is-left {
+        left: 14px;
+    }
+    .yingxue-floating-mascot.is-right {
+        right: 14px;
+    }
+    .yingxue-mascot-bubble {
+        display: none;
+    }
+}

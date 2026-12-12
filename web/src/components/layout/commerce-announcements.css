@@ -21,6 +21,46 @@
 .commerce-banner .commerce-banner-link > span {
     overflow: hidden;
 }
+.commerce-banner-tag {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgb(237 206 134 / 16%);
+    border: 1px solid rgb(237 206 134 / 36%);
+    color: #f3d691;
+    font-size: 11px;
+    font-weight: 650;
+    line-height: 1.3;
+}
+.commerce-banner-countdown {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgb(255 255 255 / 12%);
+    color: #fde68a;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.commerce-banner-cta {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 14%);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 600;
+    transition: background-color 140ms ease;
+}
+.commerce-banner-link:hover .commerce-banner-cta {
+    background: rgb(255 255 255 / 26%);
+}
 .commerce-banner-pages {
     grid-column: 2;
     display: flex;

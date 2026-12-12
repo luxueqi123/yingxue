@@ -1,4 +1,4 @@
-import { Blocks, ChevronRight, CodeXml, Coins, Ellipsis, KeyRound, PanelLeftClose, PanelLeftOpen, UserPlus } from "lucide-react";
+import { Blocks, ChevronRight, CodeXml, Coins, Crown, Ellipsis, KeyRound, PanelLeftClose, PanelLeftOpen, UserPlus } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -147,8 +147,10 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
                                 <Link className="app-workspace-topbar-topup" to="/pricing?purchase=credits">
                                     {t("creator.creditShop")}
                                 </Link>
-                                <Link className="app-workspace-topbar-topup" to="/pricing">
-                                    {t("creator.joinMembership")}
+                                <Link className="app-workspace-topbar-topup workspace-topbar-vip-link" to="/pricing">
+                                    <Crown className="size-3.5" aria-hidden />
+                                    <span>{t("creator.joinMembership")}</span>
+                                    <em className="workspace-topbar-vip-badge">5折</em>
                                 </Link>
                             </>
                         )}

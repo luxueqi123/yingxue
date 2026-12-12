@@ -10,15 +10,16 @@ import { WorkspaceTopBarExtensionProvider } from "@/components/layout/workspace-
 import { WorkspaceWalletHost } from "@/components/layout/workspace-wallet-host";
 import { useWorkspaceDocumentTitle } from "@/hooks/use-workspace-document-title";
 import { WorkspaceStorageLimitNotice } from "@/components/layout/workspace-storage-limit-notice";
+import { FloatingAssistantMascot } from "@/components/layout/floating-assistant-mascot";
 import { cn } from "@/lib/utils";
 import { isSpatialWorkbenchPath, workspacePagePath } from "@/lib/workspace-routes";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { installNotificationAudioUnlock } from "@/services/notification-sound";
 
-const ModelSetupGuide = lazy(() => import("./model-setup-guide").then(module => ({ default: module.ModelSetupGuide })));
-const GenerationSuccessNotifier = lazy(() => import("./generation-success-notifier").then(module => ({ default: module.GenerationSuccessNotifier })));
-const WorkspaceCommandPalette = lazy(() => import("./workspace-command-palette").then(module => ({ default: module.WorkspaceCommandPalette })));
+const ModelSetupGuide = lazy(() => import("./model-setup-guide").then((module) => ({ default: module.ModelSetupGuide })));
+const GenerationSuccessNotifier = lazy(() => import("./generation-success-notifier").then((module) => ({ default: module.GenerationSuccessNotifier })));
+const WorkspaceCommandPalette = lazy(() => import("./workspace-command-palette").then((module) => ({ default: module.WorkspaceCommandPalette })));
 
 export function AppWorkspaceShell({ children }: { children: ReactNode }) {
     const { t } = useInterfaceTranslation();
@@ -29,7 +30,7 @@ export function AppWorkspaceShell({ children }: { children: ReactNode }) {
     const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(readWorkspaceSidebarCollapsed);
     const [mobileViewport, setMobileViewport] = useState(() => window.innerWidth < 1024);
     const [paletteOpen, setPaletteOpen] = useState(false);
-    const signedIn = useUserStore(state => Boolean(state.user));
+    const signedIn = useUserStore((state) => Boolean(state.user));
     useEffect(() => installNotificationAudioUnlock(), []);
     useWorkspaceDocumentTitle();
 
@@ -151,6 +152,7 @@ export function AppWorkspaceShell({ children }: { children: ReactNode }) {
             </WorkspaceTopBarExtensionProvider>
             <WorkspaceWalletHost />
             <WorkspaceStorageLimitNotice />
+            {!hideChrome && !teamWorkspace && !signedIn ? <FloatingAssistantMascot /> : null}
             {signedIn && (
                 <Suspense fallback={null}>
                     <GenerationSuccessNotifier />

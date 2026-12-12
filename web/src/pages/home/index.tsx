@@ -15,6 +15,7 @@ import { loadLtvHomeCatalog, loadProductionCatalog, type LtvHomeItem, type Produ
 import "./ltv-native-effects.css";
 import "./ltv-home.css";
 import { HomeHighlights } from "./home-highlights";
+import { CreatorShowcaseStrip } from "./creator-showcase-strip";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import { useUserStore } from "@/stores/use-user-store";
 const CommunitySharedWork = lazy(() => import("@/components/production/community-shared-work"));
@@ -111,10 +112,14 @@ export default function IndexPage() {
                     </Suspense>
                 </section>
 
+                <CreatorShowcaseStrip />
+
                 <section className="ltv-show" aria-labelledby="ltv-show-title">
                     <header className="ltv-show-header">
                         <div className="ltv-section-heading">
-                            <h2 id="ltv-show-title" tabIndex={-1}>{t("galleryTitle")}</h2>
+                            <h2 id="ltv-show-title" tabIndex={-1}>
+                                {t("galleryTitle")}
+                            </h2>
                             <Link to="/studio?tab=cases">
                                 {t("galleryBrowse")}
                                 <ChevronRight size={16} />

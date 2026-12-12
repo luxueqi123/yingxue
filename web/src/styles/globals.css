@@ -28467,6 +28467,21 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
   background: var(--surface-hover);
   color: var(--foreground);
 }
+.workspace-topbar-vip-link {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 5px;
+}
+.workspace-topbar-vip-badge {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  color: #fff;
+}
 .app-user-workspace .app-workspace-nav-link {
   min-height: var(--workspace-reference-row) !important;
   height: var(--workspace-reference-row);

@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 
 import { getActiveBanners } from "@/services/api/announcements";
-import { commerceBannerFeed, commerceBannerRoute, slideKey, type SliderBanner } from "@/lib/announcements/commerce-banner-feed";
+import { commerceBannerFeed, commerceBannerRoute, formatCountdownLabel, slideKey, type SliderBanner } from "@/lib/announcements/commerce-banner-feed";
 import { publicPlansQuery } from "@/pages/membership/catalog";
 import "./commerce-announcements.css";
 import { BannerAnnouncementLinkHint, BannerAnnouncementTitle, bannerAnnouncementBarStyle } from "@/components/layout/banner-announcement-content";
@@ -27,6 +27,7 @@ export function BannerAnnouncementsSlider() {
     const [dismissed, setDismissed] = useState(false);
     const [hiddenState, setHiddenState] = useState<{ key: string; items: string[] }>();
     const [paused, setPaused] = useState(false);
+    const [nowMs, setNowMs] = useState(() => Date.now());
 
     const { data } = useQuery({
         queryKey: ["active-banner-announcements"],
@@ -35,14 +36,21 @@ export function BannerAnnouncementsSlider() {
         refetchInterval: 3 * 60_000,
     });
 
-    const hasCatalogPromos = commerce && Boolean(data && data.banners.length === 0);
+    const hasCatalogPromos = commerce && (!data || data.banners.length === 0);
     const plans = useQuery({ ...publicPlansQuery, enabled: hasCatalogPromos });
-    const feed = hasCatalogPromos ? commerceBannerFeed(plans.data?.plans ?? [], t) : (data?.banners ?? []);
+    const feed: SliderBanner[] = hasCatalogPromos ? commerceBannerFeed(plans.data?.plans ?? [], t, nowMs) : (data?.banners ?? []);
     const fingerprint = bannerFeedFingerprint(feed);
     const hiddenKey = bannerDismissalKey(userId) + ".items";
     const hidden = commerce ? (hiddenState?.key === hiddenKey ? hiddenState.items : hiddenSlideKeys(hiddenKey)) : [];
     const banners = feed.filter((item) => !hidden.includes(slideKey(item)));
-    const hasLink = Boolean(banners[currentIndex % Math.max(banners.length, 1)]?.link);
+    const activeSlide = banners[currentIndex % Math.max(banners.length, 1)];
+    const hasLink = Boolean(activeSlide?.link);
+
+    useEffect(() => {
+        if (!activeSlide?.countdownTargetMs) return;
+        const tick = window.setInterval(() => setNowMs(Date.now()), 1000);
+        return () => window.clearInterval(tick);
+    }, [activeSlide?.countdownTargetMs]);
 
     useEffect(() => {
         if (banners.length <= 1 || (commerce && (paused || reducedMotion))) return;
@@ -121,13 +129,18 @@ export function BannerAnnouncementsSlider() {
                                 animate={{ opacity: 1, y: 0 }}
                                 exit={reducedMotion ? { opacity: 0, y: 0 } : { opacity: 0, y: -10 }}
                                 transition={{ duration: commerce && reducedMotion ? 0 : 0.3, ease: "easeOut" }}
-                                className="inline-flex items-center justify-center truncate font-semibold tracking-wide drop-shadow-sm"
+                                className="inline-flex min-w-0 items-center justify-center gap-2 truncate font-semibold tracking-wide drop-shadow-sm"
                             >
-                                <BannerAnnouncementTitle runs={currentBanner.titleRuns} fallbackText={currentBanner.title} />
+                                {currentBanner.tag ? <span className="commerce-banner-tag">{currentBanner.tag}</span> : null}
+                                <span className="truncate">
+                                    <BannerAnnouncementTitle runs={currentBanner.titleRuns} fallbackText={currentBanner.title} />
+                                </span>
+                                {currentBanner.countdownTargetMs ? <span className="commerce-banner-countdown">{formatCountdownLabel(currentBanner.countdownTargetMs, nowMs)}</span> : null}
+                                {currentBanner.ctaLabel ? <span className="commerce-banner-cta">{currentBanner.ctaLabel}</span> : null}
                             </motion.span>
                         </AnimatePresence>
                     </span>
-                    {hasLink ? <BannerAnnouncementLinkHint chevronClassName="size-3.5 transition-transform group-hover:translate-x-0.5" /> : null}
+                    {hasLink && !currentBanner.ctaLabel ? <BannerAnnouncementLinkHint chevronClassName="size-3.5 transition-transform group-hover:translate-x-0.5" /> : null}
                 </span>
             </button>
             {commerce && banners.length > 1 && (

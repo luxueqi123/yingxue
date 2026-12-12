@@ -65,6 +65,7 @@ export default function MembershipPage() {
     const [renewId, setRenewId] = useState("");
     const [promoOpen, setPromoOpen] = useState(false);
     const [promoCode, setPromoCode] = useState("");
+    const [benefitsExpanded, setBenefitsExpanded] = useState(false);
     const selectedGrant = seats.data?.grants.find((g) => g.orderId === renewId);
     const min = !selectedGrant && !seats.data?.capacity ? Math.max(2, seats.data?.used ?? 0) : 1;
     const seatCountFor = (planId: string) => (teamMode ? Math.max(min, Math.min(MAX_TEAM_SEATS, quantities[planId] ?? selectedGrant?.seats ?? min)) : 1);
@@ -297,6 +298,8 @@ export default function MembershipPage() {
                                                 plan={plan}
                                                 months={months}
                                                 seats={teamMode ? count : undefined}
+                                                benefitsExpanded={benefitsExpanded}
+                                                onToggleBenefits={() => setBenefitsExpanded((open) => !open)}
                                                 seatControl={
                                                     teamMode && (
                                                         <div className="pricing-seat-stepper" role="group" aria-label={`${plan.name} · ${t("creator.seatCount")}`}>

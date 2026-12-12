@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { commerceBannerFeed, commerceBannerRoute, formatCountdownLabel } from "../src/lib/announcements/commerce-banner-feed";
 import { isGuestWorkspacePath } from "../src/lib/guest-workspace";
 import { heatStageBadge } from "../src/pages/workbench/creator-video-template-modal";
 import { useAppearancePreferencesStore } from "../src/stores/use-appearance-preferences-store";
@@ -35,5 +36,15 @@ describe("creator benchmark alignment", () => {
         useAppearancePreferencesStore.getState().update("guest", { showNavDescriptions: false, animateNavIcons: false });
         expect(useAppearancePreferencesStore.getState().byUser.guest?.showNavDescriptions).toBe(false);
         expect(useAppearancePreferencesStore.getState().byUser.guest?.animateNavIcons).toBe(false);
+    });
+
+    test("enables top commerce banner carousel with 5 slides across home and public routes", () => {
+        for (const route of ["/", "/home", "/pricing", "/video-templates", "/toolbox", "/mcp", "/referral", "/blog", "/about", "/changelog"]) {
+            expect(commerceBannerRoute(route)).toBe(true);
+        }
+        const slides = commerceBannerFeed([], (key) => key, Date.UTC(2026, 11, 13, 0, 0, 0));
+        expect(slides).toHaveLength(5);
+        expect(slides.some((slide) => Boolean(slide.countdownTargetMs))).toBe(true);
+        expect(formatCountdownLabel(Date.UTC(2026, 11, 25, 0, 0, 0), Date.UTC(2026, 11, 13, 0, 0, 0))).toContain("距开始");
     });
 });
