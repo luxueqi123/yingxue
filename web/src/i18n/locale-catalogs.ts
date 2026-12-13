@@ -48,10 +48,18 @@ function flatten(catalog: LocaleCatalog, prefix = "", result: Record<string, str
 }
 const placeholders = /\{\{?(\w+)\}?\}/g;
 const normalizedMessage = (text: string) => text.replace(placeholders, "{}").replace(/\s+/g, " ").trim();
-const legacyByChinese = new Map<string, Array<[string, string]>>();
-for (const [key, text] of Object.entries(legacyChinese)) {
-    const normalized = normalizedMessage(text);
-    legacyByChinese.set(normalized, [...(legacyByChinese.get(normalized) || []), [key, text]]);
+let legacyByChinese: Map<string, Array<[string, string]>> | undefined;
+function legacyIndex() {
+    if (legacyByChinese) return legacyByChinese;
+    const index = new Map<string, Array<[string, string]>>();
+    for (const [key, text] of Object.entries(legacyChinese)) {
+        const normalized = normalizedMessage(text);
+        const entries = index.get(normalized);
+        if (entries) entries.push([key, text]);
+        else index.set(normalized, [[key, text]]);
+    }
+    legacyByChinese = index;
+    return index;
 }
 function mapMessage(source: string, sourceTemplate: string, targetTemplate: string, doubled: boolean) {
     const from = [...source.matchAll(placeholders)].map(match => match[1]);
@@ -65,9 +73,10 @@ function mapMessage(source: string, sourceTemplate: string, targetTemplate: stri
     });
 }
 function mapNativeCatalog(catalog: LocaleCatalog, legacy: Record<string, string | undefined>): LocaleCatalog {
+    const index = legacyIndex();
     return Object.fromEntries(Object.entries(catalog).map(([key, value]) => {
         if (typeof value !== "string") return [key, mapNativeCatalog(value, legacy)];
-        const candidates = legacyByChinese.get(normalizedMessage(value)) || [];
+        const candidates = index.get(normalizedMessage(value)) || [];
         const translated = candidates.flatMap(([name, original]) => {
             const target = legacy[name];
             return target ? [mapMessage(value, original, target, true)].filter((text): text is string => text !== undefined) : [];

@@ -24,6 +24,21 @@ func (r *Repository) WorkbenchToolDirectory(kind, libraryOwner, selectedID strin
 	return orderedWorkbenchTools(query)
 }
 
+// WorkbenchCoverLocations reads only original catalog rows whose physical
+// object is still ready at the location recorded when the cover was published.
+func (r *Repository) WorkbenchCoverLocations(owner string, ids []string) ([]model.Resource, error) {
+	var rows []model.Resource
+	err := r.db.Table("resources AS r").
+		Select("r.id, r.object_key, r.public_url").
+		Joins("JOIN resource_objects AS o ON o.id = r.object_id AND o.resource_id = r.id").
+		Where("r.id IN ? AND r.user_id = ? AND r.status = ? AND o.status = ?", ids, owner, model.ResourceStatusReady, "ready").
+		Where("r.kind = ? AND r.kind = o.kind AND r.provider = ? AND r.provider = o.provider", "image", "s3").
+		Where("r.storage_setting_id = o.storage_setting_id AND r.endpoint = o.endpoint AND r.bucket = o.bucket").
+		Where("r.object_key = o.object_key AND r.size > 0 AND r.size = o.size AND r.public_url <> ''").
+		Find(&rows).Error
+	return rows, err
+}
+
 func orderedWorkbenchTools(query *gorm.DB) ([]model.WorkbenchTool, error) {
 	var items []model.WorkbenchTool
 	err := query.Order("kind asc, sort_order asc, name asc, id asc").Find(&items).Error

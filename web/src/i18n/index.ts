@@ -35,8 +35,10 @@ void i18n.use(initReactI18next).init({
 });
 function applyLocale(locale: AppLocale) {
     if (!getLoadedInterfaceLocale(locale) || !getLoadedNativeLocale(locale)) return;
-    i18n.addResourceBundle(locale, "translation", messages(locale), true, true);
-    void i18n.changeLanguage(locale);
+    if (!i18n.hasResourceBundle(locale, "translation")) {
+        i18n.addResourceBundle(locale, "translation", messages(locale));
+    }
+    if (i18n.language !== locale) void i18n.changeLanguage(locale);
 }
 applyLocale(useLocaleStore.getState().locale);
 useLocaleStore.subscribe((state, previous) => {

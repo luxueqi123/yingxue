@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"net/http"
+	"regexp"
 	"strings"
 
 	"infinite-canvas/backend/internal/assets"
@@ -36,6 +37,28 @@ func (g workbenchAdminGate) AppendAudit(actor *model.User, action, targetType, t
 		return Unauthorized("请先登录")
 	}
 	return g.svc.appendAdminAudit(actor, action, targetType, targetID, summary, metadata)
+}
+
+var catalogCoverKey = regexp.MustCompile(`^creator-materials/v1/([0-9a-f]{2})/([0-9a-f]{64})\.(jpg|jpeg|png|webp)$`)
+
+// Use the published CDN URL only for immutable official covers. All other
+// media still go through the normal per-resource access checks and signing.
+func (g workbenchAdminGate) WorkbenchCatalogCovers(ids []string) (map[string]string, error) {
+	if g.svc == nil {
+		return nil, Unauthorized("请先登录")
+	}
+	rows, err := g.svc.repo.WorkbenchCoverLocations(workbench.CatalogOwner, ids)
+	if err != nil {
+		return nil, err
+	}
+	urls := make(map[string]string, len(rows))
+	for _, row := range rows {
+		key := catalogCoverKey.FindStringSubmatch(row.ObjectKey)
+		if key != nil && key[1] == key[2][:2] && row.PublicURL == "https://img.tianyayingxue.cn/"+row.ObjectKey {
+			urls[row.ID] = row.PublicURL
+		}
+	}
+	return urls, nil
 }
 
 func (g workbenchAdminGate) WorkbenchResourceAccess(resourceID string) (string, error) {

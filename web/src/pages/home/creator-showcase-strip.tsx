@@ -230,15 +230,16 @@ export function CreatorShowcaseStrip() {
         const rail = railRef.current;
         if (!rail) return;
         const updateEdges = () => {
-            setEdges({
-                left: rail.scrollLeft > 4,
-                right: rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 4,
-            });
+            const { scrollLeft, clientWidth, scrollWidth } = rail;
+            const left = scrollLeft > 4;
+            const right = scrollLeft + clientWidth < scrollWidth - 4;
+            setEdges(previous => previous.left === left && previous.right === right ? previous : { left, right });
         };
+        // ResizeObserver delivers the first measurement after layout.
         const observer = new ResizeObserver(updateEdges);
         observer.observe(rail);
+        for (const card of rail.children) observer.observe(card);
         rail.addEventListener("scroll", updateEdges, { passive: true });
-        updateEdges();
         return () => {
             observer.disconnect();
             rail.removeEventListener("scroll", updateEdges);

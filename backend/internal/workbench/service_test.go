@@ -27,6 +27,10 @@ func (a *allowAdmin) AppendAudit(_ *model.User, _, _, _, _ string, _ any) error 
 
 type resourceAccessStub struct{}
 
+func (resourceAccessStub) WorkbenchCatalogCovers([]string) (map[string]string, error) {
+	return nil, nil
+}
+
 func (resourceAccessStub) WorkbenchResourceAccess(id string) (string, error) {
 	return "/api/public/resources/" + id, nil
 }

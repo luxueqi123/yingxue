@@ -1,9 +1,10 @@
 package workbench
 
 import (
-	"infinite-canvas/backend/internal/model"
 	"sort"
 	"sync"
+
+	"infinite-canvas/backend/internal/model"
 )
 
 var builtinShowcase = sync.OnceValues(func() (map[string]builtinToolSeed, error) {
@@ -59,12 +60,34 @@ func (s *Service) Showcase(kind string, templatesOnly bool) ([]ShowcaseTool, err
 	if err != nil {
 		return nil, err
 	}
+	// A tool without a published video must not issue a cover URL just to be
+	// discarded. Library templates use their own clip metadata below.
+	references := make(map[string]*TemplateReference)
+	visible := tools[:0]
+	for _, tool := range tools {
+		if !isLibraryTemplate(tool) {
+			ref, err := PublishedReference(tool)
+			if err != nil {
+				return nil, err
+			}
+			if templatesOnly && (ref == nil || (ref.Path == "" && ref.ResourceID == "")) {
+				continue
+			}
+			references[tool.ID] = ref
+		}
+		visible = append(visible, tool)
+	}
+	tools = visible
 	presets, err := s.repo.WorkbenchEnabledPresetsForTools(toolIDs(tools))
 	if err != nil {
 		return nil, err
 	}
 	result := make([]ShowcaseTool, 0, len(tools))
 	builtins, err := builtinShowcase()
+	if err != nil {
+		return nil, err
+	}
+	covers, err := s.catalogCovers(tools)
 	if err != nil {
 		return nil, err
 	}
@@ -124,16 +147,16 @@ func (s *Service) Showcase(kind string, templatesOnly bool) ([]ShowcaseTool, err
 		if cover == "" && len(view.ResultExample.ImageResourceIDs) > 0 {
 			cover = view.ResultExample.ImageResourceIDs[0]
 		}
-		if card.CoverURL, err = publishedURL(cover); err != nil {
-			return nil, err
+		card.CoverURL = covers[cover]
+		if card.CoverURL == "" {
+			if card.CoverURL, err = publishedURL(cover); err != nil {
+				return nil, err
+			}
 		}
 		if card.VideoURL, err = publishedURL(view.ResultExample.VideoResourceID); err != nil {
 			return nil, err
 		}
-		reference, err := PublishedReference(tool)
-		if err != nil {
-			return nil, err
-		}
+		reference := references[tool.ID]
 		if reference != nil && reference.Path != "" {
 			card.VideoURL, card.Author = reference.Path, reference.Author
 			card.Width, card.Height = reference.Width, reference.Height

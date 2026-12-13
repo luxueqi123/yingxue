@@ -25,6 +25,7 @@ type AdminGate interface {
 
 type ResourceAccessIssuer interface {
 	WorkbenchResourceAccess(resourceID string) (string, error)
+	WorkbenchCatalogCovers(resourceIDs []string) (map[string]string, error)
 }
 
 type Service struct {
@@ -154,9 +155,14 @@ func (s *Service) PublicTools(kind string, selected ...string) ([]ToolView, erro
 	if err != nil {
 		return nil, err
 	}
+	covers, err := s.catalogCovers(tools)
+	if err != nil {
+		return nil, err
+	}
 	views := make([]ToolView, 0, len(tools))
 	for _, item := range tools {
 		view := toolView(item, presetsByTool[item.ID])
+		view.CoverURL = covers[item.CoverResourceID]
 		if isLibraryTemplate(item) {
 			view.Guide = nil
 		}
@@ -459,6 +465,22 @@ func (s *Service) validateToolResources(adminID, iconID, coverID, capabilityJSON
 	return nil
 }
 
+func (s *Service) catalogCovers(tools []model.WorkbenchTool) (map[string]string, error) {
+	if s.access == nil {
+		return nil, nil
+	}
+	ids := make([]string, 0, len(tools))
+	for _, tool := range tools {
+		if tool.CoverResourceID != "" && !isLibraryTemplate(tool) {
+			ids = append(ids, tool.CoverResourceID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	return s.access.WorkbenchCatalogCovers(ids)
+}
+
 func (s *Service) attachToolMedia(view *ToolView) error {
 	if s.access == nil {
 		return nil
@@ -470,7 +492,7 @@ func (s *Service) attachToolMedia(view *ToolView) error {
 		}
 		view.IconURL = url
 	}
-	if view.CoverResourceID != "" {
+	if view.CoverResourceID != "" && view.CoverURL == "" {
 		url, err := s.access.WorkbenchResourceAccess(view.CoverResourceID)
 		if err != nil {
 			return err

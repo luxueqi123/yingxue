@@ -62,6 +62,8 @@ description: 信封、错误码与 OpenAPI
 
 访客通过 `GET /public/creator-tools?surface=video-templates` 读取视频模板。多片段模板可通过 `GET /public/video-templates/:id/clips` 读取各条原片、预览、封面和时长。工作台通过 `GET /workbench/tools?kind=video&tool=:id` 加载当前模板的上传槽位与制作预设。
 
+视频模板目录先按已发布的参考片筛选工具，再解析封面。公开目录和工作台会批量核对官方封面。批量查询只返回资源和原始对象均就绪、存储位置一致且符合官方图片域名和内容哈希路径的公开地址。其余资源逐项按原规则解析，包括尚未关联原始对象的目录图片。
+
 来源模板的 `sourceSlug` 标识原模板，`ranks.hot` 和 `ranks.new` 分别记录发布时在两张榜单的名次。对于尚未记录名次的目录，`GET /public/video-template-rankings` 提供来源热门和最新榜的有序 slug 及实际读取时间。列表只展示映雪当前已发布并有素材的模板。
 
 模板若提供 `templateControls`，报价和创建任务可提交同一份 `templateSelection`，包含所选替换方式 `mode` 和选项 `options`。服务端按选中的方式检查照片槽位、服装选项互斥性，并将选项写入模型指令及任务快照。

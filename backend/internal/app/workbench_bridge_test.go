@@ -14,6 +14,92 @@ import (
 	"infinite-canvas/backend/internal/workbench"
 )
 
+func TestWorkbenchCatalogCoversRequireOriginalReadyPublicObject(t *testing.T) {
+	svc, db, _, _ := newAdminStorageDeleteTestService(t)
+	gate := workbenchAdminGate{svc: svc}
+	key := "creator-materials/v1/aa/" + strings.Repeat("a", 64) + ".jpg"
+	url := "https://img.tianyayingxue.cn/" + key
+	var ids []string
+	for _, state := range []string{"valid", "private", "pending", "deleted", "alias", "moved", "size", "url", "shard", "type", "unrequested"} {
+		r := model.Resource{
+			ID: state, ObjectID: "object-" + state, UserID: workbench.CatalogOwner, Status: model.ResourceStatusReady,
+			Kind: "image", Provider: "s3", StorageSettingID: "storage", Endpoint: "https://storage.example", Bucket: "public",
+			ObjectKey: key, PublicURL: url, Size: 128,
+		}
+		o := model.ResourceObject{
+			ID: r.ObjectID, ResourceID: r.ID, Status: "ready", Kind: r.Kind, Provider: r.Provider,
+			StorageSettingID: r.StorageSettingID, Endpoint: r.Endpoint, Bucket: r.Bucket, ObjectKey: r.ObjectKey, Size: r.Size,
+		}
+		switch state {
+		case "private":
+			r.UserID = "personal"
+		case "pending":
+			r.Status = "pending"
+		case "deleted":
+			o.Status = "deleting"
+		case "alias":
+			o.ResourceID = "another"
+		case "moved":
+			o.StorageSettingID = "replaced"
+		case "size":
+			o.Size++
+		case "url":
+			r.PublicURL = "https://img.tianyayingxue.cn.example/" + key
+		case "shard":
+			r.ObjectKey = strings.Replace(key, "/aa/", "/bb/", 1)
+			o.ObjectKey, r.PublicURL = r.ObjectKey, "https://img.tianyayingxue.cn/"+r.ObjectKey
+		case "type":
+			r.Kind, o.Kind = "video", "video"
+		}
+		if err := db.Create(&o).Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Create(&r).Error; err != nil {
+			t.Fatal(err)
+		}
+		if state != "unrequested" {
+			ids = append(ids, r.ID)
+		}
+	}
+	links, err := gate.WorkbenchCatalogCovers(ids)
+	if err != nil || len(links) != 1 || links["valid"] != url {
+		t.Fatalf("unexpected public links %v, err %v", links, err)
+	}
+	// A newly imported catalog image may not have an object record yet.
+	imported := model.Resource{ID: "imported", UserID: workbench.CatalogOwner, Status: model.ResourceStatusReady, Kind: "image", PublicURL: url}
+	if err := db.Create(&imported).Error; err != nil {
+		t.Fatal(err)
+	}
+	if links, err := gate.WorkbenchCatalogCovers([]string{imported.ID}); err != nil || len(links) != 0 {
+		t.Fatalf("unlinked resource passed batch verification %v, err %v", links, err)
+	}
+	if link, err := gate.WorkbenchResourceAccess(imported.ID); err != nil || link != url {
+		t.Fatalf("new import lost existing public URL %q, err %v", link, err)
+	}
+	tool := model.WorkbenchTool{ID: "public-cover", Name: "Public cover", Kind: workbench.KindImage, Enabled: true, CoverResourceID: "valid"}
+	if err := db.Create(&tool).Error; err != nil {
+		t.Fatal(err)
+	}
+	domain := svc.workbenchDomain()
+	cards, err := domain.Showcase(workbench.KindImage, false)
+	if err != nil || len(cards) != 1 || cards[0].CoverURL != url {
+		t.Fatalf("unexpected showcase %+v, err %v", cards, err)
+	}
+	rows, err := domain.PublicTools(workbench.KindImage, tool.ID)
+	if err != nil || len(rows) != 1 || rows[0].CoverURL != url {
+		t.Fatalf("unexpected tools %+v, err %v", rows, err)
+	}
+	if err := db.Model(&model.ResourceObject{}).Where("id = ?", "object-valid").Update("status", "deleting").Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := domain.Showcase(workbench.KindImage, false); err == nil {
+		t.Fatal("showcase reused a cover after its object was removed")
+	}
+	if _, err := domain.PublicTools(workbench.KindImage, tool.ID); err == nil {
+		t.Fatal("workbench reused a cover after its object was removed")
+	}
+}
+
 func TestWorkbenchImportedMaterialRoundTrip(t *testing.T) {
 	svc, db, _, admin := newAdminStorageDeleteTestService(t)
 	viewer := &model.User{ID: "catalog-viewer", Username: "catalog-viewer", Status: model.UserStatusActive, Role: model.UserRoleUser}
