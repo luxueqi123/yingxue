@@ -8,8 +8,12 @@ test("readiness reuses the initial Chinese bundle and language switches register
     const hasEnglish = i18n.hasResourceBundle("en-US", "translation");
     const additions: string[] = [];
     const changes: string[] = [];
-    const added = (locale: string) => { additions.push(locale); };
-    const changed = (locale: string) => { changes.push(locale); };
+    const added = (locale: string) => {
+        additions.push(locale);
+    };
+    const changed = (locale: string) => {
+        changes.push(locale);
+    };
     i18n.store.on("added", added);
     i18n.on("languageChanged", changed);
     try {

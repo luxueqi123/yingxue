@@ -233,7 +233,7 @@ export function CreatorShowcaseStrip() {
             const { scrollLeft, clientWidth, scrollWidth } = rail;
             const left = scrollLeft > 4;
             const right = scrollLeft + clientWidth < scrollWidth - 4;
-            setEdges(previous => previous.left === left && previous.right === right ? previous : { left, right });
+            setEdges((previous) => (previous.left === left && previous.right === right ? previous : { left, right }));
         };
         // ResizeObserver delivers the first measurement after layout.
         const observer = new ResizeObserver(updateEdges);
