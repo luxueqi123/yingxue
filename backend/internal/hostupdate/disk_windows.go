@@ -2,8 +2,20 @@
 
 package hostupdate
 
-// checkBackupDiskSpace 在 Windows 本地开发环境跳过磁盘空间预检。
-// 磁盘预检仅服务 Linux 服务器部署时的在线更新器，Windows 本地开发用不到。
-func checkBackupDiskSpace(directory string) error {
-	return nil
+import (
+	"fmt"
+
+	"golang.org/x/sys/windows"
+)
+
+func backupDiskFree(directory string) (int64, error) {
+	path, err := windows.UTF16PtrFromString(directory)
+	if err != nil {
+		return 0, err
+	}
+	var available uint64
+	if err := windows.GetDiskFreeSpaceEx(path, &available, nil, nil); err != nil {
+		return 0, fmt.Errorf("检查备份磁盘空间：%w", err)
+	}
+	return int64(available), nil
 }

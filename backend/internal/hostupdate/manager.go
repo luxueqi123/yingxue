@@ -49,9 +49,14 @@ type commandRunner interface {
 type execRunner struct{ dir string }
 
 func (r execRunner) Run(ctx context.Context, name string, args, environment []string, stdout, stderr io.Writer) error {
+	return r.RunInput(ctx, name, args, environment, nil, stdout, stderr)
+}
+
+func (r execRunner) RunInput(ctx context.Context, name string, args, environment []string, input io.Reader, stdout, stderr io.Writer) error {
 	command := exec.CommandContext(ctx, name, args...)
 	command.Dir = r.dir
 	command.Env = append(os.Environ(), environment...)
+	command.Stdin = input
 	command.Stdout = stdout
 	command.Stderr = stderr
 	return command.Run()
@@ -63,6 +68,7 @@ type persistedState struct {
 	UpstreamVersion string       `json:"upstreamVersion,omitempty"`
 	LatestRelease   *Release     `json:"latestRelease,omitempty"`
 	LastBackup      *Backup      `json:"lastBackup,omitempty"`
+	ManagedBackups  []Backup     `json:"managedBackups,omitempty"`
 	RollbackVersion string       `json:"rollbackVersion,omitempty"`
 	RollbackSlot    *appSlot     `json:"rollbackSlot,omitempty"`
 	Operation       Operation    `json:"operation"`
@@ -265,6 +271,9 @@ func (m *Manager) StartUpdate(targetVersion string) (Status, error) {
 	if CompareVersions(current, targetVersion) >= 0 {
 		return m.snapshotLocked(), errors.New("目标版本必须高于当前版本")
 	}
+	if check := m.backupSpaceLocked(); check.Status == "failed" {
+		return m.snapshotLocked(), errors.New(check.Detail)
+	}
 	now := time.Now().UTC()
 	sources := m.state.Sources
 	previous := m.state.Operation
@@ -354,6 +363,11 @@ func (m *Manager) runUpdate(fromVersion string, release Release, sources Sources
 		m.failWithoutRollback(PhaseFailed, err)
 		return
 	}
+	// 拉取镜像也会消耗宿主盘。重查必须早于清理备用槽或停止旧服务。
+	if err := m.requireBackupSpace(); err != nil {
+		m.failWithoutRollback(PhaseFailed, err)
+		return
+	}
 	if m.rollingEnabled() {
 		m.runRollingUpdate(fromVersion, release, nextCompose, updaterBinary, targetImages)
 		return
@@ -367,7 +381,7 @@ func (m *Manager) runUpdate(fromVersion string, release Release, sources Sources
 
 	// 最终备份必须包含旧服务退出前的全部写入；镜像下载不占用停服窗口。
 	m.setPhase(PhaseBackingUp, "创建停服后的 PostgreSQL 与数据目录 ZIP 备份")
-	backup, err := m.createBackup(appSlot{Name: legacySlot, Version: fromVersion})
+	backup, err := m.createManagedBackup(appSlot{Name: legacySlot, Version: fromVersion})
 	if err != nil {
 		m.failBeforeMigration(err, fromVersion)
 		return
@@ -429,6 +443,7 @@ func (m *Manager) finishUpdate(targetVersion, updaterBinary string) {
 			return
 		}
 	}
+	m.rotateBackups()
 	m.mu.Lock()
 	now := time.Now().UTC()
 	m.state.Operation.Phase = PhaseSucceeded
@@ -569,7 +584,7 @@ func (m *Manager) checks(current string, currentErr error) []Check {
 		items[4].Label = "在线迁移兼容性"
 		items[4].Detail = "启动新版前只读校验现有迁移账本"
 	}
-	return items
+	return append(items, m.backupSpaceLocked())
 }
 
 func (m *Manager) setPhase(phase Phase, message string) {

@@ -13,7 +13,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -183,7 +182,7 @@ func (m *Manager) preflight(composePath, targetVersion string, images deployment
 			return fmt.Errorf("检查 Host Updater 安装目录：%w", err)
 		}
 	}
-	if err := checkBackupDiskSpace(m.config.BackupDir); err != nil {
+	if err := m.requireBackupSpace(); err != nil {
 		return err
 	}
 	if err := m.composeWithImages(composePath, targetVersion, images, 2*time.Minute, nil, "config", "--quiet"); err != nil {
@@ -497,24 +496,29 @@ func ensureAgentToken(path string) error {
 }
 
 func (m *Manager) createBackup(slot appSlot) (Backup, error) {
+	if err := m.requireBackupSpace(); err != nil {
+		return Backup{}, err
+	}
 	version := slot.Version
 	now := time.Now().UTC()
-	id := "backup-" + now.Format("20060102-150405")
+	id := "backup-" + now.Format(backupTimeLayout)
 	path := filepath.Join(m.config.BackupDir, id+".zip")
+	for _, reserved := range []string{path, path + ".keep"} {
+		if _, err := os.Lstat(reserved); !errors.Is(err, os.ErrNotExist) {
+			return Backup{}, errors.New("同名备份或保护标记已存在，未覆盖文件")
+		}
+	}
 	temporary := path + ".partial"
 	file, err := os.OpenFile(temporary, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return Backup{}, fmt.Errorf("创建备份文件：%w", err)
 	}
-	removeTemporary := true
 	defer func() {
 		_ = file.Close()
-		if removeTemporary {
-			_ = os.Remove(temporary)
-		}
+		_ = os.Remove(temporary)
 	}()
 	hasher := sha256.New()
-	archive := zip.NewWriter(io.MultiWriter(file, hasher))
+	archive := zip.NewWriter(&backupWriter{dst: io.MultiWriter(file, hasher), directory: m.config.BackupDir})
 	metadata, _ := json.MarshalIndent(map[string]any{"id": id, "version": version, "createdAt": now, "format": 1}, "", "  ")
 	if err := writeZipBytes(archive, "metadata.json", metadata); err != nil {
 		return Backup{}, err
@@ -536,13 +540,9 @@ func (m *Manager) createBackup(slot appSlot) (Backup, error) {
 	if err != nil {
 		return Backup{}, err
 	}
-	if slot.Name == legacySlot {
-		err = m.composeSlot(slot, dataEntry, "run", "--rm", "--no-deps", "--pull", "never", "-T", "--user", "root", "--entrypoint", "tar", "backend", "-C", "/data", "--exclude=./database-backups", "-cf", "-", ".")
-	} else {
-		err = m.composeSlot(slot, dataEntry, "exec", "-T", "--user", "root", "slot-backend", "tar", "-C", "/data", "--exclude=./database-backups", "-cf", "-", ".")
-	}
+	plan, err := m.archiveBackendData(slot, dataEntry)
 	if err != nil {
-		return Backup{}, fmt.Errorf("备份数据目录：%w", err)
+		return Backup{}, err
 	}
 	if err := archive.Close(); err != nil {
 		return Backup{}, fmt.Errorf("完成 ZIP 备份：%w", err)
@@ -553,17 +553,25 @@ func (m *Manager) createBackup(slot appSlot) (Backup, error) {
 	if err := file.Close(); err != nil {
 		return Backup{}, err
 	}
-	if err := os.Rename(temporary, path); err != nil {
-		return Backup{}, fmt.Errorf("提交 ZIP 备份：%w", err)
-	}
-	removeTemporary = false
-	stat, err := os.Stat(path)
+	stat, err := os.Stat(temporary)
 	if err != nil {
 		return Backup{}, err
 	}
 	checksum := "sha256:" + hex.EncodeToString(hasher.Sum(nil))
-	if err := verifyZipBackup(path, checksum); err != nil {
+	if err := verifyZipBackup(temporary, checksum); err != nil {
 		return Backup{}, err
+	}
+	if err := m.verifyBackupPayload(temporary, version, plan); err != nil {
+		return Backup{}, err
+	}
+	// 同一目录内排他发布；同秒触发的操作不能覆盖已存在的归档。
+	if err := os.Link(temporary, path); err != nil {
+		return Backup{}, fmt.Errorf("提交 ZIP 备份：%w", err)
+	}
+	if len(plan.digests) != 0 {
+		m.mu.Lock()
+		m.appendLogLocked(PhaseBackingUp, fmt.Sprintf("已核对 %d 个可重建插件缓存，原包已随归档保留", len(plan.digests)))
+		m.mu.Unlock()
 	}
 	return Backup{ID: id, Path: path, Checksum: checksum, Size: stat.Size(), CreatedAt: now, Version: version}, nil
 }
@@ -582,23 +590,27 @@ func verifyZipBackup(path, expected string) error {
 	if err != nil {
 		return err
 	}
-	hasher := sha256.New()
-	if _, err := io.Copy(hasher, file); err != nil {
-		file.Close()
+	defer file.Close()
+	return verifyBackupFile(file, expected, nil)
+}
+
+func verifyBackupFile(file *os.File, expected string, record *Backup) error {
+	info, err := file.Stat()
+	if err != nil {
 		return err
 	}
-	if err := file.Close(); err != nil {
+	hasher := sha256.New()
+	if _, err := io.Copy(hasher, file); err != nil {
 		return err
 	}
 	actual := "sha256:" + hex.EncodeToString(hasher.Sum(nil))
 	if actual != expected {
 		return fmt.Errorf("ZIP 备份校验失败：期望 %s，实际 %s", expected, actual)
 	}
-	archive, err := zip.OpenReader(path)
+	archive, err := zip.NewReader(file, info.Size())
 	if err != nil {
 		return fmt.Errorf("ZIP 备份无法打开：%w", err)
 	}
-	defer archive.Close()
 	required := map[string]bool{"metadata.json": false, "database.dump": false, "backend-data.tar": false}
 	for _, entry := range archive.File {
 		if _, ok := required[entry.Name]; ok && entry.UncompressedSize64 > 0 {
@@ -608,6 +620,23 @@ func verifyZipBackup(path, expected string) error {
 	for name, present := range required {
 		if !present {
 			return fmt.Errorf("ZIP 备份缺少有效文件 %s", name)
+		}
+	}
+	if record != nil {
+		entry, err := archive.Open("metadata.json")
+		if err != nil {
+			return err
+		}
+		defer entry.Close()
+		data, err := io.ReadAll(io.LimitReader(entry, 4096))
+		var meta struct {
+			ID, Version string
+			CreatedAt   time.Time
+			Format      int
+		}
+		if err != nil || json.Unmarshal(data, &meta) != nil || meta.Format != 1 || meta.ID != record.ID ||
+			meta.Version != record.Version || !meta.CreatedAt.Equal(record.CreatedAt) {
+			return errors.New("备份元数据与更新器记录不匹配")
 		}
 	}
 	return nil
@@ -672,17 +701,13 @@ type execCommandWithInput struct {
 }
 
 func (c execCommandWithInput) Run(ctx context.Context, name string, args, environment []string, stdout, stderr io.Writer) error {
-	runner, ok := c.runner.(execRunner)
+	runner, ok := c.runner.(interface {
+		RunInput(context.Context, string, []string, []string, io.Reader, io.Writer, io.Writer) error
+	})
 	if !ok {
 		return errors.New("当前命令执行器不支持标准输入")
 	}
-	command := exec.CommandContext(ctx, name, args...)
-	command.Dir = runner.dir
-	command.Env = append(os.Environ(), environment...)
-	command.Stdin = c.input
-	command.Stdout = stdout
-	command.Stderr = stderr
-	return command.Run()
+	return runner.RunInput(ctx, name, args, environment, c.input, stdout, stderr)
 }
 
 func (m *Manager) verifyHealthy(targetVersion string) error {

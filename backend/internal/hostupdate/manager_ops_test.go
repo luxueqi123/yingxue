@@ -1,6 +1,7 @@
 package hostupdate
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"context"
 	"crypto/sha256"
@@ -19,10 +20,24 @@ type recordingRunner struct {
 	calls [][]string
 }
 
+func (r *recordingRunner) RunInput(_ context.Context, name string, args, _ []string, input io.Reader, _, _ io.Writer) error {
+	r.calls = append(r.calls, append([]string(nil), args...))
+	return checkBackupDumpCommand(name, args, input)
+}
+
 func (r *recordingRunner) Run(_ context.Context, _ string, args, _ []string, stdout, _ io.Writer) error {
 	r.calls = append(r.calls, append([]string(nil), args...))
-	if stdout != nil {
-		_, _ = io.WriteString(stdout, "backup-fixture")
+	joined := strings.Join(args, " ")
+	if strings.Contains(joined, " pg_dump ") {
+		_, err := io.WriteString(stdout, "PGDMP-fixture")
+		return err
+	}
+	if strings.Contains(joined, " -C /data ") {
+		tw := tar.NewWriter(stdout)
+		if err := tw.WriteHeader(&tar.Header{Name: "./", Typeflag: tar.TypeDir, Mode: 0700}); err != nil {
+			return err
+		}
+		return tw.Close()
 	}
 	return nil
 }

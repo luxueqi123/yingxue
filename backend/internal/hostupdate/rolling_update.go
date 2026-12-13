@@ -178,19 +178,8 @@ func (m *Manager) runRollingUpdate(fromVersion string, release Release, nextComp
 			return
 		}
 	}
-	if err := m.prepareSlot(nextCompose, images, release, active, slot); err != nil {
-		m.failWithoutRollback(PhaseFailed, err)
-		return
-	}
-	m.mu.Lock()
-	if m.state.RollbackSlot != nil && m.state.RollbackSlot.Name == slot.Name {
-		m.state.RollbackSlot, m.state.RollbackVersion = nil, ""
-		_ = m.saveStateLocked()
-	}
-	m.mu.Unlock()
-
 	m.setPhase(PhaseBackingUp, "网站运行中，创建升级前备份")
-	backup, err := m.createBackup(active)
+	backup, err := m.createManagedBackup(active)
 	if err != nil {
 		m.failWithoutRollback(PhaseFailed, err)
 		return
@@ -202,6 +191,18 @@ func (m *Manager) runRollingUpdate(fromVersion string, release Release, nextComp
 			return
 		}
 	}
+	// 备用槽可能仍是上一次的可用回退目标。备份或演练失败时必须保留它。
+	if err := m.prepareSlot(nextCompose, images, release, active, slot); err != nil {
+		m.failWithoutRollback(PhaseFailed, err)
+		return
+	}
+	m.mu.Lock()
+	if m.state.RollbackSlot != nil && m.state.RollbackSlot.Name == slot.Name {
+		m.state.RollbackSlot, m.state.RollbackVersion = nil, ""
+		_ = m.saveStateLocked()
+	}
+	m.mu.Unlock()
+
 	abortStartup := func(cause error) {
 		stopErr := m.stopSlot(slot)
 		if migrate {

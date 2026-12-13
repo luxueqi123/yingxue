@@ -60,14 +60,24 @@ description: Host Updater、Release 检查、数据库备份迁移、健康验�
 
 1. 从 GitHub Releases 读取包含预览版在内的最高语义版本，并与 `.env` 中固定的 `CANVAS_IMAGE_TAG` 比较。`sha-*` 这类非正式镜像标签一律视为低于正式 Release，避免把 `vsha-5509b17` 字典序比较成比 `v1.5.0` 更新。
 2. 下载目标版本的 `docker-compose.deploy.yml`，执行 `docker compose config --quiet`，检查部署文件、磁盘空间和当前版本。当前标签不是 `vX.Y.Z` 或 `vX.Y.Z.N` 时，健康检查只确认服务就绪，不要求构建号和镜像标签逐字相同。
-3. 创建 `backup-YYYYMMDD-HHMMSS.zip.partial`，其中包含 PostgreSQL custom-format dump、后端数据目录 tar 和元数据；写入完成后 `fsync`、原子改名，并复核 ZIP 结构和 SHA-256。
-4. 拉取目标 backend/web 镜像并要求存在仓库 `sha256` 摘要。任何失败都在停服前中止。
-5. 停止 web/backend，等待 Backend 的 SIGTERM drain 完成；PostgreSQL 和 Redis 保持运行。
+3. 拉取并校验 backend、web 和 yingce-agent 镜像的仓库摘要，再检查备份分区。空间不足时，保留运行版本和备用槽。
+4. 在线发布时旧版继续服务。普通停服更新先停止 web、backend 和 yingce-agent，等待在途任务退出。PostgreSQL 和 Redis 保持运行。
+5. 写入 `backup-YYYYMMDD-HHMMSS.zip.partial`，包含 PostgreSQL 自定义格式转储、后端数据目录 tar 和元数据。同步文件并校验 ZIP、SHA-256、tar 和必要的原包，再用 `pg_restore --file=/dev/null` 解析转储，不执行还原。检查通过后在同目录用硬链接排他发布最终文件，移除临时名称。备份分区需支持硬链接。在线发布在备份和必要的隔离演练完成后才准备备用槽。
 6. 用目标 backend 镜像独立执行 `migrate-schema up`。整批迁移在事务和 PostgreSQL advisory lock 内完成，迁移名称与 checksum 必须匹配。
 7. 解析目标 backend/web 镜像的仓库 digest，原子更新 `CANVAS_IMAGE_TAG`、`CANVAS_BACKEND_IMAGE`、`CANVAS_WEB_IMAGE` 和 Compose 文件，启动目标版本；运行容器始终使用 `image@sha256:...`，不使用 `latest`。
 8. 连续检查 `/api/health/ready` 的数据库、运行时、schema 和 build version，并经过稳定窗口后才标记成功。
 
 更新状态写入 `/var/lib/open-ai-canvas-updater/state.json`。Backend 或浏览器在切换期间断线不会终止宿主机操作，恢复后可继续读取日志。
+
+## 升级备份和磁盘空间
+
+管理后台的系统更新页显示备份分区可用容量。更新器按上次备份大小的 125% 估算新包，最低按 2 GiB 计算，另留 2 GiB 给运行服务。低于 10 GiB 或不足以容纳两个估算包和运行余量时显示预警。连一份新包和运行余量都容纳不下时拒绝开始更新，拉取镜像后和创建归档前再检查。写入期间每约 32 MiB 复查余量，触及预留线时中止新包。
+
+升级备份只省略能从同一份归档内的原包完整重建的支付插件运行缓存。打包前后均核对目录内容，并逐一核实归档里相应的 `.yingce-plugin` 文件摘要。挂载不明确时保留完整插件目录。原包、插件配置、用户素材和无法确认可重建的文件继续打包。独立的数据库定时备份使用自己的保留策略。
+
+更新器按创建顺序在状态文件的 `managedBackups` 中登记校验通过的升级备份。首次接管时只纳入旧版记录的当前回退包。新版通过健康检查、回退信息写入成功后，重新核对清单中的文件身份、元数据和 SHA-256，保留最近两份常规备份。升级失败时不轮换，后续成功升级时再处理。清单缺失、校验不符或文件状态异常时不会凭文件名猜测并删除归档。检查系统更新的操作日志可查看轮换结果。
+
+需要长期保留某个恢复点时，在同目录建立同名附加 `.keep` 的标记，例如 `backup-20260102-030405.zip.keep`。轮换会跳过受保护的归档，且它不占两个常规名额。文件名中的时间为 UTC。手工备份、未登记的旧包、临时文件和子目录不参与轮换。移除标记只会让清单中的归档在以后成功更新时重新参与轮换。
 
 ## 前端静态文件发布空间
 
