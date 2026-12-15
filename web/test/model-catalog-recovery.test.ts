@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { applyUserSession, refreshSystemChannels, suspendUserSession } from "../src/lib/user-session";
 import { setActiveUserScope } from "../src/lib/user-scope";
+import { appQueryClient } from "../src/lib/query-client";
+import { modelCatalogQuery } from "../src/lib/model-catalog-query";
 import { http } from "../src/services/api/request";
 import type { ModelCatalogResponse } from "../src/services/api/logical-models";
 import { defaultConfig, useConfigStore } from "../src/stores/use-config-store";
@@ -98,12 +100,40 @@ test("账号切换后迟到响应不会混入模型或结束新账号的加载",
 
 test("首次会话缺少配置时，后台失败后仍可重试初始化模型目录", async () => {
     get.mockRejectedValueOnce(new Error("offline"));
+    const failed = new Promise<void>((resolve) => {
+        const stop = useModelCatalogStore.subscribe(({ status }) => {
+            if (status === "error") {
+                stop();
+                resolve();
+            }
+        });
+    });
     await applyUserSession({ user: null });
+    await failed;
     expect(useModelCatalogStore.getState().status).toBe("error");
+    expect(get).toHaveBeenCalledTimes(1);
     get.mockResolvedValueOnce(catalog("initial-retry"));
     await refreshSystemChannels();
     expect(useModelCatalogStore.getState().status).toBe("ready");
     expect(useConfigStore.getState().config.channels.map((item) => item.id)).toEqual(["initial-retry"]);
+});
+
+test("工作区同步与团队定价共用进行中的目录读取，切换账号清除缓存", async () => {
+    const pending = deferred<ModelCatalogResponse>();
+    get.mockReturnValueOnce(pending.promise);
+    const update = refreshSystemChannels();
+    const query = modelCatalogQuery("catalog-user-a");
+    const pricing = appQueryClient.fetchQuery(query);
+    expect(get).toHaveBeenCalledTimes(1);
+    pending.resolve(catalog("same-session"));
+    await update;
+    expect(await pricing).toEqual(catalog("same-session"));
+    expect(await appQueryClient.fetchQuery(query)).toEqual(catalog("same-session"));
+    expect(get).toHaveBeenCalledTimes(1);
+    enter("catalog-user-b");
+    expect(appQueryClient.getQueryData(query.queryKey)).toBeUndefined();
+    expect(await appQueryClient.fetchQuery(modelCatalogQuery("catalog-user-b"))).toEqual(catalog("original"));
+    expect(get).toHaveBeenCalledTimes(2);
 });
 
 test("首次目录仍在加载时修改设置，结果到达不覆盖用户编辑", async () => {

@@ -1,0 +1,334 @@
+import { afterAll, expect, test } from "bun:test";
+import { Window } from "happy-dom";
+
+const dom = new Window({ url: "https://canvas.example/" });
+for (const [key, value] of Object.entries({
+    window: dom,
+    document: dom.document,
+    navigator: dom.navigator,
+    localStorage: dom.localStorage,
+    HTMLElement: dom.HTMLElement,
+    SVGElement: dom.SVGElement,
+    Element: dom.Element,
+    ShadowRoot: dom.ShadowRoot,
+    Event: dom.Event,
+    CustomEvent: dom.CustomEvent,
+    getComputedStyle: dom.getComputedStyle.bind(dom),
+    IS_REACT_ACT_ENVIRONMENT: true,
+}))
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+
+const { act } = await import("react");
+const { createRoot } = await import("react-dom/client");
+const { App } = await import("antd");
+const { MemoryRouter } = await import("react-router");
+const { QueryClientProvider, focusManager } = await import("@tanstack/react-query");
+const { appQueryClient: client } = await import("../../src/lib/query-client");
+const { useModelCatalogStore } = await import("../../src/stores/use-model-catalog-store");
+const { i18n } = await import("../../src/i18n");
+const { default: MembershipPage } = await import("../../src/pages/membership");
+const { apiClient } = await import("../../src/services/api/request");
+const { useUserStore } = await import("../../src/stores/use-user-store");
+import type { MembershipPlan } from "../../src/services/api/membership";
+import type { TeamSummary } from "../../src/services/api/teams";
+
+afterAll(() => dom.happyDOM.abort());
+
+const plan: MembershipPlan = {
+    id: "team-creator",
+    family: "creator",
+    name: "团队创作套餐",
+    description: "",
+    version: 1,
+    enabled: true,
+    sortOrder: 1,
+    currency: "CNY",
+    monthlyAmountFen: 10000,
+    quarterlyAmountFen: 27000,
+    annualAmountFen: 96000,
+    monthlyCreditsMicrocredits: 1_000_000_000,
+    creditsAtPurchase: true,
+    concurrentTasks: 2,
+    storageBytes: 0,
+    creditGraceDays: 0,
+    monthlyProductId: "team-month",
+    quarterlyProductId: "team-quarter",
+    annualProductId: "team-year",
+};
+const owner: TeamSummary = { id: "owned-company", name: "创作公司", ownerUserId: "buyer", role: "owner", membershipId: "owner-membership" };
+const createdAt = "2026-11-17T10:47:32+08:00";
+
+async function waitFor(check: () => boolean) {
+    for (let attempt = 0; attempt < 80 && !check(); attempt++) {
+        await act(() => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+    }
+    expect(check()).toBe(true);
+}
+
+function button(scope: ParentNode, label: string) {
+    const found = [...scope.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.getAttribute("aria-label") === label || node.textContent?.replace(/\s/g, "") === label.replace(/\s/g, ""));
+    expect(found, `button ${label}`).toBeDefined();
+    return found!;
+}
+
+async function renderPricing(options: { companies?: TeamSummary[]; failure?: "teams" | "seats" | "network" | "plans"; usdCnyRate?: string; teamId?: string; recheckOwner?: boolean } = {}) {
+    const previousStore = useUserStore.getState();
+    const previousAdapter = apiClient.defaults.adapter;
+    useUserStore.setState({
+        user: { id: "buyer", username: "buyer", displayName: "采购用户", role: "user", status: "active", createdAt, updatedAt: createdAt },
+        features: { ...previousStore.features, teamsEnabled: true },
+    });
+    await i18n.changeLanguage("zh-CN");
+    let failure = options.failure;
+    const requests: string[] = [];
+    let finishTeams!: () => void;
+    const pendingTeams = new Promise<void>((resolve) => {
+        finishTeams = resolve;
+    });
+    const unexpected: string[] = [];
+    const orders: Record<string, unknown>[] = [];
+    apiClient.defaults.adapter = async (request) => {
+        const path = request.url!;
+        requests.push(path);
+        if (failure === "network" && ["/teams", "/payments/providers", "/model-catalog"].includes(path)) {
+            throw Object.assign(new Error("request timed out"), { code: "ECONNABORTED", isAxiosError: true });
+        }
+        const response = (data: unknown, code = 0, msg = "") => ({ status: 200, statusText: "OK", config: request, headers: {}, data: { code, data, msg } });
+        switch (path) {
+            case "/public/membership-plans":
+                return failure === "plans" ? response(null, 503, "公开方案读取失败") : response({ plans: [plan], usdCnyRate: options.usdCnyRate });
+            case "/membership":
+                return response({ plans: [plan], subscriptions: [], lots: [], active: null });
+            case "/model-catalog":
+                return response({ source: "system", channels: [] });
+            case "/teams":
+                if (options.recheckOwner) await pendingTeams;
+                return failure === "teams" ? response(null, 500, "公司列表读取失败") : response(options.companies ?? []);
+            case "/teams/owned-company/seats":
+                return failure === "seats" ? response(null, 500, "席位读取失败") : response({ capacity: 0, used: 4, grants: [] });
+            case "/payments/providers":
+                return response({
+                    providers:
+                        options.usdCnyRate !== undefined
+                            ? [{ id: "test-usd", name: "PayPal", enabled: true, pluginEnabled: true, configured: true, settlementCurrency: "USD", methods: [] }]
+                            : [{ id: "test-provider", name: "测试支付宝", enabled: true, pluginEnabled: true, configured: true, settlementCurrency: "CNY", methods: [{ id: "alipay", name: "支付宝" }] }],
+                });
+            case "/payments/topup-orders": {
+                const input = JSON.parse(request.data);
+                orders.push(input);
+                return response({
+                    order: { id: "test-order", productName: plan.name, productKind: "membership", status: "closed", checkout: { mode: "" }, amountFen: input.expectedAmountFen, currency: "CNY", teamId: input.teamId, seatCount: input.seatCount },
+                });
+            }
+            default:
+                unexpected.push(path);
+                throw new Error(`Unexpected request ${path}`);
+        }
+    };
+    if (options.recheckOwner) client.setQueryData(["teams", "buyer", "list"], [owner], { updatedAt: 1 });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () =>
+        root.render(
+            <MemoryRouter initialEntries={["/pricing?audience=team&months=3" + (options.teamId ? "&teamId=" + options.teamId : "")]}>
+                <QueryClientProvider client={client}>
+                    <App>
+                        <MembershipPage />
+                    </App>
+                </QueryClientProvider>
+            </MemoryRouter>,
+        ),
+    );
+    const card = () => host.querySelector<HTMLElement>(`[data-plan="${plan.id}"]`)!;
+    return {
+        host,
+        card,
+        requests,
+        orders,
+        finishTeams,
+        recover: () => {
+            failure = undefined;
+        },
+        buy: () => button(card(), i18n.t("creator.buySeats")),
+        close: async () => {
+            await act(async () => root.unmount());
+            client.clear();
+            useModelCatalogStore.setState({ status: "idle" });
+            host.remove();
+            useUserStore.setState(previousStore);
+            apiClient.defaults.adapter = previousAdapter;
+            expect(unexpected).toEqual([]);
+            expect(requests.filter((path) => path === "/membership")).toHaveLength(options.failure === "plans" ? 1 : 0);
+        },
+    };
+}
+
+test("empty companies show create-team and payment choices while buying stays disabled", async () => {
+    const page = await renderPricing();
+    try {
+        await waitFor(() => Boolean(page.card() && page.host.querySelector('a[href="/teams"]')));
+        expect(page.host.querySelector('a[href="/teams"]')?.textContent).toBe(i18n.t("creator.newCompany"));
+        await waitFor(() => page.host.textContent!.includes("支付宝"));
+        expect(page.host.querySelector(`[aria-label="${i18n.t("creator.method")}"]`)).not.toBeNull();
+        expect(page.buy().disabled).toBe(true);
+        await act(async () => page.buy().click());
+        expect(page.orders).toEqual([]);
+        expect(page.requests.some((path) => path.endsWith("/seats"))).toBe(false);
+    } finally {
+        await page.close();
+    }
+});
+
+test("simultaneous timeouts share a recovery action and do not replay a purchase or reload valid plans", async () => {
+    const page = await renderPricing({ companies: [owner], failure: "network" });
+    try {
+        const stalled = ["/teams", "/payments/providers", "/model-catalog"];
+        await waitFor(() => Boolean(page.card() && page.host.querySelector('[role="alert"]')?.textContent?.includes(i18n.t("creator.method"))));
+        expect(page.buy().disabled).toBe(true);
+        expect(page.host.querySelector('a[href="/teams"]')).toBeNull();
+        expect(page.host.textContent!.match(/连接等待超时，请重试/g)).toHaveLength(1);
+        for (const path of stalled) expect(page.requests.filter((url) => url === path)).toHaveLength(2);
+        useModelCatalogStore.setState({ status: "error" });
+        page.recover();
+        await act(async () => button(page.host, i18n.t("common.retry")).click());
+        await waitFor(() => !page.buy().disabled && !page.host.querySelector('[role="alert"]'));
+        await waitFor(() => useModelCatalogStore.getState().status === "ready");
+        for (const path of stalled) expect(page.requests.filter((url) => url === path)).toHaveLength(3);
+        expect(page.requests.filter((path) => path === "/public/membership-plans")).toHaveLength(1);
+        expect(page.orders).toHaveLength(0);
+    } finally {
+        await page.close();
+    }
+});
+
+test("returning to the page recovers stalled reads without refreshing successful plans", async () => {
+    const page = await renderPricing({ companies: [owner], failure: "network" });
+    try {
+        await waitFor(() => Boolean(page.host.querySelector('[role="alert"]')?.textContent?.includes(i18n.t("creator.method"))));
+        page.recover();
+        await act(async () => {
+            focusManager.setFocused(false);
+            focusManager.setFocused(true);
+        });
+        await waitFor(() => Boolean(page.card() && !page.buy().disabled && !page.host.querySelector('[role="alert"]')));
+        expect(page.requests.filter((path) => path === "/public/membership-plans")).toHaveLength(1);
+        expect(page.orders).toHaveLength(0);
+    } finally {
+        focusManager.setFocused(undefined);
+        await page.close();
+    }
+});
+
+test("an inaccessible team link never switches to the first owned company to buy", async () => {
+    const page = await renderPricing({ companies: [owner], teamId: "inaccessible" });
+    try {
+        await waitFor(() => Boolean(page.card() && page.host.textContent!.includes("支付宝") && page.host.querySelector(".pricing-team-settings .ant-select")));
+        expect(page.requests.some((path) => path.endsWith("/seats"))).toBe(false);
+        expect(page.buy().disabled).toBe(true);
+        expect(page.orders).toHaveLength(0);
+    } finally {
+        await page.close();
+    }
+});
+
+test("a known owner cannot buy from stale data while access is being rechecked", async () => {
+    const page = await renderPricing({ recheckOwner: true, companies: [{ ...owner, role: "member" }] });
+    try {
+        await waitFor(() => Boolean(page.card() && page.host.textContent!.includes("支付宝") && page.requests.includes("/teams/owned-company/seats")));
+        expect(page.buy().disabled).toBe(true);
+        await act(async () => page.buy().click());
+        expect(page.orders).toHaveLength(0);
+        await act(async () => page.finishTeams());
+        await waitFor(() => Boolean(page.host.querySelector('a[href="/teams"]')));
+        expect(page.buy().disabled).toBe(true);
+    } finally {
+        await page.close();
+    }
+});
+
+test("only a failed public catalog reads the authenticated plans and keeps recovery visible", async () => {
+    const page = await renderPricing({ failure: "plans", companies: [owner] });
+    try {
+        await waitFor(() => Boolean(page.card() && page.host.textContent!.includes("公开方案读取失败") && !page.buy().disabled));
+        expect(page.requests.indexOf("/membership")).toBeGreaterThan(page.requests.indexOf("/public/membership-plans"));
+        page.recover();
+        await act(async () => button(page.host, i18n.t("common.retry")).click());
+        await waitFor(() => Boolean(page.card() && !page.host.textContent!.includes("公开方案读取失败") && !page.buy().disabled));
+        expect(page.requests.filter((path) => path === "/public/membership-plans")).toHaveLength(2);
+        expect(page.orders).toHaveLength(0);
+    } finally {
+        await page.close();
+    }
+});
+
+for (const usdCnyRate of ["7.2", ""]) {
+    test(`foreign payment method uses the published rate and blocks missing rates (${usdCnyRate || "empty"})`, async () => {
+        const page = await renderPricing({ companies: [owner], usdCnyRate });
+        try {
+            await waitFor(() => Boolean(page.card() && page.host.textContent!.includes("PayPal") && page.requests.some((path) => path.endsWith("/seats"))));
+            if (usdCnyRate) await waitFor(() => !page.buy().disabled);
+            expect(page.buy().disabled).toBe(!usdCnyRate);
+            expect(page.requests).not.toContain("/payments/settings");
+            expect(page.orders).toHaveLength(0);
+        } finally {
+            await page.close();
+        }
+    });
+}
+
+test("owner seats and selected quarterly offer reach checkout with the displayed total", async () => {
+    const page = await renderPricing({ companies: [{ ...owner, id: "member-company", role: "member" }, owner] });
+    try {
+        await waitFor(() => Boolean(page.card()) && !page.buy().disabled);
+        expect(page.host.textContent).toContain(i18n.t("creator.capacity", { capacity: 0, used: 4 }));
+        expect(page.requests).toContain("/teams/owned-company/seats");
+        expect(page.host.textContent).toContain(owner.name);
+        const seatInput = page.card().querySelector<HTMLInputElement>(`input[aria-label="${i18n.t("creator.seatCount")}"]`)!;
+        expect(seatInput.value).toBe("4");
+        const periods = page.host.querySelector(`[role="group"][aria-label="${i18n.t("creator.billingPeriod")}"]`)!;
+        const quarter = [...periods.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.textContent?.includes(i18n.t("creator.quarter")))!;
+        const month = [...periods.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.textContent?.includes(i18n.t("creator.month")))!;
+        expect(quarter.getAttribute("aria-pressed")).toBe("true");
+        await act(async () => month.click());
+        expect(month.getAttribute("aria-pressed")).toBe("true");
+        await act(async () => quarter.click());
+        expect(quarter.getAttribute("aria-pressed")).toBe("true");
+        await act(async () => button(page.card(), i18n.t("creator.addSeat")).click());
+        expect(seatInput.value).toBe("5");
+        expect(page.card().textContent).toContain("1,350");
+        await act(async () => page.buy().click());
+        await waitFor(() => page.orders.length === 1);
+        expect(page.orders[0]).toMatchObject({ productId: "team-quarter", providerId: "test-provider", method: "alipay", expectedAmountFen: 135000, teamId: owner.id, seatCount: 5 });
+        expect(page.orders[0].idempotencyKey).toBeString();
+    } finally {
+        await page.close();
+    }
+});
+
+for (const failure of ["teams", "seats"] as const) {
+    test(`${failure} failure remains distinct from empty data and retry restores purchase`, async () => {
+        const page = await renderPricing({ companies: [owner], failure });
+        const message = failure === "teams" ? "公司列表读取失败" : "席位读取失败";
+        try {
+            await waitFor(() => page.host.textContent!.includes(message) && Boolean(page.card()));
+            expect(page.buy().disabled).toBe(true);
+            expect(page.host.querySelector('a[href="/teams"]')).toBeNull();
+            const error = [...page.host.querySelectorAll<HTMLElement>('[role="alert"]')].find((node) => node.textContent?.includes(message));
+            expect(error).toBeDefined();
+            const retry = button(error!, i18n.t("common.retry"));
+            expect(retry.disabled).toBe(false);
+            page.recover();
+            await act(async () => retry.click());
+            await waitFor(() => !page.buy().disabled);
+            expect(page.host.textContent).not.toContain(message);
+            const failedPath = failure === "teams" ? "/teams" : "/teams/owned-company/seats";
+            expect(page.requests.filter((path) => path === failedPath)).toHaveLength(2);
+            await act(async () => page.buy().click());
+            await waitFor(() => page.orders.length === 1);
+            expect(page.orders[0]).toMatchObject({ productId: "team-quarter", expectedAmountFen: 108000, teamId: owner.id, seatCount: 4 });
+        } finally {
+            await page.close();
+        }
+    });
+}

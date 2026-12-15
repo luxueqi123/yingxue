@@ -77,7 +77,7 @@ export const createMembershipRenewal = (productId: string, quote: RenewalQuote, 
 export const syncMembershipRenewal = (id: string, signal?: AbortSignal) => http.get<{ renewal: MembershipRenewal }>("/membership/renewals/" + encodeURIComponent(id), { signal });
 export const cancelMembershipRenewal = (id: string) => http.delete<{ renewal: MembershipRenewal }>("/membership/renewals/" + encodeURIComponent(id));
 export type MembershipPlanInput = Omit<MembershipPlan, "id" | "monthlyProductId" | "quarterlyProductId" | "annualProductId">;
-export const getPublicPlans = (signal?: AbortSignal) => http.get<{ plans: MembershipPlan[]; usdCnyRate?: string }>("/public/membership-plans", { signal });
+export const getPublicPlans = (signal?: AbortSignal) => http.get<{ plans: MembershipPlan[]; usdCnyRate?: string }>("/public/membership-plans", { signal, session: "shared", smallResponse: true });
 export const getMembership = (signal?: AbortSignal) => http.get<Membership>("/membership", { signal });
 export const getAdminMembershipPlans = (signal?: AbortSignal) => http.get<{ plans: MembershipPlan[] }>("/admin/membership/plans", { signal });
 export const saveMembershipPlan = (id: string | undefined, input: MembershipPlanInput) =>

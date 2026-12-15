@@ -134,7 +134,7 @@ export type AdminPaymentProvider = PaymentProvider & {
 };
 
 export async function listPaymentProviders(signal?: AbortSignal) {
-    const result = await http.get<{ providers: Array<Omit<PaymentProvider, "paymentMethods"> & { paymentMethods?: PaymentProvider["paymentMethods"] | null }> }>("/payments/providers", { signal });
+    const result = await http.get<{ providers: Array<Omit<PaymentProvider, "paymentMethods"> & { paymentMethods?: PaymentProvider["paymentMethods"] | null }> }>("/payments/providers", { signal, smallResponse: true });
     // 原生单一方式渠道未返回扩展列表；在 API 边界补齐，调用方始终接收数组。
     return {
         providers: result.providers.map((provider): PaymentProvider => {
@@ -207,7 +207,7 @@ export type PaymentCurrency = "CNY" | "USD";
 export type PaymentSettings = { defaultCurrency: PaymentCurrency; usdCnyRate: string };
 
 export function getPaymentSettings(signal?: AbortSignal) {
-    return http.get<{ settings: PaymentSettings }>("/payments/settings", { signal });
+    return http.get<{ settings: PaymentSettings }>("/payments/settings", { signal, smallResponse: true });
 }
 export function getAdminPaymentSettings() {
     return http.get<{ settings: PaymentSettings }>("/admin/payments/settings");

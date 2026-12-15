@@ -17,6 +17,8 @@ import { discountPercent, displayPrice, offer, periodCredits, periods, type Disp
 import { usePricingScenario } from "./pricing-models";
 import { PlanCard } from "./plan-card";
 import { parsePaymentRateMicros } from "@/lib/payment-options";
+import { teamKeys } from "@/lib/team-query-keys";
+import { isStalledRead } from "@/services/api/request";
 import "./pricing.css";
 const CreditShop = lazy(() => import("./credit-shop"));
 const PricingReferencePanel = lazy(() => import("./pricing-reference").then((module) => ({ default: module.PricingReferencePanel })));
@@ -29,6 +31,31 @@ import { getTeamSeats, listTeams } from "@/services/api/teams";
 import { useUserStore } from "@/stores/use-user-store";
 
 const MAX_TEAM_SEATS = 1000;
+
+type PricingReadIssue = { label: string; error: Error; fetching: boolean; refetch: () => Promise<unknown> };
+
+function TeamPricingErrors({ issues }: { issues: PricingReadIssue[] }) {
+    const { t } = useTranslation();
+    const messages = new Map<string, string[]>();
+    for (const { label, error } of issues) {
+        messages.set(error.message, [...(messages.get(error.message) ?? []), label]);
+    }
+    return (
+        <Alert
+            type="error"
+            title={Array.from(messages, ([message, labels]) => (
+                <div key={message}>
+                    {labels.join(" / ")} · {message}
+                </div>
+            ))}
+            action={
+                <Button loading={issues.some(({ fetching }) => fetching)} onClick={() => issues.forEach(({ refetch }) => void refetch())}>
+                    {t("common.retry")}
+                </Button>
+            }
+        />
+    );
+}
 
 export default function MembershipPage() {
     const { t, i18n } = useTranslation();
@@ -52,29 +79,60 @@ export default function MembershipPage() {
         }
         setParams(next, { replace: true });
     };
-    const member = useQuery({ queryKey: ["membership", userId], queryFn: ({ signal }) => getMembership(signal), enabled: Boolean(userId) });
     const catalog = useQuery(publicPlansQuery);
+    const needsMembership = !shopMode && (!teamMode || (catalog.isError && !catalog.data));
+    const member = useQuery({
+        queryKey: ["membership", userId],
+        queryFn: ({ signal }) => getMembership(signal),
+        enabled: Boolean(userId && needsMembership),
+        refetchOnWindowFocus: (query) => isStalledRead(query.state.error),
+    });
     const exchangeRate = catalog.data?.usdCnyRate;
     const displayCurrency = parsePaymentRateMicros(exchangeRate) ? (params.get("currency") === "USD" ? "USD" : "CNY") : undefined;
     const money = (price: number, currency: DisplayCurrency = "CNY") => displayPrice(price, currency, displayCurrency, exchangeRate);
-    const teams = useQuery({ queryKey: ["purchase-companies", userId], queryFn: ({ signal }) => listTeams(signal), enabled: Boolean(teamMode && userId && teamsEnabled) });
-    const companies = (teams.data ?? []).filter((t) => !t.parentId && t.role === "owner");
-    const company = companies.find((t) => t.id === params.get("teamId")) ?? companies[0];
-    const seats = useQuery({ queryKey: ["team-seats", userId, company?.id], queryFn: ({ signal }) => getTeamSeats(company!.id, signal), enabled: Boolean(company && teamMode) });
+    const loadTeams = Boolean(teamMode && userId && teamsEnabled);
+    const teams = useQuery({
+        queryKey: teamKeys.list(userId || ""),
+        queryFn: ({ signal }) => listTeams(signal),
+        enabled: loadTeams,
+        refetchOnWindowFocus: (query) => isStalledRead(query.state.error),
+    });
+    const companies = loadTeams && teams.isSuccess ? teams.data.filter((t) => !t.parentId && t.role === "owner") : [];
+    const teamId = params.get("teamId");
+    const company = teamId ? companies.find((t) => t.id === teamId) : companies[0];
+    const seats = useQuery({
+        queryKey: ["team-seats", userId, company?.id],
+        queryFn: ({ signal }) => getTeamSeats(company!.id, signal),
+        enabled: Boolean(company),
+        refetchOnWindowFocus: (query) => isStalledRead(query.state.error),
+    });
     const [quantities, setQuantities] = useState<Record<string, number | null>>({});
     const [renewId, setRenewId] = useState("");
     const [promoOpen, setPromoOpen] = useState(false);
     const [promoCode, setPromoCode] = useState("");
     const [benefitsExpanded, setBenefitsExpanded] = useState(false);
-    const selectedGrant = seats.data?.grants.find((g) => g.orderId === renewId);
-    const min = !selectedGrant && !seats.data?.capacity ? Math.max(2, seats.data?.used ?? 0) : 1;
+    const seatInfo = company && seats.isSuccess ? seats.data : undefined;
+    const selectedGrant = seatInfo?.grants.find((g) => g.orderId === renewId);
+    const min = !selectedGrant && !seatInfo?.capacity ? Math.max(2, seatInfo?.used ?? 0) : 1;
     const seatCountFor = (planId: string) => (teamMode ? Math.max(min, Math.min(MAX_TEAM_SEATS, quantities[planId] ?? selectedGrant?.seats ?? min)) : 1);
     const changeSeatCount = (planId: string, value: number | null) => setQuantities((current) => ({ ...current, [planId]: value }));
-    const catalogPlans = catalog.data?.plans ?? member.data?.plans;
+    const catalogPlans = catalog.data?.plans ?? (needsMembership ? member.data?.plans : undefined);
     const plans = (catalogPlans ?? []).filter((plan) => (plan.family === "home") === homeMode && (!teamMode || plan.creditsAtPurchase) && offer(plan, months).price > 0);
     const standard = catalogPlans?.find((plan) => plan.family !== "home" && plan.monthlyAmountFen > 0 && plan.annualAmountFen > 0);
-    const { method, methods, picker, quote, quoteHint } = usePurchaseMethod(Boolean(userId && !shopMode), homeMode ? plans[0]?.currency || "USD" : "CNY");
+    const { method, methods, picker, quote, quoteHint, channels } = usePurchaseMethod(Boolean(userId && !shopMode), homeMode ? plans[0]?.currency || "USD" : "CNY", catalog.isPending ? "" : catalog.isSuccess ? exchangeRate : undefined);
+    // 后台重取时 React Query 仍保留上一轮成功数据。只有本轮前提全部确认后才允许下单。
+    const prices = needsMembership && !catalog.data ? member : catalog;
+    const teamReady = Boolean(seatInfo && (!renewId || selectedGrant) && [teams, seats, prices, channels].every((query) => query.isSuccess && query.fetchStatus === "idle"));
     const scenario = usePricingScenario(!shopMode && !homeMode);
+    const teamIssues = [
+        { label: t("creator.company"), query: loadTeams && teams },
+        { label: t("creator.seatCount"), query: company && seats },
+        { label: t("creator.method"), query: userId && channels },
+        { label: t("creator.pricing"), query: catalog },
+        { label: t("creator.creatorMembership"), query: needsMembership && userId && member },
+        { label: `${t("creator.calculator")} / ${t("creator.pricingSupportedModels")}`, query: scenario.catalog },
+    ].flatMap(({ label, query }) => (query && query.isError ? [{ label, error: query.error, refetch: query.refetch, fetching: query.isFetching }] : []));
+    const showModelDetails = !shopMode && !homeMode && plans.length > 0 && !(teamMode && scenario.catalog.isError);
     const [renewPlan, setRenewPlan] = useState<MembershipPlan | null>(null);
     const homeTrial = useMutation({ mutationFn: startHomeTrial, onSuccess: () => client.invalidateQueries({ queryKey: ["membership", userId] }) });
     const returnRenewalId = params.get("renewal");
@@ -114,7 +172,7 @@ export default function MembershipPage() {
             navigate(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
             return;
         }
-        if (!method || !quote(p.price * count) || (teamMode && (!company || !seats.data || !teamsEnabled))) return;
+        if (!method || !quote(p.price * count) || (teamMode && !teamReady)) return;
         void payment.start(p.id, method.providerId, method.method, { expectedAmountFen: p.price * count, ...(teamMode && company ? { teamId: company.id, seatCount: count, seatRenewalId: selectedGrant?.orderId } : {}) });
     };
     const active = member.data?.subscriptions.find((s) => Date.parse(s.startsAt) <= Date.now() && Date.parse(s.endsAt) > Date.now());
@@ -151,7 +209,17 @@ export default function MembershipPage() {
                 </header>
                 <nav aria-label={t("creator.pricing")} className="pricing-audiences">
                     {(["personal", "team", "home"] as const).map((view) => (
-                        <button key={view} type="button" aria-pressed={view === (teamMode ? "team" : homeMode ? "home" : "personal")} onClick={() => setParam({ audience: view, purchase: "", teamId: "" })}>
+                        <button
+                            key={view}
+                            type="button"
+                            aria-pressed={view === (teamMode ? "team" : homeMode ? "home" : "personal")}
+                            onClick={() => {
+                                if (teamMode && view === "team") return;
+                                setRenewId("");
+                                setQuantities({});
+                                setParam({ audience: view, purchase: "", teamId: "" });
+                            }}
+                        >
                             {t("creator." + (view === "home" ? "studioPass" : view === "personal" ? "creatorMembership" : view))}
                         </button>
                     ))}
@@ -217,11 +285,12 @@ export default function MembershipPage() {
                     <>
                         {teamMode && userId && (
                             <section className="pricing-team-settings">
-                                {userId &&
-                                    teamsEnabled &&
+                                {loadTeams && (teams.isPending || (company && seats.isPending)) && <Spin size="small" />}
+                                {loadTeams &&
                                     (companies.length ? (
                                         <Select
                                             aria-label={t("creator.company")}
+                                            placeholder={t("creator.company")}
                                             value={company?.id}
                                             options={companies.map((t) => ({ label: t.name, value: t.id }))}
                                             onChange={(id) => {
@@ -234,14 +303,24 @@ export default function MembershipPage() {
                                         teams.isSuccess && <Link to="/teams">{t("creator.newCompany")}</Link>
                                     ))}
                                 {userId && !teamsEnabled && <span>{t("creator.closedTeam")}</span>}
-                                {seats.data && <span>{t("creator.capacity", { capacity: seats.data.capacity, used: seats.data.used })}</span>}
-                                {Boolean(seats.data?.grants.length) && (
+                                {seatInfo && <span>{t("creator.capacity", { capacity: seatInfo.capacity, used: seatInfo.used })}</span>}
+                                {seatInfo && renewId && !selectedGrant && (
+                                    <Button
+                                        onClick={() => {
+                                            setRenewId("");
+                                            setQuantities({});
+                                        }}
+                                    >
+                                        {t("creator.addSeats")}
+                                    </Button>
+                                )}
+                                {Boolean(seatInfo?.grants.length) && (
                                     <Select
                                         aria-label={t("creator.renew")}
                                         value={selectedGrant?.orderId ?? ""}
                                         options={[
                                             { value: "", label: t("creator.addSeats") },
-                                            ...(seats.data?.grants ?? []).map((g) => ({ value: g.orderId, label: `${t("creator.renew")} ${g.planName} · ${t("creator.seatCount")} ${g.seats} · ${date(g.endsAt)}` })),
+                                            ...(seatInfo?.grants ?? []).map((g) => ({ value: g.orderId, label: `${t("creator.renew")} ${g.planName} · ${t("creator.seatCount")} ${g.seats} · ${date(g.endsAt)}` })),
                                         ]}
                                         onChange={(v) => {
                                             setRenewId(v);
@@ -249,15 +328,15 @@ export default function MembershipPage() {
                                         }}
                                     />
                                 )}
-                                {(teams.error || seats.error) && <Alert type="error" title={(teams.error || seats.error)?.message} />}
                             </section>
                         )}
-                        {!homeMode && userId && <div className="pricing-method">{picker}</div>}
-                        {userId && member.isError && <Alert type="error" title={member.error.message} action={<Button onClick={() => void member.refetch()}>{t("common.retry")}</Button>} />}
+                        {teamMode && teamIssues.length > 0 && <TeamPricingErrors issues={teamIssues} />}
+                        {!homeMode && userId && !(teamMode && channels.isError) && <div className="pricing-method">{picker}</div>}
+                        {userId && !teamMode && member.isError && <Alert type="error" title={member.error.message} action={<Button onClick={() => void member.refetch()}>{t("common.retry")}</Button>} />}
                         {!catalogPlans && catalog.isPending ? (
                             <Spin />
                         ) : !catalogPlans && catalog.isError ? (
-                            <Alert type="error" title={catalog.error.message} action={<Button onClick={() => void catalog.refetch()}>{t("common.retry")}</Button>} />
+                            !teamMode && <Alert type="error" title={catalog.error.message} action={<Button onClick={() => void catalog.refetch()}>{t("common.retry")}</Button>} />
                         ) : plans.length ? (
                             <div className={homeMode ? "pricing-studio" : "pricing-grid pricing-plans"}>
                                 {homeMode && (
@@ -277,13 +356,7 @@ export default function MembershipPage() {
                                     const settlement = userId ? quote(total) : { amountFen: total, currency };
                                     const checkout = (
                                         <>
-                                            <Button
-                                                className="pricing-primary"
-                                                type="primary"
-                                                loading={payment.creating}
-                                                disabled={!id || Boolean(userId && (!settlement || (teamMode && (!company || !seats.data || !teamsEnabled))))}
-                                                onClick={() => buy(plan, count)}
-                                            >
+                                            <Button className="pricing-primary" type="primary" loading={payment.creating} disabled={!id || Boolean(userId && (!settlement || (teamMode && !teamReady)))} onClick={() => buy(plan, count)}>
                                                 {t(!userId ? "creator.login" : teamMode ? (selectedGrant ? "creator.renew" : "creator.buySeats") : member.data?.renewalProvider && !homeMode ? "creator.oneTimePurchase" : "creator.buy")}
                                             </Button>
                                             {!homeMode && !teamMode && userId && member.data?.renewalProvider && (!member.data.renewal || ["CANCELLED", "EXPIRED"].includes(member.data.renewal.status)) && (
@@ -410,7 +483,7 @@ export default function MembershipPage() {
                         )}
                     </>
                 )}
-                {!shopMode && !homeMode && plans.length > 0 && (
+                {showModelDetails && (
                     <Suspense fallback={null}>
                         <PricingReferencePanel initialCredits={periodCredits(plans[0], months, seatCountFor(plans[0].id))} scenario={scenario} />
                     </Suspense>
@@ -433,7 +506,7 @@ export default function MembershipPage() {
                         </details>
                     ))}
                 </section>
-                {!shopMode && !homeMode && plans.length > 0 && (
+                {showModelDetails && (
                     <section id="supported-models" className="mx-auto w-full max-w-5xl scroll-mt-24 px-6 py-12" aria-label={t("creator.pricingSupportedModels")}>
                         <div className="mb-6 border-b border-border/60 pb-4">
                             <h2 className="text-xl font-bold tracking-tight">{t("creator.pricingSupportedModels")}</h2>

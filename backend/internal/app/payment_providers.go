@@ -66,19 +66,22 @@ func (s *Service) PaymentProviders(actor *model.User) ([]PaymentProviderView, er
 		return nil, Unauthorized("请先登录")
 	}
 	items := make([]PaymentProviderView, 0)
-	for _, descriptor := range s.paymentRegistry.Descriptors() {
-		view, config, err := s.paymentProviderView(descriptor)
+	descriptors := s.paymentRegistry.Descriptors()
+	plugins := s.paymentPluginViews(descriptors)
+	for _, descriptor := range descriptors {
+		manifest, _ := paymentManifestFromPlugins(plugins, descriptor.ID)
+		view, config, err := s.paymentProviderViewFromPlugins(descriptor, plugins, manifest)
 		if err != nil {
 			return nil, err
 		}
 		if !view.Enabled || !view.Configured || config == nil {
 			continue
 		}
-		values, err := s.decryptPaymentConfig(config)
+		values, err := s.decryptPaymentConfigWithManifest(config, manifest)
 		if err != nil {
 			return nil, err
 		}
-		options, err := s.paymentProviderOptions(descriptor.ID, values)
+		options, err := paymentOptionsFromManifest(manifest, descriptor.ID, values)
 		if err != nil {
 			// 保存时已严格校验；读到无效配置（如手工改库）时只隐藏该渠道，不影响其他渠道充值。
 			continue
@@ -101,15 +104,16 @@ type paymentProviderOptions struct {
 // paymentProviderOptions 解析渠道配置中宿主约定的两个字段：settlementCurrency（结算货币，缺省 CNY）
 // 和清单 methodsField 指向的已启用支付方式列表。
 func (s *Service) paymentProviderOptions(providerID string, values payment.Config) (paymentProviderOptions, error) {
+	manifest, _ := s.paymentManifestForProvider(providerID)
+	return paymentOptionsFromManifest(manifest, providerID, values)
+}
+
+func paymentOptionsFromManifest(manifest protocol.Manifest, providerID string, values payment.Config) (paymentProviderOptions, error) {
 	currency, err := paymentSettlementCurrency(values)
 	if err != nil {
 		return paymentProviderOptions{}, err
 	}
 	options := paymentProviderOptions{SettlementCurrency: currency}
-	manifest, ok := s.paymentManifestForProvider(providerID)
-	if !ok {
-		return options, nil
-	}
 	contribution, ok := paymentProviderContribution(manifest, providerID)
 	if !ok {
 		return options, nil
@@ -193,15 +197,17 @@ func (s *Service) AdminPaymentProviders(actor *model.User) ([]AdminPaymentProvid
 		return nil, err
 	}
 	items := make([]AdminPaymentProviderView, 0)
-	for _, descriptor := range s.paymentRegistry.Descriptors() {
-		base, config, err := s.paymentProviderView(descriptor)
+	descriptors := s.paymentRegistry.Descriptors()
+	plugins := s.paymentPluginViews(descriptors)
+	for _, descriptor := range descriptors {
+		manifest, _ := paymentManifestFromPlugins(plugins, descriptor.ID)
+		base, config, err := s.paymentProviderViewFromPlugins(descriptor, plugins, manifest)
 		if err != nil {
 			return nil, err
 		}
-		manifest, _ := s.paymentManifestForProvider(descriptor.ID)
 		view := AdminPaymentProviderView{PaymentProviderView: base, Values: map[string]string{}, SecretConfigured: map[string]bool{}, ConfigFields: manifest.Configuration.Fields}
 		if config != nil {
-			values, err := s.decryptPaymentConfig(config)
+			values, err := s.decryptPaymentConfigWithManifest(config, manifest)
 			if err != nil {
 				return nil, err
 			}
@@ -338,15 +344,33 @@ func (s *Service) UpdatePaymentProviderConfig(actor *model.User, providerID stri
 	return nil, errors.New("保存支付渠道配置后未找到渠道")
 }
 
-func (s *Service) paymentProviderView(descriptor payment.Descriptor) (PaymentProviderView, *model.PaymentProviderConfig, error) {
-	view := PaymentProviderView{ID: descriptor.ID, PluginID: descriptor.PluginID, Name: descriptor.Name, Icon: descriptor.Icon, CheckoutMode: descriptor.CheckoutMode}
-	if manifest, ok := s.paymentManifestForProvider(descriptor.ID); ok {
-		if policy, found := paymentExpiryPolicy(manifest, descriptor.ID); found {
-			view.CloseAfterMinutes = policy.DefaultMinutes
-			view.MinCloseAfterMinutes, view.MaxCloseAfterMinutes = policy.MinMinutes, policy.MaxMinutes
-		}
+func (s *Service) paymentPluginViews(descriptors []payment.Descriptor) []PluginView {
+	if s.pluginRuntime == nil || len(descriptors) == 0 {
+		return nil
 	}
-	state, err := s.pluginStateForUser(nil, descriptor.PluginID, s.Plugins())
+	// 即使运行时清单已移除渠道，也要保留注册表关联插件的实际平台状态。
+	ids := make(map[string]bool, len(descriptors))
+	for _, descriptor := range descriptors {
+		ids[descriptor.PluginID] = true
+	}
+	return s.pluginRuntime.listMatching(func(record pluginRecord) bool {
+		return !record.noPaymentProviders || ids[record.Metadata.ID]
+	})
+}
+
+func (s *Service) paymentProviderView(descriptor payment.Descriptor) (PaymentProviderView, *model.PaymentProviderConfig, error) {
+	plugins := s.paymentPluginViews([]payment.Descriptor{descriptor})
+	manifest, _ := paymentManifestFromPlugins(plugins, descriptor.ID)
+	return s.paymentProviderViewFromPlugins(descriptor, plugins, manifest)
+}
+
+func (s *Service) paymentProviderViewFromPlugins(descriptor payment.Descriptor, plugins []PluginView, manifest protocol.Manifest) (PaymentProviderView, *model.PaymentProviderConfig, error) {
+	view := PaymentProviderView{ID: descriptor.ID, PluginID: descriptor.PluginID, Name: descriptor.Name, Icon: descriptor.Icon, CheckoutMode: descriptor.CheckoutMode}
+	if policy, found := paymentExpiryPolicy(manifest, descriptor.ID); found {
+		view.CloseAfterMinutes = policy.DefaultMinutes
+		view.MinCloseAfterMinutes, view.MaxCloseAfterMinutes = policy.MinMinutes, policy.MaxMinutes
+	}
+	state, err := s.pluginStateForUser(nil, descriptor.PluginID, plugins)
 	if err == nil {
 		view.PluginEnabled = state.PlatformAvailable
 		view.Enabled = state.PlatformAvailable
@@ -363,7 +387,7 @@ func (s *Service) paymentProviderView(descriptor payment.Descriptor) (PaymentPro
 		view.PaymentMethods = []string{"alipay", "wxpay"}
 	}
 	if descriptor.ID == PaymentProviderCloudCatEPay && view.Configured {
-		values, err := s.decryptPaymentConfig(config)
+		values, err := s.decryptPaymentConfigWithManifest(config, manifest)
 		if err != nil {
 			return view, nil, err
 		}
@@ -378,16 +402,22 @@ func (s *Service) paymentProviderView(descriptor payment.Descriptor) (PaymentPro
 }
 
 func (s *Service) paymentManifestForProvider(providerID string) (protocol.Manifest, bool) {
+	var plugins []PluginView
+	if s != nil {
+		plugins = s.Plugins()
+	}
+	return paymentManifestFromPlugins(plugins, providerID)
+}
+
+func paymentManifestFromPlugins(plugins []PluginView, providerID string) (protocol.Manifest, bool) {
 	providerID = strings.TrimSpace(providerID)
 	if providerID == "" {
 		return protocol.Manifest{}, false
 	}
-	if s != nil {
-		for _, plugin := range s.Plugins() {
-			for _, contribution := range plugin.Manifest.Contributes.PaymentProviders {
-				if contribution.ID == providerID {
-					return protocolManifestFromPluginView(plugin), true
-				}
+	for _, plugin := range plugins {
+		for _, contribution := range plugin.Manifest.Contributes.PaymentProviders {
+			if contribution.ID == providerID {
+				return protocolManifestFromPluginView(plugin), true
 			}
 		}
 	}
@@ -437,6 +467,11 @@ func (s *Service) decryptPaymentConfig(config *model.PaymentProviderConfig) (pay
 	if config == nil {
 		return nil, errors.New("支付渠道配置不存在")
 	}
+	manifest, _ := s.paymentManifestForProvider(config.ProviderID)
+	return s.decryptPaymentConfigWithManifest(config, manifest)
+}
+
+func (s *Service) decryptPaymentConfigWithManifest(config *model.PaymentProviderConfig, manifest protocol.Manifest) (payment.Config, error) {
 	plain, err := s.decryptSettingSecret(config.ConfigCipher)
 	if err != nil {
 		return nil, err
@@ -447,11 +482,9 @@ func (s *Service) decryptPaymentConfig(config *model.PaymentProviderConfig) (pay
 	}
 	// 旧版本保存的配置可能缺少插件后来新增的字段；读取和下单使用相同的清单默认值。
 	// 显式保存的空值仍保留，不覆盖管理员的选择，也不回写商户配置。
-	if manifest, ok := s.paymentManifestForProvider(config.ProviderID); ok {
-		for _, field := range manifest.Configuration.Fields {
-			if _, supplied := values[field.Name]; !supplied && field.Default != nil && !field.Secret {
-				values[field.Name] = strings.TrimSpace(fmt.Sprint(field.Default))
-			}
+	for _, field := range manifest.Configuration.Fields {
+		if _, supplied := values[field.Name]; !supplied && field.Default != nil && !field.Secret {
+			values[field.Name] = strings.TrimSpace(fmt.Sprint(field.Default))
 		}
 	}
 	return values, nil

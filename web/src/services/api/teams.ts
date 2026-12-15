@@ -16,11 +16,11 @@ export type TeamAssetPublicationResult = { sourceAssetId: string; asset?: Publis
 const teamPath = (teamId: string) => `/teams/${encodeURIComponent(teamId)}`;
 
 export function listTeams(signal?: AbortSignal) {
-    return http.get<TeamSummary[]>("/teams", { signal });
+    return http.get<TeamSummary[]>("/teams", { signal, smallResponse: true });
 }
 export type TeamSeatGrant = { orderId: string; bundleId: string; planName: string; seats: number; startsAt: string; endsAt: string };
 export function getTeamSeats(teamId: string, signal?: AbortSignal) {
-    return http.get<{ capacity: number; used: number; grants: TeamSeatGrant[] }>(`${teamPath(teamId)}/seats`, { signal });
+    return http.get<{ capacity: number; used: number; grants: TeamSeatGrant[] }>(`${teamPath(teamId)}/seats`, { signal, smallResponse: true });
 }
 export function getSpaceCreditOverview(signal?: AbortSignal) {
     return http.get<SpaceCreditOverview>("/teams/credit-overview", { signal });

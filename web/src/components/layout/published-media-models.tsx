@@ -1,15 +1,31 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { Film, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { publishedMediaSeries } from "@/lib/published-media-series";
-import { getModelCatalog } from "@/services/api/logical-models";
+import { modelCatalogQuery } from "@/lib/model-catalog-query";
 import { useUserStore } from "@/stores/use-user-store";
+import { useModelCatalogStore } from "@/stores/use-model-catalog-store";
 import "./published-media-models.css";
 
 export function usePublishedModelCatalog(enabled = true) {
     const userId = useUserStore((state) => state.user?.id);
-    return useQuery({ queryKey: ["pricing-model-catalog", userId || "guest"], queryFn: getModelCatalog, enabled, staleTime: 60_000 });
+    const catalog = useQuery({ ...modelCatalogQuery(userId), enabled });
+    useEffect(() => {
+        if (!enabled || !catalog.isSuccess || useModelCatalogStore.getState().status !== "error") return;
+        // 成功重试后用同一份目录恢复工作区，避免模型选择器仍停留在失败状态。
+        void import("@/lib/user-session")
+            .then(({ refreshSystemChannels }) => {
+                if (useUserStore.getState().user?.id === userId && useModelCatalogStore.getState().status === "error") {
+                    return refreshSystemChannels({ reuseFresh: true });
+                }
+            })
+            .catch(() => {
+                /* 同步失败由模型选择器保留错误与重试入口。 */
+            });
+    }, [catalog.dataUpdatedAt, catalog.isSuccess, enabled, userId]);
+    return catalog;
 }
 
 export function PublishedMediaModels({ pricing = false }: { pricing?: boolean }) {

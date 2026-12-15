@@ -3,6 +3,7 @@ import { getModelCatalog, type CapabilitySpec, type ModelCatalogResponse, type O
 import { localForageStorage } from "@/lib/localforage-storage";
 import { projectImageParameters, imageParametersForSpec } from "./image-parameters";
 import { appQueryClient, clearUserQueryCache } from "@/lib/query-client";
+import { modelCatalogQuery } from "@/lib/model-catalog-query";
 import { assertCurrentUserSession, captureUserSession, isUserSessionInvalidated, scopedLocalStorage, setActiveUserScope, withUserScopedPersistenceSuppressed, type UserSessionSnapshot } from "@/lib/user-scope";
 import { CANVAS_STORE_KEY, flushCanvasStorePersistence, useCanvasStore, withCanvasStorePersistenceSuppressed } from "@/stores/canvas/use-canvas-store";
 import { CANVAS_HISTORY_STORE_KEY, useCanvasHistoryStore } from "@/stores/canvas/use-canvas-history-store";
@@ -144,7 +145,7 @@ async function hydrateUserSessionData(payload: AuthSessionPayload, generation: n
     if (isCurrentSession(generation, userId)) {
         catalogInitialConfig = persistedConfig ? undefined : useConfigStore.getState().config;
         // 失败状态保留给页面重试，不把网络故障当成空模型目录。
-        void refreshSystemChannels().catch(() => {});
+        void refreshSystemChannels({ reuseFresh: true }).catch(() => {});
         recordDiagnosticEvent({
             category: "navigation",
             level: "info",
@@ -199,7 +200,7 @@ function safeScopedStorageGet(key: string) {
     }
 }
 
-export function refreshSystemChannels(): Promise<void> {
+export function refreshSystemChannels({ reuseFresh = false } = {}): Promise<void> {
     const generation = sessionGeneration;
     const userId = useUserStore.getState().user?.id || "";
     if (!isCurrentSession(generation, userId)) return Promise.reject(new DOMException("账号已切换，请重新加载", "AbortError"));
@@ -207,7 +208,8 @@ export function refreshSystemChannels(): Promise<void> {
     useModelCatalogStore.setState({ status: "loading" });
     const promise = (async () => {
         try {
-            const catalog = await getModelCatalog();
+            const options = modelCatalogQuery(userId);
+            const catalog = await appQueryClient.fetchQuery({ ...options, staleTime: reuseFresh ? options.staleTime : 0 });
             if (!isCurrentSession(generation, userId)) throw new DOMException("账号已切换，请重新加载", "AbortError");
             const channels = modelCatalogChannels(catalog);
             if (catalogInitialConfig && useConfigStore.getState().config === catalogInitialConfig) {
@@ -223,7 +225,8 @@ export function refreshSystemChannels(): Promise<void> {
             catalogInitialConfig = undefined;
             useModelCatalogStore.setState({ status: "ready" });
         } catch (error) {
-            if (isCurrentSession(generation, userId)) useModelCatalogStore.setState({ status: "error" });
+            if (!isCurrentSession(generation, userId)) throw new DOMException("账号已切换，请重新加载", "AbortError");
+            useModelCatalogStore.setState({ status: "error" });
             throw error;
         } finally {
             if (catalogRequest?.generation === generation) catalogRequest = undefined;

@@ -140,6 +140,21 @@ describe("bounded idempotent reads", () => {
     const success = { data: { code: 0, data: { restored: true }, msg: "ok" }, status: 200, headers: {} };
     const stalled = { isAxiosError: true, code: "ECONNABORTED", message: "timeout of 6000ms exceeded" };
 
+    test("short checkout reads recover early once without overriding a caller deadline", async () => {
+        const original = apiClient.request;
+        const attempts: AxiosRequestConfig[] = [];
+        apiClient.request = (async (config: AxiosRequestConfig) => {
+            attempts.push(config);
+            throw stalled;
+        }) as typeof apiClient.request;
+        try {
+            await expect(http.get("/payments/providers", { smallResponse: true })).rejects.toBeInstanceOf(ApiError);
+            expect(attempts.map((call) => call.timeout)).toEqual([6_000, 15_000]);
+            await expect(http.get("/payments/providers", { timeout: 9_000, smallResponse: true })).rejects.toBeInstanceOf(ApiError);
+            expect(attempts.map((call) => call.timeout)).toEqual([6_000, 15_000, 9_000]);
+        } finally { apiClient.request = original; }
+    });
+
     test("a healthy slow response body finishes without cancelling and downloading it twice", async () => {
         let requests = 0;
         let finish: ReturnType<typeof setTimeout> | undefined;

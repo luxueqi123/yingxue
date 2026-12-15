@@ -75,6 +75,9 @@ type pluginRecord struct {
 	Status        string
 	Error         string
 	History       []requestPackageVersion
+
+	// 仅在重载时确认清单没有支付渠道后才跳过，未分类记录仍按完整清单处理。
+	noPaymentProviders bool
 }
 
 type pluginRuntime struct {
@@ -505,6 +508,7 @@ func (c *pluginRuntime) reload() error {
 			plugins[id] = record
 			continue
 		}
+		record.noPaymentProviders = len(manifest.Contributes.PaymentProviders) == 0
 		if len(manifest.Contributes.PaymentProviders) > 0 && record.Source == PluginOriginUploaded {
 			backend := strings.TrimSpace(manifest.Runtime.Backend)
 			if strings.HasPrefix(backend, "host:") {
@@ -833,10 +837,20 @@ func paymentRuntimeBackendFiles(root string) map[string][]byte {
 }
 
 func (c *pluginRuntime) list() []PluginView {
+	return c.listMatching(nil)
+}
+
+func (c *pluginRuntime) listMatching(include func(pluginRecord) bool) []PluginView {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	items := make([]PluginView, 0, len(c.plugins))
+	var items []PluginView
+	if include == nil {
+		items = make([]PluginView, 0, len(c.plugins))
+	}
 	for _, item := range c.plugins {
+		if include != nil && !include(item) {
+			continue
+		}
 		items = append(items, item.view())
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].Manifest.ID < items[j].Manifest.ID })

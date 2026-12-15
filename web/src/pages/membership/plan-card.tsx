@@ -69,7 +69,7 @@ export function PlanCard({ plan, months, seats, benefitsExpanded = false, onTogg
     const modelName = model?.displayName || model?.modelKey;
     const spec = tier ? tierLabel(tier, "") : "";
     const sample = [modelName, spec && !modelName?.toLowerCase().includes(spec.toLowerCase()) && spec, example?.seconds && !tier?.selector?.videoSeconds && !tier?.videoSeconds && `${example.seconds} s`].filter(Boolean).join(" · ");
-    const sampleCost = example?.unit;
+    const sampleCost = scenario.catalog.isError ? undefined : example?.unit;
     const estimatedOutputs = sampleCost ? format(Math.floor((allowance * 1_000_000) / sampleCost)) : "";
     const featured = ["yingxue-creator-deluxe", "yingxue-creator-ultimate"].includes(plan.id);
     const benefits = [
@@ -120,7 +120,7 @@ export function PlanCard({ plan, months, seats, benefitsExpanded = false, onTogg
                             <small>{t("creator.modelSampleNote")}</small>
                         </>
                     ) : (
-                        <span>{t(scenario.catalog.isPending ? "creator.modelQuoteLoading" : model ? "creator.usagePricing" : "creator.noModels")}</span>
+                        <span>{t(scenario.catalog.isPending ? "creator.modelQuoteLoading" : model || scenario.catalog.isError ? "creator.usagePricing" : "creator.noModels")}</span>
                     )}
                 </div>
                 <div className="pricing-card-actions">
