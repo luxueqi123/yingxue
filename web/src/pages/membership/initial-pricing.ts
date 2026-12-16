@@ -24,6 +24,8 @@ function append<Tag extends keyof HTMLElementTagNameMap>(parent: HTMLElement, ta
 // Only public per-period amounts are available here. Checkout stays in MembershipPage.
 export function showInitialPricing(styles: string) {
     if (!/^\/pricing\/?$/.test(location.pathname)) return;
+    const hints = document.querySelector<HTMLTemplateElement>("template#pricing-preloads");
+    if (hints) document.head.append(hints.content);
     const notice = document.getElementById("boot-recovery");
     const script = pagePlansElement();
     const catalog = script && parsePagePlans(script);

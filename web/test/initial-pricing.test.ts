@@ -30,9 +30,28 @@ const plan = {
 };
 const catalog = JSON.stringify({ plans: [plan, { ...plan, id: "personal", creditsAtPurchase: false }], usdCnyRate: "7" });
 let initial: string;
+let hints: string;
 
 beforeAll(async () => {
-    const inline = await buildPricingBootstrap(web);
+    const inline = await buildPricingBootstrap(web, [
+        "assets/pricing-screen-1Abcde_f.js",
+        "assets/pricing-screen-2Abcde-f.css",
+        "assets/pricing-shared-12345678.js",
+        "assets/pricing-shared-controls-12345678.js",
+        "assets/workspace-session-12345678.js",
+        "assets/session-controls-12345678.js",
+        "assets/pricing-reference-12345678.js",
+        "assets/pricing-studio-calculator-12345678.js",
+        "assets/canvas-editor-12345678.js",
+        "assets/workspace-startup-12345678.js",
+    ]);
+    hints = inline.split("<script>")[0];
+    expect(hints).toStartWith('<!--pricing-bootstrap:start--><template id="pricing-preloads">');
+    expect(hints).toEndWith("</template>");
+    expect(hints.match(/rel="modulepreload" crossorigin/g)).toHaveLength(5);
+    expect(hints).toContain('rel="preload" as="style" crossorigin href="/assets/pricing-screen-2Abcde-f.css"');
+    expect(hints).not.toMatch(/pricing-reference|pricing-studio-calculator|canvas-editor|workspace-startup/);
+    expect(inline).toEndWith("</script><!--pricing-bootstrap:end-->");
     initial = inline.match(/<script>([\s\S]+)<\/script>/)![1];
     expect(initial).not.toContain("import(");
     expect(initial).not.toContain("fetch(");
@@ -40,7 +59,7 @@ beforeAll(async () => {
 }, 30000);
 
 function openPage(path: string, data = catalog, locale = "zh-CN") {
-    const dom = new Window({ url: "https://canvas.example" + path });
+    const dom = new Window({ url: "https://canvas.example" + path, settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true } });
     const { document, location, localStorage } = dom;
     localStorage.setItem(INTERFACE_LOCALE_KEY, JSON.stringify({ state: { locale } }));
     const node = document.createElement("script");
@@ -49,7 +68,8 @@ function openPage(path: string, data = catalog, locale = "zh-CN") {
     node.textContent = data;
     document.head.append(node);
     const start = html.indexOf('<div id="root">');
-    document.body.innerHTML = html.slice(start, html.indexOf("<script>", start));
+    document.body.innerHTML = html.slice(start, html.indexOf("<script>", start)) + hints;
+    expect(document.querySelector('link[rel="modulepreload"],link[rel="preload"]')).toBeNull();
     let timer: () => void;
     const listeners = new Map<string, (event: { detail: { status: number } }) => void>();
     const scope = {
@@ -75,6 +95,19 @@ function openPage(path: string, data = catalog, locale = "zh-CN") {
     runInNewContext(initial, scope);
     return { dom, document, node, listeners, slow: () => timer() };
 }
+
+test("the raw static index activates pricing hints only on the pricing route", async () => {
+    for (const path of ["/welcome", "/assets/", "/canvas", "/inspirations/", "/", "/pricing/detail", "/pricing/", "/pricing?audience=team&months=3"]) {
+        const { dom, document } = openPage(path);
+        try {
+            const pricing = path === "/pricing/" || path.startsWith("/pricing?");
+            expect(document.head.querySelectorAll('link[rel="modulepreload"]')).toHaveLength(pricing ? 5 : 0);
+            expect(document.head.querySelectorAll('link[rel="preload"][as="style"]')).toHaveLength(pricing ? 1 : 0);
+        } finally {
+            await dom.happyDOM.abort();
+        }
+    }
+});
 
 test("the actual bundled script shows the quarterly price while all external modules are unavailable", async () => {
     const { dom, document, node, slow } = openPage("/pricing?audience=team&months=3");

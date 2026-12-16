@@ -178,6 +178,60 @@ test("打开页面自动检查，点一次更新直接提交目标版本", async
     expect(button("一键更新").disabled).toBe(true);
 });
 
+test("更新中回到前台立即读进度，旧请求不能覆盖成功状态，也不重复提交", async () => {
+    await mount();
+    await click("一键更新");
+    const hidden = Object.getOwnPropertyDescriptor(document, "hidden");
+    const visibility = async (value: boolean) => {
+        Object.defineProperty(document, "hidden", { configurable: true, value });
+        await act(async () => {
+            document.dispatchEvent(new Event("visibilitychange"));
+        });
+        await settle();
+    };
+    const adapter = apiClient.defaults.adapter;
+    if (typeof adapter !== "function") throw new Error("missing test adapter");
+    const reads = () => calls.filter((call) => call.url === endpoint);
+    const paused = Promise.withResolvers<void>();
+    let hold = true;
+    apiClient.defaults.adapter = async (config) => {
+        const response = await adapter(config);
+        if (hold && config.url === endpoint) {
+            hold = false;
+            await paused.promise;
+        }
+        return response;
+    };
+    try {
+        await visibility(true);
+        expect(reads()).toHaveLength(1);
+        await visibility(false);
+        await visibility(false);
+        expect(reads()).toHaveLength(2);
+        await visibility(true);
+        expect(reads()[1].signal?.aborted).toBe(true);
+        server = { ...server, currentVersion: "v2.0.0", updateAvailable: false, operation: { ...server.operation, phase: "succeeded" } };
+        await visibility(false);
+        expect(reads()).toHaveLength(3);
+        expect(host.textContent).toContain("更新成功");
+        paused.resolve();
+        await settle();
+        await visibility(true);
+        await visibility(false);
+        expect(host.textContent).toContain("更新成功");
+        expect(host.textContent).not.toContain("前置检查");
+        expect(button("一键更新").disabled).toBe(true);
+        expect(reads()).toHaveLength(3);
+        expect(calls.filter((call) => call.url === `${endpoint}/start`)).toHaveLength(1);
+        expect(calls.filter((call) => call.url === `${endpoint}/check`)).toHaveLength(1);
+    } finally {
+        paused.resolve();
+        apiClient.defaults.adapter = adapter;
+        if (hidden) Object.defineProperty(document, "hidden", hidden);
+        else Reflect.deleteProperty(document, "hidden");
+    }
+});
+
 test("等待安装包时显示同步记录，通过检查后允许一键更新", async () => {
     server = {
         ...server,
@@ -229,6 +283,30 @@ test("来源检测异步轮询，运行中锁定控件，失败详情可见", as
     expect(host.textContent).toContain("registry unavailable");
     expect(host.textContent).toContain("检测未通过");
     expect(button("官方直连GitHub + GHCR").disabled).toBe(false);
+});
+
+test("来源检测挂在后台时，切回页面只读检测结果", async () => {
+    await mount();
+    await click("测试连通性");
+    const hidden = Object.getOwnPropertyDescriptor(document, "hidden");
+    try {
+        Object.defineProperty(document, "hidden", { configurable: true, value: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+        server = { ...server, sourceProbe: { ...server.sourceProbe!, status: "succeeded", checks: [] } };
+        Object.defineProperty(document, "hidden", { configurable: true, value: false });
+        await act(async () => {
+            document.dispatchEvent(new Event("visibilitychange"));
+        });
+        await settle();
+        expect(button("检查更新").disabled).toBe(false);
+        expect(calls.filter((call) => call.url === `${endpoint}/sources/test`)).toHaveLength(1);
+        expect(calls.filter((call) => call.url === `${endpoint}/check`)).toHaveLength(1);
+        expect(calls.at(-1)?.method).toBe("get");
+        expect(calls.at(-1)?.url).toBe(endpoint);
+    } finally {
+        if (hidden) Object.defineProperty(document, "hidden", hidden);
+        else Reflect.deleteProperty(document, "hidden");
+    }
 });
 
 test("保存失败保留草稿，不假装配置已持久化", async () => {

@@ -35,22 +35,27 @@ RUN CANVAS_PACKAGED_INSPIRATIONS=1 bun --bun ./node_modules/vite/bin/vite.js bui
 RUN bun scripts/inspiration-content.mjs prepare --package /opt/canvas-inspiration-content/inspiration-content-v1.zip \
     && cd /opt/canvas-inspiration-content && sha256sum inspiration-content-v1.zip > SHA256SUMS
 
-# 分离实际构建出的媒体与每次发布都会变化的入口、脚本。不同 runner 的检出时间不能让未变的媒体重新下载。
+# COPY --link 会为缺失的父目录写入构建时间。预先准备完整路径，保证冷构建也能复用未变的媒体层。
 RUN mv dist /opt/canvas-public \
     && mkdir dist \
     && mv /opt/canvas-public/index.html /opt/canvas-public/assets dist/ \
-    && mv /opt/canvas-public/production-library /opt/canvas-public/brand /opt/canvas-public/showcase /opt/ \
-    && find /opt/production-library /opt/brand /opt/showcase /opt/canvas-public -exec touch -h -d @0 {} +
+    && for group in production-library brand showcase; do \
+        mkdir -p "/opt/layers/$group/opt/canvas-release" \
+        && mv "/opt/canvas-public/$group" "/opt/layers/$group/opt/canvas-release/" || exit 1; \
+    done \
+    && mkdir -p /opt/layers/public/opt \
+    && mv /opt/canvas-public /opt/layers/public/opt/canvas-release \
+    && find /opt/layers -exec touch -h -d @0 {} +
 
 # 运行镜像：nginx 托管静态前端，并在 Compose 中把 /api 转发到后端服务。
 FROM nginx:1.27-alpine
 
 ARG INSPIRATION_CONTENT_REPOSITORY=ddcat-ai/open-ai-canvas
 RUN printf '%s\n' "$INSPIRATION_CONTENT_REPOSITORY" > /opt/canvas-inspiration-repository
-COPY --link --from=web-build /opt/production-library /opt/canvas-release/production-library
-COPY --link --from=web-build /opt/brand /opt/canvas-release/brand
-COPY --link --from=web-build /opt/showcase /opt/canvas-release/showcase
-COPY --link --from=web-build /opt/canvas-public /opt/canvas-release
+COPY --link --from=web-build /opt/layers/production-library/ /
+COPY --link --from=web-build /opt/layers/brand/ /
+COPY --link --from=web-build /opt/layers/showcase/ /
+COPY --link --from=web-build /opt/layers/public/ /
 COPY --link --from=web-build /app/web/dist /opt/canvas-release
 COPY --from=web-build /opt/canvas-inspiration-content /opt/canvas-inspiration-content
 COPY --from=inspiration-installer /out/canvas-inspiration-store /usr/local/bin/canvas-inspiration-store

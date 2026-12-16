@@ -33,6 +33,12 @@ class PublicationTests(unittest.TestCase):
         self.put(self.html / '.canvas-assets-current', 'assets/previous.js\n')
         self.put(self.root / 'entrypoint.sh', (REPO / 'docker/canvas-web-entrypoint.sh').read_text('utf8'))
         self.put(self.bin / 'nginx', '#!/bin/sh\nexit 0\n')
+        # The packaged inspiration store is tested separately in docker/tests/inspiration-web.py.
+        self.put(self.root / 'SHA256SUMS', 'fixture  inspiration-content-v1.zip\n')
+        self.put(self.bin / 'canvas-inspiration-store', '''#!/bin/sh
+test "$1" = baseline && test "$2" = "${CANVAS_WEB_HTML_DIR%/}" && test "$3" = fixture &&
+    test "$4" = "$CANVAS_INSPIRATION_BUNDLE_DIR/inspiration-content-v1.zip"
+''')
         self.put(self.bin / 'cp', '''#!/bin/sh
 if test "${FAIL_COPY:-0}" = 1; then
   for arg do
@@ -52,6 +58,7 @@ done
 
     def run_publisher(self, fail_copy=False, trailing_slash=False, restrictive_umask=False):
         env = {'CANVAS_WEB_RELEASE_DIR': shell_path(self.release) + ('/' if trailing_slash else ''), 'CANVAS_WEB_HTML_DIR': shell_path(self.html),
+               'CANVAS_INSPIRATION_BUNDLE_DIR': shell_path(self.root), 'CANVAS_WEB_ROLLOUT_SLOT': '',
                'STAGE_USAGE_LOG': shell_path(self.root / 'stage-usage.log'), 'FAIL_COPY': '1' if fail_copy else '0',
                'PATH': f'{shell_path(self.bin)}:/usr/bin:/bin'}
         script = f'chmod +x {shlex.quote(shell_path(self.bin))}/*; '

@@ -43,11 +43,11 @@ export default function SystemUpdatePage() {
     const mountedRef = useRef(true);
 
     const load = useCallback(
-        async (initial = false) => {
+        async (initial = false, signal?: AbortSignal) => {
             if (initial) setLoading(true);
             try {
-                const next = await getSystemUpdateStatus();
-                if (!mountedRef.current) return;
+                const next = await getSystemUpdateStatus(signal);
+                if (!mountedRef.current || signal?.aborted) return;
                 setStatus(next);
                 setLoadError("");
                 setReconnecting(false);
@@ -59,7 +59,7 @@ export default function SystemUpdatePage() {
                     if (mountedRef.current) setStatus(checked);
                 }
             } catch (error) {
-                if (!mountedRef.current) return;
+                if (!mountedRef.current || signal?.aborted) return;
                 const errorMessage = error instanceof Error ? error.message : "读取系统更新状态失败";
                 setLoadError(errorMessage);
                 if (status && activePhases.has(status.operation.phase)) setReconnecting(true);
@@ -83,8 +83,33 @@ export default function SystemUpdatePage() {
 
     useEffect(() => {
         if (!status || (!activePhases.has(status.operation.phase) && status.sourceProbe?.status !== "running")) return;
-        const timer = window.setInterval(() => void load(false), 2500);
-        return () => window.clearInterval(timer);
+        // 后台标签可能被冻结。回到前台时只读进度，不重新检查或启动更新。
+        let pending: AbortController | undefined;
+        const poll = async () => {
+            if (document.hidden || pending) return;
+            const request = new AbortController();
+            pending = request;
+            try {
+                await load(false, request.signal);
+            } finally {
+                if (pending === request) pending = undefined;
+            }
+        };
+        const onVisibilityChange = () => {
+            if (document.hidden) {
+                pending?.abort();
+                pending = undefined;
+            } else {
+                void poll();
+            }
+        };
+        const timer = window.setInterval(() => void poll(), 2500);
+        document.addEventListener("visibilitychange", onVisibilityChange);
+        return () => {
+            window.clearInterval(timer);
+            document.removeEventListener("visibilitychange", onVisibilityChange);
+            pending?.abort();
+        };
     }, [load, status]);
 
     const operationActive = Boolean(status && (activePhases.has(status.operation.phase) || status.sourceProbe?.status === "running")) || sourceBusy;
