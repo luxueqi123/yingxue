@@ -112,13 +112,13 @@ test('a visitor request arriving after login cannot restore the visitor identity
     apiClient.defaults.proxy = false;
     try {
         await logout();
-        const initial = getAuthSession();
+        const cancelledVisitor = assert.rejects(getAuthSession(), { name: 'AbortError', message: '认证会话已变化' });
         await visitorReceived;
         await login({ username: 'login-probe', password: 'test-only-password' });
         const signedIn = getAuthSession();
         reply(visitorResponse, null);
         assert.equal((await signedIn).user?.id, 'signed-in-user');
-        assert.equal((await initial).user?.id, 'signed-in-user', 'initial hydrators also receive the current identity');
+        await cancelledVisitor;
         assert.equal((await getAuthSession()).user?.id, 'signed-in-user');
     } finally {
         await logout();
