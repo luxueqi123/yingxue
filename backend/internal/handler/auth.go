@@ -176,6 +176,8 @@ func RegisterAuthRoutes(r *gin.RouterGroup, svc *service.Service) {
 		ok(c, gin.H{"ok": true})
 	})
 	r.GET("/auth/session", func(c *gin.Context) {
+		c.Header("Cache-Control", "private, no-store")
+		includePricing := c.Query("include") == "team-pricing"
 		user, err := currentUser(c, svc)
 		if err != nil {
 			features, featureErr := svc.FeatureAvailability()
@@ -185,7 +187,7 @@ func RegisterAuthRoutes(r *gin.RouterGroup, svc *service.Service) {
 			}
 			referralSetting, referralErr := svc.PublicReferralSetting()
 			referralAvailable := referralErr == nil && referralSetting.Enabled && referralSetting.Mode == service.ReferralModeAll
-			ok(c, gin.H{
+			data := gin.H{
 				"user": nil,
 				"features": gin.H{
 					"welcomeEnabled":        features.WelcomeEnabled,
@@ -202,7 +204,17 @@ func RegisterAuthRoutes(r *gin.RouterGroup, svc *service.Service) {
 					"ecommerceVideoEnabled": features.EcommerceVideoEnabled,
 				},
 				"referralAvailable": referralAvailable,
-			})
+			}
+			if includePricing {
+				expected := c.GetHeader("X-Canvas-Expected-User")
+				// 会话失效与真正的游客都返回 user: null，只有后者可以读取访客目录。
+				if _, cookieErr := c.Request.Cookie(service.SessionCookieName); cookieErr == http.ErrNoCookie && (expected == "" || expected == "guest") {
+					if catalog, err := svc.ModelCatalogForGuest(); err == nil {
+						data["teamPricing"] = gin.H{"modelCatalog": catalog}
+					}
+				}
+			}
+			ok(c, data)
 			return
 		}
 		publicUser, err := svc.PublicAuthUser(user)
@@ -230,7 +242,23 @@ func RegisterAuthRoutes(r *gin.RouterGroup, svc *service.Service) {
 			failService(c, err)
 			return
 		}
-		ok(c, gin.H{"user": publicUser, "userGroup": svc.PublicUserGroupFor(user), "runtimeLimits": limits, "drawingEngine": drawingEngine, "features": features, "referralAvailable": referralAvailable})
+		data := gin.H{"user": publicUser, "userGroup": svc.PublicUserGroupFor(user), "runtimeLimits": limits, "drawingEngine": drawingEngine, "features": features, "referralAvailable": referralAvailable}
+		if includePricing {
+			pricing := gin.H{}
+			if features.TeamsEnabled {
+				if teams, err := svc.ListMyTeams(user.ID); err == nil {
+					pricing["teams"] = teams
+				}
+			}
+			if providers, err := svc.PaymentProviders(user); err == nil {
+				pricing["paymentProviders"] = gin.H{"providers": providers}
+			}
+			if catalog, err := svc.ModelCatalogForUser(user, nil); err == nil {
+				pricing["modelCatalog"] = catalog
+			}
+			data["teamPricing"] = pricing
+		}
+		ok(c, data)
 	})
 	r.GET("/channels/system", func(c *gin.Context) {
 		actor, err := currentUser(c, svc)

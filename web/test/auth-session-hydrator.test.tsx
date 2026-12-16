@@ -16,7 +16,8 @@ let session = async (): Promise<AuthSessionPayload> => ({ user: null });
 let apply = async (_payload: AuthSessionPayload): Promise<void> => {};
 const applied: AuthSessionPayload[] = [];
 const diagnostics: Array<{ code?: string }> = [];
-mock.module("@/services/api/auth", () => ({ getAuthSession: () => session(), invalidateAuthSessionCache: () => {} }));
+const includes: (string | undefined)[] = [];
+mock.module("@/services/api/auth", () => ({ getAuthSession: (include?: string) => { includes.push(include); return session(); }, invalidateAuthSessionCache: () => {} }));
 mock.module("@/lib/user-session", () => ({ applyUserSession: (payload: AuthSessionPayload) => { applied.push(payload); return apply(payload); } }));
 mock.module("@/lib/workspace-route-modules", () => ({ preloadWorkspaceRoute: () => {} }));
 mock.module("@/services/diagnostics/client-diagnostics", () => ({ recordDiagnosticEvent: (event: { code?: string }) => diagnostics.push(event) }));
@@ -42,6 +43,8 @@ afterEach(async () => {
     root = undefined;
     container?.remove();
     applied.length = 0;
+    includes.length = 0;
+    dom.history.replaceState(null, "", "/admin/settings/appearance");
     diagnostics.length = 0;
     session = async () => ({ user: null });
     apply = async () => {};
@@ -53,6 +56,21 @@ afterAll(() => {
         else Reflect.deleteProperty(globalThis, key);
     }
 });
+
+for (const [path, expected] of [
+    ["/pricing?audience=team", "team-pricing"],
+    ["/membership/?teamId=company", "team-pricing"],
+    ["/pricing?teamId=company&audience=home", undefined],
+    ["/membership?audience=team&purchase=credits", undefined],
+    ["/pricing", undefined],
+    ["/home?audience=team", undefined],
+] as const) {
+    test(`session pricing selection for ${path}`, async () => {
+        dom.history.replaceState(null, "", path);
+        await render();
+        expect(includes).toEqual([expected]);
+    });
+}
 
 test("a failed session read retains the recovery gate without inventing an anonymous session", async () => {
     session = async () => { throw new ApiError("unavailable", { status: 503 }); };

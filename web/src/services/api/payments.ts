@@ -1,5 +1,6 @@
 import { ApiError, compactApiParams, http } from "@/services/api/request";
 import type { CreateWorkbenchTaskInput } from "./workbench";
+import { normalizePaymentProviders, type PaymentProvidersResponse } from "./payment-providers";
 
 export type PaymentProvider = {
     id: "wechat-native" | "alipay-page-pay" | string;
@@ -134,22 +135,8 @@ export type AdminPaymentProvider = PaymentProvider & {
 };
 
 export async function listPaymentProviders(signal?: AbortSignal) {
-    const result = await http.get<{ providers: Array<Omit<PaymentProvider, "paymentMethods"> & { paymentMethods?: PaymentProvider["paymentMethods"] | null }> }>("/payments/providers", { signal, smallResponse: true });
-    // 原生单一方式渠道未返回扩展列表；在 API 边界补齐，调用方始终接收数组。
-    return {
-        providers: result.providers.map((provider): PaymentProvider => {
-            const ids = provider.paymentMethods ?? (provider.id === "alipay-page-pay" ? ["alipay"] : provider.id === "wechat-native" ? ["wxpay"] : []);
-            // 旧版仅提供方式 ID，新版清单提供名称与品牌图标。单渠道无方式时不向订单填充默认值。
-            const methods =
-                provider.methods ??
-                ids.map((id) => {
-                    if (id === "alipay") return { id, name: id, icon: "brand:alipay" };
-                    if (id === "wxpay") return { id, name: id, icon: "brand:wechat-pay" };
-                    return { id, name: id };
-                });
-            return { ...provider, paymentMethods: ids, methods };
-        }),
-    };
+    const result = await http.get<PaymentProvidersResponse>("/payments/providers", { signal });
+    return normalizePaymentProviders(result);
 }
 
 export function listTopupProducts(signal?: AbortSignal) {
@@ -207,7 +194,7 @@ export type PaymentCurrency = "CNY" | "USD";
 export type PaymentSettings = { defaultCurrency: PaymentCurrency; usdCnyRate: string };
 
 export function getPaymentSettings(signal?: AbortSignal) {
-    return http.get<{ settings: PaymentSettings }>("/payments/settings", { signal, smallResponse: true });
+    return http.get<{ settings: PaymentSettings }>("/payments/settings", { signal });
 }
 export function getAdminPaymentSettings() {
     return http.get<{ settings: PaymentSettings }>("/admin/payments/settings");

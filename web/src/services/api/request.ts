@@ -188,17 +188,13 @@ export function isStalledRead(error: unknown) {
         [axios.AxiosError.ECONNABORTED, axios.AxiosError.ETIMEDOUT, axios.AxiosError.ERR_NETWORK].includes(cause.code || "");
 }
 
-type ReadConfig = HttpRequestConfig & { smallResponse?: boolean };
-
-async function read<T>(url: string, { smallResponse, ...config }: ReadConfig = {}) {
+async function read<T>(url: string, config: HttpRequestConfig = {}) {
     const defaultDeadline = config.timeout === undefined;
-    // The deadline covers the full response body, including large tool catalogs
-    // over slower connections. Do not abort a healthy transfer after six seconds.
+    // Even small checkout responses can wait behind static assets on the same connection.
     const readConfig = defaultDeadline ? { ...config, timeout: 15_000 } : config;
     if (config?.signal?.aborted) throw new DOMException("请求已取消", "AbortError");
     try {
-        // 仅短小的结算信息提前结束首次等待，第二次仍留足完整响应时间。
-        return await send<T>("get", url, undefined, smallResponse && defaultDeadline ? { ...config, timeout: 6_000 } : readConfig);
+        return await send<T>("get", url, undefined, readConfig);
     } catch (error) {
         if (config?.signal?.aborted) throw new DOMException("请求已取消", "AbortError");
         // Retry one stalled idempotent read. Business failures, HTTP responses,
@@ -213,7 +209,7 @@ async function read<T>(url: string, { smallResponse, ...config }: ReadConfig = {
  * 拦截器仍挂在 `apiClient` 上；流式 fetch、媒体 blob 和渠道中转走各自边界。
  */
 export const http = {
-    get: <T>(url: string, config?: ReadConfig) => read<T>(url, config),
+    get: <T>(url: string, config?: HttpRequestConfig) => read<T>(url, config),
     post: <T>(url: string, data?: unknown, config?: HttpRequestConfig) => send<T>("post", url, data, config),
     put: <T>(url: string, data?: unknown, config?: HttpRequestConfig) => send<T>("put", url, data, config),
     patch: <T>(url: string, data?: unknown, config?: HttpRequestConfig) => send<T>("patch", url, data, config),

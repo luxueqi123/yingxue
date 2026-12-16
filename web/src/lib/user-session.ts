@@ -4,6 +4,8 @@ import { localForageStorage } from "@/lib/localforage-storage";
 import { projectImageParameters, imageParametersForSpec } from "./image-parameters";
 import { appQueryClient, clearUserQueryCache } from "@/lib/query-client";
 import { modelCatalogQuery } from "@/lib/model-catalog-query";
+import { teamKeys } from "@/lib/team-query-keys";
+import { normalizePaymentProviders } from "@/services/api/payment-providers";
 import { assertCurrentUserSession, captureUserSession, isUserSessionInvalidated, scopedLocalStorage, setActiveUserScope, withUserScopedPersistenceSuppressed, type UserSessionSnapshot } from "@/lib/user-scope";
 import { CANVAS_STORE_KEY, flushCanvasStorePersistence, useCanvasStore, withCanvasStorePersistenceSuppressed } from "@/stores/canvas/use-canvas-store";
 import { CANVAS_HISTORY_STORE_KEY, useCanvasHistoryStore } from "@/stores/canvas/use-canvas-history-store";
@@ -58,7 +60,7 @@ export function suspendUserSession() {
     clearResourceBlobCache();
 }
 
-export async function applyUserSession(payload: AuthSessionPayload, expectedSession: UserSessionSnapshot = captureUserSession(true)) {
+export async function applyUserSession(payload: AuthSessionPayload, expectedSession: UserSessionSnapshot = captureUserSession(true), receivedAt = Date.now()) {
     const generation = ++sessionGeneration;
     resetModelCatalog();
     const previousUserId = useUserStore.getState().user?.id || "";
@@ -85,7 +87,7 @@ export async function applyUserSession(payload: AuthSessionPayload, expectedSess
         useUserStore.getState().setFeatures(payload.features);
         useUserStore.getState().setReferralAvailable(payload.referralAvailable);
         installRemoteUserDataAutoSync();
-        await hydrateUserSessionData(payload, generation);
+        await hydrateUserSessionData(payload, generation, receivedAt);
         if (!isCurrentSession(generation, nextUserId)) return;
         useUserStore.getState().setHydrated(true);
     } catch (error) {
@@ -103,7 +105,7 @@ function resetUserScopedMemory() {
     useGlobalAgentStore.getState().reset();
 }
 
-async function hydrateUserSessionData(payload: AuthSessionPayload, generation: number) {
+async function hydrateUserSessionData(payload: AuthSessionPayload, generation: number, receivedAt: number) {
     const startedAt = performance.now();
     const userId = payload.user?.id || "";
     const [canvas, canvasHistory, assets, plugins] = await Promise.allSettled([
@@ -143,6 +145,12 @@ async function hydrateUserSessionData(payload: AuthSessionPayload, generation: n
     }
 
     if (isCurrentSession(generation, userId)) {
+        const pricing = payload.teamPricing;
+        // 模块加载与本地恢复也会消耗数据的有效期。
+        const options = { updatedAt: receivedAt };
+        if (userId && pricing?.teams) appQueryClient.setQueryData(teamKeys.list(userId), pricing.teams, options);
+        if (userId && pricing?.paymentProviders) appQueryClient.setQueryData(["purchase-methods", userId], normalizePaymentProviders(pricing.paymentProviders), options);
+        if (pricing?.modelCatalog) appQueryClient.setQueryData(modelCatalogQuery(userId).queryKey, pricing.modelCatalog, options);
         catalogInitialConfig = persistedConfig ? undefined : useConfigStore.getState().config;
         // 失败状态保留给页面重试，不把网络故障当成空模型目录。
         void refreshSystemChannels({ reuseFresh: true }).catch(() => {});

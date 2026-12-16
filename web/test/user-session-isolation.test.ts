@@ -174,15 +174,53 @@ describe("account identity across browser tabs", () => {
         expect(requests[1]?.headers?.["X-Canvas-Expected-User"]).toBe("user-b");
     });
 
+    test("shares a plain session without refetching it for a bundle and never replays cached pricing", async () => {
+        const requests: AxiosRequestConfig[] = [];
+        apiClient.request = (async (config: AxiosRequestConfig) => {
+            requests.push(config);
+            return response({ user: { id: "user-a" }, ...(config.params?.include && { teamPricing: { teams: [] } }) });
+        }) as typeof apiClient.request;
+        const plain = getAuthSession();
+        expect(getAuthSession("team-pricing")).toBe(plain);
+        await plain;
+        expect((await getAuthSession("team-pricing")).teamPricing).toBeUndefined();
+        expect(requests).toHaveLength(1);
+        expect(requests[0]?.params).toBeUndefined();
+        invalidateAuthSessionCache();
+        expect((await getAuthSession("team-pricing")).teamPricing).toEqual({ teams: [] });
+        expect(requests[1]?.params).toEqual({ include: "team-pricing" });
+        expect((await getAuthSession()).teamPricing).toBeUndefined();
+        expect(requests).toHaveLength(2);
+    });
+
+    for (const failure of ["503", "cancel", "invalidated", "timeout"] as const) {
+        test(`limits team session retries on ${failure}`, async () => {
+            const calls: AxiosRequestConfig[] = [];
+            apiClient.request = (async (config: AxiosRequestConfig) => {
+                calls.push(config);
+                if (failure === "invalidated") invalidateAuthSessionCache();
+                throw Object.assign(new Error("session unavailable"), {
+                    isAxiosError: true,
+                    code: failure === "cancel" ? "ERR_CANCELED" : "ECONNABORTED",
+                    response: failure === "503" ? { status: 503, data: { code: 503 } } : undefined,
+                });
+            }) as typeof apiClient.request;
+            const expected = failure === "503" ? { status: 503 } : failure === "timeout" ? { retryable: true } : { name: "AbortError" };
+            await expect(getAuthSession("team-pricing")).rejects.toMatchObject(expected);
+            expect(calls.map(({ params }) => params?.include)).toEqual(failure === "timeout" ? ["team-pricing", undefined] : ["team-pricing"]);
+            expect(calls.every(({ timeout }) => timeout === 15_000)).toBe(true);
+        });
+    }
+
     test("does not let an invalidated auth-session response overwrite the new cache or pending request", async () => {
         const first = deferred<ReturnType<typeof response>>();
         const second = deferred<ReturnType<typeof response>>();
         let calls = 0;
         apiClient.request = (async () => (++calls === 1 ? first.promise : second.promise)) as typeof apiClient.request;
-        const oldSession = getAuthSession();
+        const oldSession = getAuthSession("team-pricing");
         invalidateAuthSessionCache();
         const nextSession = getAuthSession();
-        first.resolve(response({ user: { id: "old-user" } }));
+        first.resolve(response({ user: { id: "old-user" }, teamPricing: { teams: [{ id: "old-team" }] } }));
         await expect(oldSession).rejects.toMatchObject({ name: "AbortError" });
         expect(getAuthSession()).toBe(nextSession);
         second.resolve(response({ user: { id: "new-user" } }));

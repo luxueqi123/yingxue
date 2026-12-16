@@ -4,11 +4,14 @@ import type { BillingOrder, CreditLedgerEntry } from "@/services/api/wallet";
 import type { GenerationTask, TaskStatus } from "@/services/api/task-center";
 import type { CanvasDrawingEngineSetting } from "@/lib/canvas/canvas-drawing-engine";
 import type { FeatureAvailability } from "@/stores/use-user-store";
-import { http, apiBaseURL } from "@/services/api/request";
+import { http, apiBaseURL, isStalledRead } from "@/services/api/request";
 import type { OSSConnectionTestInput, OSSConnectionTestResult, OSSProvider, S3Preset } from "@/lib/oss-settings";
 import type { VerificationPolicy } from "./verification";
 import type { CaptchaProof, PublicCaptchaSetting } from "./captcha";
 import type { AccountFileStorageUsage } from "@/services/api/resources";
+import type { TeamSummary } from "./teams";
+import type { PaymentProvidersResponse } from "./payment-providers";
+import type { ModelCatalogResponse } from "./logical-models";
 let authSessionRequest: Promise<AuthSessionPayload> | null = null;
 let authSessionCache: { payload: AuthSessionPayload; expiresAt: number } | null = null;
 let authSessionGeneration = 0;
@@ -54,6 +57,11 @@ export type AdminUser = LocalUser & {
 };
 export type AuthSessionPayload = {
   user: LocalUser | null;
+  teamPricing?: {
+    teams?: TeamSummary[];
+    paymentProviders?: PaymentProvidersResponse;
+    modelCatalog?: ModelCatalogResponse;
+  };
   runtimeLimits?: RuntimeLimits;
   drawingEngine?: CanvasDrawingEngineSetting;
   features?: Partial<FeatureAvailability>;
@@ -541,16 +549,30 @@ export function oidcLoginURL(next: string, acceptedTerms: boolean) {
     return `${base}/auth/oidc/start?${query}`;
 }
 
-export function getAuthSession() {
+async function readAuthSession(generation: number, include?: "team-pricing") {
+    if (!include) return http.get<AuthSessionPayload>("/auth/session", { session: "public" });
+    // 显式超时关闭通用 GET 重试，把唯一一次重试留给不带附载的会话。
+    const config = { session: "public", timeout: 15_000 } as const;
+    try {
+        return await http.get<AuthSessionPayload>("/auth/session", { ...config, params: { include } });
+    } catch (error) {
+        if (generation !== authSessionGeneration) throw new DOMException("认证会话已变化", "AbortError");
+        if (!isStalledRead(error)) throw error;
+        return http.get<AuthSessionPayload>("/auth/session", config);
+    }
+}
+
+export function getAuthSession(include?: "team-pricing") {
     const now = Date.now();
     if (authSessionCache && authSessionCache.expiresAt > now) return Promise.resolve(authSessionCache.payload);
     if (authSessionRequest) return authSessionRequest;
     const generation = authSessionGeneration;
-    const pending = http
-        .get<AuthSessionPayload>("/auth/session", { session: "public" })
+    const pending = readAuthSession(generation, include)
         .then((payload) => {
             if (generation !== authSessionGeneration) throw new DOMException("认证会话已变化", "AbortError");
-            authSessionCache = { payload, expiresAt: Date.now() + 5_000 };
+            // 附载只用于本次恢复，后续会话读取不重放旧报价依赖。
+            const { teamPricing, ...session } = payload;
+            authSessionCache = { payload: session, expiresAt: Date.now() + 5_000 };
             return payload;
         })
         .finally(() => {

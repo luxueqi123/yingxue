@@ -6213,7 +6213,13 @@ paths:
       tags:
       - auth
       summary: 当前登录会话
-      description: 登录时 data 包含 user、runtimeLimits、drawingEngine、features 和 referralAvailable（是否显示推广中心入口）。
+      description: 登录时 data 包含 user、userGroup、runtimeLimits、drawingEngine、features 和 referralAvailable（是否显示推广中心入口）。响应禁止缓存。
+      parameters:
+        - name: include
+          in: query
+          required: false
+          schema: { type: string, enum: [team-pricing] }
+          description: 按需返回 data.teamPricing。teams、paymentProviders、modelCatalog 分别沿用 GET /teams、/payments/providers、/model-catalog 的 data 结构。团队未开放时省略 teams。无会话 Cookie 且预期身份为空或 guest 的游客仅可读取访客目录。会话失效或身份不符时省略 teamPricing。单项失败省略该项，成功的空数组保留。
       responses:
         "200":
           $ref: "#/components/responses/Envelope"

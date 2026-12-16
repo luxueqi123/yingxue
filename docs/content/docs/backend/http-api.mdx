@@ -827,6 +827,12 @@ Token 报价的 `estimated` 为 `true`，`quantity` 是预留 Token 数。`inten
 
 `GET /auth/session` 增加 `userGroup`：`{ code, name, badgeLabel, badgeStyle, ratioBasisPoints }`，分组配置缺失时为 `null`。用户对象增加 `userGroup`（空串表示 `default`）。
 
+团队定价页可请求 `GET /auth/session?include=team-pricing`，随会话读取可选的 `data.teamPricing`。会话响应使用 `Cache-Control: private, no-store`。默认请求不读取定价数据。
+
+- 登录后，`teams`、`paymentProviders` 和 `modelCatalog` 分别沿用 `GET /teams`、`GET /payments/providers` 和 `GET /model-catalog` 的 `data` 结构与权限。团队功能关闭时省略 `teams`，模型目录按当前用户组返回。
+- 未携带会话 Cookie 且 `X-Canvas-Expected-User` 为空或 `guest` 时，仅返回访客 `modelCatalog`。会话失效或预期账号不符时仍返回 `user: null`，省略 `teamPricing`。
+- 单项读取失败时省略该项，其他项与会话照常返回。客户端仅对当前身份有权读取的缺项单独请求。空数组表示读取成功。
+
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/admin/user-groups` | 分组列表，含 `isDefault`、`channelIds`、`modelOverrides`、`userCount` |
@@ -1575,7 +1581,7 @@ JSON 文件由制作设置页读写。导入后生成属于接收方的新 ID �
 
 ## 前端读取超时与恢复
 
-业务 JSON 仍通过 `request.ts` 的唯一 `apiClient` / `http` 入口解包。未单独指定超时的 `http.get` 每次等待最多 6 秒；只有未取得 HTTP 响应的超时或网络传输失败允许再读一次。第二次仍失败则向页面抛出实际错误，不能以空列表或假成功代替。调用方取消立即保留取消语义；显式超时、HTTP 拒绝与业务错误不会自动重试。
+业务 JSON 通过 `request.ts` 的 `http` 入口解包。未单独指定超时的 `http.get` 每次等待最多 15 秒，团队、席位和支付查询也使用相同的期限。只有未取得 HTTP 响应的超时或网络传输失败允许再读一次。第二次仍失败则向页面抛出实际错误，不能以空列表或假成功代替。调用方取消立即保留取消语义。显式超时、HTTP 拒绝、业务错误和写操作不会自动重试。
 
 会话恢复沿用上述只读恢复策略，并继续合并同时发出的请求、检查登录身份版本。创建、保存、上传、扣费、删除等写入请求不因页面预取自动重放；SSE、媒体读取和模型渠道仍走各自的协议边界。
 

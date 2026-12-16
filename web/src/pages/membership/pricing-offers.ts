@@ -1,4 +1,5 @@
 import { estimatePaymentCharge, formatPaymentAmount, parsePaymentRateMicros } from "@/lib/payment-options";
+import { pricingMode } from "@/lib/pricing-mode";
 import type { MembershipPlan } from "@/services/api/membership";
 import type { PublicChannelModelPriceTier } from "@/services/api/logical-models";
 
@@ -10,9 +11,7 @@ export const periods = [
 ] as const;
 
 export function pricingSelection(params: URLSearchParams, exchangeRate?: string) {
-    const shopMode = params.get("purchase") === "credits";
-    const homeMode = !shopMode && params.get("audience") === "home";
-    const teamMode = !shopMode && !homeMode && (params.get("audience") === "team" || Boolean(params.get("teamId")));
+    const { shopMode, homeMode, teamMode } = pricingMode(params);
     const period = Number(params.get("months")) || 12;
     const months = homeMode ? 3 : periods.some((p) => p.months === period) ? period : 12;
     const displayCurrency: DisplayCurrency | undefined = parsePaymentRateMicros(exchangeRate) ? (params.get("currency") === "USD" ? "USD" : "CNY") : undefined;

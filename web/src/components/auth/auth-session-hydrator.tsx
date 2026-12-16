@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getAuthSession, invalidateAuthSessionCache } from "@/services/api/auth";
 import { WorkspaceErrorState } from "@/components/layout/workspace-state";
 import { appQueryClient, clearUserQueryCache } from "@/lib/query-client";
+import { pricingMode } from "@/lib/pricing-mode";
 import { PageResourceError } from "@/lib/module-preload";
 import { PageResourceErrorState } from "@/components/layout/page-resource-error-state";
 import { assertCurrentUserSession, captureUserSession, isUserSessionInvalidated, subscribeUserSessionInvalidation } from "@/lib/user-scope";
@@ -43,7 +44,10 @@ export function AuthSessionHydrator({ children, sessionOptional = false }: { chi
                     suspendUserSession();
                 }
                 phase = "session";
-                const payload = await getAuthSession();
+                const { pathname, search } = window.location;
+                const teamPricing = /^\/(?:pricing|membership)\/?$/.test(pathname) && pricingMode(new URLSearchParams(search)).teamMode;
+                const payload = await getAuthSession(teamPricing ? "team-pricing" : undefined);
+                const receivedAt = Date.now();
                 phase = "workspace";
                 if (!isCurrent()) return;
                 assertCurrentUserSession(session, true);
@@ -58,7 +62,7 @@ export function AuthSessionHydrator({ children, sessionOptional = false }: { chi
                 const { applyUserSession } = await import("@/lib/user-session");
                 if (!isCurrent()) return;
                 assertCurrentUserSession(session, true);
-                await applyUserSession(payload, session);
+                await applyUserSession(payload, session, receivedAt);
                 if (!isCurrent()) return;
                 recordDiagnosticEvent({
                     category: "navigation",

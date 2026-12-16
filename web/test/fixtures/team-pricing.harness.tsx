@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 
-const dom = new Window({ url: "https://canvas.example/pricing" });
+const dom = new Window({ url: "https://canvas.example/pricing?audience=team&months=3" });
 for (const [key, value] of Object.entries({
     window: dom,
     document: dom.document,
@@ -62,8 +62,8 @@ const plan: MembershipPlan = {
 const owner: TeamSummary = { id: "owned-company", name: "创作公司", ownerUserId: "buyer", role: "owner", membershipId: "owner-membership" };
 const createdAt = "2026-11-17T10:47:32+08:00";
 
-async function waitFor(check: () => boolean) {
-    for (let attempt = 0; attempt < 80 && !check(); attempt++) {
+async function waitFor(check: () => boolean, attempts = 80) {
+    for (let attempt = 0; attempt < attempts && !check(); attempt++) {
         await act(() => new Promise<void>((resolve) => setTimeout(resolve, 10)));
     }
     expect(check()).toBe(true);
@@ -75,16 +75,19 @@ function button(scope: ParentNode, label: string) {
     return found!;
 }
 
-async function renderPricing(options: { companies?: TeamSummary[]; failure?: "teams" | "seats" | "network" | "plans" | "session"; usdCnyRate?: string; teamId?: string; recheckOwner?: boolean; pendingOrder?: boolean } = {}) {
+async function renderPricing(
+    options: { companies?: TeamSummary[]; failure?: "teams" | "seats" | "network" | "plans" | "session" | "bundle"; usdCnyRate?: string; teamId?: string; recheckOwner?: boolean; pendingOrder?: boolean; bundle?: "full" | "partial" | "guest" } = {},
+) {
     const previousStore = useUserStore.getState();
     const previousAdapter = apiClient.defaults.adapter;
     const buyer = { id: "buyer", username: "buyer", displayName: "采购用户", role: "user", status: "active", createdAt, updatedAt: createdAt } as const;
     const features = { ...previousStore.features, teamsEnabled: true };
-    const restoreSession = options.failure === "session";
+    const restoreSession = options.failure === "session" || options.failure === "bundle" || Boolean(options.bundle);
     useUserStore.setState({ hydrated: !restoreSession, user: restoreSession ? null : buyer, features });
     await i18n.changeLanguage("zh-CN");
     let failure = options.failure;
     const requests: string[] = [];
+    const sessionReads: { include?: string; timeout?: number }[] = [];
     let finishTeams!: () => void;
     const pendingTeams = new Promise<void>((resolve) => {
         finishTeams = resolve;
@@ -94,15 +97,25 @@ async function renderPricing(options: { companies?: TeamSummary[]; failure?: "te
     apiClient.defaults.adapter = async (request) => {
         const path = request.url!;
         requests.push(path);
-        if ((failure === "network" && ["/teams", "/payments/providers", "/model-catalog"].includes(path)) || (failure === "session" && path === "/auth/session")) {
+        if (path === "/auth/session") sessionReads.push({ include: request.params?.include, timeout: request.timeout });
+        if ((failure === "network" && ["/teams", "/payments/providers", "/model-catalog"].includes(path)) || (path === "/auth/session" && (failure === "session" || (failure === "bundle" && request.params?.include)))) {
             throw Object.assign(new Error("request timed out"), { code: "ECONNABORTED", isAxiosError: true });
         }
         const response = (data: unknown, code = 0, msg = "") => ({ status: 200, statusText: "OK", config: request, headers: {}, data: { code, data, msg } });
         switch (path) {
             case "/banner-announcements":
                 return response({ banners: [] });
-            case "/auth/session":
-                return response({ user: buyer, features });
+            case "/auth/session": {
+                if (failure !== "bundle" && request.params?.include !== "team-pricing") unexpected.push("missing team-pricing");
+                const teamPricing = options.bundle && {
+                    teams: [owner],
+                    ...(options.bundle !== "partial" && {
+                        paymentProviders: { providers: [{ id: "alipay-page-pay", name: "支付宝", enabled: true, pluginEnabled: true, configured: true, settlementCurrency: "CNY", paymentMethods: null }] },
+                        modelCatalog: { source: "system", channels: [] },
+                    }),
+                };
+                return response({ user: options.bundle === "guest" ? null : buyer, features, teamPricing });
+            }
             case "/public/membership-plans":
                 return failure === "plans" ? response(null, 503, "公开方案读取失败") : response({ plans: [plan], usdCnyRate: options.usdCnyRate });
             case "/membership":
@@ -179,6 +192,7 @@ async function renderPricing(options: { companies?: TeamSummary[]; failure?: "te
         host,
         card,
         requests,
+        sessionReads,
         orders,
         finishTeams,
         recover: () => {
@@ -298,7 +312,8 @@ test("one retry restores an interrupted login, company, seats, payment and model
         });
         page.recover();
         await act(async () => button(page.host, i18n.t("common.retry")).click());
-        await waitFor(() => Boolean(page.host.textContent?.includes("支付宝") && page.host.textContent.includes(owner.name) && !page.buy().disabled));
+        // 首次恢复还需动态加载工作区、画布与存储模块。
+        await waitFor(() => Boolean(page.host.textContent?.includes("支付宝") && page.host.textContent.includes(owner.name) && !page.buy().disabled), 400);
         expect(page.host.querySelector('[role="alert"]')).toBeNull();
         expect(page.requests.filter((path) => path === "/auth/session")).toHaveLength(3);
         for (const path of ["/model-catalog", "/teams", "/teams/owned-company/seats", "/payments/providers"]) {
@@ -306,6 +321,56 @@ test("one retry restores an interrupted login, company, seats, payment and model
         }
         expect(page.requests).not.toContain("/public/membership-plans");
         expect(page.orders).toHaveLength(0);
+    } finally {
+        await page.close();
+    }
+});
+
+test("a stalled bundle retries once without pricing and restores each standalone read", async () => {
+    const page = await renderPricing({ companies: [owner], failure: "bundle" });
+    try {
+        await waitFor(() => Boolean(page.card() && page.host.textContent?.includes(owner.name) && !page.buy().disabled), 400);
+        expect(page.sessionReads).toEqual([
+            { include: "team-pricing", timeout: 15_000 },
+            { include: undefined, timeout: 15_000 },
+        ]);
+        for (const path of ["/model-catalog", "/teams", "/teams/owned-company/seats", "/payments/providers"]) {
+            expect(page.requests.filter((url) => url === path)).toHaveLength(1);
+        }
+        expect(page.orders).toHaveLength(0);
+    } finally {
+        await page.close();
+    }
+});
+
+for (const bundle of ["full", "partial"] as const) {
+    test(`a ${bundle} session bundle reads only missing data and always checks company seats`, async () => {
+        const page = await renderPricing({ bundle });
+        try {
+            await waitFor(() => Boolean(page.card() && page.host.textContent?.includes(owner.name) && !page.buy().disabled));
+            expect(page.requests.filter((path) => path === "/auth/session")).toHaveLength(1);
+            expect(page.requests).not.toContain("/teams");
+            expect(page.requests.filter((path) => path === "/teams/owned-company/seats")).toHaveLength(1);
+            for (const path of ["/payments/providers", "/model-catalog"]) {
+                expect(page.requests.filter((url) => url === path)).toHaveLength(bundle === "full" ? 0 : 1);
+            }
+            expect(client.getQueryData(["purchase-methods", "buyer"])).toMatchObject({ providers: [{ methods: [{ id: "alipay" }] }] });
+            expect(client.getQueryData(["pricing-model-catalog", null])).toBeUndefined();
+        } finally {
+            await page.close();
+        }
+    });
+}
+
+test("a guest session ignores private bundle fields and restores only the guest catalog", async () => {
+    const page = await renderPricing({ bundle: "guest" });
+    try {
+        await waitFor(() => useUserStore.getState().hydrated && !!page.card());
+        expect(client.getQueryData(["pricing-model-catalog", null])).toEqual({ source: "system", channels: [] });
+        expect(client.getQueryData(["pricing-model-catalog", "buyer"])).toBeUndefined();
+        expect(client.getQueriesData({ queryKey: ["teams"] }).every(([, data]) => data === undefined)).toBe(true);
+        expect(client.getQueriesData({ queryKey: ["purchase-methods"] }).every(([, data]) => data === undefined)).toBe(true);
+        for (const path of ["/teams", "/teams/owned-company/seats", "/payments/providers", "/model-catalog"]) expect(page.requests).not.toContain(path);
     } finally {
         await page.close();
     }

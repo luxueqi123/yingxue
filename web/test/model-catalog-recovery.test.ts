@@ -136,6 +136,23 @@ test("工作区同步与团队定价共用进行中的目录读取，切换账�
     expect(get).toHaveBeenCalledTimes(2);
 });
 
+test("会话附载按收到时刻计算有效期，切换账号后不复用", async () => {
+    const user = { id: "catalog-user-a", username: "a", displayName: "a", role: "user", status: "active", createdAt: "", updatedAt: "" } as const;
+    const receivedAt = Date.now() - 35_000;
+    await applyUserSession({ user, teamPricing: { teams: [], paymentProviders: { providers: [] }, modelCatalog: catalog("bundle") } }, undefined, receivedAt);
+    const keys = [["teams", user.id, "list"], ["purchase-methods", user.id], modelCatalogQuery(user.id).queryKey];
+    for (const key of keys) expect(appQueryClient.getQueryState(key)?.dataUpdatedAt).toBe(receivedAt);
+    expect(await appQueryClient.fetchQuery(modelCatalogQuery(user.id))).toEqual(catalog("bundle"));
+    enter("catalog-user-b");
+    for (const key of keys) expect(appQueryClient.getQueryData(key)).toBeUndefined();
+});
+
+test("本地恢复耗尽附载目录有效期时，启动同步正常重读", async () => {
+    await applyUserSession({ user: null, teamPricing: { modelCatalog: catalog("expired") } }, undefined, Date.now() - 65_000);
+    expect(await appQueryClient.fetchQuery(modelCatalogQuery())).toEqual(catalog("original"));
+    expect(get).toHaveBeenCalledTimes(1);
+});
+
 test("首次目录仍在加载时修改设置，结果到达不覆盖用户编辑", async () => {
     const pending = deferred<ModelCatalogResponse>();
     get.mockReturnValueOnce(pending.promise);
