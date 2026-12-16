@@ -24,7 +24,8 @@ function buildQuickPresets(minCredits: number, maxCredits: number, stepCredits: 
 
 export default function CreditShop({ displayCurrency, exchangeRate }: { displayCurrency?: DisplayCurrency; exchangeRate?: string }) {
     const { t, i18n } = useTranslation();
-    const userId = useUserStore((state) => state.user?.id);
+    const hydrated = useUserStore((state) => state.hydrated);
+    const userId = useUserStore((state) => (state.hydrated ? state.user?.id : undefined));
     const client = useQueryClient();
     const location = useLocation();
     const navigate = useNavigate();
@@ -51,7 +52,7 @@ export default function CreditShop({ displayCurrency, exchangeRate }: { displayC
             await Promise.all([client.invalidateQueries({ queryKey: ["wallet"] }), client.invalidateQueries({ queryKey: ["credit-shop-products", userId] })]);
         },
     });
-    const purchasable = customActive ? Boolean(currentQuote) : Boolean(fixed?.canPurchase && (!userId || account.data));
+    const purchasable = hydrated && (customActive ? Boolean(currentQuote) : Boolean(fixed?.canPurchase && (!userId || account.data)));
     function buy() {
         if (!productId || amount === undefined || !purchasable) return;
         if (!userId) {

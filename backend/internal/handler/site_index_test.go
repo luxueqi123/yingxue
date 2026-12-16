@@ -1,15 +1,81 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"infinite-canvas/backend/internal/model"
 	"infinite-canvas/backend/internal/service"
 )
+
+func TestSiteIndexPublicMembershipCatalog(t *testing.T) {
+	f := newCommunityHTTPFixture(t, "")
+	path := filepath.Join(t.TempDir(), "index.html")
+	if err := os.WriteFile(path, []byte("<head>"+siteMetadataStart+siteMetadataEnd+"</head>"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CANVAS_WEB_INDEX_PATH", path)
+	RegisterSiteIndexRoutes(f.router, f.svc)
+	setCredits := func(enabled bool) {
+		t.Helper()
+		features := gin.H{"creditsEnabled": enabled, "customChannelsEnabled": false}
+		communityHTTPData(t, f.request(t, "PATCH", "/api/admin/settings/features", features, "admin", nil), 200, nil)
+	}
+	setCredits(true)
+	const name = `</script><script>unsafe()</script>&"`
+	if err := f.db.Create(&[]model.MembershipPlan{
+		{ID: "visible-plan", Name: name, Enabled: true},
+		{ID: "hidden-plan", Name: "disabled"},
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]any
+	communityHTTPData(t, f.request(t, "GET", "/api/public/membership-plans", nil, "", nil), 200, &want)
+	if len(want) != 2 || want["plans"] == nil || want["usdCnyRate"] == nil {
+		t.Fatalf("unexpected public catalog fields: %v", want)
+	}
+	const tag = `<script type="application/json" id="public-membership-plans">`
+	check := func(uri string, injected bool) {
+		t.Helper()
+		res := f.request(t, "GET", "/index.html", nil, "admin", map[string]string{"X-Canvas-Original-Uri": uri})
+		body := res.Body.String()
+		if res.Code != 200 || res.Header().Get("Cache-Control") != "no-cache, must-revalidate" || !strings.Contains(body, "<title>") {
+			t.Fatalf("%s: unexpected index response %d %s", uri, res.Code, body)
+		}
+		_, after, found := strings.Cut(body, tag)
+		if found != injected || strings.Contains(body, "hidden-plan") || strings.Contains(body, "<script>unsafe()") {
+			t.Fatalf("%s: unexpected catalog markup %s", uri, body)
+		}
+		if !injected {
+			return
+		}
+		raw, _, closed := strings.Cut(after, "</script>")
+		var got map[string]any
+		if !closed || !strings.Contains(raw, "visible-plan") || json.Unmarshal([]byte(raw), &got) != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s: catalog differs from public API: %s", uri, raw)
+		}
+	}
+	for _, uri := range []string{"/pricing", "/membership", "/pricing/?ref=a", "/membership/?ref=b"} {
+		check(uri, true)
+	}
+	for _, uri := range []string{"/", "/pricing/detail", "/login?next=/membership"} {
+		check(uri, false)
+	}
+	setCredits(false)
+	check("/pricing", false)
+	setCredits(true)
+	if err := f.db.Migrator().DropTable(&model.MembershipPlan{}); err != nil {
+		t.Fatal(err)
+	}
+	check("/membership", false)
+}
 
 func TestSiteIndexHeadUsesGetFallback(t *testing.T) {
 	t.Setenv("CANVAS_WEB_INDEX_PATH", filepath.Join(t.TempDir(), "missing.html"))

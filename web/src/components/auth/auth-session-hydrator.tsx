@@ -10,6 +10,7 @@ import { assertCurrentUserSession, captureUserSession, isUserSessionInvalidated,
 import { preloadWorkspaceRoute } from "@/lib/workspace-route-modules";
 import { useUserStore } from "@/stores/use-user-store";
 import { recordDiagnosticEvent } from "@/services/diagnostics/client-diagnostics";
+import { SessionRetryContext } from "./session-retry-context";
 
 export function AuthSessionHydrator({ children, sessionOptional = false }: { children: ReactNode; sessionOptional?: boolean }) {
     const [recoveryFailed, setRecoveryFailed] = useState<"session" | "workspace" | PageResourceError | null>(null);
@@ -91,13 +92,20 @@ export function AuthSessionHydrator({ children, sessionOptional = false }: { chi
 
     useEffect(() => {
         if (recoveryFailed !== "session") return;
+        const retryWhenVisible = () => {
+            if (document.visibilityState === "visible") retryRestore();
+        };
         window.addEventListener("online", retryRestore);
-        return () => window.removeEventListener("online", retryRestore);
+        document.addEventListener("visibilitychange", retryWhenVisible);
+        return () => {
+            window.removeEventListener("online", retryRestore);
+            document.removeEventListener("visibilitychange", retryWhenVisible);
+        };
     }, [recoveryFailed, retryRestore]);
 
     if (recoveryFailed && !sessionOptional) {
         if (recoveryFailed instanceof PageResourceError) return <PageResourceErrorState error={recoveryFailed} onRetry={retryRestore} />;
         return <WorkspaceErrorState title={recoveryFailed === "session" ? "登录状态恢复失败" : "工作区初始化失败"} description="工作区已暂停，请重试。" onRetry={retryRestore} />;
     }
-    return children;
+    return <SessionRetryContext.Provider value={recoveryFailed ? retryRestore : null}>{children}</SessionRetryContext.Provider>;
 }

@@ -9,6 +9,18 @@ import (
 	"strconv"
 )
 
+func publicMembershipCatalog(svc *service.Service) (gin.H, error) {
+	plans, err := svc.PublicMembershipPlans()
+	if err != nil {
+		return nil, err
+	}
+	rate, err := svc.PublicDisplayUSDCNYRate()
+	if err != nil {
+		return nil, err
+	}
+	return gin.H{"plans": plans, "usdCnyRate": rate}, nil
+}
+
 func registerMembershipRoutes(r *gin.RouterGroup, svc *service.Service) {
 	r.POST("/membership/home/trial", func(c *gin.Context) {
 		user, err := currentUser(c, svc)
@@ -137,17 +149,12 @@ func registerMembershipRoutes(r *gin.RouterGroup, svc *service.Service) {
 	r.GET("/membership/renewals/:id", renewal)
 	r.DELETE("/membership/renewals/:id", renewal)
 	r.GET("/public/membership-plans", func(c *gin.Context) {
-		plans, err := svc.PublicMembershipPlans()
+		catalog, err := publicMembershipCatalog(svc)
 		if err != nil {
 			failService(c, err)
 			return
 		}
-		rate, err := svc.PublicDisplayUSDCNYRate()
-		if err != nil {
-			failService(c, err)
-			return
-		}
-		ok(c, gin.H{"plans": plans, "usdCnyRate": rate})
+		ok(c, catalog)
 	})
 	r.GET("/membership", func(c *gin.Context) {
 		user, err := currentUser(c, svc)

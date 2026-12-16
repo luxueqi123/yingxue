@@ -1,7 +1,27 @@
 import { expect, test } from "bun:test";
 import { refreshFeatureAvailability } from "@/lib/user-session";
 import { apiClient } from "@/services/api/request";
-import { useUserStore, defaultFeatureAvailability } from "@/stores/use-user-store";
+import { useUserStore, defaultFeatureAvailability, selectNavigationFeatures } from "@/stores/use-user-store";
+
+test("external integrations stay hidden until confirmed by the site", () => {
+    const state = useUserStore.getState();
+    try {
+        const hidden = { customChannelsEnabled: false, creatorMcpEnabled: false };
+        const enabled = { customChannelsEnabled: true, creatorMcpEnabled: true };
+        expect(defaultFeatureAvailability).toMatchObject(enabled);
+        useUserStore.setState({ hydrated: false, features: defaultFeatureAvailability });
+        expect(selectNavigationFeatures(useUserStore.getState())).toMatchObject(hidden);
+        state.setHydrated(true);
+        expect(selectNavigationFeatures(useUserStore.getState())).toMatchObject(enabled);
+        state.setHydrated(false);
+        expect(selectNavigationFeatures(useUserStore.getState())).toMatchObject(hidden);
+        state.setFeatures(hidden);
+        state.setHydrated(true);
+        expect(selectNavigationFeatures(useUserStore.getState())).toMatchObject(hidden);
+    } finally {
+        useUserStore.setState(state);
+    }
+});
 
 test("concurrent feature reads share transport and never apply the previous account's response", async () => {
     const original = apiClient.defaults.adapter;

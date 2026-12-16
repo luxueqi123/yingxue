@@ -2,6 +2,7 @@ package handler
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"html"
 	"log"
@@ -93,7 +94,19 @@ func serveSiteIndex(c *gin.Context, svc *service.Service, template *indexTemplat
 		log.Printf("site index appearance lookup failed: %v", appearanceErr)
 		appearance = nil
 	}
-	block := renderSiteMetadata(requestOrigin(c), siteCanonicalPath(c), appearance)
+	path := siteCanonicalPath(c)
+	block := renderSiteMetadata(requestOrigin(c), path, appearance)
+	switch strings.TrimSuffix(path, "/") {
+	case "/pricing", "/membership":
+		if catalog, err := publicMembershipCatalog(svc); err == nil {
+			// Marshal 默认转义 HTML 特殊字符，套餐文案中的 </script> 不会闭合标签。
+			if data, err := json.Marshal(catalog); err == nil {
+				block += "\n        " + `<script type="application/json" id="public-membership-plans">` + string(data) + `</script>`
+			} else {
+				log.Printf("site index membership catalog serialization failed: %v", err)
+			}
+		}
+	}
 	c.Header("Cache-Control", "no-cache, must-revalidate")
 	c.Data(http.StatusOK, "text/html; charset=utf-8", replaceSiteMetadata(body, block))
 }

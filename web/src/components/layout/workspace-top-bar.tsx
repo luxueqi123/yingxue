@@ -12,7 +12,7 @@ import { WorkspaceTopBarExtensionSlot } from "@/components/layout/workspace-top-
 import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler";
 import { LanguageMenu } from "@/components/layout/language-menu";
 import { useThemeStore } from "@/stores/use-theme-store";
-import { useUserStore } from "@/stores/use-user-store";
+import { selectNavigationFeatures, useUserStore } from "@/stores/use-user-store";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useWalletBalance } from "@/hooks/use-wallet-balance";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -33,8 +33,7 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
     const user = useUserStore((state) => state.user);
     const creditsEnabled = useUserStore((state) => state.features.creditsEnabled);
     const teamsEnabled = useUserStore((state) => state.features.teamsEnabled);
-    const creatorMcpEnabled = useUserStore((state) => state.features.creatorMcpEnabled);
-    const customChannelsEnabled = useUserStore((state) => state.features.customChannelsEnabled);
+    const { creatorMcpEnabled, customChannelsEnabled } = useUserStore(selectNavigationFeatures);
     const pluginCenterEnabled = useUserStore((state) => state.features.pluginCenterEnabled);
     const BalanceMark = useThemePack()?.creditMark ?? Coins;
     const { pathname } = useLocation();
@@ -61,6 +60,9 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
     const compact = useMediaQuery("(max-width: 640px)");
     const showQuickLinks = useMediaQuery("(min-width: 1120px)");
     const [mcpOpen, setMcpOpen] = useState(false);
+    useEffect(() => {
+        if (!creatorMcpEnabled) setMcpOpen(false);
+    }, [creatorMcpEnabled]);
     const [utilitiesOpen, setUtilitiesOpen] = useState(false);
     const utilityRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -175,7 +177,7 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
                     <WorkspaceAccountMenu showSpaceCredits={compact && creditsEnabled && teamsEnabled} />
                 </div>
             </div>
-            {mcpOpen && (
+            {creatorMcpEnabled && mcpOpen && (
                 <Suspense fallback={null}>
                     <McpQuickConnectModal open={mcpOpen} onClose={() => setMcpOpen(false)} />
                 </Suspense>

@@ -117,3 +117,29 @@ test("the browser coming back online retries an interrupted session", async () =
     expect(applied).toEqual([{ user: null }]);
     expect(diagnostics.at(-1)?.code).toBe("startup.anonymous_ready");
 });
+
+test("returning to a public tab restores a failed session once without remounting its content", async () => {
+    let reads = 0;
+    session = async () => {
+        if (++reads === 1) throw new ApiError("offline", { retryable: true });
+        return { user: null };
+    };
+    const view = await render(true);
+    const shell = view.querySelector("main");
+    expect(shell).not.toBeNull();
+    const visibility = async (state: "visible" | "hidden") => {
+        Object.defineProperty(dom.document, "visibilityState", { configurable: true, value: state });
+        await act(async () => { dom.document.dispatchEvent(new dom.Event("visibilitychange")); });
+    };
+    try {
+        await visibility("hidden");
+        expect(reads).toBe(1);
+        await visibility("visible");
+        await visibility("visible");
+        expect(reads).toBe(2);
+        expect(applied).toEqual([{ user: null }]);
+        expect(view.querySelector("main")).toBe(shell);
+    } finally {
+        Reflect.deleteProperty(dom.document, "visibilityState");
+    }
+});

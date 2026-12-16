@@ -76,6 +76,13 @@ type UserStore = {
     clearSession: () => void;
 };
 
+// An optional-session page can remain mounted while the previous user's switches are stale.
+const pendingNavigationFeatures = { ...defaultFeatureAvailability, customChannelsEnabled: false, creatorMcpEnabled: false };
+
+export function selectNavigationFeatures(state: UserStore) {
+    return state.hydrated ? state.features : pendingNavigationFeatures;
+}
+
 export const useUserStore = create<UserStore>()((set) => ({
     hydrated: false,
     user: null,

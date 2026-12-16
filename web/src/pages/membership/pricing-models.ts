@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { usePublishedModelCatalog } from "@/components/layout/published-media-models";
+import { useUserStore } from "@/stores/use-user-store";
 import { videoDurationOptions } from "@/lib/model-capabilities";
 import type { PublicChannelModel, PublicChannelModelPriceTier } from "@/services/api/logical-models";
 import { exampleCost } from "./pricing-offers";
@@ -23,7 +24,10 @@ function priceExample(model: PublicChannelModel, tier: PublicChannelModelPriceTi
 }
 
 export function usePricingScenario(enabled: boolean) {
-    const catalog = usePublishedModelCatalog(enabled);
+    // Wait for a confirmed identity instead of requesting a guest quote and
+    // then immediately requesting the signed-in catalog for the same page.
+    const hydrated = useUserStore((state) => state.hydrated);
+    const catalog = usePublishedModelCatalog(enabled && hydrated);
     const models = useMemo(
         () =>
             (catalog.data?.channels ?? []).flatMap((channel) =>

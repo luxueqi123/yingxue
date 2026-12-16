@@ -39,7 +39,7 @@ import { aceternityMotion } from "@/lib/aceternity-motion";
 import { authPageURL } from "@/lib/auth-entry";
 import { cn } from "@/lib/utils";
 import { preloadWorkspaceRoute } from "@/lib/workspace-route-modules";
-import { useUserStore, type FeatureAvailability } from "@/stores/use-user-store";
+import { selectNavigationFeatures, useUserStore, type FeatureAvailability } from "@/stores/use-user-store";
 import { useSkillLibraryAccess } from "@/lib/skill-access";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useAppearancePreferencesStore } from "@/stores/use-appearance-preferences-store";
@@ -312,7 +312,7 @@ export function workspaceNavActiveId(pathname: string, section?: string | null) 
 export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExpand, onCollapse }: { collapsed: boolean; onNavigate: () => void; onOpenSearch: () => void; onExpand: () => void; onCollapse: () => void }) {
     const { pathname } = useLocation();
     const [searchParams] = useSearchParams();
-    const features = useUserStore((state) => state.features);
+    const features = useUserStore(selectNavigationFeatures);
     const user = useUserStore((state) => state.user);
     const referralAvailable = useUserStore((state) => state.referralAvailable);
     const { handleLogout } = useWorkspaceLogout();

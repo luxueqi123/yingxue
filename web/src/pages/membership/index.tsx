@@ -1,17 +1,18 @@
 import { Alert, Button, InputNumber, Select, Spin } from "antd";
 import { useTranslation } from "react-i18next";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Check, ChevronRight, Minus, Plus, Wallet } from "lucide-react";
 import { InterfaceLanguageSelect } from "@/components/layout/interface-language-select";
+import { SessionRetryContext } from "@/components/auth/session-retry-context";
 import { PublishedMediaModels } from "@/components/layout/published-media-models";
 import { WorkspacePage } from "@/components/layout/workspace-page";
 import { EmptyState } from "@/components/ui/product/empty-state";
 import { usePaymentOrderFlow } from "@/components/payment/use-payment-order-flow";
 import { usePurchaseMethod } from "@/components/payment/purchase-method-picker";
 import { formatCredits } from "@/constant/credits";
-import { getMembership, startHomeTrial, syncMembershipRenewal, type MembershipPlan } from "@/services/api/membership";
+import { getMembership, startHomeTrial, syncMembershipRenewal, type MembershipPlan, type PublicPlans } from "@/services/api/membership";
 import { publicPlansQuery } from "./catalog";
 import { discountPercent, displayPrice, offer, periodCredits, periods, type DisplayCurrency } from "./pricing-offers";
 import { usePricingScenario } from "./pricing-models";
@@ -32,13 +33,13 @@ import { useUserStore } from "@/stores/use-user-store";
 
 const MAX_TEAM_SEATS = 1000;
 
-type PricingReadIssue = { label: string; error: Error; fetching: boolean; refetch: () => Promise<unknown> };
+type PricingReadIssue = { label: string; message: string; fetching: boolean; refetch: () => void };
 
-function TeamPricingErrors({ issues }: { issues: PricingReadIssue[] }) {
+function PricingReadErrors({ issues }: { issues: PricingReadIssue[] }) {
     const { t } = useTranslation();
     const messages = new Map<string, string[]>();
-    for (const { label, error } of issues) {
-        messages.set(error.message, [...(messages.get(error.message) ?? []), label]);
+    for (const { label, message } of issues) {
+        messages.set(message, [...(messages.get(message) ?? []), label]);
     }
     return (
         <Alert
@@ -58,9 +59,18 @@ function TeamPricingErrors({ issues }: { issues: PricingReadIssue[] }) {
 }
 
 export default function MembershipPage() {
+    const catalog = useQuery(publicPlansQuery);
+    const userId = useUserStore((s) => (s.hydrated ? s.user?.id : undefined));
+    // Keep the public request alive, but dispose of orders, QR codes and polls when the account changes.
+    return <MembershipContent key={userId} userId={userId} catalog={catalog} />;
+}
+
+function MembershipContent({ userId, catalog }: { userId?: string; catalog: UseQueryResult<PublicPlans> }) {
     const { t, i18n } = useTranslation();
     const date = (s: string) => new Date(s).toLocaleDateString(i18n.language);
-    const userId = useUserStore((s) => s.user?.id);
+    const hydrated = useUserStore((s) => s.hydrated);
+    const sessionRecovery = useContext(SessionRetryContext);
+    const retrySession = !hydrated && sessionRecovery;
     const teamsEnabled = useUserStore((s) => s.features.teamsEnabled);
     const navigate = useNavigate();
     const location = useLocation();
@@ -79,7 +89,6 @@ export default function MembershipPage() {
         }
         setParams(next, { replace: true });
     };
-    const catalog = useQuery(publicPlansQuery);
     const needsMembership = !shopMode && (!teamMode || (catalog.isError && !catalog.data));
     const member = useQuery({
         queryKey: ["membership", userId],
@@ -124,15 +133,16 @@ export default function MembershipPage() {
     const prices = needsMembership && !catalog.data ? member : catalog;
     const teamReady = Boolean(seatInfo && (!renewId || selectedGrant) && [teams, seats, prices, channels].every((query) => query.isSuccess && query.fetchStatus === "idle"));
     const scenario = usePricingScenario(!shopMode && !homeMode);
-    const teamIssues = [
+    const issues: PricingReadIssue[] = [
         { label: t("creator.company"), query: loadTeams && teams },
         { label: t("creator.seatCount"), query: company && seats },
         { label: t("creator.method"), query: userId && channels },
         { label: t("creator.pricing"), query: catalog },
         { label: t("creator.creatorMembership"), query: needsMembership && userId && member },
         { label: `${t("creator.calculator")} / ${t("creator.pricingSupportedModels")}`, query: scenario.catalog },
-    ].flatMap(({ label, query }) => (query && query.isError ? [{ label, error: query.error, refetch: query.refetch, fetching: query.isFetching }] : []));
-    const showModelDetails = !shopMode && !homeMode && plans.length > 0 && !(teamMode && scenario.catalog.isError);
+    ].flatMap(({ label, query }) => (teamMode && query && query.isError ? [{ label, message: query.error.message, refetch: query.refetch, fetching: query.isFetching }] : []));
+    if (retrySession) issues.unshift({ label: t("creator.login"), message: t("auth.login.sessionUnavailable"), fetching: false, refetch: retrySession });
+    const showModelDetails = hydrated && !shopMode && !homeMode && plans.length > 0 && !(teamMode && scenario.catalog.isError);
     const [renewPlan, setRenewPlan] = useState<MembershipPlan | null>(null);
     const homeTrial = useMutation({ mutationFn: startHomeTrial, onSuccess: () => client.invalidateQueries({ queryKey: ["membership", userId] }) });
     const returnRenewalId = params.get("renewal");
@@ -167,6 +177,7 @@ export default function MembershipPage() {
         }
     }, [params, payment.showOrder, setParams, userId]);
     const buy = (plan: MembershipPlan, count: number) => {
+        if (!hydrated) return;
         const p = offer(plan, months);
         if (!userId) {
             navigate(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
@@ -277,6 +288,7 @@ export default function MembershipPage() {
                         </button>
                     </div>
                 )}
+                {issues.length > 0 && <PricingReadErrors issues={issues} />}
                 {shopMode ? (
                     <Suspense fallback={<Spin />}>
                         <CreditShop displayCurrency={displayCurrency} exchangeRate={exchangeRate} />
@@ -330,7 +342,6 @@ export default function MembershipPage() {
                                 )}
                             </section>
                         )}
-                        {teamMode && teamIssues.length > 0 && <TeamPricingErrors issues={teamIssues} />}
                         {!homeMode && userId && !(teamMode && channels.isError) && <div className="pricing-method">{picker}</div>}
                         {userId && !teamMode && member.isError && <Alert type="error" title={member.error.message} action={<Button onClick={() => void member.refetch()}>{t("common.retry")}</Button>} />}
                         {!catalogPlans && catalog.isPending ? (
@@ -356,7 +367,7 @@ export default function MembershipPage() {
                                     const settlement = userId ? quote(total) : { amountFen: total, currency };
                                     const checkout = (
                                         <>
-                                            <Button className="pricing-primary" type="primary" loading={payment.creating} disabled={!id || Boolean(userId && (!settlement || (teamMode && !teamReady)))} onClick={() => buy(plan, count)}>
+                                            <Button className="pricing-primary" type="primary" loading={payment.creating} disabled={!hydrated || !id || Boolean(userId && (!settlement || (teamMode && !teamReady)))} onClick={() => buy(plan, count)}>
                                                 {t(!userId ? "creator.login" : teamMode ? (selectedGrant ? "creator.renew" : "creator.buySeats") : member.data?.renewalProvider && !homeMode ? "creator.oneTimePurchase" : "creator.buy")}
                                             </Button>
                                             {!homeMode && !teamMode && userId && member.data?.renewalProvider && (!member.data.renewal || ["CANCELLED", "EXPIRED"].includes(member.data.renewal.status)) && (

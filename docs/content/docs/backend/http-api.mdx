@@ -58,6 +58,8 @@ description: 信封、错误码与 OpenAPI
 
 ## 创作套餐与单条视频
 
+直达 `/pricing` 或 `/membership` 时，站点 HTML 可在 `head` 中附带 `id="public-membership-plans"` 的 JSON 数据。内容与 `GET /api/public/membership-plans` 的公开 `data` 一致，仅含上架方案和展示汇率。登录信息、公司、席位、用户模型和支付方式不随页面发送。前端仅在首次读取时使用这份数据，缺失、格式错误或后续刷新时从公开接口读取。结算仍由服务端校验价格和权限。
+
 以下路径均相对于 `/api`。访客通过 `GET /public/membership-plans` 和 `GET /public/creator-tools` 读取已上架的套餐、工作台预设和示例。登录后，`GET /teams/:teamId/seats` 返回当前公司的席位使用情况。团队所有者向 `POST /payments/topup-orders` 提供会员商品、团队 ID、席位数、预期总价及幂等键，可选已有席位订单用于续订。
 
 访客通过 `GET /public/creator-tools?surface=video-templates` 读取视频模板。多片段模板可通过 `GET /public/video-templates/:id/clips` 读取各条原片、预览、封面和时长。工作台通过 `GET /workbench/tools?kind=video&tool=:id` 加载当前模板的上传槽位与制作预设。

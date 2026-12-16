@@ -27,6 +27,9 @@ const { appQueryClient: client } = await import("../../src/lib/query-client");
 const { useModelCatalogStore } = await import("../../src/stores/use-model-catalog-store");
 const { i18n } = await import("../../src/i18n");
 const { default: MembershipPage } = await import("../../src/pages/membership");
+const { AuthSessionHydrator } = await import("../../src/components/auth/auth-session-hydrator");
+const { invalidateAuthSessionCache } = await import("../../src/services/api/auth");
+const { publicPlansQuery } = await import("../../src/pages/membership/catalog");
 const { apiClient } = await import("../../src/services/api/request");
 const { useUserStore } = await import("../../src/stores/use-user-store");
 import type { MembershipPlan } from "../../src/services/api/membership";
@@ -71,13 +74,13 @@ function button(scope: ParentNode, label: string) {
     return found!;
 }
 
-async function renderPricing(options: { companies?: TeamSummary[]; failure?: "teams" | "seats" | "network" | "plans"; usdCnyRate?: string; teamId?: string; recheckOwner?: boolean } = {}) {
+async function renderPricing(options: { companies?: TeamSummary[]; failure?: "teams" | "seats" | "network" | "plans" | "session"; usdCnyRate?: string; teamId?: string; recheckOwner?: boolean; pendingOrder?: boolean } = {}) {
     const previousStore = useUserStore.getState();
     const previousAdapter = apiClient.defaults.adapter;
-    useUserStore.setState({
-        user: { id: "buyer", username: "buyer", displayName: "采购用户", role: "user", status: "active", createdAt, updatedAt: createdAt },
-        features: { ...previousStore.features, teamsEnabled: true },
-    });
+    const buyer = { id: "buyer", username: "buyer", displayName: "采购用户", role: "user", status: "active", createdAt, updatedAt: createdAt } as const;
+    const features = { ...previousStore.features, teamsEnabled: true };
+    const restoreSession = options.failure === "session";
+    useUserStore.setState({ hydrated: !restoreSession, user: restoreSession ? null : buyer, features });
     await i18n.changeLanguage("zh-CN");
     let failure = options.failure;
     const requests: string[] = [];
@@ -90,11 +93,13 @@ async function renderPricing(options: { companies?: TeamSummary[]; failure?: "te
     apiClient.defaults.adapter = async (request) => {
         const path = request.url!;
         requests.push(path);
-        if (failure === "network" && ["/teams", "/payments/providers", "/model-catalog"].includes(path)) {
+        if ((failure === "network" && ["/teams", "/payments/providers", "/model-catalog"].includes(path)) || (failure === "session" && path === "/auth/session")) {
             throw Object.assign(new Error("request timed out"), { code: "ECONNABORTED", isAxiosError: true });
         }
         const response = (data: unknown, code = 0, msg = "") => ({ status: 200, statusText: "OK", config: request, headers: {}, data: { code, data, msg } });
         switch (path) {
+            case "/auth/session":
+                return response({ user: buyer, features });
             case "/public/membership-plans":
                 return failure === "plans" ? response(null, 503, "公开方案读取失败") : response({ plans: [plan], usdCnyRate: options.usdCnyRate });
             case "/membership":
@@ -116,6 +121,20 @@ async function renderPricing(options: { companies?: TeamSummary[]; failure?: "te
             case "/payments/topup-orders": {
                 const input = JSON.parse(request.data);
                 orders.push(input);
+                if (options.pendingOrder) {
+                    return response({
+                        order: {
+                            id: "test-order",
+                            productName: plan.name,
+                            productKind: "membership",
+                            status: "pending",
+                            checkout: { mode: "qr_code", value: "https://canvas.example/test-order.png" },
+                            amountFen: input.expectedAmountFen,
+                            currency: "CNY",
+                            expiresAt: new Date(Date.now() + 60_000).toISOString(),
+                        },
+                    });
+                }
                 return response({
                     order: { id: "test-order", productName: plan.name, productKind: "membership", status: "closed", checkout: { mode: "" }, amountFen: input.expectedAmountFen, currency: "CNY", teamId: input.teamId, seatCount: input.seatCount },
                 });
@@ -134,7 +153,13 @@ async function renderPricing(options: { companies?: TeamSummary[]; failure?: "te
             <MemoryRouter initialEntries={["/pricing?audience=team&months=3" + (options.teamId ? "&teamId=" + options.teamId : "")]}>
                 <QueryClientProvider client={client}>
                     <App>
-                        <MembershipPage />
+                        {restoreSession ? (
+                            <AuthSessionHydrator sessionOptional>
+                                <MembershipPage />
+                            </AuthSessionHydrator>
+                        ) : (
+                            <MembershipPage />
+                        )}
                     </App>
                 </QueryClientProvider>
             </MemoryRouter>,
@@ -153,6 +178,7 @@ async function renderPricing(options: { companies?: TeamSummary[]; failure?: "te
         buy: () => button(card(), i18n.t("creator.buySeats")),
         close: async () => {
             await act(async () => root.unmount());
+            if (restoreSession) invalidateAuthSessionCache();
             client.clear();
             useModelCatalogStore.setState({ status: "idle" });
             host.remove();
@@ -163,6 +189,93 @@ async function renderPricing(options: { companies?: TeamSummary[]; failure?: "te
         },
     };
 }
+
+function attachPlans(text: string) {
+    const script = document.createElement("script");
+    script.type = "application/json";
+    script.id = "public-membership-plans";
+    script.textContent = text;
+    document.head.append(script);
+    return script;
+}
+
+test("the initial catalog is consumed once and a later refresh reads current server prices", async () => {
+    const script = attachPlans(JSON.stringify({ plans: [{ ...plan, quarterlyAmountFen: 26000 }], usdCnyRate: "7" }));
+    const page = await renderPricing();
+    try {
+        await waitFor(() => !!page.card());
+        expect(page.card().textContent).toContain("520.00");
+        expect(script.isConnected).toBe(false);
+        expect(page.requests).not.toContain("/public/membership-plans");
+        await act(async () => {
+            await client.invalidateQueries({ queryKey: publicPlansQuery.queryKey });
+        });
+        await waitFor(() => page.card().textContent?.includes("540.00") ?? false);
+        expect(page.requests.filter((path) => path === "/public/membership-plans")).toHaveLength(1);
+        expect(page.orders).toHaveLength(0);
+    } finally {
+        await page.close();
+    }
+});
+
+test("an invalid document catalog cannot supply a checkout price", async () => {
+    const script = attachPlans(JSON.stringify({ plans: [{ ...plan, quarterlyAmountFen: -1 }], usdCnyRate: "7" }));
+    const page = await renderPricing();
+    try {
+        await waitFor(() => !!page.card());
+        expect(script.isConnected).toBe(false);
+        expect(page.card().textContent).toContain("540.00");
+        expect(page.requests.filter((path) => path === "/public/membership-plans")).toHaveLength(1);
+        expect(page.orders).toHaveLength(0);
+    } finally {
+        await page.close();
+    }
+});
+
+test("one retry restores an interrupted login, company, seats, payment and model data without a page reload", async () => {
+    attachPlans(JSON.stringify({ plans: [plan], usdCnyRate: "7" }));
+    const page = await renderPricing({ companies: [owner], failure: "session" });
+    try {
+        await waitFor(() => Boolean(page.card() && page.host.querySelector('[role="alert"]')));
+        expect(page.host.textContent).toContain(i18n.t("auth.login.sessionUnavailable"));
+        expect(button(page.card(), i18n.t("creator.login")).disabled).toBe(true);
+        expect(page.requests).toEqual(["/auth/session", "/auth/session"]);
+        expect(page.host.querySelector('a[href="/teams"]')).toBeNull();
+        page.recover();
+        await act(async () => button(page.host, i18n.t("common.retry")).click());
+        await waitFor(() => Boolean(page.host.textContent?.includes("支付宝") && page.host.textContent.includes(owner.name) && !page.buy().disabled));
+        expect(page.host.querySelector('[role="alert"]')).toBeNull();
+        expect(page.requests.filter((path) => path === "/auth/session")).toHaveLength(3);
+        for (const path of ["/model-catalog", "/teams", "/teams/owned-company/seats", "/payments/providers"]) {
+            expect(page.requests.filter((url) => url === path)).toHaveLength(1);
+        }
+        expect(page.requests).not.toContain("/public/membership-plans");
+        expect(page.orders).toHaveLength(0);
+    } finally {
+        await page.close();
+    }
+});
+
+test("an account change removes the previous checkout and stops its pending order poll", async () => {
+    const page = await renderPricing({ companies: [owner], pendingOrder: true });
+    try {
+        await waitFor(() => Boolean(page.card() && !page.buy().disabled));
+        await act(async () => page.buy().click());
+        const code = () => document.querySelector('.payment-checkout-code img[src="https://canvas.example/test-order.png"]');
+        await waitFor(() => Boolean(code()));
+        const buyer = useUserStore.getState().user!;
+        await act(async () => useUserStore.getState().setHydrated(false));
+        expect(code()).toBeNull();
+        await act(async () => useUserStore.setState({ hydrated: true, user: { ...buyer, id: "next-buyer" } }));
+        await waitFor(() => Boolean(page.card() && page.host.textContent?.includes("支付宝")));
+        await act(() => new Promise<void>((resolve) => setTimeout(resolve, 4100)));
+        expect(code()).toBeNull();
+        expect(page.requests.filter((path) => path.startsWith("/payments/topup-orders"))).toEqual(["/payments/topup-orders"]);
+        expect(page.requests.filter((path) => path === "/public/membership-plans")).toHaveLength(1);
+    } finally {
+        await page.close();
+    }
+}, 12_000);
 
 test("empty companies show create-team and payment choices while buying stays disabled", async () => {
     const page = await renderPricing();
