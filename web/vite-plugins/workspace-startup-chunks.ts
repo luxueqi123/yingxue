@@ -1,6 +1,11 @@
 import { resolve } from "node:path";
 import type { ChunkingContext } from "rolldown";
 
+const signedInServices = [
+    "src/components/layout/client-root-init.tsx",
+    "src/components/layout/generation-success-notifier.tsx",
+];
+
 function staticModules(webDir: string, roots: string[], context: ChunkingContext) {
     const modules = new Set<string>();
     const visit = (id: string) => {
@@ -39,6 +44,7 @@ export function workspaceStartupChunks(webDir: string) {
     let creation: Set<string> | undefined;
     let bootstrap: Set<string> | undefined;
     let agent: Set<string> | undefined;
+    let services: Set<string> | undefined;
     return {
         name(id: string, context: ChunkingContext) {
             bootstrap ??= staticModules(webDir, ["src/main.tsx"], context);
@@ -51,6 +57,7 @@ export function workspaceStartupChunks(webDir: string) {
             session ??= staticModules(webDir, ["src/lib/user-session.ts"], context);
             creation ??= staticModules(webDir, ["src/pages/create/index.tsx"], context);
             agent ??= staticModules(webDir, ["src/components/canvas/canvas-cloud-agent-panel.tsx"], context);
+            services ??= staticModules(webDir, signedInServices, context);
             // Keep the tiny entry independent of the workspace (including /welcome).
             if (bootstrap.has(id)) return id.includes("/node_modules/") ? null : "entry-bootstrap";
             if (startup.has(id)) return id.includes("/node_modules/") ? "workspace-controls" : "workspace-startup";
@@ -59,7 +66,12 @@ export function workspaceStartupChunks(webDir: string) {
             if (session.has(id)) return id.includes("/node_modules/") ? "session-controls" : "workspace-session";
             if (pricingShared.has(id)) return id.includes("/node_modules/") ? "pricing-shared-controls" : "pricing-shared";
             if (pricing.has(id)) return id.includes("/node_modules/") ? "pricing-controls" : "pricing-screen";
+            // A background consumer must not import a page just to read its shared data.
+            // Keep the public lobby independent of the signed-in agent's controls.
+            if (services.has(id) && (home.has(id) || creation.has(id) || agent.has(id))) return "workspace-service-shared";
+            if (home.has(id) && agent.has(id)) return "lobby-agent-shared";
             if (home.has(id)) return id.includes("/node_modules/") ? "home-controls" : "home-content";
+            if (creation.has(id) && agent.has(id)) return id.includes("/node_modules/") ? "creation-agent-controls" : "creation-agent-shared";
             if (creation.has(id)) return id.includes("/node_modules/") ? "creation-controls" : "workspace-creation";
             if (agent.has(id)) return id.includes("/node_modules/") ? "agent-controls" : "workspace-agent";
             return null;
@@ -76,14 +88,17 @@ export function canvasRouteChunks(webDir: string) {
     let editor: Set<string> | undefined;
     let libraryShared: Set<string> | undefined;
     let editorShared: Set<string> | undefined;
+    let services: Set<string> | undefined;
     return {
         name(id: string, context: ChunkingContext) {
             library ??= staticModules(webDir, ["src/pages/canvas/index.tsx"], context);
             editor ??= staticModules(webDir, ["src/pages/canvas/project.tsx"], context);
             libraryShared ??= sharedStaticModules(library, resolve(webDir, "src/pages/canvas/index.tsx").replace(/\\/g, "/"), context);
             editorShared ??= sharedStaticModules(editor, resolve(webDir, "src/pages/canvas/project.tsx").replace(/\\/g, "/"), context);
+            services ??= staticModules(webDir, signedInServices, context);
             // Other routes share these helpers, but must never import a canvas entry
             // just to use them. List callers also must not fetch editor-only helpers.
+            if (services.has(id) && (libraryShared.has(id) || editorShared.has(id))) return "canvas-service-shared";
             if (libraryShared.has(id)) return "canvas-library-common";
             if (editorShared.has(id)) return "canvas-editor-common";
             if (library.has(id)) return "canvas-library";

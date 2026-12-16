@@ -10,6 +10,15 @@ function source(path: string) {
 }
 
 describe("workspace route loading", () => {
+    test("keeps the membership and credit links in the top bar only", () => {
+        const sidebar = source("../src/components/layout/workspace-sidebar-nav.tsx");
+        const topBar = source("../src/components/layout/workspace-top-bar.tsx");
+        expect(sidebar).not.toContain('to: "/pricing');
+        expect(topBar).toContain('to="/pricing"');
+        expect(topBar).toContain('to="/pricing?purchase=credits"');
+        expect(source("../src/router.tsx")).toContain('path: "/pricing"');
+    });
+
     test("keeps lazy workspace routes inside the workspace stage", () => {
         const router = source("../src/router.tsx");
         const deferred = router.slice(router.indexOf("function deferred"), router.indexOf("function fullScreenDeferred"));

@@ -11,15 +11,20 @@ function graph() {
         ["src/main.tsx", ["src/bootstrap.ts"]],
         ["src/application.tsx", ["src/shared.ts"]],
         ["src/layouts/user-layout.tsx", ["src/shared.ts"]],
-        ["src/pages/home/index.tsx", ["src/home.ts", "src/session-shared.ts"]],
+        ["src/pages/home/index.tsx", ["src/home.ts", "src/session-shared.ts", "src/skill-catalog.ts"]],
         ["src/lib/user-session.ts", ["src/session-shared.ts", "node_modules/session-storage/index.js"]],
-        ["src/pages/create/index.tsx", ["src/create.ts"]],
-        ["src/pages/canvas/index.tsx", ["src/canvas-list.ts", "src/shared.ts"]],
+        ["src/pages/create/index.tsx", ["src/create.ts", "src/agent-composer.ts", "src/plugin-model.ts"]],
+        ["src/pages/canvas/index.tsx", ["src/canvas-list.ts", "src/shared.ts", "src/task-query.ts"]],
         ["src/pages/canvas/project.tsx", ["src/editor.ts", "src/shared.ts", "node_modules/editor-controls/index.js", "src/agent-shared.ts", "src/asset-helper.ts"]],
         ["src/asset-helper.ts", ["src/asset-protocol.ts"]],
         ["src/pages/assets/index.tsx", ["src/asset-helper.ts"]],
-        ["src/editor.ts", ["src/editor-toolbar.ts"]],
-        ["src/components/canvas/canvas-cloud-agent-panel.tsx", ["src/agent-shared.ts"]],
+        ["src/editor.ts", ["src/editor-toolbar.ts", "src/task-query.ts", "src/timeline-export.ts"]],
+        ["src/components/canvas/canvas-cloud-agent-panel.tsx", ["src/agent-shared.ts", "src/agent-composer.ts", "src/skill-catalog.ts"]],
+        ["src/agent-composer.ts", ["node_modules/composer/index.js"]],
+        ["src/components/layout/client-root-init.tsx", ["src/register-plugins.ts", "src/shared.ts"]],
+        ["src/register-plugins.ts", ["src/plugin-model.ts", "src/timeline-export.ts"]],
+        ["src/timeline-export.ts", ["src/export-format.ts"]],
+        ["src/components/layout/generation-success-notifier.tsx", ["src/task-query.ts", "src/session-shared.ts"]],
     ].map(([path, dependencies]) => [moduleId(path as string), (dependencies as string[]).map(moduleId)]));
     return { getModuleInfo: (id: string) => ({
         importedIds: imports.get(id) || [],
@@ -54,4 +59,25 @@ test("editor static dependencies share chunks without changing startup or canvas
     expect(canvas.priority).toBeLessThan(chunks.priority);
     expect(name("src/components/canvas/canvas-cloud-agent-panel.tsx")).toBe("workspace-agent");
     expect(name("src/pages/admin/index.tsx")).toBeNull();
+});
+
+test("signed-in background services and the agent do not pull page-only modules into pricing", () => {
+    const chunks = workspaceStartupChunks(root);
+    const canvas = canvasRouteChunks(root);
+    const context = graph();
+    const name = (path: string) => chunks.name(moduleId(path), context) ?? canvas.name(moduleId(path), context);
+    // Loading a shared helper must not register plugins or mount a lazy notification entry.
+    expect(name("src/components/layout/client-root-init.tsx")).toBeNull();
+    expect(name("src/components/layout/generation-success-notifier.tsx")).toBeNull();
+    expect(name("src/register-plugins.ts")).toBeNull();
+    expect(name("src/plugin-model.ts")).toBe("workspace-service-shared");
+    expect(name("src/task-query.ts")).toBe("canvas-service-shared");
+    expect(name("src/timeline-export.ts")).toBe("canvas-service-shared");
+    expect(name("src/export-format.ts")).toBe("canvas-service-shared");
+    expect(name("src/skill-catalog.ts")).toBe("lobby-agent-shared");
+    expect(name("src/agent-composer.ts")).toBe("creation-agent-shared");
+    expect(name("node_modules/composer/index.js")).toBe("creation-agent-controls");
+    expect(name("src/shared.ts")).toBe("workspace-startup");
+    expect(name("src/session-shared.ts")).toBe("workspace-session");
+    expect(name("src/editor-toolbar.ts")).toBe("canvas-editor");
 });

@@ -6,7 +6,7 @@ import { apiClient, http } from "../src/services/api/request";
 import { getAuthSession, invalidateAuthSessionCache } from "../src/services/api/auth";
 import { subscribeAgentEvents } from "../src/services/api/agent";
 
-const scopeKey = "yingce:active-user-scope";
+const scopeKey = "infinite-canvas:active-user-scope";
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 const originalRequest = apiClient.request;
 const originalFetch = globalThis.fetch;
