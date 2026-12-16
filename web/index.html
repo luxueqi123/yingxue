@@ -42,7 +42,7 @@
                 font: 16px/1.6 sans-serif;
                 color: #171717;
             }
-            #boot-recovery button {
+            #boot-recovery > button {
                 padding: 8px 16px;
                 border: 1px solid currentColor;
                 border-radius: 8px;
@@ -82,7 +82,6 @@
                 const message = notice.querySelector("p");
                 const retry = notice.querySelector("button");
                 const entrySelector = 'script[type="module"][src]';
-                const initialURL = location.href;
                 let finished = false;
                 let failed = false;
                 let slow = false;
@@ -151,7 +150,7 @@
                     if (!bootRoot.childNodes.length) return;
                     // The workspace can mount before its lazy pricing route. Move the
                     // quote inside the pending route so navigation stays available.
-                    if (notice.hasAttribute("data-prices") && location.href === initialURL) {
+                    if (notice.hasAttribute("data-prices") && location.href === notice.pricingURL) {
                         const slot = bootRoot.querySelector("[data-pricing-loading]");
                         if (slot) {
                             if (notice.parentNode !== slot) slot.append(notice);

@@ -36,6 +36,7 @@ function sharedStaticModules(modules: Set<string>, root: string, context: Chunki
 
 /** Merge the existing static startup graph without pulling in lazy editors. */
 export function workspaceStartupChunks(webDir: string) {
+    const preloadModule = resolve(webDir, "src/lib/module-preload.ts").replace(/\\/g, "/");
     let startup: Set<string> | undefined;
     let home: Set<string> | undefined;
     let pricing: Set<string> | undefined;
@@ -47,6 +48,9 @@ export function workspaceStartupChunks(webDir: string) {
     let services: Set<string> | undefined;
     return {
         name(id: string, context: ChunkingContext) {
+            // React Router also uses Vite's dynamic-import helper. Keep it and
+            // resilientPreload's shared state independent of the hashed route map.
+            if (id === "\0vite/preload-helper.js" || id === preloadModule) return "preload-runtime";
             bootstrap ??= staticModules(webDir, ["src/main.tsx"], context);
             startup ??= staticModules(webDir, [
                 "src/application.tsx", "src/layouts/user-layout.tsx",

@@ -21,6 +21,13 @@
     box-sizing: border-box;
 }
 
+:where(#boot-recovery .pricing-page) button {
+    border: 0;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+}
+
 #boot-recovery[data-prices] .pricing-layout {
     min-height: 0;
     padding-bottom: 0;

@@ -317,7 +317,7 @@ func (m *Manager) compose(composePath, imageTag string, timeout time.Duration, s
 
 func (m *Manager) pullReleaseImages(composePath string, release Release, sources Sources, images deploymentImages) (deploymentImages, error) {
 	pull := func(target deploymentImages) error {
-		return m.composeWithImages(composePath, release.Version, target, m.config.StepTimeout, nil, "pull", "backend", "web", "yingce-agent")
+		return m.composeWithImages(composePath, release.Version, target, m.pullTimeout, nil, "pull", "backend", "web", "yingce-agent")
 	}
 	err := pull(images)
 	if err == nil {
@@ -370,6 +370,9 @@ func (m *Manager) composeWithImages(composePath, imageTag string, images deploym
 	}
 	err = m.runner.Run(ctx, "docker", args, environment, stdout, &stderr)
 	if err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return fmt.Errorf("docker compose %s 超过时限 %s：%w", strings.Join(arguments, " "), timeout, ctx.Err())
+		}
 		message := strings.TrimSpace(stderr.String())
 		if len(message) > 1000 {
 			message = message[len(message)-1000:]

@@ -44,7 +44,7 @@ func run(ctx context.Context) error {
 		HealthURL:           strings.TrimSpace(os.Getenv("CANVAS_UPDATER_HEALTH_URL")),
 		GitHubToken:         strings.TrimSpace(os.Getenv("CANVAS_UPDATER_GITHUB_TOKEN")),
 		StableWindow:        envDuration("CANVAS_UPDATER_STABLE_WINDOW", 30*time.Second),
-		StepTimeout:         envDuration("CANVAS_UPDATER_STEP_TIMEOUT", 20*time.Minute),
+		StepTimeout:         envDuration("CANVAS_UPDATER_STEP_TIMEOUT", 0),
 		BinaryPath:          env("CANVAS_UPDATER_BINARY_PATH", "/usr/local/bin/open-ai-canvas-host-updater"),
 		ServiceName:         env("CANVAS_UPDATER_SERVICE_NAME", "open-ai-canvas-updater.service"),
 		SelfUpdate:          envBool("CANVAS_UPDATER_SELF_UPDATE", true),

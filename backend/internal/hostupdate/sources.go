@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"syscall"
 )
 
 var ErrBusy = errors.New("更新、版本检查或来源检测正在进行，请稍后重试")
@@ -129,6 +130,11 @@ func (m *Manager) githubGet(ctx context.Context, original string, sources Source
 		return nil
 	}
 	response, err := client.Do(request)
+	// DNS can briefly return only an unreachable address. Retry the original
+	// public GET once, retaining the source, redirect rules and parent deadline.
+	if err != nil && response == nil && ctx.Err() == nil && errors.Is(err, syscall.ENETUNREACH) {
+		response, err = client.Do(request.Clone(ctx))
+	}
 	if err != nil {
 		return nil, err
 	}

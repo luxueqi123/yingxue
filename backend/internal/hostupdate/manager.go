@@ -75,11 +75,12 @@ type persistedState struct {
 }
 
 type Manager struct {
-	mu         sync.Mutex
-	config     Config
-	runner     commandRunner
-	httpClient *http.Client
-	state      persistedState
+	mu          sync.Mutex
+	config      Config
+	pullTimeout time.Duration
+	runner      commandRunner
+	httpClient  *http.Client
+	state       persistedState
 }
 
 func NewManager(config Config) (*Manager, error) {
@@ -109,8 +110,12 @@ func NewManager(config Config) (*Manager, error) {
 	if config.StableWindow <= 0 {
 		config.StableWindow = 30 * time.Second
 	}
+	// Pulling the first media layers can exceed 20 minutes. Keep the shorter
+	// deadline for work affecting the running service and honor explicit limits.
+	pullTimeout := config.StepTimeout
 	if config.StepTimeout <= 0 {
 		config.StepTimeout = 20 * time.Minute
+		pullTimeout = 45 * time.Minute
 	}
 	if config.NginxUpstreamFile != "" {
 		if config.HealthURL == "" || !filepath.IsAbs(config.NginxUpstreamFile) || config.UpstreamRepository == "" {
@@ -134,10 +139,11 @@ func NewManager(config Config) (*Manager, error) {
 		return nil, fmt.Errorf("创建备份目录：%w", err)
 	}
 	manager := &Manager{
-		config:     config,
-		runner:     execRunner{dir: config.InstallDir},
-		httpClient: &http.Client{Timeout: 30 * time.Second},
-		state:      persistedState{Operation: Operation{Phase: PhaseIdle, Logs: []LogEntry{}}},
+		config:      config,
+		pullTimeout: pullTimeout,
+		runner:      execRunner{dir: config.InstallDir},
+		httpClient:  &http.Client{Timeout: 30 * time.Second},
+		state:       persistedState{Operation: Operation{Phase: PhaseIdle, Logs: []LogEntry{}}},
 	}
 	if err := manager.loadState(); err != nil {
 		return nil, err

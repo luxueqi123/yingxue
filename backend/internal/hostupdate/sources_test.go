@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -45,6 +47,83 @@ func sourceManager(t *testing.T) *Manager {
 		t.Fatal(err)
 	}
 	return m
+}
+
+func TestReleaseImageDeadline(t *testing.T) {
+	m := sourceManager(t)
+	if m.config.StepTimeout != 20*time.Minute || m.pullTimeout != 45*time.Minute {
+		t.Fatalf("unexpected default deadlines: step=%v pull=%v", m.config.StepTimeout, m.pullTimeout)
+	}
+	// The longer window only covers downloading images, before a switch.
+	m.runner = sourceRunner(func(ctx context.Context, _ string, args, _ []string, _, _ io.Writer) error {
+		deadline, ok := ctx.Deadline()
+		if !ok || time.Until(deadline) < 44*time.Minute || time.Until(deadline) > m.pullTimeout ||
+			!strings.HasSuffix(strings.Join(args, " "), " pull backend web yingce-agent") {
+			t.Fatalf("unexpected pull command or deadline: %v %v", args, deadline)
+		}
+		return nil
+	})
+	if _, err := m.pullReleaseImages(m.composePath(), Release{Version: "v1.1.0"}, Sources{}, deploymentImages{}); err != nil {
+		t.Fatal(err)
+	}
+	custom := m.config
+	custom.StepTimeout = 5 * time.Millisecond
+	m, err := NewManager(custom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.pullTimeout != custom.StepTimeout {
+		t.Fatalf("explicit timeout ignored: %v", m.pullTimeout)
+	}
+	m.runner = sourceRunner(func(ctx context.Context, _ string, _, _ []string, _, stderr io.Writer) error {
+		_, _ = io.WriteString(stderr, "Downloading")
+		<-ctx.Done()
+		return errors.New("process killed")
+	})
+	_, err = m.pullReleaseImages(m.composePath(), Release{Version: "v1.1.0"}, Sources{}, deploymentImages{})
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "5ms") {
+		t.Fatalf("download progress hid the timeout: %v", err)
+	}
+}
+
+func TestReleaseGetRetriesOnlyUnreachableNetwork(t *testing.T) {
+	const addr = "https://raw.githubusercontent.com/example/canvas/v1.2.3/docker-compose.deploy.yml"
+	for _, tc := range []struct {
+		name      string
+		dialError error
+		recover   bool
+		attempts  int
+	}{
+		{"unreachable", syscall.ENETUNREACH, true, 2},
+		{"still unreachable", syscall.ENETUNREACH, false, 2},
+		{"refused", syscall.ECONNREFUSED, false, 1},
+		{"rate limited", nil, false, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := sourceManager(t)
+			count := 0
+			m.httpClient.Transport = sourceTransport(func(r *http.Request) (*http.Response, error) {
+				count++
+				if r.Method != http.MethodGet || r.URL.String() != addr || r.Header.Get("Authorization") != "" {
+					t.Fatal("release GET changed source or credentials")
+				}
+				if tc.recover && count == 2 {
+					return sourceResponse(200, "services: {}"), nil
+				}
+				if tc.dialError != nil {
+					return nil, &net.OpError{Op: "dial", Net: "tcp", Err: tc.dialError}
+				}
+				return sourceResponse(429, ""), nil
+			})
+			res, err := m.githubGet(context.Background(), addr, Sources{GitHubSource: "direct"}, "")
+			if res != nil {
+				res.Body.Close()
+			}
+			if count != tc.attempts || (err == nil) != tc.recover {
+				t.Fatalf("attempts=%d, err=%v", count, err)
+			}
+		})
+	}
 }
 
 func TestSourcesPersistAndInvalidateCheckedRelease(t *testing.T) {

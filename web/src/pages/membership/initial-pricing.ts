@@ -1,7 +1,7 @@
 import { pricingInitialMessages as labels } from "@/i18n/pricing-initial-messages";
 import { INTERFACE_LOCALE_KEY, interfaceLocales } from "@/lib/interface-locale-ids";
 import { pagePlansElement, parsePagePlans } from "./page-plans";
-import { discountPercent, displayPrice, offer, periodCredits, pricingSelection, visiblePlans } from "./pricing-offers";
+import { discountPercent, displayPrice, offer, periodCredits, periods, pricingSelection, visiblePlans } from "./pricing-offers";
 
 function localeIndex() {
     try {
@@ -12,7 +12,7 @@ function localeIndex() {
     }
 }
 
-function append(parent: HTMLElement, tag: string, className: string, text?: string) {
+function append<Tag extends keyof HTMLElementTagNameMap>(parent: HTMLElement, tag: Tag, className: string, text?: string) {
     const child = document.createElement(tag);
     child.className = className;
     if (text !== undefined) child.textContent = text;
@@ -28,27 +28,88 @@ export function showInitialPricing(styles: string) {
     const script = pagePlansElement();
     const catalog = script && parsePagePlans(script);
     if (!notice || !catalog) return;
-    const selection = pricingSelection(new URLSearchParams(location.search), catalog.usdCnyRate);
-    const { shopMode, homeMode, teamMode, months, displayCurrency } = selection;
+    const { plans, usdCnyRate } = catalog;
+    const selection = pricingSelection(new URLSearchParams(location.search), usdCnyRate);
+    const { shopMode, homeMode } = selection;
     if (homeMode || shopMode) return;
-    const plans = visiblePlans(catalog.plans, selection);
-    if (!plans.length) return;
+    if (!visiblePlans(plans, selection).length) return;
 
     const index = localeIndex();
     const t = (key: keyof typeof labels) => labels[key][index];
-    const unit = t(months === 12 ? "yearUnit" : months === 3 ? "quarterUnit" : "monthUnit");
-    const period = t(months === 12 ? "year" : months === 3 ? "quarter" : "month");
-    const seat = teamMode ? " / " + t("seatUnit") : "";
     const page = document.createElement("div");
     page.className = "app-user-workspace";
     append(page, "style", "", styles);
     const layout = append(append(page, "main", "app-user-content pricing-page"), "div", "pricing-layout");
     const banner = append(append(layout, "header", "pricing-banner"), "div", "");
     append(banner, "h1", "", t("pricingTitle"));
-    append(banner, "strong", "", t(teamMode ? "team" : "creatorMembership") + " · " + period);
+    const audiences = append(layout, "nav", "pricing-audiences");
+    audiences.setAttribute("aria-label", t("pricingTitle"));
+    const switches = append(append(layout, "div", "pricing-switches"), "div", "pricing-periods");
+    switches.setAttribute("role", "group");
+    switches.setAttribute("aria-label", t("billingPeriod"));
     const grid = append(layout, "div", "pricing-grid pricing-plans");
+    const quote = Object.assign(notice, { pricingURL: location.href });
+    const audienceButtons = (["personal", "team"] as const).map((view) => {
+        const button = append(audiences, "button", "", t(view === "team" ? "team" : "creatorMembership"));
+        button.type = "button";
+        button.onclick = () => {
+            if (button.getAttribute("aria-pressed") !== "true") change("audience", view);
+        };
+        return { button, view };
+    });
+    const periodButtons = periods.map(({ months }) => {
+        const button = append(switches, "button", "");
+        button.type = "button";
+        button.onclick = () => {
+            if (button.getAttribute("aria-pressed") !== "true") change("months", String(months));
+        };
+        return { button, months };
+    });
+
+    function change(key: "audience" | "months", value: string) {
+        if (!quote.isConnected || quote.pricingURL !== location.href) return;
+        const url = new URL(location.href);
+        url.searchParams.set(key, value);
+        url.searchParams.delete("purchase");
+        if (key === "audience") url.searchParams.delete("teamId");
+        history.replaceState(history.state, "", url.href);
+        quote.pricingURL = location.href;
+        render(pricingSelection(url.searchParams, usdCnyRate));
+        // replaceState alone won't notify a browser router already waiting on its lazy route.
+        dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+    }
+
+    function render(current: typeof selection) {
+        const active = visiblePlans(plans, current);
+        for (const { button, view } of audienceButtons) {
+            button.setAttribute("aria-pressed", String(current.teamMode === (view === "team")));
+            button.disabled = !visiblePlans(plans, { ...current, teamMode: view === "team" }).length;
+        }
+        for (const { button, months } of periodButtons) {
+            button.setAttribute("aria-pressed", String(current.months === months));
+            button.disabled = !visiblePlans(plans, { ...current, months }).length;
+            button.textContent = t(months === 12 ? "year" : months === 3 ? "quarter" : "month");
+            const savings = Math.max(0, ...active.map((plan) => discountPercent(plan, months)));
+            if (savings) button.prepend(Object.assign(document.createElement("small"), { textContent: t("savePercent").replace("{{percent}}", String(savings)) }));
+        }
+        grid.replaceChildren();
+        renderPlans(grid, active, current, usdCnyRate, index);
+    }
+
+    render(selection);
+    notice.dataset.prices = "";
+    notice.removeAttribute("aria-live");
+    notice.removeAttribute("role");
+    notice.querySelector("p")?.setAttribute("role", "status");
+    notice.prepend(page);
+}
+
+function renderPlans(grid: HTMLElement, plans: ReturnType<typeof visiblePlans>, { teamMode, months, displayCurrency }: ReturnType<typeof pricingSelection>, rate: string | undefined, index: number) {
+    const t = (key: keyof typeof labels) => labels[key][index];
+    const unit = t(months === 12 ? "yearUnit" : months === 3 ? "quarterUnit" : "monthUnit");
+    const seat = teamMode ? " / " + t("seatUnit") : "";
     for (const plan of plans) {
-        const money = (value: number) => displayPrice(value, plan.currency ?? "CNY", displayCurrency, catalog.usdCnyRate);
+        const money = (value: number) => displayPrice(value, plan.currency ?? "CNY", displayCurrency, rate);
         const { price } = offer(plan, months);
         const card = append(grid, "article", "pricing-card pricing-plan-card");
         card.dataset.plan = plan.id;
@@ -65,9 +126,4 @@ export function showInitialPricing(styles: string) {
         append(credits, "strong", "", periodCredits(plan, months, 1).toLocaleString(interfaceLocales[index]));
         append(credits, "span", "", t("planCreditUnit").replace("{{unit}}", unit) + seat);
     }
-    notice.dataset.prices = "";
-    notice.removeAttribute("aria-live");
-    notice.removeAttribute("role");
-    notice.querySelector("p")?.setAttribute("role", "status");
-    notice.prepend(page);
 }

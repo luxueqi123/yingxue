@@ -8,7 +8,7 @@ const moduleId = (path: string) => `${root}/${path}`;
 
 function graph() {
     const imports = new Map([
-        ["src/main.tsx", ["src/bootstrap.ts"]],
+        ["src/main.tsx", ["src/bootstrap.ts", "src/lib/module-preload.ts"]],
         ["src/application.tsx", ["src/shared.ts"]],
         ["src/layouts/user-layout.tsx", ["src/shared.ts"]],
         ["src/pages/home/index.tsx", ["src/home.ts", "src/session-shared.ts", "src/skill-catalog.ts"]],
@@ -33,6 +33,14 @@ function graph() {
         dynamicallyImportedIds: id === moduleId("src/editor.ts") ? [moduleId("src/lazy-3d.ts")] : [],
     }) } as unknown as ChunkingContext;
 }
+
+test("React Router can import the preload helper without importing the app entry", () => {
+    const chunks = workspaceStartupChunks(root);
+    const context = graph();
+    expect(chunks.name("\0vite/preload-helper.js", context)).toBe("preload-runtime");
+    expect(chunks.name(moduleId("src/lib/module-preload.ts"), context)).toBe("preload-runtime");
+    expect(chunks.name(moduleId("src/main.tsx"), context)).toBe("entry-bootstrap");
+});
 
 test("editor static dependencies share chunks without changing startup or canvas list ownership", () => {
     const chunks = workspaceStartupChunks(root);

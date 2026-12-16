@@ -2,7 +2,8 @@ import { beforeAll, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
-import { Window } from "happy-dom";
+import { type HTMLButtonElement, Window } from "happy-dom";
+import { createBrowserRouter } from "react-router";
 import { buildPricingBootstrap } from "../build/pricing-bootstrap";
 import { INTERFACE_LOCALE_KEY } from "../src/lib/interface-locale-ids";
 
@@ -54,6 +55,9 @@ function openPage(path: string, data = catalog, locale = "zh-CN") {
     const scope = {
         document,
         location,
+        history: dom.history,
+        PopStateEvent: dom.PopStateEvent,
+        dispatchEvent: dom.dispatchEvent.bind(dom),
         localStorage,
         URL,
         URLSearchParams,
@@ -82,18 +86,93 @@ test("the actual bundled script shows the quarterly price while all external mod
         expect(notice.querySelector(".pricing-amount")?.textContent).toBe("¥606.62");
         expect(notice.querySelector(".pricing-price-row span")?.textContent).toBe("/ 季 / 席");
         expect(notice.querySelector(".pricing-period-credits strong")?.textContent).toBe("60,662");
-        expect(notice.querySelectorAll("button")).toHaveLength(1);
-        expect(notice.querySelector("button")?.hidden).toBe(true);
+        expect(notice.querySelectorAll(".pricing-periods button")).toHaveLength(3);
+        expect(notice.querySelector(":scope > button")?.hasAttribute("hidden")).toBe(true);
         expect(node.isConnected).toBe(true);
         expect(document.getElementById("root")?.childNodes).toHaveLength(0);
         slow();
-        expect(notice.querySelector("button")?.hidden).toBe(false);
+        expect(notice.querySelector(":scope > button")?.hasAttribute("hidden")).toBe(false);
         expect(notice.querySelector(".pricing-amount")?.textContent).toBe("¥606.62");
         document.getElementById("root")!.innerHTML = "<main data-pricing-page></main>";
         await dom.happyDOM.whenAsyncComplete();
         expect(notice.isConnected).toBe(false);
         expect(node.textContent).toBe(catalog);
     } finally {
+        await dom.happyDOM.abort();
+    }
+});
+
+test("each period updates all five per-seat quotes without checkout or team discounts", async () => {
+    const plans = Array.from({ length: 5 }, (_, i) => ({
+        ...plan,
+        id: String(i),
+        monthlyAmountFen: 100 + i,
+        quarterlyAmountFen: 300 + i,
+        annualAmountFen: 900 + i,
+    }));
+    const { dom, document } = openPage("/pricing?audience=team&months=3", JSON.stringify({ plans, usdCnyRate: "7" }));
+    try {
+        const buttons = document.querySelectorAll<HTMLButtonElement>(".pricing-periods button");
+        for (const [button, base] of [
+            [0, 9],
+            [2, 1],
+            [1, 3],
+        ]) {
+            buttons[button].click();
+            expect(Array.from(document.querySelectorAll(".pricing-amount"), (el) => el.textContent)).toEqual(plans.map((_, i) => "¥" + (base + i / 100).toFixed(2)));
+            expect(document.querySelectorAll("article button, .pricing-saving, .pricing-periods small")).toHaveLength(0);
+        }
+    } finally {
+        await dom.happyDOM.abort();
+    }
+});
+
+test("a cold selection survives router creation and changes again while the route is pending", async () => {
+    const { dom, document } = openPage("/pricing?teamId=org&months=3&currency=CNY#plans");
+    const buttons = document.querySelectorAll<HTMLButtonElement>(".pricing-periods button");
+    const root = document.getElementById("root")!;
+    const ready = Promise.withResolvers<void>();
+    buttons[0].click();
+    const router = createBrowserRouter(
+        [
+            {
+                path: "/pricing",
+                lazy: async () => {
+                    await ready.promise;
+                    return { Component: () => null };
+                },
+            },
+        ],
+        { window: dom as unknown as globalThis.Window, hydrationData: {} },
+    );
+    try {
+        expect(router.state.location.search).toBe("?teamId=org&months=12&currency=CNY");
+        expect(document.querySelector(".pricing-amount")?.textContent).toBe("¥2,022.08");
+        root.innerHTML = "<div data-pricing-loading></div>";
+        await dom.happyDOM.whenAsyncComplete();
+        expect(router.state.initialized).toBe(false);
+        buttons[1].click();
+        buttons[2].click();
+        expect(document.querySelector(".pricing-amount")?.textContent).toBe("¥202.21");
+        expect(document.querySelector(".pricing-periods [aria-pressed=true]")?.textContent).toBe("月付");
+        expect(document.querySelector(".pricing-month-equivalent")).toBeNull();
+        expect(document.querySelector(".pricing-price-row span")?.textContent).toBe("/ 月 / 席");
+        expect(dom.history.state.idx).toBe(0);
+        ready.resolve();
+        await dom.happyDOM.whenAsyncComplete();
+        expect(router.state.initialized).toBe(true);
+        expect(router.state.location.search).toBe("?teamId=org&months=1&currency=CNY");
+        expect(router.state.location.hash).toBe("#plans");
+        expect(root.querySelectorAll("#boot-recovery")).toHaveLength(1);
+        document.querySelectorAll<HTMLButtonElement>(".pricing-audiences button")[0].click();
+        expect(document.querySelectorAll("article")).toHaveLength(2);
+        expect(dom.location.search).toBe("?months=1&currency=CNY&audience=personal");
+        root.innerHTML = "<main data-pricing-page></main>";
+        await dom.happyDOM.whenAsyncComplete();
+        expect(document.getElementById("boot-recovery")).toBeNull();
+    } finally {
+        ready.resolve();
+        router.dispose();
         await dom.happyDOM.abort();
     }
 });
@@ -110,9 +189,9 @@ test("keep prices and recovery in the route while the shell is ready, then hand 
         root.innerHTML = "<nav>Home</nav><div data-pricing-loading></div>";
         await dom.happyDOM.whenAsyncComplete();
         expect(notice.parentNode).toBe(root.querySelector("[data-pricing-loading]"));
-        expect(notice.querySelector("nav")).toBeNull();
+        expect(notice.textContent).not.toContain("Home");
         slow();
-        expect(notice.querySelector("button")?.hidden).toBe(false);
+        expect(notice.querySelector(":scope > button")?.hasAttribute("hidden")).toBe(false);
         root.querySelector("[data-pricing-loading]")!.outerHTML = "<main data-pricing-page><div data-pricing-loading></div></main>";
         await dom.happyDOM.whenAsyncComplete();
         expect(root.querySelector(".pricing-amount")?.textContent).toBe("¥606.62");
@@ -154,7 +233,7 @@ test("the first price uses the selected currency, language, audience and billing
     const { dom, document } = openPage("/pricing/?months=1&currency=USD", catalog, "en-US");
     try {
         expect(document.querySelectorAll("article")).toHaveLength(2);
-        expect(document.querySelector(".pricing-banner")?.textContent).toContain("Monthly");
+        expect(document.querySelector(".pricing-periods [aria-pressed=true]")?.textContent).toBe("Monthly");
         expect(document.querySelector(".pricing-amount")?.textContent).toBe("$28.89");
         expect(document.querySelector(".pricing-price-row span")?.textContent).toBe("/ mo");
     } finally {

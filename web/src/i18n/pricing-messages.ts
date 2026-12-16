@@ -57,7 +57,6 @@ export const pricingMessages = {
         "Langue et devise d’affichage",
         "Sprache und Anzeigewährung",
     ],
-    billingPeriod: ["付费周期", "付款週期", "付款週期", "Billing period", "支払い期間", "결제 주기", "Ciclo de pago", "Ciclo de pagamento", "Période de facturation", "Abrechnungszeitraum"],
     packTitle: ["一次性积分包", "一次性積分包", "單次點數包", "One-time credit packs", "買い切りクレジット", "일회성 크레딧 팩", "Paquetes de créditos de un pago", "Pacotes avulsos de créditos", "Lots de crédits à l’unité", "Einmalige Guthabenpakete"],
     packLink: ["单独购买积分包", "單獨購買積分包", "單獨購買點數包", "Buy credits separately", "クレジットのみ購入", "크레딧만 구매", "Comprar solo créditos", "Comprar apenas créditos", "Acheter des crédits seuls", "Guthaben separat kaufen"],
     packIntro: [

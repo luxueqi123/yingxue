@@ -2,6 +2,7 @@ import type { interfaceLocales } from "@/lib/interface-locale-ids";
 
 type Columns<T extends readonly string[] = typeof interfaceLocales> = { readonly [I in keyof T]: string };
 export const pricingInitialMessages = {
+    billingPeriod: ["付费周期", "付款週期", "付款週期", "Billing period", "支払い期間", "결제 주기", "Ciclo de pago", "Ciclo de pagamento", "Période de facturation", "Abrechnungszeitraum"],
     team: ["团队会员", "團隊會員", "團隊會員", "Team", "チームプラン", "팀 요금제", "Equipo", "Equipe", "Équipe", "Team"],
     month: ["月付", "月付", "月繳", "Monthly", "月払い", "월간", "Mensual", "Mensal", "Mensuel", "Monatlich"],
     quarter: ["季付", "季付", "季繳", "Quarterly", "3か月払い", "분기", "Trimestral", "Trimestral", "Trimestriel", "Vierteljährlich"],
