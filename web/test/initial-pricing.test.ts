@@ -10,10 +10,22 @@ const web = resolve(import.meta.dir, "..");
 const html = readFileSync(resolve(web, "index.html"), "utf8");
 const boot = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => s.includes("bootTimer"))!;
 const plan = {
-    id: "standard", name: "<img src=x>标准版", family: "creator", currency: "CNY", enabled: true, description: "",
-    creditsAtPurchase: true, monthlyAmountFen: 20221, quarterlyAmountFen: 60662, annualAmountFen: 202208,
-    monthlyProductId: "m", quarterlyProductId: "q", annualProductId: "y",
-    monthlyCreditsMicrocredits: 0, storageBytes: 0, concurrentTasks: 1,
+    id: "standard",
+    name: "<img src=x>标准版",
+    family: "creator",
+    currency: "CNY",
+    enabled: true,
+    description: "",
+    creditsAtPurchase: true,
+    monthlyAmountFen: 20221,
+    quarterlyAmountFen: 60662,
+    annualAmountFen: 202208,
+    monthlyProductId: "m",
+    quarterlyProductId: "q",
+    annualProductId: "y",
+    monthlyCreditsMicrocredits: 0,
+    storageBytes: 0,
+    concurrentTasks: 1,
 };
 const catalog = JSON.stringify({ plans: [plan, { ...plan, id: "personal", creditsAtPurchase: false }], usdCnyRate: "7" });
 let initial: string;
@@ -40,12 +52,20 @@ function openPage(path: string, data = catalog, locale = "zh-CN") {
     let timer: () => void;
     const listeners = new Map<string, (event: { detail: { status: number } }) => void>();
     const scope = {
-        document, location, localStorage, URL, URLSearchParams, performance,
-        navigator: dom.navigator, MutationObserver: dom.MutationObserver,
+        document,
+        location,
+        localStorage,
+        URL,
+        URLSearchParams,
+        performance,
+        navigator: dom.navigator,
+        MutationObserver: dom.MutationObserver,
         addEventListener: (name: string, fn: (event: { detail: { status: number } }) => void) => listeners.set(name, fn),
         removeEventListener: (name: string) => listeners.delete(name),
         clearTimeout() {},
-        setTimeout(fn: () => void) { timer = fn; },
+        setTimeout(fn: () => void) {
+            timer = fn;
+        },
     };
     runInNewContext(boot, scope);
     runInNewContext(initial, scope);
@@ -87,13 +107,13 @@ test("keep prices and recovery in the route while the shell is ready, then hand 
         await dom.happyDOM.whenAsyncComplete();
         expect(notice.isConnected).toBe(true);
         expect(listeners.size).toBeGreaterThan(0);
-        root.innerHTML = '<nav>Home</nav><div data-pricing-loading></div>';
+        root.innerHTML = "<nav>Home</nav><div data-pricing-loading></div>";
         await dom.happyDOM.whenAsyncComplete();
         expect(notice.parentNode).toBe(root.querySelector("[data-pricing-loading]"));
         expect(notice.querySelector("nav")).toBeNull();
         slow();
         expect(notice.querySelector("button")?.hidden).toBe(false);
-        root.querySelector("[data-pricing-loading]")!.outerHTML = '<main data-pricing-page><div data-pricing-loading></div></main>';
+        root.querySelector("[data-pricing-loading]")!.outerHTML = "<main data-pricing-page><div data-pricing-loading></div></main>";
         await dom.happyDOM.whenAsyncComplete();
         expect(root.querySelector(".pricing-amount")?.textContent).toBe("¥606.62");
         listeners.get("starai:startup-load-failure")!({ detail: { status: 503 } });
@@ -144,8 +164,13 @@ test("the first price uses the selected currency, language, audience and billing
 
 test("never show an unrelated, disabled or malformed quote", async () => {
     for (const [url, data] of [
-        ["/membership", catalog], ["/", catalog], ["/pricing?purchase=credits", catalog], ["/pricing?audience=home", catalog],
-        ["/pricing", "{"], ["/pricing", catalog.replace('"enabled":true', '"enabled":false')], ["/pricing", catalog.replace("60662", "-1")],
+        ["/membership", catalog],
+        ["/", catalog],
+        ["/pricing?purchase=credits", catalog],
+        ["/pricing?audience=home", catalog],
+        ["/pricing", "{"],
+        ["/pricing", catalog.replace('"enabled":true', '"enabled":false')],
+        ["/pricing", catalog.replace("60662", "-1")],
     ]) {
         const { dom, document } = openPage(url, data);
         try {

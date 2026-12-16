@@ -151,23 +151,24 @@ async function renderPricing(options: { companies?: TeamSummary[]; failure?: "te
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
-    const mount = () => act(async () =>
-        root.render(
-            <MemoryRouter initialEntries={["/pricing?audience=team&months=3" + (options.teamId ? "&teamId=" + options.teamId : "")]}>
-                <QueryClientProvider client={client}>
-                    <App>
-                        {restoreSession ? (
-                            <AuthSessionHydrator sessionOptional>
+    const mount = () =>
+        act(async () =>
+            root.render(
+                <MemoryRouter initialEntries={["/pricing?audience=team&months=3" + (options.teamId ? "&teamId=" + options.teamId : "")]}>
+                    <QueryClientProvider client={client}>
+                        <App>
+                            {restoreSession ? (
+                                <AuthSessionHydrator sessionOptional>
+                                    <MembershipPage />
+                                </AuthSessionHydrator>
+                            ) : (
                                 <MembershipPage />
-                            </AuthSessionHydrator>
-                        ) : (
-                            <MembershipPage />
-                        )}
-                    </App>
-                </QueryClientProvider>
-            </MemoryRouter>,
-        ),
-    );
+                            )}
+                        </App>
+                    </QueryClientProvider>
+                </MemoryRouter>,
+            ),
+        );
     await mount();
     const card = () => host.querySelector<HTMLElement>(`[data-plan="${plan.id}"]`)!;
     return {
@@ -226,13 +227,15 @@ test("slow session preloading and banner mounts leave a successful quote alone u
         for (const path of ["/pricing", "/membership/"]) {
             const creatorMcpEnabled = path === "/membership/";
             await act(async () => useUserStore.setState((state) => ({ features: { ...state.features, creatorMcpEnabled } })));
-            await act(async () => root.render(
-                <MemoryRouter key={path} initialEntries={[path]}>
-                    <QueryClientProvider client={client}>
-                        <BannerAnnouncementsSlider />
-                    </QueryClientProvider>
-                </MemoryRouter>,
-            ));
+            await act(async () =>
+                root.render(
+                    <MemoryRouter key={path} initialEntries={[path]}>
+                        <QueryClientProvider client={client}>
+                            <BannerAnnouncementsSlider />
+                        </QueryClientProvider>
+                    </MemoryRouter>,
+                ),
+            );
             expect(host.textContent).toContain(plan.name);
             expect(Boolean(host.querySelector('button[aria-label*="Claude Code"]'))).toBe(creatorMcpEnabled);
             expect(page.requests).not.toContain("/public/membership-plans");
