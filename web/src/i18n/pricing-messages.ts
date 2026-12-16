@@ -1,7 +1,9 @@
 import type { interfaceLocales } from "@/lib/interface-locale-ids";
+import { pricingInitialMessages } from "./pricing-initial-messages";
 
 type Columns<T extends readonly string[] = typeof interfaceLocales> = { readonly [I in keyof T]: string };
 export const pricingMessages = {
+    ...pricingInitialMessages,
     bannerAnnual: [
         "年付会员 · {{name}} {{price}} / 年",
         "年付會員 · {{name}} {{price}} / 年",
@@ -42,18 +44,6 @@ export const pricingMessages = {
         "Folie {{number}} · {{title}}",
     ],
     joinMembership: ["开通会员", "開通會員", "加入會員", "Join membership", "メンバー登録", "멤버십 가입", "Hazte miembro", "Assinar plano", "Devenir membre", "Mitglied werden"],
-    pricingTitle: [
-        "AI 影视创作价格与积分方案",
-        "AI 影視創作價格與積分方案",
-        "AI 影視創作方案與點數",
-        "AI film plans and credits",
-        "AI 映像制作プラン・クレジット",
-        "AI 영상 제작 요금 및 크레딧",
-        "Planes y créditos de creación audiovisual",
-        "Planos e créditos de criação audiovisual",
-        "Forfaits et crédits de création vidéo",
-        "Tarife und Guthaben für KI-Filmproduktionen",
-    ],
     displayCurrency: ["展示币种", "顯示貨幣", "顯示幣別", "Display currency", "表示通貨", "표시 통화", "Moneda de visualización", "Moeda de exibição", "Devise d’affichage", "Anzeigewährung"],
     pricingDisplay: [
         "语言与展示币种",
@@ -67,11 +57,7 @@ export const pricingMessages = {
         "Langue et devise d’affichage",
         "Sprache und Anzeigewährung",
     ],
-    creatorMembership: ["创作会员", "創作會員", "創作會員", "Creator membership", "クリエイターメンバーシップ", "크리에이터 멤버십", "Membresía de creador", "Plano de criador", "Abonnement créateur", "Kreativmitgliedschaft"],
     billingPeriod: ["付费周期", "付款週期", "付款週期", "Billing period", "支払い期間", "결제 주기", "Ciclo de pago", "Ciclo de pagamento", "Période de facturation", "Abrechnungszeitraum"],
-    yearUnit: ["年", "年", "年", "yr", "年", "년", "año", "ano", "an", "Jahr"],
-    quarterUnit: ["季", "季", "季", "quarter", "3か月", "분기", "trimestre", "trimestre", "trimestre", "Quartal"],
-    monthUnit: ["月", "月", "月", "mo", "月", "월", "mes", "mês", "mois", "Monat"],
     packTitle: ["一次性积分包", "一次性積分包", "單次點數包", "One-time credit packs", "買い切りクレジット", "일회성 크레딧 팩", "Paquetes de créditos de un pago", "Pacotes avulsos de créditos", "Lots de crédits à l’unité", "Einmalige Guthabenpakete"],
     packLink: ["单独购买积分包", "單獨購買積分包", "單獨購買點數包", "Buy credits separately", "クレジットのみ購入", "크레딧만 구매", "Comprar solo créditos", "Comprar apenas créditos", "Acheter des crédits seuls", "Guthaben separat kaufen"],
     packIntro: [
@@ -102,13 +88,9 @@ export const pricingMessages = {
     payOnce: ["一次付款", "一次付款", "單次付款", "Single payment", "一括払い", "일회 결제", "Pago único", "Pagamento único", "Paiement unique", "Einmalzahlung"],
     packBuy: ["购买积分", "購買積分", "購買點數", "Buy credits", "クレジットを購入", "크레딧 구매", "Comprar créditos", "Comprar créditos", "Acheter des crédits", "Guthaben kaufen"],
     choosePack: ["选择积分包", "選擇積分包", "選擇點數包", "Select pack", "パックを選択", "팩 선택", "Seleccionar paquete", "Selecionar pacote", "Sélectionner le lot", "Paket auswählen"],
-    monthlyEquivalent: ["折合每月 {{amount}}", "折合每月 {{amount}}", "平均每月 {{amount}}", "{{amount}} per month", "月額換算 {{amount}}", "월 환산 {{amount}}", "{{amount}} al mes", "{{amount}} por mês", "{{amount}} par mois", "{{amount}} pro Monat"],
-    savePercent: ["省 {{percent}}%", "省 {{percent}}%", "省 {{percent}}%", "Save {{percent}}%", "{{percent}}% お得", "{{percent}}% 절약", "Ahorra {{percent}}%", "Economize {{percent}}%", "Économisez {{percent}} %", "{{percent}} % sparen"],
     entitlements: ["套餐权益", "方案權益", "方案權益", "Plan benefits", "プラン内容", "요금제 혜택", "Beneficios del plan", "Benefícios do plano", "Avantages de l’offre", "Tarifleistungen"],
     coreBenefits: ["核心权益", "核心權益", "核心權益", "Core benefits", "主な特典", "주요 혜택", "Beneficios principales", "Benefícios principais", "Avantages principaux", "Wichtige Vorteile"],
     planDetails: ["当前套餐说明", "目前方案說明", "目前方案說明", "Plan details", "プランの詳細", "요금제 상세", "Detalles del plan", "Detalhes do plano", "Détails du forfait", "Tarifdetails"],
-    seatUnit: ["席", "席", "席", "seat", "席", "좌석", "plaza", "vaga", "place", "Platz"],
-    planCreditUnit: ["积分 / {{unit}}", "積分 / {{unit}}", "點 / {{unit}}", "credits / {{unit}}", "クレジット / {{unit}}", "크레딧 / {{unit}}", "créditos / {{unit}}", "créditos / {{unit}}", "crédits / {{unit}}", "Punkte / {{unit}}"],
     estimatedVideos: [
         "每期约 {{count}} 个视频",
         "每期約 {{count}} 個影片",

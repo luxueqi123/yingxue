@@ -82,6 +82,8 @@
                 const message = notice.querySelector("p");
                 const retry = notice.querySelector("button");
                 const entrySelector = 'script[type="module"][src]';
+                const initialURL = location.href;
+                let finished = false;
                 let failed = false;
                 let slow = false;
                 let checkedVersion = false;
@@ -95,11 +97,11 @@
                 function updateMessage() {
                     const offline = navigator.onLine === false;
                     message.textContent = offline ? "网络连接中断，请检查连接。" : failed ? "启动资源加载失败，请重试。" : slow ? "加载较慢，仍在继续…" : "正在打开创作空间";
-                    retry.hidden = !offline && !failed;
+                    retry.hidden = !offline && !failed && !(slow && notice.hasAttribute("data-prices"));
                 }
 
                 async function showFailure(status) {
-                    if (bootRoot.childNodes.length) return;
+                    if (finished) return;
                     failed = true;
                     updateMessage();
                     if (checkedVersion || (status !== 404 && status !== 410) || new URL(location.href).searchParams.has("__chunk_recovery")) return;
@@ -112,7 +114,7 @@
                         const latest = new DOMParser().parseFromString(await response.text(), "text/html").querySelector(entrySelector);
                         if (!latest) return;
                         const entry = new URL(latest.getAttribute("src"), response.url || location.href);
-                        if (!bootRoot.childNodes.length && entry.origin === new URL(location.href).origin && /^\/assets\/[^/]+\.js$/.test(entry.pathname) && entry.href !== current.src) reload();
+                        if (!finished && entry.origin === new URL(location.href).origin && /^\/assets\/[^/]+\.js$/.test(entry.pathname) && entry.href !== current.src) reload();
                     } catch {
                         // 版本检查失败时保留手动恢复入口。
                     }
@@ -124,7 +126,7 @@
 
                 async function onScriptFailure(event) {
                     const entry = document.querySelector(entrySelector);
-                    if (!entry || event.target !== entry || bootRoot.childNodes.length) return;
+                    if (!entry || event.target !== entry || finished) return;
                     let status;
                     try {
                         const response = await fetch(entry.src, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(5000) });
@@ -147,6 +149,21 @@
                 }, 20000);
                 const bootObserver = new MutationObserver(() => {
                     if (!bootRoot.childNodes.length) return;
+                    // The workspace can mount before its lazy pricing route. Move the
+                    // quote inside the pending route so navigation stays available.
+                    if (notice.hasAttribute("data-prices") && location.href === initialURL) {
+                        const slot = bootRoot.querySelector("[data-pricing-loading]");
+                        if (slot) {
+                            if (notice.parentNode !== slot) slot.append(notice);
+                            return;
+                        }
+                        // Provider wrappers can commit before either Suspense boundary.
+                        if (!bootRoot.querySelector("[data-pricing-page], [data-route-error], .app-bootstrap-error")) {
+                            if (!notice.isConnected) document.body.append(notice);
+                            return;
+                        }
+                    }
+                    finished = true;
                     clearTimeout(bootTimer);
                     bootObserver.disconnect();
                     removeEventListener("online", updateMessage);
@@ -155,9 +172,10 @@
                     removeEventListener("error", onScriptFailure, true);
                     notice.remove();
                 });
-                bootObserver.observe(bootRoot, { childList: true });
+                bootObserver.observe(bootRoot, { childList: true, subtree: true });
             })();
         </script>
+        <!--pricing-bootstrap-->
         <script type="module" src="/src/main.tsx"></script>
     </body>
 </html>

@@ -23,6 +23,7 @@ import { startContentToolboxCatalog, startVideoTemplateCatalog } from "@/pages/w
 function RouteErrorPage() {
     return (
         <Suspense fallback={null}>
+            <span hidden data-route-error="" />
             <RouteErrorContent />
         </Suspense>
     );
@@ -146,7 +147,7 @@ function AuthenticatedWorkspaceLayout() {
     return (
         <Suspense fallback={null}>
             <UserLayout>
-                <Suspense fallback={null}>{content}</Suspense>
+                <Suspense fallback={/^\/pricing\/?$/.test(pathname) ? <div data-pricing-loading="" /> : null}>{content}</Suspense>
             </UserLayout>
         </Suspense>
     );

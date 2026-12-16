@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 
-const dom = new Window({ url: "https://canvas.example/" });
+const dom = new Window({ url: "https://canvas.example/pricing" });
 for (const [key, value] of Object.entries({
     window: dom,
     document: dom.document,
@@ -29,7 +29,8 @@ const { i18n } = await import("../../src/i18n");
 const { default: MembershipPage } = await import("../../src/pages/membership");
 const { AuthSessionHydrator } = await import("../../src/components/auth/auth-session-hydrator");
 const { invalidateAuthSessionCache } = await import("../../src/services/api/auth");
-const { publicPlansQuery } = await import("../../src/pages/membership/catalog");
+const { publicPlansQuery, prefetchPublicPlans } = await import("../../src/pages/membership/catalog");
+const { BannerAnnouncementsSlider } = await import("../../src/components/layout/banner-announcements-slider");
 const { apiClient } = await import("../../src/services/api/request");
 const { useUserStore } = await import("../../src/stores/use-user-store");
 import type { MembershipPlan } from "../../src/services/api/membership";
@@ -98,6 +99,8 @@ async function renderPricing(options: { companies?: TeamSummary[]; failure?: "te
         }
         const response = (data: unknown, code = 0, msg = "") => ({ status: 200, statusText: "OK", config: request, headers: {}, data: { code, data, msg } });
         switch (path) {
+            case "/banner-announcements":
+                return response({ banners: [] });
             case "/auth/session":
                 return response({ user: buyer, features });
             case "/public/membership-plans":
@@ -148,7 +151,7 @@ async function renderPricing(options: { companies?: TeamSummary[]; failure?: "te
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
-    await act(async () =>
+    const mount = () => act(async () =>
         root.render(
             <MemoryRouter initialEntries={["/pricing?audience=team&months=3" + (options.teamId ? "&teamId=" + options.teamId : "")]}>
                 <QueryClientProvider client={client}>
@@ -165,8 +168,13 @@ async function renderPricing(options: { companies?: TeamSummary[]; failure?: "te
             </MemoryRouter>,
         ),
     );
+    await mount();
     const card = () => host.querySelector<HTMLElement>(`[data-plan="${plan.id}"]`)!;
     return {
+        reopen: async () => {
+            await act(async () => root.render(null));
+            await mount();
+        },
         host,
         card,
         requests,
@@ -198,6 +206,47 @@ function attachPlans(text: string) {
     document.head.append(script);
     return script;
 }
+
+test("slow session preloading and banner mounts leave a successful quote alone until the page reopens", async () => {
+    const script = attachPlans(JSON.stringify({ plans: [{ ...plan, quarterlyAmountFen: 26000 }], usdCnyRate: "7" }));
+    await prefetchPublicPlans();
+    expect(script.isConnected).toBe(true);
+    expect(client.getQueryState(publicPlansQuery.queryKey)).toBeUndefined();
+    const page = await renderPricing();
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    try {
+        await waitFor(() => Boolean(page.card()));
+        const quote = client.getQueryData(publicPlansQuery.queryKey)!;
+        const updatedAt = Date.now() - 26_000;
+        await act(async () => {
+            client.setQueryData(publicPlansQuery.queryKey, quote, { updatedAt });
+            await prefetchPublicPlans();
+        });
+        for (const path of ["/pricing", "/membership/"]) {
+            const creatorMcpEnabled = path === "/membership/";
+            await act(async () => useUserStore.setState((state) => ({ features: { ...state.features, creatorMcpEnabled } })));
+            await act(async () => root.render(
+                <MemoryRouter key={path} initialEntries={[path]}>
+                    <QueryClientProvider client={client}>
+                        <BannerAnnouncementsSlider />
+                    </QueryClientProvider>
+                </MemoryRouter>,
+            ));
+            expect(host.textContent).toContain(plan.name);
+            expect(Boolean(host.querySelector('button[aria-label*="Claude Code"]'))).toBe(creatorMcpEnabled);
+            expect(page.requests).not.toContain("/public/membership-plans");
+            expect(client.getQueryState(publicPlansQuery.queryKey)?.dataUpdatedAt).toBe(updatedAt);
+        }
+        await page.reopen();
+        await waitFor(() => page.card().textContent?.includes("540.00") ?? false);
+        expect(page.requests.filter((path) => path === "/public/membership-plans")).toHaveLength(1);
+        expect(page.orders).toHaveLength(0);
+    } finally {
+        await act(async () => root.unmount());
+        await page.close();
+    }
+});
 
 test("the initial catalog is consumed once and a later refresh reads current server prices", async () => {
     const script = attachPlans(JSON.stringify({ plans: [{ ...plan, quarterlyAmountFen: 26000 }], usdCnyRate: "7" }));
@@ -241,6 +290,9 @@ test("one retry restores an interrupted login, company, seats, payment and model
         expect(button(page.card(), i18n.t("creator.login")).disabled).toBe(true);
         expect(page.requests).toEqual(["/auth/session", "/auth/session"]);
         expect(page.host.querySelector('a[href="/teams"]')).toBeNull();
+        await act(async () => {
+            client.setQueryData(publicPlansQuery.queryKey, client.getQueryData(publicPlansQuery.queryKey), { updatedAt: Date.now() - 26_000 });
+        });
         page.recover();
         await act(async () => button(page.host, i18n.t("common.retry")).click());
         await waitFor(() => Boolean(page.host.textContent?.includes("支付宝") && page.host.textContent.includes(owner.name) && !page.buy().disabled));

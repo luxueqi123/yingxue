@@ -23,6 +23,8 @@ import (
 const (
 	siteMetadataStart = "<!--site-metadata:start-->"
 	siteMetadataEnd   = "<!--site-metadata:end-->"
+	pricingBootStart  = "<!--pricing-bootstrap:start-->"
+	pricingBootEnd    = "<!--pricing-bootstrap:end-->"
 
 	defaultSiteBrandName   = "映雪TV"
 	defaultSiteTitle       = "映雪TV · AI 影视创作平台"
@@ -38,11 +40,12 @@ type indexTemplate struct {
 
 	mu       sync.RWMutex
 	body     []byte
+	pricing  []byte
 	modified time.Time
 	size     int64
 }
 
-func (t *indexTemplate) load() ([]byte, error) {
+func (t *indexTemplate) load(pricing bool) ([]byte, error) {
 	info, err := os.Stat(t.path)
 	if err != nil {
 		return nil, err
@@ -50,6 +53,9 @@ func (t *indexTemplate) load() ([]byte, error) {
 	t.mu.RLock()
 	if t.body != nil && info.ModTime().Equal(t.modified) && info.Size() == t.size {
 		body := t.body
+		if pricing {
+			body = t.pricing
+		}
 		t.mu.RUnlock()
 		return body, nil
 	}
@@ -59,10 +65,21 @@ func (t *indexTemplate) load() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Both variants use exactly the same SPA build. Only direct pricing visits
+	// need the inline quote renderer while the workspace is downloading.
+	standard := body
+	if before, tail, found := bytes.Cut(body, []byte(pricingBootStart)); found {
+		if _, after, ok := bytes.Cut(tail, []byte(pricingBootEnd)); ok {
+			standard = append(before[:len(before):len(before)], after...)
+		}
+	}
 	t.mu.Lock()
-	t.body, t.modified, t.size = body, info.ModTime(), info.Size()
+	t.body, t.pricing, t.modified, t.size = standard, body, info.ModTime(), info.Size()
 	t.mu.Unlock()
-	return body, nil
+	if pricing {
+		return body, nil
+	}
+	return standard, nil
 }
 
 // RegisterSiteIndexRoutes 让后端接管首页 HTML 和站点图标，nginx 以静态文件兜底。
@@ -83,7 +100,8 @@ func RegisterSiteIndexRoutes(r *gin.Engine, svc *service.Service) {
 }
 
 func serveSiteIndex(c *gin.Context, svc *service.Service, template *indexTemplate) {
-	body, err := template.load()
+	path := siteCanonicalPath(c)
+	body, err := template.load(strings.TrimSuffix(path, "/") == "/pricing")
 	if err != nil {
 		// 后端看不到前端产物时交给新的逻辑：nginx 对 5xx 回落到静态 index.html。
 		c.String(http.StatusServiceUnavailable, "站点页面暂不可用")
@@ -94,7 +112,6 @@ func serveSiteIndex(c *gin.Context, svc *service.Service, template *indexTemplat
 		log.Printf("site index appearance lookup failed: %v", appearanceErr)
 		appearance = nil
 	}
-	path := siteCanonicalPath(c)
 	block := renderSiteMetadata(requestOrigin(c), path, appearance)
 	switch strings.TrimSuffix(path, "/") {
 	case "/pricing", "/membership":

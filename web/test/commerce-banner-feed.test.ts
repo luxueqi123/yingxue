@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { commerceBannerFeed, commerceBannerRoute, slideKey } from "../src/lib/announcements/commerce-banner-feed";
+import { bannerDestinationEnabled, commerceBannerFeed, commerceBannerRoute, slideKey } from "../src/lib/announcements/commerce-banner-feed";
 import type { MembershipPlan } from "../src/services/api/membership";
 
 const priced = {
@@ -15,6 +15,16 @@ const priced = {
     creditsAtPurchase: true,
 } as MembershipPlan;
 const translate = (key: string, args?: Record<string, string | number>) => [key, ...Object.values(args ?? {})].join(" ");
+
+test("local feature switches apply to relative and same-site banner links only", () => {
+    const origin = "https://canvas.example";
+    const features = { creatorMcpEnabled: false, customChannelsEnabled: false };
+    for (const link of ["/mcp", "/api-keys/", origin + "/MCP/?client=app", origin + "/api-keys#models"]) {
+        expect(bannerDestinationEnabled(link, origin, features)).toBe(false);
+        expect(bannerDestinationEnabled(link, origin, { creatorMcpEnabled: true, customChannelsEnabled: true })).toBe(true);
+    }
+    for (const link of ["/pricing", "", "https://docs.example/mcp"]) expect(bannerDestinationEnabled(link, origin, features)).toBe(true);
+});
 
 test("commerce slides run across public creator pages and stay off canvas/admin routes", () => {
     expect(["/", "/pricing", "/video-templates/", "/membership", "/mcp", "/blog/build-log-01"].map(commerceBannerRoute)).toEqual([true, true, true, true, true, true]);

@@ -1,0 +1,44 @@
+/* The shared plan styles normally inherit the workspace reset, which may still be downloading. */
+#boot-recovery[data-prices] {
+    inset: 0;
+    overflow: auto;
+    text-align: center;
+    background: inherit;
+}
+
+/* Once the shell mounts, keep the navigation and top bar outside the quote. */
+[data-pricing-loading] > #boot-recovery[data-prices] {
+    position: absolute;
+    background: var(--background);
+    z-index: 1;
+}
+
+#boot-recovery[data-prices] .app-user-workspace {
+    text-align: start;
+}
+
+#boot-recovery[data-prices] .pricing-page * {
+    box-sizing: border-box;
+}
+
+#boot-recovery[data-prices] .pricing-layout {
+    min-height: 0;
+    padding-bottom: 0;
+}
+
+#boot-recovery[data-prices] .pricing-plans {
+    margin-top: 20px;
+    grid-template-rows: auto;
+}
+
+#boot-recovery[data-prices] .pricing-plan-card {
+    display: block;
+}
+
+#boot-recovery[data-prices] .pricing-plan-body {
+    min-height: 0;
+}
+
+#boot-recovery[data-prices] .pricing-period-credits {
+    margin: 0;
+}

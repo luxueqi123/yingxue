@@ -1,5 +1,6 @@
 import type { BannerAnnouncement } from "@/services/api/announcements";
 import type { MembershipPlan } from "@/services/api/membership";
+import type { FeatureAvailability } from "@/stores/use-user-store";
 import { canvasToolLaunchPath } from "@/lib/canvas/canvas-tool-launch";
 import { formatPaymentAmount } from "@/services/api/payments";
 import { discountPercent } from "@/pages/membership/pricing-offers";
@@ -15,6 +16,21 @@ const COMMERCE_BANNER_ROUTES = new Set(["", "/", "/home", "/create", "/video-tem
 export function commerceBannerRoute(path: string) {
     const normalized = path.replace(/\/$/, "") || "/";
     return COMMERCE_BANNER_ROUTES.has(normalized) || normalized.startsWith("/blog/") || normalized.startsWith("/video-templates/") || normalized.startsWith("/ai-video-templates/");
+}
+
+export function bannerDestinationEnabled(link: SliderBanner["link"], origin: string, features: Pick<FeatureAvailability, "creatorMcpEnabled" | "customChannelsEnabled">) {
+    if (!link) return true;
+    let url: URL;
+    try {
+        url = new URL(link, origin);
+    } catch {
+        return false;
+    }
+    if (url.origin !== origin) return true;
+    const path = url.pathname.replace(/\/+$/, "").toLowerCase();
+    if (path === "/mcp") return features.creatorMcpEnabled;
+    if (path === "/api-keys") return features.customChannelsEnabled;
+    return true;
 }
 
 /** 计算下一个年度节日节点（如 12 月 25 日圣诞 / 1 月 1 日元旦）的 UTC+8 时间戳。 */

@@ -18,7 +18,8 @@ import (
 func TestSiteIndexPublicMembershipCatalog(t *testing.T) {
 	f := newCommunityHTTPFixture(t, "")
 	path := filepath.Join(t.TempDir(), "index.html")
-	if err := os.WriteFile(path, []byte("<head>"+siteMetadataStart+siteMetadataEnd+"</head>"), 0600); err != nil {
+	const index = "<head>" + siteMetadataStart + siteMetadataEnd + "</head><body>" + pricingBootStart + "<script>startPricing()</script>" + pricingBootEnd + "<script>startApp()</script></body>"
+	if err := os.WriteFile(path, []byte(index), 0600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("CANVAS_WEB_INDEX_PATH", path)
@@ -46,6 +47,10 @@ func TestSiteIndexPublicMembershipCatalog(t *testing.T) {
 		t.Helper()
 		res := f.request(t, "GET", "/index.html", nil, "admin", map[string]string{"X-Canvas-Original-Uri": uri})
 		body := res.Body.String()
+		pricing := strings.TrimSuffix(strings.SplitN(uri, "?", 2)[0], "/") == "/pricing"
+		if strings.Contains(body, "startPricing()") != pricing || strings.Count(body, "startApp()") != 1 {
+			t.Fatalf("wrong boot resources for %s", uri)
+		}
 		if res.Code != 200 || res.Header().Get("Cache-Control") != "no-cache, must-revalidate" || !strings.Contains(body, "<title>") {
 			t.Fatalf("%s: unexpected index response %d %s", uri, res.Code, body)
 		}
@@ -62,7 +67,7 @@ func TestSiteIndexPublicMembershipCatalog(t *testing.T) {
 			t.Fatalf("%s: catalog differs from public API: %s", uri, raw)
 		}
 	}
-	for _, uri := range []string{"/pricing", "/membership", "/pricing/?ref=a", "/membership/?ref=b"} {
+	for _, uri := range []string{"/pricing", "/membership", "/pricing/?ref=a", "/membership/?ref=b", "/pricing?audience=team&months=3"} {
 		check(uri, true)
 	}
 	for _, uri := range []string{"/", "/pricing/detail", "/login?next=/membership"} {

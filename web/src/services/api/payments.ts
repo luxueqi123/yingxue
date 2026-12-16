@@ -216,11 +216,7 @@ export function updateAdminPaymentSettings(input: PaymentSettings) {
     return http.put<{ settings: PaymentSettings }>("/admin/payments/settings", input);
 }
 
-/** 按货币格式化最小单位金额：CNY → ¥12.00，USD → $12.00。 */
-export function formatPaymentAmount(amountMinor: number, currency?: string) {
-    const symbol = currency === "USD" ? "$" : "¥";
-    return `${symbol}${(amountMinor / 100).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+export { formatPaymentAmount } from "@/lib/payment-options";
 
 export function listAdminTopupProducts() {
     return http.get<{ products: TopupProduct[] }>("/admin/payments/products");

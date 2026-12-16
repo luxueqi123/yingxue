@@ -10,6 +10,7 @@ import { browserDepthModel } from "./vite-plugins/browser-depth-model";
 import { canvasRouteChunks, workspaceStartupChunks } from "./vite-plugins/workspace-startup-chunks";
 
 import { startupChunks } from "./build/startup-chunks";
+import { pricingBootstrap } from "./build/pricing-bootstrap";
 import { resilientPreload } from "./build/resilient-preload";
 import { inspirationContent } from "./build/inspiration-content";
 
@@ -32,6 +33,7 @@ export default defineConfig({
         react(),
         resilientPreload(),
         startupChunks(),
+        pricingBootstrap(webDir),
         inspirationContent(webDir),
         caseSupportDataPlugin(webDir),
         browserDepthModel(webDir),

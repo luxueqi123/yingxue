@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { getLoadedInterfaceLocale, interfaceLocales, interfaceTranslator, isInterfaceLocale, loadInterfaceLocale, type InterfaceLocale, type InterfaceTranslate } from "@/lib/interface-locale";
 import { detectInterfaceLocale } from "@/services/interface-locale-default";
 import { getLoadedNativeLocale } from "@/i18n/locale-catalogs";
+import { INTERFACE_LOCALE_KEY } from "@/lib/interface-locale-ids";
 
 type InterfaceLocaleState = {
     locale: InterfaceLocale;
@@ -13,7 +14,7 @@ type InterfaceLocaleState = {
     setLocale: (locale: InterfaceLocale, preference?: "automatic" | "manual") => Promise<boolean>;
 };
 
-export const INTERFACE_LOCALE_KEY = "yingxue:interface-locale:v1";
+export { INTERFACE_LOCALE_KEY };
 
 export const useInterfaceLocaleStore = create<InterfaceLocaleState>()(persist(
     (set, get) => ({

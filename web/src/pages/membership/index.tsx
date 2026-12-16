@@ -14,10 +14,9 @@ import { usePurchaseMethod } from "@/components/payment/purchase-method-picker";
 import { formatCredits } from "@/constant/credits";
 import { getMembership, startHomeTrial, syncMembershipRenewal, type MembershipPlan, type PublicPlans } from "@/services/api/membership";
 import { publicPlansQuery } from "./catalog";
-import { discountPercent, displayPrice, offer, periodCredits, periods, type DisplayCurrency } from "./pricing-offers";
+import { discountPercent, displayPrice, offer, periodCredits, periods, pricingSelection, visiblePlans, type DisplayCurrency } from "./pricing-offers";
 import { usePricingScenario } from "./pricing-models";
 import { PlanCard } from "./plan-card";
-import { parsePaymentRateMicros } from "@/lib/payment-options";
 import { teamKeys } from "@/lib/team-query-keys";
 import { isStalledRead } from "@/services/api/request";
 import "./pricing.css";
@@ -76,11 +75,9 @@ function MembershipContent({ userId, catalog }: { userId?: string; catalog: UseQ
     const location = useLocation();
     const client = useQueryClient();
     const [params, setParams] = useSearchParams();
-    const shopMode = params.get("purchase") === "credits";
-    const homeMode = !shopMode && params.get("audience") === "home";
-    const teamMode = !shopMode && !homeMode && (params.get("audience") === "team" || Boolean(params.get("teamId")));
-    const period = Number(params.get("months")) || 12;
-    const months = homeMode ? 3 : periods.some((p) => p.months === period) ? period : 12;
+    const exchangeRate = catalog.data?.usdCnyRate;
+    const selection = pricingSelection(params, exchangeRate);
+    const { shopMode, homeMode, teamMode, months, displayCurrency } = selection;
     const setParam = (changes: Record<string, string>) => {
         const next = new URLSearchParams(params);
         for (const [key, value] of Object.entries(changes)) {
@@ -96,8 +93,6 @@ function MembershipContent({ userId, catalog }: { userId?: string; catalog: UseQ
         enabled: Boolean(userId && needsMembership),
         refetchOnWindowFocus: (query) => isStalledRead(query.state.error),
     });
-    const exchangeRate = catalog.data?.usdCnyRate;
-    const displayCurrency = parsePaymentRateMicros(exchangeRate) ? (params.get("currency") === "USD" ? "USD" : "CNY") : undefined;
     const money = (price: number, currency: DisplayCurrency = "CNY") => displayPrice(price, currency, displayCurrency, exchangeRate);
     const loadTeams = Boolean(teamMode && userId && teamsEnabled);
     const teams = useQuery({
@@ -126,7 +121,7 @@ function MembershipContent({ userId, catalog }: { userId?: string; catalog: UseQ
     const seatCountFor = (planId: string) => (teamMode ? Math.max(min, Math.min(MAX_TEAM_SEATS, quantities[planId] ?? selectedGrant?.seats ?? min)) : 1);
     const changeSeatCount = (planId: string, value: number | null) => setQuantities((current) => ({ ...current, [planId]: value }));
     const catalogPlans = catalog.data?.plans ?? (needsMembership ? member.data?.plans : undefined);
-    const plans = (catalogPlans ?? []).filter((plan) => (plan.family === "home") === homeMode && (!teamMode || plan.creditsAtPurchase) && offer(plan, months).price > 0);
+    const plans = visiblePlans(catalogPlans ?? [], selection);
     const standard = catalogPlans?.find((plan) => plan.family !== "home" && plan.monthlyAmountFen > 0 && plan.annualAmountFen > 0);
     const { method, methods, picker, quote, quoteHint, channels } = usePurchaseMethod(Boolean(userId && !shopMode), homeMode ? plans[0]?.currency || "USD" : "CNY", catalog.isPending ? "" : catalog.isSuccess ? exchangeRate : undefined);
     // 后台重取时 React Query 仍保留上一轮成功数据。只有本轮前提全部确认后才允许下单。
@@ -189,7 +184,7 @@ function MembershipContent({ userId, catalog }: { userId?: string; catalog: UseQ
     const active = member.data?.subscriptions.find((s) => Date.parse(s.startsAt) <= Date.now() && Date.parse(s.endsAt) > Date.now());
     return (
         <WorkspacePage fluid className="pricing-page">
-            <div className="pricing-layout">
+            <div className="pricing-layout" data-pricing-page="">
                 <div className="pricing-tools">
                     <span>{t("creator.pricingDisplay")}</span>
                     <div className="pricing-tools-controls">
@@ -345,7 +340,9 @@ function MembershipContent({ userId, catalog }: { userId?: string; catalog: UseQ
                         {!homeMode && userId && !(teamMode && channels.isError) && <div className="pricing-method">{picker}</div>}
                         {userId && !teamMode && member.isError && <Alert type="error" title={member.error.message} action={<Button onClick={() => void member.refetch()}>{t("common.retry")}</Button>} />}
                         {!catalogPlans && catalog.isPending ? (
-                            <Spin />
+                            <div data-pricing-loading="">
+                                <Spin />
+                            </div>
                         ) : !catalogPlans && catalog.isError ? (
                             !teamMode && <Alert type="error" title={catalog.error.message} action={<Button onClick={() => void catalog.refetch()}>{t("common.retry")}</Button>} />
                         ) : plans.length ? (

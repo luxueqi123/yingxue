@@ -6,11 +6,11 @@ import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 
 import { getActiveBanners } from "@/services/api/announcements";
-import { commerceBannerFeed, commerceBannerRoute, formatCountdownLabel, slideKey, type SliderBanner } from "@/lib/announcements/commerce-banner-feed";
+import { bannerDestinationEnabled, commerceBannerFeed, commerceBannerRoute, formatCountdownLabel, slideKey, type SliderBanner } from "@/lib/announcements/commerce-banner-feed";
 import { publicPlansQuery } from "@/pages/membership/catalog";
 import "./commerce-announcements.css";
 import { BannerAnnouncementLinkHint, BannerAnnouncementTitle, bannerAnnouncementBarStyle } from "@/components/layout/banner-announcement-content";
-import { useUserStore } from "@/stores/use-user-store";
+import { selectNavigationFeatures, useUserStore } from "@/stores/use-user-store";
 import type { InterfaceMessageKey } from "@/lib/interface-locale";
 
 const BANNER_AUTO_SLIDE_MS = 4000;
@@ -23,6 +23,7 @@ export function BannerAnnouncementsSlider() {
     const commerce = commerceBannerRoute(pathname);
     const reducedMotion = useReducedMotion();
     const userId = useUserStore((state) => state.user?.id);
+    const features = useUserStore(selectNavigationFeatures);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [dismissed, setDismissed] = useState(false);
     const [hiddenState, setHiddenState] = useState<{ key: string; items: string[] }>();
@@ -37,12 +38,13 @@ export function BannerAnnouncementsSlider() {
     });
 
     const hasCatalogPromos = commerce && (!data || data.banners.length === 0);
-    const plans = useQuery({ ...publicPlansQuery, enabled: hasCatalogPromos });
+    const pricingPage = /^\/(?:pricing|membership)\/?$/.test(pathname);
+    const plans = useQuery({ ...publicPlansQuery, enabled: hasCatalogPromos && !pricingPage });
     const feed: SliderBanner[] = hasCatalogPromos ? commerceBannerFeed(plans.data?.plans ?? [], t, nowMs) : (data?.banners ?? []);
     const fingerprint = bannerFeedFingerprint(feed);
     const hiddenKey = bannerDismissalKey(userId) + ".items";
     const hidden = commerce ? (hiddenState?.key === hiddenKey ? hiddenState.items : hiddenSlideKeys(hiddenKey)) : [];
-    const banners = feed.filter((item) => !hidden.includes(slideKey(item)));
+    const banners = feed.filter((item) => !hidden.includes(slideKey(item)) && bannerDestinationEnabled(item.link, window.location.origin, features));
     const activeSlide = banners[currentIndex % Math.max(banners.length, 1)];
     const hasLink = Boolean(activeSlide?.link);
 

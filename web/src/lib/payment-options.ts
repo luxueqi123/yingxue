@@ -1,5 +1,11 @@
 import type { PaymentProvider } from "@/services/api/payments";
 
+/** 按货币格式化最小单位金额：CNY → ¥12.00，USD → $12.00。 */
+export function formatPaymentAmount(amountMinor: number, currency?: string) {
+    const symbol = currency === "USD" ? "$" : "¥";
+    return `${symbol}${(amountMinor / 100).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 /** 充值面板中的一个可选支付入口：渠道本身，或渠道内的一种支付方式。 */
 export type PaymentOption = {
     key: string;

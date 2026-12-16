@@ -1,5 +1,4 @@
-import { estimatePaymentCharge } from "@/lib/payment-options";
-import { formatPaymentAmount } from "@/services/api/payments";
+import { estimatePaymentCharge, formatPaymentAmount, parsePaymentRateMicros } from "@/lib/payment-options";
 import type { MembershipPlan } from "@/services/api/membership";
 import type { PublicChannelModelPriceTier } from "@/services/api/logical-models";
 
@@ -9,6 +8,21 @@ export const periods = [
     { months: 3, label: "creator.quarter" },
     { months: 1, label: "creator.month" },
 ] as const;
+
+export function pricingSelection(params: URLSearchParams, exchangeRate?: string) {
+    const shopMode = params.get("purchase") === "credits";
+    const homeMode = !shopMode && params.get("audience") === "home";
+    const teamMode = !shopMode && !homeMode && (params.get("audience") === "team" || Boolean(params.get("teamId")));
+    const period = Number(params.get("months")) || 12;
+    const months = homeMode ? 3 : periods.some((p) => p.months === period) ? period : 12;
+    const displayCurrency: DisplayCurrency | undefined = parsePaymentRateMicros(exchangeRate) ? (params.get("currency") === "USD" ? "USD" : "CNY") : undefined;
+    return { shopMode, homeMode, teamMode, months, displayCurrency };
+}
+
+export function visiblePlans(plans: MembershipPlan[], selection: ReturnType<typeof pricingSelection>) {
+    const { homeMode, teamMode, months } = selection;
+    return plans.filter((plan) => (plan.family === "home") === homeMode && (!teamMode || plan.creditsAtPurchase) && offer(plan, months).price > 0);
+}
 
 export function offer(plan: MembershipPlan, months: number) {
     if (months === 3) return { price: plan.quarterlyAmountFen, id: plan.quarterlyProductId };
