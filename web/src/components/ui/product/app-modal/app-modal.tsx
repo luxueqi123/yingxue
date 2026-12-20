@@ -1,4 +1,5 @@
-import { Modal, type ModalProps } from "antd";
+import Modal from "antd/es/modal";
+import type { ModalProps } from "antd";
 import type { CSSProperties } from "react";
 
 // 用途：产品弹窗壳。消费 token 由内容自己负责。接管 AntD Modal 的重复 flush 内边距。

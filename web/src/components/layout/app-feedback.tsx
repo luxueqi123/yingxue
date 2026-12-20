@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { App } from "antd";
+import App from "antd/es/app";
 import type { AppProps } from "antd";
 
 import { installMessageDedupe } from "@/lib/message-dedupe";

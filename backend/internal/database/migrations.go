@@ -1189,6 +1189,10 @@ func migrationsForDatabase(db *gorm.DB) ([]migration, error) {
 	if err != nil {
 		return nil, fmt.Errorf("读取数据库迁移 6：%w", err)
 	}
+	return migrationPlanForVersion6(applied)
+}
+
+func migrationPlanForVersion6(applied schemaMigration) ([]migration, error) {
 	if applied.Name != "asset_library_folders" {
 		return schemaMigrations, nil
 	}
@@ -1559,62 +1563,61 @@ func ReadSchemaStatus(db *gorm.DB) (SchemaStatus, error) {
 	if !db.Migrator().HasTable(ledger) {
 		return status, nil
 	}
-	if err := db.Table(ledger).Select("COALESCE(MAX(version), 0)").Scan(&status.Current).Error; err != nil {
+	main, current, err := readMigrationLedger(db, ledger)
+	if err != nil {
 		return status, fmt.Errorf("读取数据库结构版本：%w", err)
 	}
-	hasYingceMigrations := db.Migrator().HasTable(&yingceSchemaMigration{})
-	if hasYingceMigrations {
-		if err := db.Model(&yingceSchemaMigration{}).Select("COALESCE(MAX(version), 0)").Scan(&status.YingceCurrent).Error; err != nil {
+	status.Current = current
+	var yingce map[int64]schemaMigration
+	if db.Migrator().HasTable(&yingceSchemaMigration{}) {
+		yingce, status.YingceCurrent, err = readMigrationLedger(db, yingceSchemaMigration{}.TableName())
+		if err != nil {
 			return status, fmt.Errorf("读取出彩数据库结构版本：%w", err)
 		}
 	}
 	if status.Current != status.Expected {
 		return status, nil
 	}
-	if err := validateMigrationRecords(db); err != nil {
+	plan, err := migrationPlanForVersion6(main[6])
+	if err != nil {
 		return status, err
 	}
-	if !hasYingceMigrations {
-		return status, nil
-	}
-	var count int64
-	if err := db.Model(&yingceSchemaMigration{}).Count(&count).Error; err != nil {
+	if err := validateLedgerRecords(main, plan); err != nil {
 		return status, err
 	}
-	if count != int64(len(yingceSchemaMigrations)) {
+	if yingce == nil || len(yingce) != len(yingceSchemaMigrations) {
 		return status, nil
 	}
-	for _, item := range yingceSchemaMigrations {
-		var row yingceSchemaMigration
-		if err := db.First(&row, "version = ?", item.version).Error; err != nil {
-			return status, err
-		}
-		if err := validateMigrationRecord(schemaMigration(row), item); err != nil {
-			return status, err
-		}
+	if err := validateLedgerRecords(yingce, yingceSchemaMigrations); err != nil {
+		return status, err
 	}
 	status.Ready = true
 	return status, nil
 }
 
-func validateMigrationRecords(db *gorm.DB) error {
-	ledger, err := schemaMigrationLedger(db)
-	if err != nil {
-		return err
+// Read every checksum in a single snapshot per ledger. Never cache readiness
+// across requests: a rolling deployment must observe newly committed migrations.
+func readMigrationLedger(db *gorm.DB, table string) (map[int64]schemaMigration, int64, error) {
+	var rows []schemaMigration
+	if err := db.Table(table).Select("version", "name", "checksum").Find(&rows).Error; err != nil {
+		return nil, 0, err
 	}
-	plan, err := migrationsForDatabase(db)
-	if err != nil {
-		return err
+	applied := make(map[int64]schemaMigration, len(rows))
+	var current int64
+	for _, row := range rows {
+		applied[row.Version] = row
+		current = max(current, row.Version)
 	}
+	return applied, current, nil
+}
+
+func validateLedgerRecords(applied map[int64]schemaMigration, plan []migration) error {
 	for _, item := range plan {
-		var applied schemaMigration
-		if err := db.Table(ledger).First(&applied, "version = ?", item.version).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return fmt.Errorf("数据库缺少迁移记录 %d（%s）", item.version, item.name)
-			}
-			return fmt.Errorf("读取数据库迁移 %d：%w", item.version, err)
+		row, ok := applied[item.version]
+		if !ok {
+			return fmt.Errorf("数据库缺少迁移记录 %d（%s）", item.version, item.name)
 		}
-		if err := validateMigrationRecord(applied, item); err != nil {
+		if err := validateMigrationRecord(row, item); err != nil {
 			return err
 		}
 	}

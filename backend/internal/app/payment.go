@@ -417,7 +417,7 @@ func (s *Service) RefreshPaymentCheckout(ctx context.Context, actor *model.User,
 		return nil, BadAuthRequest("支付订单当前不能刷新收银台")
 	}
 	if order.ProviderOrderID != "" {
-		if err := s.queryCurrentPaymentOrder(ctx, order); err != nil {
+		if err := s.queryCurrentPaymentOrder(ctx, order, nil); err != nil {
 			return nil, err
 		}
 		return s.PaymentOrder(actor, order.ID)
@@ -476,7 +476,7 @@ func (s *Service) QueryPaymentOrder(ctx context.Context, actor *model.User, id s
 		view := paymentOrderView(*order)
 		return &view, nil
 	}
-	if err := s.queryPaymentOrder(ctx, order); err != nil {
+	if err := s.queryPaymentOrder(ctx, order, nil); err != nil {
 		return nil, err
 	}
 	order, err = s.repo.PaymentOrder(order.ID)
@@ -591,7 +591,7 @@ func (s *Service) processPaymentNotification(notification *model.PaymentNotifica
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 		defer cancel()
-		if err := s.queryPaymentOrder(ctx, order); err != nil {
+		if err := s.queryPaymentOrder(ctx, order, nil); err != nil {
 			return err
 		}
 	} else if !result.Paid {
@@ -610,7 +610,7 @@ func orderQueryRequest(order *model.PaymentOrder) payment.QueryRequest {
 	return req
 }
 
-func (s *Service) queryPaymentOrder(ctx context.Context, order *model.PaymentOrder) error {
+func (s *Service) queryPaymentOrder(ctx context.Context, order *model.PaymentOrder, batch paymentSnapshots) error {
 	if order.ProviderOrderID != "" {
 		current, release, err := s.lockHostedPayment(ctx, order.ID)
 		if err != nil {
@@ -619,11 +619,11 @@ func (s *Service) queryPaymentOrder(ctx context.Context, order *model.PaymentOrd
 		defer release()
 		order = current
 	}
-	return s.queryCurrentPaymentOrder(ctx, order)
+	return s.queryCurrentPaymentOrder(ctx, order, batch)
 }
 
-func (s *Service) queryCurrentPaymentOrder(ctx context.Context, order *model.PaymentOrder) error {
-	provider, _, values, err := s.paymentRuntimeForOrder(order)
+func (s *Service) queryCurrentPaymentOrder(ctx context.Context, order *model.PaymentOrder, batch paymentSnapshots) error {
+	provider, _, values, err := s.paymentRuntimeWithSnapshots(order, batch)
 	if err != nil {
 		return err
 	}
@@ -649,6 +649,10 @@ func (s *Service) queryCurrentPaymentOrder(ctx context.Context, order *model.Pay
 }
 
 func (s *Service) closePaymentOrder(ctx context.Context, order *model.PaymentOrder) error {
+	return s.closePaymentOrderWithSnapshots(ctx, order, nil)
+}
+
+func (s *Service) closePaymentOrderWithSnapshots(ctx context.Context, order *model.PaymentOrder, batch paymentSnapshots) error {
 	if order.ProviderOrderID != "" || order.ProviderID == "paypal-checkout" {
 		current, release, err := s.lockHostedPayment(ctx, order.ID)
 		if err != nil {
@@ -663,7 +667,7 @@ func (s *Service) closePaymentOrder(ctx context.Context, order *model.PaymentOrd
 			return err
 		}
 	}
-	provider, _, values, err := s.paymentRuntimeForOrder(order)
+	provider, _, values, err := s.paymentRuntimeWithSnapshots(order, batch)
 	if err != nil {
 		return err
 	}
@@ -760,7 +764,11 @@ func (s *Service) applyPaymentResult(providerID string, result payment.Result) (
 }
 
 func (s *Service) paymentRuntimeForOrder(order *model.PaymentOrder) (payment.Provider, *model.PaymentProviderConfig, payment.Config, error) {
-	config, err := s.paymentConfigForOrder(order)
+	return s.paymentRuntimeWithSnapshots(order, nil)
+}
+
+func (s *Service) paymentRuntimeWithSnapshots(order *model.PaymentOrder, batch paymentSnapshots) (payment.Provider, *model.PaymentProviderConfig, payment.Config, error) {
+	config, err := batch.forOrder(s.repo, order)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -859,7 +867,7 @@ func (s *Service) AdminQueryPaymentOrder(ctx context.Context, actor *model.User,
 		view := paymentOrderView(*order)
 		return &view, nil
 	}
-	if err := s.queryPaymentOrder(ctx, order); err != nil {
+	if err := s.queryPaymentOrder(ctx, order, nil); err != nil {
 		return nil, err
 	}
 	order, err = s.repo.PaymentOrder(id)
@@ -930,19 +938,56 @@ func paymentCheckoutError(err error, fallback string) error {
 	return WrapAppError(http.StatusBadGateway, fallback, err)
 }
 
+// Only immutable, encrypted configuration versions may be reused in one
+// sequential worker batch. Never cache decrypted credentials or payment results.
+type paymentSnapshotKey struct {
+	id      string
+	version int64
+}
+
+type paymentSnapshots map[paymentSnapshotKey]model.PaymentProviderConfig
+
 func (s *Service) paymentConfigForOrder(order *model.PaymentOrder) (*model.PaymentProviderConfig, error) {
+	return paymentSnapshots(nil).forOrder(s.repo, order)
+}
+
+func (batch paymentSnapshots) forOrder(repo *repository.Repository, order *model.PaymentOrder) (*model.PaymentProviderConfig, error) {
 	if order == nil || strings.TrimSpace(order.ProviderConfigID) == "" || order.ProviderConfigVersion <= 0 {
 		return nil, NewAppError(http.StatusConflict, "支付订单缺少可验证的配置快照，仅支持查看状态")
 	}
-	config, err := s.repo.PaymentProviderConfig(order.ProviderConfigID)
-	if err != nil {
-		return nil, err
+	id := strings.TrimSpace(order.ProviderConfigID)
+	key := paymentSnapshotKey{id, order.ProviderConfigVersion}
+	config, cached := batch[key]
+	if !cached {
+		row, err := repo.PaymentProviderConfig(id)
+		if err != nil {
+			return nil, err
+		}
+		config = *row
 	}
 	// 插件代码可独立升级；订单绑定的配置 ID 和版本才是商户凭据快照。
-	if config.ProviderID != order.ProviderID || config.PluginID != order.PluginID || config.Version != order.ProviderConfigVersion {
+	if config.ID != id || config.ProviderID != order.ProviderID || config.PluginID != order.PluginID || config.Version != order.ProviderConfigVersion {
 		return nil, WrapAppError(http.StatusConflict, "支付订单与商户配置快照不匹配，请联系管理员核对", repository.ErrPaymentOrderStateConflict)
 	}
-	return config, nil
+	// A worker must never reuse a disabled snapshot. Interactive reconciliation
+	// still resolves the historical credentials pinned to the original order.
+	if batch != nil {
+		if cached && config.Enabled {
+			enabled, err := repo.PaymentSnapshotEnabled(id, key.version)
+			if err != nil {
+				return nil, err
+			}
+			config.Enabled = enabled
+		}
+		if !config.Enabled {
+			delete(batch, key)
+			return nil, WrapAppError(http.StatusConflict, "支付配置快照已停用", repository.ErrPaymentOrderStateConflict)
+		}
+		if !cached {
+			batch[key] = config
+		}
+	}
+	return &config, nil
 }
 
 func paymentNotificationMethod(order *model.PaymentOrder, values payment.Config) string {

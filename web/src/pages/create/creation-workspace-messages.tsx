@@ -15,14 +15,12 @@ import { type CreationMessage } from "./creation-types";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { Copy, Download, FileText, Film, Image as ImageIcon, Maximize2, Music2, Pencil, RefreshCw, Sparkles, UserRound, X } from "lucide-react";
 import { GenerationToolCard, type GenerationToolStatus } from "@/components/ai/generation-tool-card";
-import { MessageReasoning } from "@/components/ai/message-reasoning";
-import { AIMessageMarkdown } from "@/components/ai/ai-message-markdown";
 import { WorkingDots } from "@/components/ai/working-indicator";
 import { generationErrorMessage } from "@/lib/generation-error";
 import { isGenerationCostUncertainError } from "@/lib/canvas/canvas-generation-batch";
 import { generationPhaseHint, generationPhaseLabel, generationPhaseStep, generationTaskPhase, generationTaskSavingState, generationTaskShowsProgress, type GenerationPhase } from "@/lib/generation-task-display";
 import { useTaskElapsed } from "@/hooks/use-task-elapsed";
-import { useEffect, useState, type CSSProperties, type ReactNode, type VideoHTMLAttributes } from "react";
+import { lazy, Suspense, useEffect, useState, type CSSProperties, type ReactNode, type VideoHTMLAttributes } from "react";
 import { useCopyText } from "@/hooks/use-copy-text";
 import { type CreationReference, displayCreationPrompt } from "./creation-references";
 import { useUserStore } from "@/stores/use-user-store";
@@ -34,13 +32,17 @@ import { useAssetStore } from "@/stores/use-asset-store";
 import { creationResultAssetIds, creationResultStorageKeys } from "@/lib/canvas/canvas-asset-handoff";
 import { resolveMediaUrl } from "@/services/file-storage";
 import { resolveImageUrl } from "@/services/image-storage";
-import { Button } from "antd";
+import Button from "antd/es/button";
 import { CanvasImagePreview } from "@/components/canvas/canvas-image-preview";
 import { AppModal } from "@/components/ui/product/app-modal";
 import { CREATION_IMAGE_DRAG_TYPE, type CreationImageDrag } from "./creation-reference-drop";
 
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import type { InterfaceLocale } from "@/lib/interface-locale";
+const AIMessageMarkdown = lazy(() => import("@/components/ai/ai-message-markdown").then((module) => ({ default: module.AIMessageMarkdown })));
+
+const MessageReasoning = lazy(() => import("@/components/ai/message-reasoning").then((module) => ({ default: module.MessageReasoning })));
+
 export function CreationMessageView({
     item,
     shotNumber,
@@ -115,12 +117,16 @@ export function CreationMessageView({
                     <div className="creation-message-heading">{heading}</div>
                     {item.reasoning ? (
                         <div className="creation-message-reasoning-wrap">
-                            <MessageReasoning reasoning={item.reasoning} isStreaming={item.status === "streaming"} />
+                            <Suspense fallback={null}>
+                                <MessageReasoning reasoning={item.reasoning} isStreaming={item.status === "streaming"} />
+                            </Suspense>
                         </div>
                     ) : null}
                     <div className="creation-message-content">
                         {item.content ? (
-                            <AIMessageMarkdown isStreaming={item.status === "streaming"}>{item.content}</AIMessageMarkdown>
+                            <Suspense fallback={item.content}>
+                                <AIMessageMarkdown isStreaming={item.status === "streaming"}>{item.content}</AIMessageMarkdown>
+                            </Suspense>
                         ) : (
                             <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                                 <WorkingDots dotSize={5} gap={2} />

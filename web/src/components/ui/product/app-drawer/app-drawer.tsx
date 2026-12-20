@@ -1,4 +1,5 @@
-import { Drawer, type DrawerProps } from "antd";
+import Drawer from "antd/es/drawer";
+import type { DrawerProps } from "antd";
 import type { CSSProperties } from "react";
 
 // 用途：产品侧栏壳。消费 token 由内容自己负责。默认 destroyOnHidden，可选 flush 去内边距。

@@ -137,7 +137,11 @@ func (s *Service) UpdateLinuxDOSetting(actor *model.User, req LinuxDOSettingRequ
 }
 
 func (s *Service) LinuxDOEnabled() bool {
-	_, setting, err := s.readLinuxDOSetting()
+	return s.linuxDOEnabledFrom(nil)
+}
+
+func (s *Service) linuxDOEnabledFrom(snapshot settingSnapshot) bool {
+	_, setting, err := s.readLinuxDOSettingFrom(snapshot)
 	return err == nil && setting.Enabled
 }
 
@@ -338,7 +342,11 @@ func (s *Service) newOAuthUser(profile oauthProfile) (*model.User, *model.UserId
 }
 
 func (s *Service) readLinuxDOSetting() (*model.SystemSetting, linuxDOSettingValue, error) {
-	setting, err := s.repo.SystemSetting(linuxDOSettingKey)
+	return s.readLinuxDOSettingFrom(nil)
+}
+
+func (s *Service) readLinuxDOSettingFrom(snapshot settingSnapshot) (*model.SystemSetting, linuxDOSettingValue, error) {
+	setting, err := s.systemSetting(snapshot, linuxDOSettingKey)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, defaultLinuxDOSetting(), nil
 	}

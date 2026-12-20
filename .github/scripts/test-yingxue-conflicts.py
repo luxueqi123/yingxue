@@ -1,5 +1,7 @@
+import hashlib
 import json
 import os
+import runpy
 from pathlib import Path
 import subprocess
 import sys
@@ -68,6 +70,22 @@ var yingceSchemaMigrations = []migration{{
         result = subprocess.run(args, cwd=self.repo, capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
         return result, report.read_text(encoding="utf-8")
 
+    def test_clean_merge_keeps_reviewed_films_and_tests(self):
+        paths = ("web/public/brand/yingxue-auth-full-desktop-1080.mp4", "backend/internal/app/worker_performance_test.go")
+        for path in paths:
+            self.write(path, "reviewed")
+        self.commit()
+        self.git("switch", "-c", "upstream")
+        for path in paths:
+            self.write(path, "unreviewed")
+        upstream = self.commit()
+        self.git("switch", "base")
+        self.git("merge", "--no-ff", "--no-commit", upstream)
+        result, conflicts = self.resolve(upstream)
+        self.assertEqual(result.returncode, 0, result.stderr + conflicts)
+        for path in paths:
+            self.assertEqual(self.git("show", ":" + path).stdout, "reviewed")
+
     def test_merges_independent_dependencies_and_renumbers_migrations(self):
         self.git("switch", "-c", "fork")
         self.write("AGENTS.md", "deployment policy: Yingxue\n")
@@ -116,6 +134,33 @@ var yingceSchemaMigrations = []migration{{
         result, conflicts = self.resolve(next_upstream, reviewed)
         self.assertEqual(result.returncode, 0, result.stderr + conflicts)
         self.assertEqual((self.repo / "backend/merge.txt").read_text(), "before\nlocal and upstream behavior\nafter\n")
+
+
+class PerformanceConfig(unittest.TestCase):
+    def test_reviewed_faststart_films(self):
+        # SHA-256 pins the exact full-length encodes that cleared VMAF >= 85 and SSIM >= 0.97.
+        brand = RESOLVER.parents[2] / "web/public/brand"
+        for variant, digest in {
+            "desktop-1080": "730ff5067f5fce34563348e07efcd8848e8d22de585921a677241a09d8a74391",
+            "desktop": "1481efa1124d50d1c4da4aaeba0b20bfd7ade3e3386d59f60aff269b5b699337",
+            "mobile": "965584375feb849e57972e0d157b9d17371dadf179f848ac745053d9ae378329",
+        }.items():
+            with self.subTest(variant=variant):
+                data = (brand / f"yingxue-auth-full-{variant}.mp4").read_bytes()
+                self.assertLess(data.index(b"moov"), data.index(b"mdat"))
+                self.assertEqual(hashlib.sha256(data).hexdigest(), digest)
+
+    def test_deployment_defaults_and_regressions(self):
+        check = runpy.run_path(str(RESOLVER))["check_performance_config"]
+        for name, markers in (
+            ("docker-compose.deploy.yml", ("512mb", "noeviction")),
+            ("nginx.conf", ("keepalive 64;", 'proxy_set_header Connection "";', "max-age=31536000, immutable", "no-store")),
+        ):
+            content = (RESOLVER.parents[2] / name).read_text(encoding="utf-8")
+            check(name, content)
+            for marker in markers:
+                with self.subTest(marker=marker), self.assertRaises(ValueError):
+                    check(name, content.replace(marker, "removed"))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-import { App } from "antd";
+import App from "antd/es/app";
 import { useState } from "react";
 import { useAuthEntry } from "@/hooks/use-auth-entry";
 import { logout } from "@/services/api/auth";

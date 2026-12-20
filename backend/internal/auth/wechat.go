@@ -36,7 +36,11 @@ type PublicWechatSetting struct {
 }
 
 func (s *Service) readWechatSetting() (*model.SystemSetting, WechatSettingRequest, error) {
-	row, err := s.repo.SystemSetting(wechatSettingKey)
+	return s.readWechatSettingFrom(nil)
+}
+
+func (s *Service) readWechatSettingFrom(snapshot settingSnapshot) (*model.SystemSetting, WechatSettingRequest, error) {
+	row, err := s.systemSetting(snapshot, wechatSettingKey)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, WechatSettingRequest{}, nil
 	}
@@ -122,7 +126,11 @@ func (s *Service) UpdateWechatSetting(actor *model.User, value WechatSettingRequ
 }
 
 func (s *Service) WechatEnabled() bool {
-	_, value, err := s.readWechatSetting()
+	return s.wechatEnabledFrom(nil)
+}
+
+func (s *Service) wechatEnabledFrom(snapshot settingSnapshot) bool {
+	_, value, err := s.readWechatSettingFrom(snapshot)
 	return err == nil && value.Enabled && validateWechatSetting(value) == nil
 }
 

@@ -1,7 +1,7 @@
 import type { InterfaceMessageKey } from "@/lib/interface-locale";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import { useEffect, useState, type ReactNode } from "react";
-import { Button } from "antd";
+import Button from "antd/es/button";
 import { useNavigate } from "react-router";
 
 import { WorkspacePage } from "@/components/layout/workspace-page";

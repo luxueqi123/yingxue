@@ -83,6 +83,11 @@ export default defineConfig({
                     groups: [
                         // An invitation tab must not import the creation editor and its media catalog.
                         { name: "segmented-control", test: /[\\/]src[\\/]components[\\/]ui[\\/]base[\\/]segmented-control[\\/]/, priority: 26, minSize: 0 },
+                        // Only the editor renders mentions to static HTML. Never merge
+                        // react-dom/server into the browser renderer on every route.
+                        { name: "react-server-renderer", test: /node_modules[\\/]react-dom[\\/](?:cjs[\\/]react-dom-)?server/, priority: 35, minSize: 0 },
+                        // Public shell modules import antd/es/<control> directly. Keeping
+                        // the barrel out avoids running lazy controls' initializers.
                         workspaceStartupChunks(webDir),
                         canvasRouteChunks(webDir),
                         { name: "motion-runtime", test: /node_modules[\\/](?:motion|framer-motion|motion-dom|motion-utils)[\\/]/ },

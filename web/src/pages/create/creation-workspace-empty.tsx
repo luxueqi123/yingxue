@@ -10,7 +10,7 @@ import { useState } from "react";
 import { aceternityMotion } from "@/lib/aceternity-motion";
 import { creationFeaturedWorks, inspirationSource } from "./creation-inspirations";
 import { curatedInspirations, inspirationSources } from "@/lib/inspirations/catalog";
-import { Button } from "antd";
+import Button from "antd/es/button";
 import { useTranslation } from "react-i18next";
 import { translate } from "@/i18n";
 

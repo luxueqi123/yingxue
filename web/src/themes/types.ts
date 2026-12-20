@@ -25,6 +25,8 @@ export type ThemePack = {
     /** 与后台皮肤 id 一致，例如 longying-ink。 */
     id: string;
     name: string;
+    /** 只有启用该皮肤时才请求样式；主题元数据仍可同步读取。 */
+    loadStyles?: () => Promise<unknown>;
     /** 皮肤数据，安装脚本把它写进后台皮肤库。 */
     skin: SkinDefinition;
     /** 助手圆球（画布入口、首页 Agent 页签、后台外观预览）；不提供时用上游流光球。 */

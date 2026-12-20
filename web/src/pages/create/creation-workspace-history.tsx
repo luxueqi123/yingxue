@@ -4,7 +4,10 @@ import { type CreationConversation, type CreationMessage } from "./creation-type
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useUserStore } from "@/stores/use-user-store";
-import { App, Button, Dropdown, Input } from "antd";
+import App from "antd/es/app";
+import Button from "antd/es/button";
+import Dropdown from "antd/es/dropdown";
+import Input from "antd/es/input";
 import { displayCreationPrompt } from "./creation-references";
 import { AppDrawer } from "@/components/ui/product/app-drawer";
 import { Clapperboard, Download, Image as ImageIcon, MessageSquareText, MoreHorizontal, Pencil, Plus, Search, Sparkles, Trash2, X } from "lucide-react";

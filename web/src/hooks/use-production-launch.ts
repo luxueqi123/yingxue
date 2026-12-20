@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { App } from "antd";
+import App from "antd/es/app";
 import { useLocation, useNavigate } from "react-router";
 import { rememberCreationLaunch, type CreationLaunchMode } from "@/lib/creation-launch";
 import type { ProductionWorkflow } from "@/lib/production-workflows";

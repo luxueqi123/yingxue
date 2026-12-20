@@ -1,13 +1,11 @@
-import { Popover } from "antd";
+import Popover from "antd/es/popover";
 import { Switch } from "@/components/ui/base/switch";
 import { CircleUserRound, Moon, Sun } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 
 import { AuthLoginLink } from "@/components/auth/auth-login-link";
 import { AppChangelogButton } from "@/components/layout/app-changelog-modal";
 import { WorkspaceAccountCard } from "./workspace-account-card";
-import { WorkspaceSidebarCheckin } from "./workspace-sidebar-checkin";
-import { WorkspaceSidebarStorageMeter } from "./workspace-sidebar-storage-meter";
 import { UserAvatar } from "./user-avatar";
 import { UserGroupAvatarRing } from "./user-group-badge";
 import { openSpaceDirectory } from "./team-space-directory";
@@ -15,6 +13,10 @@ import { openWorkspaceWallet } from "@/lib/workspace-wallet";
 import { useThemeStore } from "@/stores/use-theme-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
+
+const WorkspaceSidebarCheckin = lazy(() => import("./workspace-sidebar-checkin").then((module) => ({ default: module.WorkspaceSidebarCheckin })));
+
+const WorkspaceSidebarStorageMeter = lazy(() => import("./workspace-sidebar-storage-meter").then((module) => ({ default: module.WorkspaceSidebarStorageMeter })));
 
 export function WorkspaceAccountMenu({ showSpaceCredits = false }: { showSpaceCredits?: boolean }) {
     const { t } = useInterfaceTranslation();
@@ -44,10 +46,12 @@ export function WorkspaceAccountMenu({ showSpaceCredits = false }: { showSpaceCr
                         onWallet={() => { setMenuOpen(false); openWorkspaceWallet(); }}
                         onSpaceCredits={showSpaceCredits ? () => { setMenuOpen(false); openSpaceDirectory(); } : undefined}
                     />
-                    <div className="grid gap-2">
-                        <WorkspaceSidebarCheckin collapsed={false} />
-                        <WorkspaceSidebarStorageMeter collapsed={false} onOpen={() => setMenuOpen(false)} />
-                    </div>
+                    <Suspense fallback={null}>
+                        <div className="grid gap-2">
+                            <WorkspaceSidebarCheckin collapsed={false} />
+                            <WorkspaceSidebarStorageMeter collapsed={false} onOpen={() => setMenuOpen(false)} />
+                        </div>
+                    </Suspense>
 
                         <div className="workspace-topbar-account-section">
                             <AppChangelogButton

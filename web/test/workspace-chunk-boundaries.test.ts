@@ -12,8 +12,10 @@ function graph() {
         ["src/application.tsx", ["src/shared.ts"]],
         ["src/layouts/user-layout.tsx", ["src/shared.ts"]],
         ["src/pages/home/index.tsx", ["src/home.ts", "src/session-shared.ts", "src/skill-catalog.ts"]],
-        ["src/lib/user-session.ts", ["src/session-shared.ts", "node_modules/session-storage/index.js"]],
-        ["src/pages/create/index.tsx", ["src/create.ts", "src/agent-composer.ts", "src/plugin-model.ts"]],
+        ["src/lib/user-session.ts", ["src/session-shared.ts", "node_modules/session-storage/index.js", "src/composer-store.ts", "node_modules/rich-editor/index.js"]],
+        ["src/pages/membership/index.tsx", ["src/price.ts", "node_modules/number-input/index.js", "node_modules/price-table/index.js"]],
+        ["src/pages/admin/index.tsx", ["node_modules/price-table/index.js"]],
+        ["src/pages/create/index.tsx", ["src/create.ts", "src/agent-composer.ts", "src/plugin-model.ts", "src/composer-store.ts", "node_modules/number-input/index.js"]],
         ["src/pages/canvas/index.tsx", ["src/canvas-list.ts", "src/shared.ts", "src/task-query.ts"]],
         ["src/pages/canvas/project.tsx", ["src/editor.ts", "src/shared.ts", "node_modules/editor-controls/index.js", "src/agent-shared.ts", "src/asset-helper.ts"]],
         ["src/asset-helper.ts", ["src/asset-protocol.ts"]],
@@ -88,4 +90,15 @@ test("signed-in background services and the agent do not pull page-only modules 
     expect(name("src/shared.ts")).toBe("workspace-startup");
     expect(name("src/session-shared.ts")).toBe("workspace-session");
     expect(name("src/editor-toolbar.ts")).toBe("canvas-editor");
+});
+
+
+test("composer dependencies stay separate from private session recovery and pricing tables", () => {
+    const chunks = workspaceStartupChunks(root);
+    const context = graph();
+    const name = (id: string) => chunks.name(moduleId(id), context);
+    expect(name("src/composer-store.ts")).toBe("creation-session-shared");
+    expect(name("node_modules/rich-editor/index.js")).toBe("session-controls");
+    expect(name("node_modules/number-input/index.js")).toBe("creation-pricing-shared");
+    expect(name("node_modules/price-table/index.js")).toBe("pricing-shared-controls");
 });

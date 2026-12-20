@@ -5,10 +5,9 @@ import { XIANGUAN_CANVAS_PRESETS, XIANGUAN_CANVAS_THEMES } from "./canvas";
 import { CloudSignalArt, CraneOrb, GateNotFoundEmblem, GourdCreditMark } from "./marks";
 import { YUNHE_XIANGUAN_SKIN, YUNHE_XIANGUAN_SKIN_ID } from "./skin";
 
-import "./theme.css";
-
 /** 云鹤仙观：月白云海 · 玄青落字 · 一点鹤顶红。样式全部在 theme.css，挂在 html[data-skin="yunhe-xianguan"] 下。 */
 export const yunheXianguanTheme: ThemePack = {
+    loadStyles: () => import("./theme.css"),
     id: YUNHE_XIANGUAN_SKIN_ID,
     name: "云鹤仙观",
     skin: YUNHE_XIANGUAN_SKIN,

@@ -67,7 +67,11 @@ export function workspaceStartupChunks(webDir: string) {
             if (startup.has(id)) return id.includes("/node_modules/") ? "workspace-controls" : "workspace-startup";
             // Session recovery is needed on every private route, including admin.
             // Shared stores must not make it import the lobby or creation page.
+            // The embedded composer reads shared stores, but it never needs
+            // the rest of session recovery or the rich-text editor on first paint.
+            if (session.has(id) && creation.has(id)) return "creation-session-shared";
             if (session.has(id)) return id.includes("/node_modules/") ? "session-controls" : "workspace-session";
+            if (pricingShared.has(id) && creation.has(id)) return "creation-pricing-shared";
             if (pricingShared.has(id)) return id.includes("/node_modules/") ? "pricing-shared-controls" : "pricing-shared";
             if (pricing.has(id)) return id.includes("/node_modules/") ? "pricing-controls" : "pricing-screen";
             // A background consumer must not import a page just to read its shared data.

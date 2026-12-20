@@ -1,4 +1,5 @@
-import { Button, Skeleton } from "antd";
+import Button from "antd/es/button";
+import Skeleton from "antd/es/skeleton";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { WorkspaceSignalIcon, type WorkspaceSignalIconVariant } from "@/components/ui/aceternity/workspace-signal-icon";

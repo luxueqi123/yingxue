@@ -1,6 +1,7 @@
 import { useState } from "react";
 import "./image-size-picker.css";
-import { Input, Button } from "antd";
+import Input from "antd/es/input";
+import Button from "antd/es/button";
 import type { ImageCapabilityConfig } from "@/lib/model-capabilities";
 import type { InterfaceMessageKey, InterfaceTranslate, InterfaceValues } from "@/lib/interface-locale";
 import {

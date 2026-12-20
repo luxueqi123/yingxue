@@ -13,7 +13,7 @@ const createProject = mock(async (_title?: string, _projectId?: string, _initial
     onCreated?.("copied-case");
     return { id: "copied-case", syncError: undefined };
 });
-mock.module("antd", () => ({ App: { useApp: () => ({ modal: { confirm }, message: { error: showError, warning() {}, loading: () => () => {} } }) } }));
+mock.module("antd/es/app", () => ({ default: { useApp: () => ({ modal: { confirm }, message: { error: showError, warning() {}, loading: () => () => {} } }) } }));
 const source = { pathname: "/studio", search: "?tab=cases", hash: "", state: { category: "MV" } };
 mock.module("react-router", () => ({ useNavigate: () => navigate, useLocation: () => source }));
 mock.module("../src/services/production-case-project", () => ({ loadProductionCaseProject: loadProject }));

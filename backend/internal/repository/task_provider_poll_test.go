@@ -20,6 +20,7 @@ func TestDeferredProviderPollKeepsOriginalTaskIdentityWithoutImmediateReclaim(t 
 	}
 	task := model.Task{
 		ID: "task-1", UserID: "user-1", Type: "canvas_video", Status: model.TaskStatusRunning,
+		InputJSON: `{"prompt":"render me"}`, Progress: 56,
 		LeaseOwner: "worker-1", LeaseExpiresAt: ptrTime(time.Now().Add(time.Minute)), ProviderRequestID: "provider-task-1",
 	}
 	if err := db.Create(&task).Error; err != nil {
@@ -45,6 +46,13 @@ func TestDeferredProviderPollKeepsOriginalTaskIdentityWithoutImmediateReclaim(t 
 	}
 	if claimed == nil || claimed.ID != task.ID || claimed.ProviderRequestID != task.ProviderRequestID {
 		t.Fatalf("reclaimed task = %#v", claimed)
+	}
+	if claimed.LeaseOwner != "worker-2" || claimed.Status != model.TaskStatusRunning || claimed.NextPollAt != nil ||
+		claimed.InputJSON != task.InputJSON || claimed.Progress != task.Progress || claimed.Attempts != task.Attempts+1 {
+		t.Fatalf("incomplete task after updating lease: %#v", claimed)
+	}
+	if duplicate, err := repo.ClaimNextTask("worker-3", time.Minute); err != nil || duplicate != nil {
+		t.Fatalf("active lease reclaimed: task=%v error=%v", duplicate, err)
 	}
 }
 

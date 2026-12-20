@@ -28,7 +28,7 @@ import {
     splitMentionText,
     staleEditableMentionParts,
 } from "./canvas-mention-editable";
-import { mapCanvasTextOffset, mergeCanvasText } from "@/lib/canvas/canvas-text-merge";
+import { mapCanvasTextOffset, mergeCanvasText } from "@/lib/canvas/canvas-plain-text-merge";
 import { insertPromptReferenceAtSelection } from "@/lib/canvas/canvas-prompt-editor-size";
 import { observeCanvasEditorWheelZoom } from "@/lib/canvas/canvas-wheel-intent";
 

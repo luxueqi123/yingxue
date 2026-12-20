@@ -1,4 +1,6 @@
-import { Input, InputNumber, Switch } from "antd";
+import Input from "antd/es/input";
+import InputNumber from "antd/es/input-number";
+import Switch from "antd/es/switch";
 import { useEffect, useRef, useState } from "react";
 import { ImageSizePresetsEditor } from "./image-size-presets-editor";
 import { ImageSizePicker } from "./image-size-picker";

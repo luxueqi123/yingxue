@@ -98,3 +98,28 @@ test("failed video falls back to the configured poster and offers retry", async 
     await act(async () => { view.querySelector("button")!.click(); });
     expect(view.querySelector("video")).not.toBeNull();
 });
+
+test("the unmodified default film selects one local size and falls back to its original URL", async () => {
+    useAppearanceStore.setState({ appearance: DEFAULT_PUBLIC_APPEARANCE });
+    const view = await render();
+    const video = view.querySelector("video")!;
+    expect(video.getAttribute("src")).toBeNull();
+    expect(Array.from(video.querySelectorAll("source"), (source) => source.getAttribute("src"))).toEqual([
+        "/brand/yingxue-auth-full-mobile.mp4?v=2",
+        "/brand/yingxue-auth-full-desktop.mp4?v=2",
+        "/brand/yingxue-auth-full-desktop-1080.mp4?v=2",
+    ]);
+    await act(async () => { video.querySelectorAll("source")[0].dispatchEvent(new dom.Event("error", { bubbles: true })); });
+    expect(view.querySelector("video")).toBe(video);
+    await act(async () => { video.querySelectorAll("source")[2].dispatchEvent(new dom.Event("error")); });
+    expect(view.querySelector("video")?.getAttribute("src")).toBe(DEFAULT_PUBLIC_APPEARANCE.authVideoUrl);
+    await act(async () => { view.querySelector("video")!.dispatchEvent(new dom.Event("error")); });
+    expect(view.querySelector("img")?.getAttribute("src")).toBe(DEFAULT_PUBLIC_APPEARANCE.authVideoPosterUrl);
+});
+
+test("explicitly configured films always use the administrator's URL", async () => {
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_PUBLIC_APPEARANCE, authVideoConfigured: true } });
+    const view = await render();
+    expect(view.querySelector("video")?.getAttribute("src")).toBe(DEFAULT_PUBLIC_APPEARANCE.authVideoUrl);
+    expect(view.querySelector("source")).toBeNull();
+});

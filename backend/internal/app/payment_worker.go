@@ -82,10 +82,11 @@ func (s *Service) reconcileExpiredPaymentOrders(ctx context.Context) {
 		log.Printf("expired payment order claim failed: %v", err)
 		return
 	}
+	batch := make(paymentSnapshots)
 	for index := range orders {
 		order := &orders[index]
 		operationContext, cancel := context.WithTimeout(ctx, 45*time.Second)
-		err := s.closePaymentOrder(operationContext, order)
+		err := s.closePaymentOrderWithSnapshots(operationContext, order, batch)
 		cancel()
 		if err != nil {
 			_ = s.repo.RestoreClosingPaymentOrder(order.ID, safePaymentError(err))
@@ -99,9 +100,10 @@ func (s *Service) queryPendingPaymentOrders(ctx context.Context) {
 		log.Printf("pending payment order query failed: %v", err)
 		return
 	}
+	batch := make(paymentSnapshots)
 	for index := range orders {
 		operationContext, cancel := context.WithTimeout(ctx, 20*time.Second)
-		err := s.queryPaymentOrder(operationContext, &orders[index])
+		err := s.queryPaymentOrder(operationContext, &orders[index], batch)
 		cancel()
 		if err != nil {
 			log.Printf("payment order compensation query failed: order=%s error_type=%T", orders[index].ID, err)

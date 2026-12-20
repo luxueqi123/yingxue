@@ -1,4 +1,4 @@
-import { Dropdown } from "antd";
+import Dropdown from "antd/es/dropdown";
 import { Check, ChevronDown, Languages } from "lucide-react";
 import { useTranslation } from "react-i18next";
 

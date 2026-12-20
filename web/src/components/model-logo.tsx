@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType, type SVGProps } from "react";
-import { Button, Input, Tooltip, type InputRef } from "antd";
+import Button from "antd/es/button";
+import Input from "antd/es/input";
+import Tooltip from "antd/es/tooltip";
+import type { InputRef } from "antd";
 import { AudioLines, Check, Cpu, Film, Grid2X2, Image, Layers3, MessageSquare, Search, X } from "lucide-react";
 
 import { toc } from "@lobehub/icons/es/toc";

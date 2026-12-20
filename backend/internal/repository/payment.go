@@ -106,6 +106,14 @@ func (r *Repository) PaymentProviderConfig(id string) (*model.PaymentProviderCon
 	return &config, r.db.First(&config, "id = ?", strings.TrimSpace(id)).Error
 }
 
+// PaymentSnapshotEnabled checks the bound version without reloading the ciphertext.
+func (r *Repository) PaymentSnapshotEnabled(id string, version int64) (bool, error) {
+	var state struct{ Enabled bool }
+	err := r.db.Model(&model.PaymentProviderConfig{}).Select("enabled").
+		Where("id = ? AND version = ?", id, version).Take(&state).Error
+	return state.Enabled, err
+}
+
 // CreatePaymentOrderWithProductReservation claims the user's idempotency key and,
 // for inventory products, reserves one unit in the same transaction.
 func (r *Repository) CreatePaymentOrderWithProductReservation(order *model.PaymentOrder) (*model.PaymentOrder, bool, error) {

@@ -1,4 +1,4 @@
-import { Button } from "antd";
+import Button from "antd/es/button";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Ellipsis, ListFilter, RotateCcw } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useState } from "react";

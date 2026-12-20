@@ -17,7 +17,14 @@ type VerificationConfirm = auth.VerificationConfirm
 
 func (s *Service) newSMSDomain() *sms.Service {
 	return sms.New(s.repo, authHost{svc: s}, func(id string) (bool, error) {
-		items := s.Plugins()
+		if s.pluginRuntime == nil {
+			return false, nil
+		}
+		// A login probe only needs this SMS adapter. Rendering every plugin also
+		// decodes the much larger provider and workflow manifests on each call.
+		items := s.pluginRuntime.listMatching(func(record pluginRecord) bool {
+			return record.Metadata.ID == id
+		})
 		runtime, exists := runtimePluginByID(items, id)
 		if !exists || runtime.Status != "enabled" {
 			return false, nil

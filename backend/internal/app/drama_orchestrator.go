@@ -24,6 +24,7 @@ import (
 
 const (
 	dramaTickInterval           = 3 * time.Second
+	dramaIdleInterval           = 15 * time.Second
 	dramaLeaseTTL               = 2 * time.Minute
 	dramaProjectsPerTick        = 20
 	dramaEpisodeWindow          = 12
@@ -73,31 +74,40 @@ func (s *Service) startDramaScheduler() {
 	s.runWorkerLoop(func(ctx context.Context) {
 		ticker := time.NewTicker(dramaTickInterval)
 		defer ticker.Stop()
+		var nextScan time.Time
 		for {
-			s.tickDramaProductions(ctx)
+			if !s.IsDraining() {
+				// Shot deletion deadlines keep the normal cadence even in an idle workspace.
+				s.finishDramaShotDeletions(ctx)
+				if !time.Now().Before(nextScan) {
+					nextScan = s.tickDramaProductions(ctx)
+				}
+			}
 			select {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
 			case <-dramaWakeChannel():
+				// Local writes and completed tasks never wait for the idle fallback.
+				nextScan = time.Time{}
 			}
 		}
 	})
 }
 
-func (s *Service) tickDramaProductions(ctx context.Context) {
-	if s.IsDraining() {
-		return
-	}
-	s.finishDramaShotDeletions(ctx)
-	productions, err := s.repo.RunningDramaProductions(dramaProjectsPerTick)
+func (s *Service) tickDramaProductions(ctx context.Context) time.Time {
+	started := time.Now()
+	productions, err := s.repo.WithContext(ctx).RunningDramaProductions(dramaProjectsPerTick)
 	if err != nil {
 		slog.Warn("drama scheduler load failed", "error", err)
-		return
+		return time.Time{}
+	}
+	if len(productions) == 0 {
+		return started.Add(dramaIdleInterval)
 	}
 	for i := range productions {
 		if ctx.Err() != nil {
-			return
+			break
 		}
 		release, acquired, err := s.coordinator.Acquire(ctx, "drama:"+productions[i].ProjectID, 1, dramaLeaseTTL)
 		if err != nil || !acquired {
@@ -108,6 +118,7 @@ func (s *Service) tickDramaProductions(ctx context.Context) {
 		}
 		release()
 	}
+	return time.Time{}
 }
 
 // dramaRun 是一次 tick 内的工作集，避免同一 tick 反复读库。

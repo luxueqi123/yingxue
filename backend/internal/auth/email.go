@@ -140,7 +140,11 @@ func (s *Service) UpdateEmailSetting(actor *model.User, req EmailSettingRequest)
 }
 
 func (s *Service) EmailEnabled() (bool, error) {
-	_, value, err := s.readEmailSetting()
+	return s.emailEnabledFrom(nil)
+}
+
+func (s *Service) emailEnabledFrom(snapshot settingSnapshot) (bool, error) {
+	_, value, err := s.readEmailSettingFrom(snapshot)
 	if err != nil {
 		return false, err
 	}
@@ -284,7 +288,11 @@ func (s *Service) emailVerificationCodeHash(purpose string, email string, code s
 }
 
 func (s *Service) readEmailSetting() (*model.SystemSetting, EmailSettingValue, error) {
-	setting, err := s.repo.SystemSetting(emailSettingKey)
+	return s.readEmailSettingFrom(nil)
+}
+
+func (s *Service) readEmailSettingFrom(snapshot settingSnapshot) (*model.SystemSetting, EmailSettingValue, error) {
+	setting, err := s.systemSetting(snapshot, emailSettingKey)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, normalizeEmailSetting(EmailSettingValue{}), nil
 	}

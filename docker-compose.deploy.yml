@@ -16,7 +16,8 @@ services:
 
   redis:
     image: redis:7.4-alpine
-    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    # Redis also holds active coordination leases. Evicting them can admit duplicate work.
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "${CANVAS_REDIS_MAXMEMORY:-512mb}", "--maxmemory-policy", "noeviction"]
     volumes:
       - ${CANVAS_REDIS_DATA_PATH:-redis-data}:/data
     healthcheck:

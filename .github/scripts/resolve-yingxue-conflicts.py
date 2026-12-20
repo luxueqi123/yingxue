@@ -10,7 +10,18 @@ import tempfile
 
 
 MIGRATIONS = "backend/internal/database/migrations.go"
+# Keep the reviewed films and performance tests even on a conflict-free merge.
+# Production sources still merge normally and must pass these tests.
 RELEASE_CONTROL = (
+    "web/public/brand/yingxue-auth-full-desktop-1080.mp4",
+    "web/public/brand/yingxue-auth-full-desktop.mp4",
+    "web/public/brand/yingxue-auth-full-mobile.mp4",
+    "web/test/auth-hero-media.test.tsx",
+    "web/test/workspace-chunk-boundaries.test.ts",
+    "backend/internal/repository/task_projection_test.go",
+    "backend/internal/app/public_auth_performance_test.go",
+    "backend/internal/app/worker_performance_test.go",
+    "backend/internal/database/schema_status_performance_test.go",
     "AGENTS.md",
     ".github/workflows/sync-upstream-release.yml",
     ".github/workflows/publish-images.yml",
@@ -136,6 +147,29 @@ def normalize_go_modules(tool, modules):
         git("add", "--", *paths)
 
 
+def check_performance_config(path, text):
+    # Reject a regression instead of discarding unrelated upstream changes.
+    if path == "docker-compose.deploy.yml":
+        redis = re.search(r"^  redis:\s*\n((?:    [^\n]*\n|\n)+)", text + "\n", re.M)
+        command = re.search(r"^    command: (.+)$", redis[1], re.M) if redis else None
+        args = json.loads(command[1]) if command else []
+        for flag, value in (("--maxmemory", "${CANVAS_REDIS_MAXMEMORY:-512mb}"), ("--maxmemory-policy", "noeviction")):
+            if args.count(flag) != 1 or args[args.index(flag) + 1:args.index(flag) + 2] != [value]:
+                raise ValueError(f"{path}: redis {flag} must be {value}")
+    elif path == "nginx.conf":
+        blocks = {
+            "upstream backend": ("server backend:8080;", "keepalive 64;", "keepalive_requests 1000;", "keepalive_timeout 60s;"),
+            "location ^~ /assets/": ('add_header Cache-Control "public, max-age=31536000, immutable";',),
+            "location @missing_asset": ('add_header Cache-Control "no-store" always;',),
+            "location /api/": ("proxy_http_version 1.1;", "proxy_pass http://backend;", 'proxy_set_header Connection "";'),
+        }
+        for label, directives in blocks.items():
+            block = re.search(r"^\s*" + re.escape(label) + r"\s*\{([^}]*)", text, re.M)
+            lines = {line.strip() for line in block[1].splitlines()} if block else set()
+            if not lines.issuperset(directives):
+                raise ValueError(f"{path}: check {label} pooling/cache policy")
+
+
 def resolve(upstream, baseline, tool):
     local_module = module_from(git("show", "HEAD:backend/go.mod").stdout)
     incoming_module = module_from(git("show", f"{upstream}:backend/go.mod").stdout) if upstream else local_module
@@ -180,6 +214,9 @@ def resolve(upstream, baseline, tool):
         print(f"按合并后的依赖声明重新生成 {path}")
 
     if upstream and not unmerged():
+        for path in ("docker-compose.deploy.yml", "nginx.conf"):
+            if git("ls-tree", "HEAD", "--", path).stdout:
+                check_performance_config(path, git("show", f":{path}").stdout.decode())
         if incoming_module != local_module:
             normalize_go_modules(tool, modules)
         if git("diff", "--cached", "--quiet", "--", MIGRATIONS, check=False).returncode == 1:

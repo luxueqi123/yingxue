@@ -114,6 +114,19 @@ func (r *Repository) SystemSetting(key string) (*model.SystemSetting, error) {
 	return &setting, nil
 }
 
+// SystemSettingsByKeys reads one request's configuration from a single statement.
+func (r *Repository) SystemSettingsByKeys(keys ...string) (map[string]model.SystemSetting, error) {
+	var rows []model.SystemSetting
+	if err := r.db.Where("key IN ?", keys).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	settings := make(map[string]model.SystemSetting, len(rows))
+	for _, row := range rows {
+		settings[row.Key] = row
+	}
+	return settings, nil
+}
+
 func (r *Repository) SystemSettingOptional(key string) (*model.SystemSetting, error) {
 	var setting model.SystemSetting
 	if err := r.db.Where("key = ?", key).Limit(1).Find(&setting).Error; err != nil {

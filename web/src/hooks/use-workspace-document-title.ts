@@ -1,12 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useLayoutEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 
 import { dramaKeys } from "@/lib/drama/drama-query-keys";
 import { workspacePageTitleKey } from "@/lib/workspace-page-title";
 import type { DramaSummary } from "@/services/api/drama";
-import { useCanvasStore } from "@/stores/canvas/use-canvas-store";
 import { useDocumentTitleStore } from "@/stores/use-document-title-store";
 
 /**
@@ -18,7 +17,7 @@ export function useWorkspaceDocumentTitle() {
     const { pathname, search } = useLocation();
     const [slug, id] = pathname.split("/").filter(Boolean);
     const canvasId = slug === "canvas" ? id || "" : "";
-    const canvasTitle = useCanvasStore((state) => (canvasId ? state.projects.find((project) => project.id === canvasId)?.title?.trim() || "" : ""));
+    const canvasTitle = useCanvasTitle(canvasId);
     const dramaProjectId = slug === "projects" && id && id !== "new" ? id : "";
     const dramaName = useCachedDramaProjectName(dramaProjectId);
     const titleKey = workspacePageTitleKey(pathname);
@@ -30,6 +29,36 @@ export function useWorkspaceDocumentTitle() {
 
     useLayoutEffect(() => setPageTitle(title), [setPageTitle, title]);
     useLayoutEffect(() => () => setPageTitle(""), [setPageTitle]);
+}
+
+// Only an open canvas needs the editor store. Ignore a late import after navigation.
+function useCanvasTitle(id: string) {
+    const [current, setCurrent] = useState<{ id: string; title: string }>();
+    useEffect(() => {
+        if (!id) return;
+        let active = true;
+        let unsubscribe: (() => void) | undefined;
+        void import("@/stores/canvas/use-canvas-store")
+            .then(({ useCanvasStore }) => {
+                if (!active) return;
+                const update = () => {
+                    const title =
+                        useCanvasStore
+                            .getState()
+                            .projects.find((project) => project.id === id)
+                            ?.title?.trim() || "";
+                    setCurrent((previous) => (previous?.id === id && previous.title === title ? previous : { id, title }));
+                };
+                update();
+                unsubscribe = useCanvasStore.subscribe(update);
+            })
+            .catch(console.warn);
+        return () => {
+            active = false;
+            unsubscribe?.();
+        };
+    }, [id]);
+    return current?.id === id ? current.title : "";
 }
 
 /** 只读短剧制作台已加载的摘要缓存，不另发请求，也不改动制作台查询的配置。 */

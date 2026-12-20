@@ -11,6 +11,7 @@ bun scripts/test-isolated.mjs --process-isolation \
     test/payment-options.test.ts test/workspace-wallet-history.test.tsx test/ltv-case-media.test.ts \
     test/site-appearance-and-skins.test.ts test/personal-appearance.test.tsx \
     test/agent-sidebar-presentation.test.tsx test/system-update-sources.test.ts \
+    test/auth-hero-media.test.tsx test/workspace-chunk-boundaries.test.ts \
     test/upstream-skills-visibility.test.ts
 
 if CANVAS_WEB_TEST_FAILURE_REPORT="$report" bun run test --process-isolation; then

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Modal } from "antd";
+import Modal from "antd/es/modal";
 import { ArrowUp, ArrowUpRight, BookOpen, Bot, ChevronRight, Layers3, Sparkles } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { WorkspaceErrorState } from "@/components/layout/workspace-state";

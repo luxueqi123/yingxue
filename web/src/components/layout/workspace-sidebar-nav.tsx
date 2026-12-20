@@ -24,9 +24,10 @@ import {
     Wallet,
     X,
 } from "lucide-react";
-import { Popover, Tooltip } from "antd";
+import Popover from "antd/es/popover";
+import Tooltip from "antd/es/tooltip";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { useEffect, useMemo, useState, type ComponentType, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType, type CSSProperties } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -45,10 +46,11 @@ import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useAppearancePreferencesStore } from "@/stores/use-appearance-preferences-store";
 import { AppChangelogButton } from "./app-changelog-modal";
 import { WorkspaceHelpMenu } from "./workspace-help-menu";
-import { WorkspaceSidebarStorageMeter } from "./workspace-sidebar-storage-meter";
 import { trackSiteTrafficAction } from "@/services/site-traffic";
 import { TeamSpaceSwitcher } from "./team-space-switcher";
 import { teamIdFromPath } from "@/lib/team-query-keys";
+
+const WorkspaceSidebarStorageMeter = lazy(() => import("./workspace-sidebar-storage-meter").then((module) => ({ default: module.WorkspaceSidebarStorageMeter })));
 
 export type WorkspaceNavItem = {
     collapsedTitle?: string;
@@ -381,7 +383,9 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
 
             {user && !teamId && (
                 <div className={cn("app-workspace-sidebar-account shrink-0", collapsed && "is-collapsed")}>
-                    <WorkspaceSidebarStorageMeter collapsed={collapsed} />
+                    <Suspense fallback={null}>
+                        <WorkspaceSidebarStorageMeter collapsed={collapsed} />
+                    </Suspense>
                 </div>
             )}
 

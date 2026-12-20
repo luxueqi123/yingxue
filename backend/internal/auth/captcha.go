@@ -150,7 +150,11 @@ func validCaptchaProvider(provider CaptchaProvider) bool {
 }
 
 func (s *Service) readCaptchaSetting() (*model.SystemSetting, captchaSettingValue, error) {
-	setting, err := s.repo.SystemSetting(captchaSettingKey)
+	return s.readCaptchaSettingFrom(nil)
+}
+
+func (s *Service) readCaptchaSettingFrom(snapshot settingSnapshot) (*model.SystemSetting, captchaSettingValue, error) {
+	setting, err := s.systemSetting(snapshot, captchaSettingKey)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, captchaSettingValue{Provider: CaptchaNone}, nil
 	}
@@ -194,7 +198,11 @@ func publicCaptchaSetting(setting *model.SystemSetting, value captchaSettingValu
 }
 
 func (s *Service) publicCaptchaConfig() (PublicCaptchaConfig, error) {
-	_, value, err := s.readCaptchaSetting()
+	return s.publicCaptchaConfigFrom(nil)
+}
+
+func (s *Service) publicCaptchaConfigFrom(snapshot settingSnapshot) (PublicCaptchaConfig, error) {
+	_, value, err := s.readCaptchaSettingFrom(snapshot)
 	if err != nil {
 		return PublicCaptchaConfig{}, err
 	}

@@ -1,3 +1,5 @@
+import { themePackFor } from "@/themes/registry";
+
 export type SkinThemeMode = "light" | "dark";
 export type SkinShadowStyle = "none" | "soft" | "strong";
 
@@ -698,6 +700,7 @@ export function getSkinAntOverrides(value: unknown, mode: SkinThemeMode): Partia
 export function applySkinTheme(skinValue: unknown, mode: SkinThemeMode, targetDocument: Document | undefined = typeof document === "undefined" ? undefined : document) {
     if (!targetDocument) return;
     const skin = normalizeSkinDefinition(skinValue);
+    void themePackFor(skin.id)?.loadStyles?.().catch((error) => console.warn("主题样式加载失败", skin.id, error));
     const root = targetDocument.documentElement;
     for (const property of MANAGED_VARIABLES) root.style.removeProperty(property);
     // 经典皮肤的全部 token（包括主按钮）都由 globals.css 定义；只有自定义皮肤写入行内变量，

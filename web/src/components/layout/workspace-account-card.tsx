@@ -1,4 +1,4 @@
-import { Button } from "antd";
+import Button from "antd/es/button";
 import { useQuery } from "@tanstack/react-query";
 import { listReferralRewards } from "@/services/api/referral";
 import { ArrowUpRight, ChevronRight, Coins, Gift, History, LogOut, RefreshCw, Send, Settings, ShieldCheck, Users } from "lucide-react";

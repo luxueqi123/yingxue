@@ -14,10 +14,24 @@ export function startupChunks(): Plugin {
             handler(html, { bundle }) {
                 if (!bundle) return;
                 const tags: HtmlTagDescriptor[] = [];
-                for (const file of Object.keys(bundle)) {
-                    if (!/^assets\/(?:workspace-startup|workspace-controls|vendor-react|vendor-babel-runtime)-[\w-]+\.(?:js|css)$/.test(file)) continue;
+                const files = new Set<string>();
+                const visit = (file: string) => {
+                    const chunk = bundle[file];
+                    if (files.has(file) || chunk?.type !== "chunk") return;
+                    files.add(file);
+                    for (const css of chunk.viteMetadata?.importedCss ?? []) files.add(css);
+                    for (const dependency of chunk.imports) visit(dependency);
+                };
+                // Follow emitted static imports only. Chunk prefixes also match
+                // route-specific controls and styles which are not needed here.
+                for (const chunk of Object.values(bundle)) {
+                    if (chunk.type === "chunk" && chunk.moduleIds.some((id) => /[\\/]src[\\/](?:main|application)\.tsx$/.test(id))) {
+                        visit(chunk.fileName);
+                    }
+                }
+                for (const file of files) {
                     const href = "/" + file;
-                    if (html.includes('href="' + href + '"')) continue;
+                    if (html.includes('href="' + href + '"') || html.includes('src="' + href + '"')) continue;
                     const attrs = file.endsWith(".css")
                         ? { rel: "preload", as: "style", href, crossorigin: "" }
                         : { rel: "modulepreload", href, crossorigin: "" };

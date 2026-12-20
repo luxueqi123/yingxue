@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { App, Button } from "antd";
+import App from "antd/es/app";
+import Button from "antd/es/button";
 import axios from "axios";
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router";

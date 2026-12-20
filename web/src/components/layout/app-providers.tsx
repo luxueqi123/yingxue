@@ -16,7 +16,7 @@ import deDE from "antd/locale/de_DE";
 import { AppFeedbackProvider } from "@/components/layout/app-feedback";
 import { lazy, Suspense, useEffect, useLayoutEffect } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { ConfigProvider } from "antd";
+import ConfigProvider from "antd/es/config-provider";
 import zhCN from "antd/locale/zh_CN";
 import enUS from "antd/locale/en_US";
 import zhHK from "antd/locale/zh_HK";

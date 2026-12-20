@@ -1,5 +1,5 @@
 import copy from "copy-to-clipboard";
-import { App } from "antd";
+import App from "antd/es/app";
 
 const COPIED_HINT = "已复制";
 

@@ -20,7 +20,11 @@ type VerificationPolicy struct {
 }
 
 func (s *Service) verificationPolicy() (VerificationPolicy, error) {
-	setting, err := s.repo.SystemSetting(authPolicyKey)
+	return s.verificationPolicyFrom(nil)
+}
+
+func (s *Service) verificationPolicyFrom(snapshot settingSnapshot) (VerificationPolicy, error) {
+	setting, err := s.systemSetting(snapshot, authPolicyKey)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return VerificationPolicy{EmailRegistration: true}, nil
 	}

@@ -4,11 +4,12 @@ import { HomeCanvasLaunch } from "./home-canvas-launch";
 import { HomeSpecialTools } from "./home-special-tools";
 import { HomeCreationModeTabs } from "./home-creation-mode-tabs";
 import "./creation-entry.css";
-import { FeaturedCreations } from "@/components/production/featured-creations";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { workspacePath, workspaceTeamId } from "@/lib/workspace-routes";
 import { captureSkillLibraryAccess, hasSkillLibraryAccess, isSkillLibraryAccessCurrent, useSkillLibraryAccess } from "@/lib/skill-access";
-import { App, Button, Spin } from "antd";
+import App from "antd/es/app";
+import Button from "antd/es/button";
+import Spin from "antd/es/spin";
 import { Tooltip } from "@/components/ui/base/tooltip";
 import { History, Maximize2, PenLine, Sparkles } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -24,7 +25,6 @@ import { imageParameterRequest } from "@/lib/image-parameters";
 import { creationResultAssetIds, creationResultStorageKeysForMessage } from "@/lib/canvas/canvas-asset-handoff";
 import { getActiveUserScope } from "@/lib/user-scope";
 import { audioUploadTitleFromFileName } from "@/lib/audio-upload-title";
-import { continueCreationConversationOnCanvas } from "@/services/creation-canvas-conversation";
 import { useAuthEntry } from "@/hooks/use-auth-entry";
 import { useExternalAssetSources } from "@/hooks/use-external-asset-sources";
 import { LEGACY_TEXT_THINKING_CONFIG, isThinkingLevel, resolveThinkingLevel, thinkingLevelsFor, type ThinkingLevel, type ThinkingRequest } from "@/lib/text-thinking";
@@ -43,7 +43,6 @@ import { creationHistoryMedia, restoreHistoryMedia } from "@/services/creation-h
 import { resolveModelChannel, resolveModelRequestConfig, selectableModelsByCapability, useConfigStore, useEffectiveConfig } from "@/stores/use-config-store";
 import { useCreationPreferencesStore } from "@/stores/use-creation-preferences-store";
 import { useAssetStore } from "@/stores/use-asset-store";
-import { loadAssetsForUse, saveRemoteUserDataNow } from "@/services/user-data-sync";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useThemePack } from "@/themes/use-theme-pack";
 import { cn } from "@/lib/utils";
@@ -100,8 +99,6 @@ import { CreationComposer, CreationEmptySuggest, CreationHistoryDrawer, Creation
 import { appendCreationReference, creationAttachmentFromResult, type CreationReferenceDrop } from "./creation-reference-drop";
 import { declaredInspirationSources } from "@/lib/inspirations/catalog";
 import { fillablePrompt } from "@/lib/inspirations/resolve";
-import { CreationRecentCanvases } from "./creation-recent-canvases";
-import { CreationAgentEntry } from "./creation-agent-entry";
 import { CreationHistoryConflicts } from "./creation-history-conflicts";
 import { createCreationSubmitGate } from "./creation-submit-gate";
 import { useCreationConversationRoute } from "./use-creation-conversation-route";
@@ -111,6 +108,9 @@ import { creationCollectionCapabilities, creationInputIssues } from "./creation-
 import { getPublicHomeHallConfig } from "@/services/api/auth";
 import { SegmentedControl } from "@/components/ui/base/segmented-control";
 
+const CreationRecentCanvases = lazy(() => import("./creation-recent-canvases").then((module) => ({ default: module.CreationRecentCanvases })));
+const FeaturedCreations = lazy(() => import("@/components/production/featured-creations").then((module) => ({ default: module.FeaturedCreations })));
+const CreationAgentEntry = lazy(() => import("./creation-agent-entry").then((module) => ({ default: module.CreationAgentEntry })));
 const AssetLibraryPickerModal = lazy(() => import("@/components/assets/asset-library-picker-modal").then((module) => ({ default: module.AssetLibraryPickerModal })));
 const DiscoverHall = lazy(() => import("@/pages/discover"));
 const InspirationHall = lazy(() => import("@/pages/inspirations"));
@@ -1060,8 +1060,12 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
 
     const handleLibrarySelect = async (selectedIds: string[], pickedItems = libraryItems) => {
         if (!requireCreationLogin()) return;
+        const scope = getActiveUserScope();
         if (teamTextReferences) {
+            const { loadAssetsForUse } = await import("@/services/user-data-sync");
+            if (scope !== getActiveUserScope()) return;
             await loadAssetsForUse(selectedIds, { refresh: true });
+            if (scope !== getActiveUserScope()) return;
             const byId = new Map(useAssetStore.getState().assets.map((asset) => [asset.id, asset]));
             const passages = selectedIds.map((id) => {
                 const asset = byId.get(id);
@@ -1077,7 +1081,12 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
         const selected = new Set(selectedIds);
         const cachedIds = new Set(useAssetStore.getState().assets.map((asset) => asset.id));
         const uncachedAssetIds = pickedItems.filter((item) => item.asset && selected.has(item.id) && !cachedIds.has(item.id)).map((item) => item.id);
-        if (uncachedAssetIds.length) await loadAssetsForUse(uncachedAssetIds);
+        if (uncachedAssetIds.length) {
+            const { loadAssetsForUse } = await import("@/services/user-data-sync");
+            if (scope !== getActiveUserScope()) return;
+            await loadAssetsForUse(uncachedAssetIds);
+            if (scope !== getActiveUserScope()) return;
+        }
         setAttachments((current) => {
             const candidates = [...current.filter((item) => !next.some((candidate) => candidate.id === item.id)), ...next];
             attachmentsRef.current = candidates;
@@ -1606,7 +1615,13 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
             const referenceKeys = new Set(source.messages.flatMap((item) => (item.attachments || []).map((attachment) => attachment.storageKey).filter(Boolean)));
             const referenceAssetIds = assets.filter((asset) => (asset.kind === "image" || asset.kind === "video") && asset.data.storageKey && referenceKeys.has(asset.data.storageKey)).map((asset) => asset.id);
             const assetIds = [...generatedAssetIds, ...referenceAssetIds];
+            const [{ saveRemoteUserDataNow }, { continueCreationConversationOnCanvas }] = await Promise.all([
+                import("@/services/user-data-sync"),
+                import("@/services/creation-canvas-conversation"),
+            ]);
+            if (scope !== getActiveUserScope()) return;
             if (assetIds.length) await saveRemoteUserDataNow([]);
+            if (scope !== getActiveUserScope()) return;
             const result = await continueCreationConversationOnCanvas(source);
             if (scope !== getActiveUserScope()) return;
             const next = updateCreationConversationSnapshot(conversationsRef.current, source.id, (item) => ({ ...item, canvasId: result.id }));
@@ -1972,12 +1987,16 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
                                 <Tooltip title={t("creationHistory")}><button type="button" className="creation-top-action" aria-label={t("creationHistory")} aria-expanded={historyOpen} onClick={openHistory}><History /></button></Tooltip>
                             </div>
                         </div> : creationModeTabs}
-                        {agentMode ? <CreationAgentEntry /> : <div className="creation-empty-composer"><CreationComposer {...composerProps} variant="empty" /></div>}
+                        {agentMode ? <Suspense fallback={<Spin />}><CreationAgentEntry /></Suspense> : <div className="creation-empty-composer"><CreationComposer {...composerProps} variant="empty" /></div>}
                     </div>
                     {!focused && !workspaceTeamId && creationShortcuts}
                 </section>
-                {!embedded && !focused && <CreationRecentCanvases onRequireLogin={requestLogin} />}
-                {!embedded && !focused && !workspaceTeamId && <FeaturedCreations />}
+                {!embedded && !focused && (
+                    <Suspense fallback={null}>
+                        <CreationRecentCanvases onRequireLogin={requestLogin} />
+                        {!workspaceTeamId && <FeaturedCreations />}
+                    </Suspense>
+                )}
                 {!embedded && !focused && !workspaceTeamId && effectiveHomeHallMode !== "inspirations" && (
                     <>
                         {effectiveHomeHallMode === "both" && (

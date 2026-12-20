@@ -100,40 +100,65 @@ type AuthUser struct {
 	IdentityUsername string `json:"identityUsername,omitempty"`
 }
 
+// The public view reads the same settings as the individual sign-in flows.
+// Keep that snapshot on the request only, never on the shared auth service.
+type settingSnapshot map[string]model.SystemSetting
+
+func (s *Service) systemSetting(snapshot settingSnapshot, key string) (*model.SystemSetting, error) {
+	if snapshot == nil {
+		return s.repo.SystemSetting(key)
+	}
+	row, ok := snapshot[key]
+	if !ok {
+		return nil, gorm.ErrRecordNotFound
+	}
+	return &row, nil
+}
+
 func (s *Service) PublicAuthSettings() (*PublicAuthSettings, error) {
-	count, err := s.repo.UserCount()
+	hasUsers, err := s.repo.HasUsers()
 	if err != nil {
 		return nil, err
 	}
-	captcha, err := s.publicCaptchaConfig()
+	var snapshot settingSnapshot
+	if hasUsers {
+		snapshot, err = s.repo.SystemSettingsByKeys(captchaSettingKey, registrationSettingKey, emailSettingKey,
+			authPolicyKey, googleSettingKey, githubSettingKey, linuxDOSettingKey, wechatSettingKey)
+		if err != nil {
+			return nil, err
+		}
+	}
+	captcha, err := s.publicCaptchaConfigFrom(snapshot)
 	if err != nil {
 		return nil, err
 	}
-	if count == 0 {
+	if !hasUsers {
 		// 首个管理员同样要看到服务协议，不能因为跳过注册校验就丢失协议字段。
-		agreementTitle, agreementContent := s.RegistrationAgreement()
+		var agreementTitle, agreementContent string
 		// 与协议字段一致：首个账号创建前配置读取失败只影响展示，打开方式保持默认弹窗。
 		loginMode := LoginModeModal
-		if _, registration, err := s.readRegistrationSetting(); err == nil {
+		if _, registration, err := s.readRegistrationSettingFrom(snapshot); err == nil {
+			agreementTitle, agreementContent = s.registrationAgreement(registration)
 			loginMode = normalizeLoginMode(registration.LoginMode)
 		}
 		return &PublicAuthSettings{FirstUser: true, RegistrationEnabled: true, LinuxDOEnabled: false, AgreementTitle: agreementTitle, AgreementContent: agreementContent, LoginMode: loginMode, Captcha: captcha}, nil
 	}
-	_, registration, err := s.readRegistrationSetting()
+	_, registration, err := s.readRegistrationSettingFrom(snapshot)
 	if err != nil {
 		return nil, err
 	}
-	emailEnabled, err := s.EmailEnabled()
+	emailEnabled, err := s.emailEnabledFrom(snapshot)
 	if err != nil {
 		return nil, err
 	}
-	p, err := s.verificationPolicy()
+	p, err := s.verificationPolicyFrom(snapshot)
 	if err != nil {
 		return nil, err
 	}
 	registrationWithoutVerificationAllowed := !p.EmailRegistration && !p.SMSRegistration && !p.SMSAndEmailRegistration
-	googleRegistrationEnabled := s.GoogleEnabled() && registration.Enabled && !p.SMSRegistration && !p.SMSAndEmailRegistration
-	githubEnabled := s.GitHubEnabled()
+	googleEnabled := s.googleEnabledFrom(snapshot)
+	googleRegistrationEnabled := googleEnabled && registration.Enabled && !p.SMSRegistration && !p.SMSAndEmailRegistration
+	githubEnabled := s.gitHubEnabledFrom(snapshot)
 	githubRegistrationEnabled := githubEnabled && registration.Enabled && !p.SMSRegistration && !p.SMSAndEmailRegistration
 	smsLogin, err := s.smsAvailable("login")
 	if err != nil {
@@ -159,14 +184,14 @@ func (s *Service) PublicAuthSettings() (*PublicAuthSettings, error) {
 	p.SMSRegistration = p.SMSRegistration && smsRegister
 	p.EmailRegistration = p.EmailRegistration && emailEnabled
 	p.SMSAndEmailRegistration = p.SMSAndEmailRegistration && smsRegister && emailEnabled
-	agreementTitle, agreementContent := s.RegistrationAgreement()
+	agreementTitle, agreementContent := s.registrationAgreement(registration)
 	return &PublicAuthSettings{
 		VerificationPolicy:                     p,
 		SMSBindingAvailable:                    smsBind,
 		EmailBindingAvailable:                  emailEnabled,
 		FirstUser:                              false,
 		RegistrationEnabled:                    registration.Enabled,
-		LinuxDOEnabled:                         s.LinuxDOEnabled(),
+		LinuxDOEnabled:                         s.linuxDOEnabledFrom(snapshot),
 		OIDCEnabled:                            readOIDCConfig().enabled(),
 		EmailEnabled:                           emailEnabled,
 		EmailCodeRequired:                      requireRegistrationCode && (p.EmailRegistration || p.SMSAndEmailRegistration),
@@ -175,12 +200,12 @@ func (s *Service) PublicAuthSettings() (*PublicAuthSettings, error) {
 		AgreementTitle:                         agreementTitle,
 		AgreementContent:                       agreementContent,
 		LoginMode:                              normalizeLoginMode(registration.LoginMode),
-		GoogleEnabled:                          s.GoogleEnabled(),
+		GoogleEnabled:                          googleEnabled,
 		GoogleRegistrationEnabled:              googleRegistrationEnabled,
 		GitHubEnabled:                          githubEnabled,
 		GitHubRegistrationEnabled:              githubRegistrationEnabled,
 		RegistrationWithoutVerificationAllowed: registrationWithoutVerificationAllowed,
-		WechatEnabled:                          s.WechatEnabled(),
+		WechatEnabled:                          s.wechatEnabledFrom(snapshot),
 		Captcha:                                captcha,
 	}, nil
 }

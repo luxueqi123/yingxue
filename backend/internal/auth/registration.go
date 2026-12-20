@@ -158,6 +158,10 @@ func (s *Service) RegistrationAgreement() (string, string) {
 	if err != nil {
 		return "", ""
 	}
+	return s.registrationAgreement(value)
+}
+
+func (s *Service) registrationAgreement(value registrationSettingValue) (string, string) {
 	title := strings.Trim(strings.TrimSpace(value.AgreementTitle), "《》")
 	if title == "" {
 		title = s.defaultAgreementTitle()
@@ -174,7 +178,11 @@ func (s *Service) defaultAgreementTitle() string {
 }
 
 func (s *Service) readRegistrationSetting() (*model.SystemSetting, registrationSettingValue, error) {
-	setting, err := s.repo.SystemSetting(registrationSettingKey)
+	return s.readRegistrationSettingFrom(nil)
+}
+
+func (s *Service) readRegistrationSettingFrom(snapshot settingSnapshot) (*model.SystemSetting, registrationSettingValue, error) {
+	setting, err := s.systemSetting(snapshot, registrationSettingKey)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, registrationSettingValue{Enabled: registrationEnabledFromEnvironment()}, nil
 	}

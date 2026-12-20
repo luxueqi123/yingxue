@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
-import { useAppearanceStore } from "@/stores/use-appearance-store";
+import { DEFAULT_PUBLIC_APPEARANCE, useAppearanceStore } from "@/stores/use-appearance-store";
 import "./auth-hero-media.css";
 
 /** 独立页和弹窗共用后台影片配置；关闭弹窗或隐藏品牌区时不加载、播放影片。 */
@@ -19,6 +19,9 @@ export function AuthHeroMedia({ active = true, hiddenQuery, className }: { activ
     const [failedVideoURL, setFailedVideoURL] = useState("");
     const [failedPosterURL, setFailedPosterURL] = useState("");
     const visible = active && !hidden;
+    const [useOriginal, setUseOriginal] = useState(false);
+    const defaultFilm = !appearance.authVideoConfigured && appearance.authVideoUrl === DEFAULT_PUBLIC_APPEARANCE.authVideoUrl;
+    const useLocalFilm = defaultFilm && !useOriginal;
     const src = appearance.authVideoUrl;
     const videoActive = visible && Boolean(src) && failedVideoURL !== src && (manualURL === src || (appearance.authVideoAutoplay && !reducedMotion));
 
@@ -34,7 +37,8 @@ export function AuthHeroMedia({ active = true, hiddenQuery, className }: { activ
     useEffect(() => {
         setManualURL("");
         setPlaying(false);
-    }, [visible, src, appearance.authVideoAutoplay]);
+        setUseOriginal(false);
+    }, [visible, src, appearance.authVideoAutoplay, defaultFilm]);
 
     useEffect(() => {
         const video = videoRef.current;
@@ -49,12 +53,24 @@ export function AuthHeroMedia({ active = true, hiddenQuery, className }: { activ
             document.removeEventListener("visibilitychange", syncPlayback);
             video.pause();
         };
-    }, [videoActive, src]);
+    }, [videoActive, src, useLocalFilm]);
 
     if (!visible) return null;
     return <div className={cn("auth-hero-media", className)}>
-        {videoActive ? <video ref={videoRef} src={src} poster={appearance.authVideoPosterUrl || undefined} autoPlay muted loop playsInline preload="metadata" aria-hidden
-            onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => { setFailedVideoURL(src); setPlaying(false); }} />
+        {videoActive ? <video key={useLocalFilm ? "local" : src} ref={videoRef} src={useLocalFilm ? undefined : src} poster={appearance.authVideoPosterUrl || undefined} autoPlay muted loop playsInline preload="metadata" aria-hidden
+            onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={(event) => {
+                // React also forwards errors from skipped <source media> candidates.
+                if (event.target !== event.currentTarget) return;
+                setPlaying(false);
+                if (useLocalFilm) setUseOriginal(true);
+                else setFailedVideoURL(src);
+            }}>
+            {useLocalFilm && <>
+                <source media="(max-width: 640px)" src="/brand/yingxue-auth-full-mobile.mp4?v=2" type="video/mp4" />
+                <source media="(max-width: 1440px)" src="/brand/yingxue-auth-full-desktop.mp4?v=2" type="video/mp4" />
+                <source src="/brand/yingxue-auth-full-desktop-1080.mp4?v=2" type="video/mp4" onError={() => setUseOriginal(true)} />
+            </>}
+        </video>
             : appearance.authVideoPosterUrl && failedPosterURL !== appearance.authVideoPosterUrl ? <img src={appearance.authVideoPosterUrl} alt="" decoding="async" onError={() => setFailedPosterURL(appearance.authVideoPosterUrl)} /> : null}
         {src && <button type="button" className="auth-hero-media-control" disabled={playing} aria-pressed={playing} onClick={() => {
             setFailedVideoURL("");

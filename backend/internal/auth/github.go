@@ -104,8 +104,12 @@ func validateGitHubSetting(value GitHubSettingRequest) error {
 }
 
 func (s *Service) readGitHubSetting() (GitHubSettingRequest, error) {
+	return s.readGitHubSettingFrom(nil)
+}
+
+func (s *Service) readGitHubSettingFrom(snapshot settingSnapshot) (GitHubSettingRequest, error) {
 	var value GitHubSettingRequest
-	setting, err := s.repo.SystemSetting(githubSettingKey)
+	setting, err := s.systemSetting(snapshot, githubSettingKey)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return value, nil
 	}
@@ -120,7 +124,11 @@ func (s *Service) readGitHubSetting() (GitHubSettingRequest, error) {
 }
 
 func (s *Service) GitHubEnabled() bool {
-	setting, err := s.readGitHubSetting()
+	return s.gitHubEnabledFrom(nil)
+}
+
+func (s *Service) gitHubEnabledFrom(snapshot settingSnapshot) bool {
+	setting, err := s.readGitHubSettingFrom(snapshot)
 	return err == nil && setting.Enabled && validateGitHubSetting(setting) == nil
 }
 

@@ -1,5 +1,5 @@
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
-import { Button } from "antd";
+import Button from "antd/es/button";
 import { Tooltip } from "@/components/ui/base/tooltip";
 import { lazy, Suspense, useEffect, useState } from "react";
 

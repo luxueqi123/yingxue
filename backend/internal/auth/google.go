@@ -110,8 +110,12 @@ func validateGoogleSetting(value GoogleSettingRequest) error {
 }
 
 func (s *Service) readGoogleSetting() (GoogleSettingRequest, error) {
+	return s.readGoogleSettingFrom(nil)
+}
+
+func (s *Service) readGoogleSettingFrom(snapshot settingSnapshot) (GoogleSettingRequest, error) {
 	var value GoogleSettingRequest
-	setting, err := s.repo.SystemSetting(googleSettingKey)
+	setting, err := s.systemSetting(snapshot, googleSettingKey)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return value, nil
 	}
@@ -126,7 +130,11 @@ func (s *Service) readGoogleSetting() (GoogleSettingRequest, error) {
 }
 
 func (s *Service) GoogleEnabled() bool {
-	setting, err := s.readGoogleSetting()
+	return s.googleEnabledFrom(nil)
+}
+
+func (s *Service) googleEnabledFrom(snapshot settingSnapshot) bool {
+	setting, err := s.readGoogleSettingFrom(snapshot)
 	return err == nil && setting.Enabled && validateGoogleSetting(setting) == nil
 }
 

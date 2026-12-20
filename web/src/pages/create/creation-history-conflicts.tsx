@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button } from "antd";
+import Button from "antd/es/button";
 import { useTranslation } from "react-i18next";
 import { AppModal } from "@/components/ui/product/app-modal";
 import type { CreationHistorySync, HistoryConflictBackup, HistorySyncStatus } from "@/services/creation-history-sync";

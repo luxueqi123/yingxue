@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { Menu, Popover, type MenuProps } from "antd";
+import Menu from "antd/es/menu";
+import Popover from "antd/es/popover";
+import type { MenuProps } from "antd";
 import { BookOpen, CircleHelp, Info, LifeBuoy, ShieldCheck, Sparkles, Tickets, Users } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";

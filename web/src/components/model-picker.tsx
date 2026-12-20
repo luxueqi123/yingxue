@@ -1,7 +1,7 @@
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Check, ChevronDown, ChevronLeft, Coins } from "lucide-react";
-import { Popover } from "antd";
+import Popover from "antd/es/popover";
 import { usePopoverAnchorAlign } from "@/hooks/use-popover-anchor-align";
 
 import { canvasThemes, type CanvasTheme } from "@/lib/canvas-theme";

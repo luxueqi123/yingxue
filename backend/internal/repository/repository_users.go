@@ -14,6 +14,13 @@ import (
 	"infinite-canvas/backend/internal/model"
 )
 
+// HasUsers stops at the first row. Only the registration write path needs a count.
+func (r *Repository) HasUsers() (bool, error) {
+	var found int
+	err := r.db.Model(&model.User{}).Select("1").Limit(1).Scan(&found).Error
+	return found == 1, err
+}
+
 func (r *Repository) UserCount() (int64, error) {
 	var count int64
 	err := r.db.Model(&model.User{}).Count(&count).Error

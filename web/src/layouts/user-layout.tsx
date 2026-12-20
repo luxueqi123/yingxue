@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useLocation } from "react-router";
-import { ConfigProvider } from "antd";
+import ConfigProvider from "antd/es/config-provider";
 import { AppWorkspaceShell } from "@/components/layout/app-top-nav";
 import { cn } from "@/lib/utils";
 import { isSpatialWorkbenchPath, workspacePagePath } from "@/lib/workspace-routes";
@@ -10,14 +10,16 @@ import { useGlobalAgentStore } from "@/stores/use-global-agent-store";
 import { useWorkspaceButtonFeedback } from "@/hooks/use-workspace-button-feedback";
 import { useUserStore } from "@/stores/use-user-store";
 import { useAgentPanelDock } from "@/components/canvas/use-agent-panel-dock";
-import { TeamInvitationCenter } from "@/components/layout/team-invitation-center";
 import { TeamSpaceDirectoryHost } from "@/components/layout/team-space-directory";
-import { AgentPageActivity } from "@/components/layout/agent-page-activity";
 import { getFeatureAvailability } from "@/services/api/auth";
 import "@/styles/workspace-product.css";
 import "@/styles/workspace-menus.css";
 const workspaceTheme = getWorkspaceAntThemeConfig();
 const GlobalAgentPanel = lazy(() => import("@/components/canvas/canvas-cloud-agent-panel").then((module) => ({ default: module.CanvasCloudAgentPanel })));
+const AgentPageActivity = lazy(() => import("@/components/layout/agent-page-activity").then((module) => ({ default: module.AgentPageActivity })));
+
+const TeamInvitationCenter = lazy(() => import("@/components/layout/team-invitation-center").then((module) => ({ default: module.TeamInvitationCenter })));
+
 export default function UserLayout({ children }: { children: ReactNode }) {
     const { pathname, search, state: routeState } = useLocation();
     const adminWorkspace = pathname === "/admin" || pathname.startsWith("/admin/");
@@ -121,11 +123,17 @@ export default function UserLayout({ children }: { children: ReactNode }) {
                 </div>
             )}
             {globalAgent}
-            {userId ? <AgentPageActivity /> : null}
+            {userId ? (
+                <Suspense fallback={null}>
+                    <AgentPageActivity />
+                </Suspense>
+            ) : null}
             {!adminWorkspace && userId && teamsEnabled ? (
                 <>
                     <TeamSpaceDirectoryHost key={`directory:${userId}`} userId={userId} />
-                    <TeamInvitationCenter key={userId} />
+                    <Suspense fallback={null}>
+                        <TeamInvitationCenter key={userId} />
+                    </Suspense>
                 </>
             ) : null}
         </ConfigProvider>

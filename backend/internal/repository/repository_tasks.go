@@ -67,7 +67,9 @@ func (r *Repository) ClaimNextTask(owner string, leaseDuration time.Duration) (*
 		if r.Dialect() == "postgres" {
 			query = query.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"})
 		}
-		result := query.Find(&task)
+		// The complete task is read after the lease update. Keep large input and
+		// output JSON out of the candidate read while retaining the row lock.
+		result := query.Select("id").Find(&task)
 		if result.Error != nil {
 			return result.Error
 		}

@@ -3,9 +3,9 @@ import type { ThemePack } from "../types";
 import { LUXUEQI_CANVAS_PRESETS, LUXUEQI_CANVAS_THEMES } from "./canvas";
 import { BambooSignalArt, LuxueqiOrb, SwordCreditMark, TianyaNotFoundEmblem } from "./marks";
 import { LUXUEQI_TIANYA_SKIN, LUXUEQI_TIANYA_SKIN_ID } from "./skin";
-import "./theme.css";
 
 export const luxueqiTianyaTheme: ThemePack = {
+    loadStyles: () => import("./theme.css"),
     id: LUXUEQI_TIANYA_SKIN_ID,
     name: "陆雪琪 · 天琊",
     skin: LUXUEQI_TIANYA_SKIN,

@@ -1,5 +1,7 @@
 import { useId, useState } from "react";
-import { Button, Input, InputNumber } from "antd";
+import Button from "antd/es/button";
+import Input from "antd/es/input";
+import InputNumber from "antd/es/input-number";
 import { Check, Plus } from "lucide-react";
 import { Switch } from "@/components/ui/base/switch";
 import "./image-size-picker.css";

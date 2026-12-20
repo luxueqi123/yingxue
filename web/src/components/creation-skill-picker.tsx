@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Popover, Spin } from "antd";
+import Popover from "antd/es/popover";
+import Spin from "antd/es/spin";
 import { BookOpen, ChevronDown, Search, Sparkles } from "lucide-react";
 import { Link } from "react-router";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";

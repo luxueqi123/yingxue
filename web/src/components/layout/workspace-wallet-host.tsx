@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Skeleton } from "antd";
+import Skeleton from "antd/es/skeleton";
 import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useMembershipBoundary } from "@/components/payment/membership";
