@@ -11,6 +11,8 @@ import (
 
 	"infinite-canvas/backend/internal/database"
 	"infinite-canvas/backend/internal/model"
+
+	"gorm.io/gorm"
 )
 
 func TestColdHistoryArchiveMigration(t *testing.T) {
@@ -30,6 +32,13 @@ func TestColdHistoryArchiveMigration(t *testing.T) {
 			target, err := database.Open(targetCfg)
 			if err != nil {
 				t.Fatal(err)
+			}
+			for _, db := range []*gorm.DB{source, target} {
+				conn, err := db.DB()
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { _ = conn.Close() })
 			}
 			tx := target.Begin()
 			if tx.Error != nil {
