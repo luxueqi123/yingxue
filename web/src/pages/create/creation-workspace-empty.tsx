@@ -1,6 +1,7 @@
 // 创作页空态：横幅、推荐提示词与精选作品。
 
 import { useAppearanceStore } from "@/stores/use-appearance-store";
+import type { Preset } from "@/constant/creation-presets";
 import type { CreationMode } from "./creation-assets";
 import { ArrowRight, ArrowUp, ArrowUpRight, ChevronDown, Clapperboard, FileText, Image as ImageIcon, Blocks, Bookmark, FolderOpen, Plus } from "lucide-react";
 import { Button, Popover } from "antd";
@@ -58,10 +59,12 @@ export function CreationEmptyBanner() {
     );
 }
 
-export const creationEmptySuggestions: Array<{ mode: CreationMode; icon: typeof Clapperboard; title: string; hint: string; prompt: string; openLibrary?: boolean }> = [
+export const creationEmptySuggestions: Array<{ mode: CreationMode; icon: typeof Clapperboard; title: string; hint: string; prompt: string; poster: string; preview?: string; action?: "library" | "skills" }> = [
     {
         mode: "video",
         icon: Clapperboard,
+        poster: "/showcase/home-motion/v1/ranking-01-poster.jpg",
+        preview: "/showcase/home-motion/v1/ranking-01-web.mp4",
         get title() {
             return translate("create.empty.suggest.firstShotTitle");
         },
@@ -80,11 +83,13 @@ export const creationEmptySuggestions: Array<{ mode: CreationMode; icon: typeof 
             return translate("create.empty.suggest.referenceHint");
         },
         prompt: "",
-        openLibrary: true,
+        poster: "/showcase/beauty.webp",
+        action: "library",
     },
     {
         mode: "text",
         icon: FileText,
+        poster: "/showcase/film.webp",
         get title() {
             return translate("create.empty.suggest.storyTitle");
         },
@@ -96,6 +101,8 @@ export const creationEmptySuggestions: Array<{ mode: CreationMode; icon: typeof 
     {
         mode: "video",
         icon: Blocks,
+        poster: "/showcase/storyboard.webp",
+        action: "skills",
         get title() {
             return translate("create.empty.suggest.skillTitle");
         },
@@ -105,6 +112,51 @@ export const creationEmptySuggestions: Array<{ mode: CreationMode; icon: typeof 
         prompt: "调用分镜技能，帮我规划这个镜头的拍摄方案：",
     },
 ];
+
+type HomeCreationShortcutsProps = {
+    onPick: (preset: Preset) => void;
+    onOpenLibrary: () => void;
+    onOpenSkills: () => void;
+    disabled: boolean;
+};
+
+export function HomeCreationShortcuts({ onPick, onOpenLibrary, onOpenSkills, disabled }: HomeCreationShortcutsProps) {
+    const { t } = useTranslation();
+    const reducedMotion = useReducedMotion();
+    const [preview, setPreview] = useState<string>();
+    return (
+        <div className="creation-empty-suggest is-illustrated" role="group" aria-label={t("create.empty.suggestLabel")}>
+            {creationEmptySuggestions.map((item) => (
+                <button
+                    key={item.poster}
+                    type="button"
+                    className="suggest-card"
+                    disabled={disabled}
+                    onClick={() => {
+                        if (item.action === "library") onOpenLibrary();
+                        else if (item.action === "skills") onOpenSkills();
+                        else onPick({ mode: item.mode, prompt: item.prompt, title: item.title });
+                    }}
+                    onPointerEnter={(event) => event.pointerType === "mouse" && setPreview(item.preview)}
+                    onPointerLeave={() => setPreview(undefined)}
+                    onFocus={() => setPreview(item.preview)}
+                    onBlur={() => setPreview(undefined)}
+                >
+                    <span className="suggest-theme-media" aria-hidden="true">
+                        <img src={item.poster} alt="" loading="lazy" />
+                        {item.preview && preview === item.preview && !reducedMotion && !disabled && <video src={item.preview} poster={item.poster} muted loop autoPlay playsInline />}
+                    </span>
+                    <span className="suggest-theme-arrow" aria-hidden="true">
+                        <ArrowUpRight size={16} />
+                    </span>
+                    <span className="suggest-copy">
+                        <strong>{item.title}</strong>
+                    </span>
+                </button>
+            ))}
+        </div>
+    );
+}
 
 type BentoSpotlightSlide = {
     id: string;

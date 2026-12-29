@@ -3,13 +3,14 @@ import { loadAssetsForUse } from "@/services/user-data-sync";
 import { saveRemoteUserDataNow } from "@/services/user-data-sync";
 import { consumeCreationLaunch } from "@/lib/creation-launch";
 import { uploadImage } from "@/services/image-storage";
+import { HomeCreationShortcuts } from "./creation-workspace-empty";
 import { HomeCanvasLaunch } from "./home-canvas-launch";
 import { HomeSpecialTools } from "./home-special-tools";
 import { HomeCreationModeTabs } from "./home-creation-mode-tabs";
 import "./creation-entry.css";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { workspacePath, workspaceTeamId } from "@/lib/workspace-routes";
-import { captureSkillLibraryAccess, isSkillLibraryAccessCurrent, useSkillLibraryAccess } from "@/lib/skill-access";
+import { captureSkillLibraryAccess, hasSkillLibraryAccess, isSkillLibraryAccessCurrent, useSkillLibraryAccess } from "@/lib/skill-access";
 import App from "antd/es/app";
 
 import Spin from "antd/es/spin";
@@ -1855,11 +1856,12 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
 
     const requestLogin = () => openAuth({ preferDialog: true });
     const openHistory = () => setHistoryOpen(true);
-    const openLibrary = () => { if (!useUserStore.getState().user) requestLogin(); else setLibraryOpen(true); };
-    const creationShortcuts = <CreationEmptySuggest studio={embedded} onRequireLogin={requestLogin}
-        onStartPrompt={(nextMode, prompt) => { setAgentMode(false); selectMode(nextMode); setPrompt(prompt); window.requestAnimationFrame(() => composerFocusRef.current?.focus()); }}
-        onOpenLibrary={() => { setAgentMode(false); selectMode("image"); openLibrary(); }}
-    />;
+    const openImageReferenceLibrary = () => {
+        if (!requireCreationLogin()) return;
+        setAgentMode(false);
+        selectMode("image");
+        setLibraryOpen(true);
+    };
     const creationModeTabs = <HomeCreationModeTabs mode={mode} agentActive={agentMode} onAgentSelect={workspaceTeamId ? undefined : () => setAgentMode(true)} onModeChange={(next) => { setAgentMode(false); selectMode(next); }} />;
     const applyLandingChange = (change: LandingChange, append = false) => {
         setPendingChange(null);
@@ -1906,7 +1908,7 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
         onReorderAttachments: reorderAttachments,
         onReplaceAttachment: replaceReferenceFromTrack,
         onReplaceReferenceFiles: replaceReferenceFromFiles,
-        onOpenLibrary: openLibrary,
+        onOpenLibrary: openReferenceLibrary,
         onSelectSkill: selectSkill,
         skillPickerOpen,
         onSkillPickerOpenChange: setSkillPickerOpen,
@@ -1974,7 +1976,7 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
 
     return (
         <>
-            {landingHome && pendingChange && (
+            {(landingHome || embedded) && pendingChange && (
                 <CreationPromptChoice
                     change={pendingChange}
                     canAppend={pendingChange.prompt !== undefined && !!prompt.trim() && pendingChange.prompt !== prompt}
@@ -2042,7 +2044,18 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
                         </div> : creationModeTabs}
                         {agentMode ? <Suspense fallback={<Spin />}><CreationAgentEntry /></Suspense> : <div className="creation-empty-composer"><CreationComposer {...composerProps} variant="empty" /></div>}
                     </div>
-                    {!focused && !workspaceTeamId && creationShortcuts}
+                    {embedded && !focused && !workspaceTeamId && (
+                        <HomeCreationShortcuts
+                            disabled={busy || skillLoading || referenceDropBusy || referenceReplacementBusy}
+                            onPick={requestLandingChange}
+                            onOpenLibrary={openImageReferenceLibrary}
+                            onOpenSkills={() => {
+                                if (!requireCreationLogin() || !hasSkillLibraryAccess()) return;
+                                setAgentMode(false);
+                                setSkillPickerOpen(true);
+                            }}
+                        />
+                    )}
                 </section>
                 </main>
                 </> : <>
@@ -2142,12 +2155,7 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
                                     studio={studioHome}
                                     onStartPrompt={startPrompt}
                                     onRequireLogin={() => openAuth()}
-                                    onOpenLibrary={() => {
-                                        if (!requireCreationLogin()) return;
-                                        setAgentMode(false);
-                                        selectMode("image");
-                                        setLibraryOpen(true);
-                                    }}
+                                    onOpenLibrary={openImageReferenceLibrary}
                                 />
                         )}
                 {!workspaceTeamId && !showCanvases && <FeaturedCreations />}
