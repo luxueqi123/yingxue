@@ -443,10 +443,16 @@ export function CanvasNodeContextMenu({
                             </>
                         ) : menu.type === "canvas" ? (
                             <>
-                            <MenuHeader title={t("contextCanvas")} />
+                                <MenuHeader title={t("contextCanvas")} />
                                 {hasMultiSelection ? (
                                     <>
-                                        <MenuButton icon={<LayoutTemplate className="size-4" />} label={t("contextSpread")} detail={t("contextSpreadDetail")} disabled={!onSpreadSelection} onClick={() => onSpreadSelection && runAction(onSpreadSelection)} />
+                                        <MenuButton
+                                            icon={<LayoutTemplate className="size-4" />}
+                                            label={t("contextSpread")}
+                                            detail={t("contextSpreadDetail")}
+                                            disabled={!onSpreadSelection}
+                                            onClick={() => onSpreadSelection && runAction(onSpreadSelection)}
+                                        />
                                         {downloadSelectionButton}
                                         <MenuDivider />
                                     </>
@@ -470,21 +476,21 @@ export function CanvasNodeContextMenu({
                                 <MenuButton icon={<Upload className="size-4" />} label={t("contextUpload")} onClick={() => runAction(onUpload)} />
                                 {!isProjectLinked ? <MenuButton icon={<FolderOpen className="size-4" />} label={t("contextInsertAsset")} onClick={() => runAction(onOpenAssets)} /> : null}
                                 <MenuDivider />
-                            <MenuSection label={t("contextHistory")} />
+                                <MenuSection label={t("contextHistory")} />
                                 <MenuButton icon={<Undo2 className="size-4" />} label={t("canvasToolbarUndo")} shortcut="⌘Z" disabled={!canUndo} onClick={() => runAction(onUndo)} />
                                 <MenuButton icon={<Redo2 className="size-4" />} label={t("canvasToolbarRedo")} shortcut="⇧⌘Z" disabled={!canRedo} onClick={() => runAction(onRedo)} />
                                 <MenuButton icon={<Clipboard className="size-4" />} label={t("contextPaste")} shortcut="⌘V" disabled={!canPaste} onClick={() => runAction(onPaste)} />
                             </>
                         ) : menu.type === "node" && hasMultiSelection ? (
                             <>
-                            <MenuHeader title={t("contextSelected", { count: selectedCount })} />
+                                <MenuHeader title={t("contextSelected", { count: selectedCount })} />
                                 <MenuSection label={t("contextSelection")} />
                                 <MenuButton icon={<LayoutTemplate />} label={t("contextSpread")} detail={t("contextSpreadDetail")} disabled={!onSpreadSelection} onClick={() => onSpreadSelection && runAction(onSpreadSelection)} />
                                 <MenuDivider />
-                            <MenuButton icon={<Copy />} label={t("contextCopyCount", { count: selectedCount })} shortcut="⌘C" disabled={!onCopySelection} onClick={() => onCopySelection && runAction(onCopySelection)} />
+                                <MenuButton icon={<Copy />} label={t("contextCopyCount", { count: selectedCount })} shortcut="⌘C" disabled={!onCopySelection} onClick={() => onCopySelection && runAction(onCopySelection)} />
                                 {downloadSelectionButton}
                                 <MenuButton icon={<AtSign />} label={t("contextAgent")} disabled={!onSendToAgent} onClick={() => onSendToAgent && runAction(onSendToAgent)} />
-                            <MenuButton icon={<Trash2 />} label={t("toolbarDeleteCount", { count: selectedCount })} danger disabled={!onDeleteSelection} onClick={() => onDeleteSelection && runAction(onDeleteSelection)} />
+                                <MenuButton icon={<Trash2 />} label={t("toolbarDeleteCount", { count: selectedCount })} danger disabled={!onDeleteSelection} onClick={() => onDeleteSelection && runAction(onDeleteSelection)} />
                             </>
                         ) : menu.type === "node" ? (
                             <>
@@ -502,10 +508,18 @@ export function CanvasNodeContextMenu({
                                     </>
                                 ) : isMedia ? (
                                     <>
-                                    <MenuHeader title={t(isImage ? "contextImage" : "contextVideo")} description={node?.title || nodeTypeLabel(node, t)} />
+                                        <MenuHeader title={t(isImage ? "contextImage" : "contextVideo")} description={node?.title || nodeTypeLabel(node, t)} />
                                         <MenuSection label={t("contextArchive")} />
                                         <MenuButton icon={<Maximize2 />} label={t("contextPreview")} disabled={!canOpenPreview} onClick={() => runAction(onViewMedia)} />
-                                        {onAdoptToDrama ? <MenuButton icon={<CircleCheckBig />} label={t("canvasUi.adoptDrama")} detail={t(isImage ? "canvasUi.referenceDrama" : "canvasUi.sceneDrama")} disabled={!hasNodeContent} onClick={() => runAction(onAdoptToDrama)} /> : null}
+                                        {onAdoptToDrama ? (
+                                            <MenuButton
+                                                icon={<CircleCheckBig />}
+                                                label={t("canvasUi.adoptDrama")}
+                                                detail={t(isImage ? "canvasUi.referenceDrama" : "canvasUi.sceneDrama")}
+                                                disabled={!hasNodeContent}
+                                                onClick={() => runAction(onAdoptToDrama)}
+                                            />
+                                        ) : null}
                                         {versionMenuButton}
                                         <MenuButton icon={<Tags />} label={t("contextCategory")} chevron onClick={() => setCategoryOpen(true)} />
                                         {isImage ? <MenuButton icon={<CloudUpload />} label={t("contextArk")} onClick={() => runAction(onUploadToArkPrivateAsset)} /> : null}
@@ -514,7 +528,7 @@ export function CanvasNodeContextMenu({
                                         <MenuButton icon={<AtSign />} label={t("contextAgent")} disabled={!onSendToAgent} onClick={() => onSendToAgent && runAction(onSendToAgent)} />
                                         <MenuButton icon={<Copy />} label={t("contextCopyNode")} shortcut="⌘C" onClick={() => runAction(onCopyNode)} />
                                         {isImage ? <MenuButton icon={<Clipboard />} label={t("contextCopyImage")} disabled={!hasNodeContent} onClick={() => runAction(onCopyContent)} /> : null}
-                                    <MenuButton icon={<Link2 />} label={t(isImage ? "contextImageUrl" : "contextVideoUrl")} disabled={!canCopyMediaUrl} onClick={() => runAction(onCopyMediaUrl)} />
+                                        <MenuButton icon={<Link2 />} label={t(isImage ? "contextImageUrl" : "contextVideoUrl")} disabled={!canCopyMediaUrl} onClick={() => runAction(onCopyMediaUrl)} />
                                         <MenuButton icon={<Copy />} label={t("contextGenerationCopy")} onClick={() => runAction(onCreateGenerationCopy)} />
                                         <MenuButton icon={<Layers3 />} label={t("contextVariant")} shortcut="⌘D" onClick={() => runAction(onDuplicate)} />
                                         <MenuButton icon={<Trash2 />} label={t("contextDeleteNode")} danger onClick={() => runAction(onDelete)} />
@@ -527,7 +541,7 @@ export function CanvasNodeContextMenu({
                                             <>
                                                 <MenuButton
                                                     icon={isFolder ? <FolderOpen /> : <PanelTop />}
-                                        label={t(node?.metadata?.frame?.collapsed ? (isFolder ? "contextExpandFolder" : "contextExpandFrame") : isFolder ? "contextCollapseFolder" : "contextCollapseFrame")}
+                                                    label={t(node?.metadata?.frame?.collapsed ? (isFolder ? "contextExpandFolder" : "contextExpandFrame") : isFolder ? "contextCollapseFolder" : "contextCollapseFrame")}
                                                     onClick={() => runAction(onToggleFrame)}
                                                 />
                                                 {!isFolder ? <MenuButton icon={<PanelTop />} label={t("canvasUi.frameColor")} chevron onClick={() => setFrameColorOpen(true)} /> : null}
@@ -543,11 +557,11 @@ export function CanvasNodeContextMenu({
                                         <MenuDivider />
                                         <MenuSection label={t("contextCopies")} />
                                         <MenuButton icon={<AtSign />} label={t("contextAgent")} disabled={!onSendToAgent} onClick={() => onSendToAgent && runAction(onSendToAgent)} />
-                                    <MenuButton icon={<Copy />} label={t(isFrame ? (isFolder ? "contextCopyFolder" : "contextCopyFrame") : "contextCopyNode")} shortcut="⌘C" onClick={() => runAction(onCopyNode)} />
+                                        <MenuButton icon={<Copy />} label={t(isFrame ? (isFolder ? "contextCopyFolder" : "contextCopyFrame") : "contextCopyNode")} shortcut="⌘C" onClick={() => runAction(onCopyNode)} />
                                         {isText ? <MenuButton icon={<Clipboard />} label={t("contextCopyText")} disabled={!hasNodeContent} onClick={() => runAction(onCopyContent)} /> : null}
-                                    <MenuButton icon={<Copy />} label={t(isFrame ? (isFolder ? "contextDuplicateFolder" : "contextDuplicateFrame") : "contextVariant")} shortcut="⌘D" onClick={() => runAction(onDuplicate)} />
+                                        <MenuButton icon={<Copy />} label={t(isFrame ? (isFolder ? "contextDuplicateFolder" : "contextDuplicateFrame") : "contextVariant")} shortcut="⌘D" onClick={() => runAction(onDuplicate)} />
                                         <MenuButton icon={<Clipboard />} label={t("contextPaste")} shortcut="⌘V" disabled={!canPaste} onClick={() => runAction(onPaste)} />
-                                    <MenuButton icon={<Trash2 />} label={t(isFrame ? (isFolder ? "contextDeleteFolder" : "contextDeleteFrame") : "contextDeleteNode")} danger onClick={() => runAction(onDelete)} />
+                                        <MenuButton icon={<Trash2 />} label={t(isFrame ? (isFolder ? "contextDeleteFolder" : "contextDeleteFrame") : "contextDeleteNode")} danger onClick={() => runAction(onDelete)} />
                                     </>
                                 )}
                             </>

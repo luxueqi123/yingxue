@@ -353,11 +353,13 @@ export function CanvasWorkspacePanel({
         if (event.key === "Tab" || event.key === "Enter" || event.key === " ") event.currentTarget.dataset.inputModality = "keyboard";
     };
     const tasks = useCanvasWorkspaceTasks(projectId, visible && (tab === "tasks" || history));
-    const entries = workspaceEntries.filter(({ id }) => {
-        if (id === "nodes" || id === "assets" || id === "tasks" || id === "history") return true;
-        if (!actions) return false;
-        return id !== "director" || actions.commands.some((command) => command.id === "previs");
-    }).map((entry) => ({ ...entry, label: t(entry.labelKey) }));
+    const entries = workspaceEntries
+        .filter(({ id }) => {
+            if (id === "nodes" || id === "assets" || id === "tasks" || id === "history") return true;
+            if (!actions) return false;
+            return id !== "director" || actions.commands.some((command) => command.id === "previs");
+        })
+        .map((entry) => ({ ...entry, label: t(entry.labelKey) }));
     const content = (
         <div className="canvas-workspace-panel relative flex h-full min-h-0 flex-col text-foreground" data-canvas-wheel-scroll>
             <button className="canvas-workspace-close" type="button" aria-label={t("workspaceClose")} onClick={closePanel}>
@@ -372,7 +374,8 @@ export function CanvasWorkspacePanel({
                 <>
                     {tasks.error ? (
                         <div role="alert" className="p-4">
-                            {t("workspaceTaskError")}<Button onClick={() => void tasks.refetch()}>{t("canvasLibraryRetry")}</Button>
+                            {t("workspaceTaskError")}
+                            <Button onClick={() => void tasks.refetch()}>{t("canvasLibraryRetry")}</Button>
                         </div>
                     ) : tasks.loading ? (
                         <p className="p-4">{t("workspaceTaskLoading")}</p>

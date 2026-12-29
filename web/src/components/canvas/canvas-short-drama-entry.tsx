@@ -76,7 +76,9 @@ export function CanvasDramaEmptyState({ dramaName, studioPath, episodeLabel, onP
                         <Clapperboard className="size-4" />
                     </span>
                     <div className="min-w-0">
-                        <h2 className="truncate text-sm font-semibold">{dramaName} · {t("canvasUi.polishCanvas")}</h2>
+                        <h2 className="truncate text-sm font-semibold">
+                            {dramaName} · {t("canvasUi.polishCanvas")}
+                        </h2>
                         <p className="mt-0.5 text-[var(--fs-label)]" style={{ color: theme.node.muted }}>
                             {t("canvasUi.dramaSendHint")}
                         </p>
@@ -89,10 +91,10 @@ export function CanvasDramaEmptyState({ dramaName, studioPath, episodeLabel, onP
                         onClick={onProjectEpisode}
                         className="flex h-9 min-w-0 items-center justify-center gap-1 rounded-md border px-2 text-[var(--fs-label)] font-medium disabled:opacity-35"
                         style={actionStyle}
-                    title={onProjectEpisode ? t("canvasUi.sendScenes", { episode }) : t("canvasUi.noScenes")}
+                        title={onProjectEpisode ? t("canvasUi.sendScenes", { episode }) : t("canvasUi.noScenes")}
                     >
                         <LayoutGrid className="size-3.5 shrink-0" />
-                    <span className="truncate">{t("canvasUi.sendEpisode", { episode })}</span>
+                        <span className="truncate">{t("canvasUi.sendEpisode", { episode })}</span>
                     </button>
                     <Link to={studioPath} className="flex h-9 min-w-0 items-center justify-center gap-1 rounded-md border px-2 text-[var(--fs-label)] font-medium" style={actionStyle}>
                         <FolderKanban className="size-3.5 shrink-0" />
@@ -193,7 +195,10 @@ function CanvasGuidedCapabilities({
     };
     return (
         <>
-            <h2 className="w-full text-center text-base font-semibold">{t("canvasEntry.lead")}<strong>{t("canvasEntry.end")}</strong></h2>
+            <h2 className="w-full text-center text-base font-semibold">
+                {t("canvasEntry.lead")}
+                <strong>{t("canvasEntry.end")}</strong>
+            </h2>
             {onSubmitPrompt ? (
                 <form
                     className="canvas-entry-guided__composer"
@@ -750,9 +755,14 @@ function CanvasFreeformBoard({
                     })}
                 </div>
                 {cards.length === 0 || commands.length > 0 ? (
-                    <button type="button" className="canvas-entry-board__empty" ref={triggerRef}
+                    <button
+                        type="button"
+                        className="canvas-entry-board__empty"
+                        ref={triggerRef}
                         aria-label={cards.length ? t("entryMoreToolsLabel") : t("canvasUi.addFirstItem")}
-                        aria-expanded={createOpen} onClick={() => createOpen ? onOpenChange(false) : onAddFirst()}>
+                        aria-expanded={createOpen}
+                        onClick={() => (createOpen ? onOpenChange(false) : onAddFirst())}
+                    >
                         <Plus aria-hidden="true" />
                         {cards.length ? t("entryMoreTools") : t("canvasUi.addFirstItem")}
                     </button>

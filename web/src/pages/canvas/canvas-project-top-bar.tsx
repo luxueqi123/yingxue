@@ -91,7 +91,24 @@ export function CanvasProjectHeading({ syncIcon, projectContext, ...tabs }: Canv
     );
 }
 
-export function CanvasTopBar({ projectHeading, versionsOpen, onToggleVersions, mediaPerformanceMode, onMediaPerformanceModeChange, view, onViewChange, onOpenSearch, onImportLibTV, onImportTapNow, onImportJimeng, onImportCanvas, onShare, shortcutRequestNonce, onEnterFocusMode, shortDramaGuide }: CanvasTopBarProps) {
+export function CanvasTopBar({
+    projectHeading,
+    versionsOpen,
+    onToggleVersions,
+    mediaPerformanceMode,
+    onMediaPerformanceModeChange,
+    view,
+    onViewChange,
+    onOpenSearch,
+    onImportLibTV,
+    onImportTapNow,
+    onImportJimeng,
+    onImportCanvas,
+    onShare,
+    shortcutRequestNonce,
+    onEnterFocusMode,
+    shortDramaGuide,
+}: CanvasTopBarProps) {
     const { locale, t } = useInterfaceTranslation();
     const theme = canvasThemes[useCanvasThemeStore((state) => state.theme)];
     const dockStyle = { ...canvasDockStyle(theme, theme.node.text), background: undefined, boxShadow: undefined, borderColor: undefined };
@@ -139,12 +156,12 @@ export function CanvasTopBar({ projectHeading, versionsOpen, onToggleVersions, m
                                     items: [
                                         { key: "search", icon: <Search className="size-4" />, label: t("canvasToolbarSearch"), onClick: onOpenSearch },
                                         { key: "focus", icon: <Focus className="size-4" />, label: t("canvasToolbarFocus"), onClick: onEnterFocusMode },
-                                    { key: "versions", icon: <History className="size-4" />, label: t("canvasToolbarVersions"), onClick: onToggleVersions },
-                                    { key: "media", icon: <Gauge className="size-4" />, label: t("canvasToolbarPerformanceMode"), children: performanceItems },
+                                        { key: "versions", icon: <History className="size-4" />, label: t("canvasToolbarVersions"), onClick: onToggleVersions },
+                                        { key: "media", icon: <Gauge className="size-4" />, label: t("canvasToolbarPerformanceMode"), children: performanceItems },
                                         ...(onShare ? [{ key: "share", icon: <Share2 className="size-4" />, label: shareLabel, onClick: onShare }] : []),
                                         ...(shortDramaGuide ? [{ key: "guide", icon: <Clapperboard className="size-4" />, label: guideLabel, onClick: shortDramaGuide.onToggle }] : []),
                                         { type: "divider" },
-                                    ...importItems,
+                                        ...importItems,
                                     ],
                                 }}
                             >
@@ -161,28 +178,29 @@ export function CanvasTopBar({ projectHeading, versionsOpen, onToggleVersions, m
                                     <Button type="text" className="canvas-topbar-action" icon={<Search className="size-4" />} onClick={onOpenSearch} aria-label={t("canvasToolbarSearchCanvas")} />
                                 </CanvasTopBarTooltip>
                                 <CanvasTopBarTooltip label={t("canvasToolbarImport")} suppressed={importMenuOpen}>
-                                    <Dropdown
-                                        trigger={["click"]}
-                                        placement="bottomRight"
-                                        onOpenChange={setImportMenuOpen}
-                                menu={{ items: importItems }}
-                                    >
+                                    <Dropdown trigger={["click"]} placement="bottomRight" onOpenChange={setImportMenuOpen} menu={{ items: importItems }}>
                                         <Button type="text" className="canvas-topbar-action canvas-topbar-import-button" icon={<CloudDownload className="size-4" />} aria-label={t("canvasToolbarImport")}>
                                             <span className="hidden lg:inline">{t("canvasUi.importCanvas")}</span>
                                         </Button>
                                     </Dropdown>
                                 </CanvasTopBarTooltip>
-                            <CanvasTopBarTooltip label={t("canvasToolbarPerformanceMode")}>
-                                <Dropdown trigger={["click"]} placement="bottomRight" menu={{ selectable: true, selectedKeys: [mediaPerformanceMode], items: performanceItems }}>
-                                    <Button type="text" className="canvas-topbar-action" icon={<Gauge className="size-4" />} aria-label={t("canvasToolbarPerformance")} />
-                                </Dropdown>
-                            </CanvasTopBarTooltip>
-                            <CanvasTopBarTooltip label={t("canvasToolbarVersionsHint")}>
-                                <Button type="text" className="canvas-topbar-action" icon={<History className="size-4" />}
-                                    style={{ background: versionsOpen ? theme.toolbar.activeBg : undefined }}
-                                    aria-label={t("canvasToolbarVersions")} aria-pressed={versionsOpen} onClick={onToggleVersions} />
-                            </CanvasTopBarTooltip>
-                            <CanvasTopBarTooltip label={t("canvasToolbarFocusHint")}>
+                                <CanvasTopBarTooltip label={t("canvasToolbarPerformanceMode")}>
+                                    <Dropdown trigger={["click"]} placement="bottomRight" menu={{ selectable: true, selectedKeys: [mediaPerformanceMode], items: performanceItems }}>
+                                        <Button type="text" className="canvas-topbar-action" icon={<Gauge className="size-4" />} aria-label={t("canvasToolbarPerformance")} />
+                                    </Dropdown>
+                                </CanvasTopBarTooltip>
+                                <CanvasTopBarTooltip label={t("canvasToolbarVersionsHint")}>
+                                    <Button
+                                        type="text"
+                                        className="canvas-topbar-action"
+                                        icon={<History className="size-4" />}
+                                        style={{ background: versionsOpen ? theme.toolbar.activeBg : undefined }}
+                                        aria-label={t("canvasToolbarVersions")}
+                                        aria-pressed={versionsOpen}
+                                        onClick={onToggleVersions}
+                                    />
+                                </CanvasTopBarTooltip>
+                                <CanvasTopBarTooltip label={t("canvasToolbarFocusHint")}>
                                     <Button type="text" className="canvas-topbar-action" icon={<Focus className="size-4" />} onClick={onEnterFocusMode} aria-label={t("canvasToolbarFocus")} />
                                 </CanvasTopBarTooltip>
                             </div>
@@ -201,7 +219,7 @@ export function CanvasTopBar({ projectHeading, versionsOpen, onToggleVersions, m
                             ) : null}
                             {user && <WorkspaceAccountMenu showSpaceCredits={creditsEnabled && teamsEnabled} />}
                             {shortDramaGuide ? (
-                            <CanvasTopBarTooltip label={guideLabel}>
+                                <CanvasTopBarTooltip label={guideLabel}>
                                     <Button
                                         type="text"
                                         className="canvas-topbar-action px-2"
