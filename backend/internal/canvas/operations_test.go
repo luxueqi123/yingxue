@@ -818,7 +818,7 @@ func TestApplyCanvasOperationsRebindsDeletedAssetWhenResourceIsShared(t *testing
 
 func TestApplyCanvasOperationsReordersConnections(t *testing.T) {
 	svc := newCanvasOperationTestService(t)
-	payload := `{"nodes":[{"id":"a"},{"id":"b"},{"id":"target"}],"connections":[{"id":"c1","fromNodeId":"a","toNodeId":"target"},{"id":"c2","fromNodeId":"b","toNodeId":"target"}]}`
+	payload := `{"nodes":[{"id":"a"},{"id":"b"},{"id":"target"}],"connections":[{"id":"c1","fromNodeId":"a","toNodeId":"target"},{"id":"c2","fromNodeId":"b","toNodeId":"target"}],"chatSessions":[]}`
 	if err := svc.repo.Create(&model.CanvasProject{ID: "canvas", UserID: "user", Title: "排序", PayloadJSON: payload}); err != nil {
 		t.Fatal(err)
 	}
@@ -830,7 +830,15 @@ func TestApplyCanvasOperationsReordersConnections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Index(stored.PayloadJSON, `"id":"c2"`) > strings.Index(stored.PayloadJSON, `"id":"c1"`) {
+	var document struct {
+		Connections []struct {
+			ID string `json:"id"`
+		} `json:"connections"`
+	}
+	if err := json.Unmarshal([]byte(stored.PayloadJSON), &document); err != nil {
+		t.Fatal(err)
+	}
+	if len(document.Connections) != 2 || document.Connections[0].ID != "c2" || document.Connections[1].ID != "c1" {
 		t.Fatalf("connections not reordered: %s", stored.PayloadJSON)
 	}
 	// Diff 纯排序也要产生 reorder 操作。
