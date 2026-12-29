@@ -173,19 +173,19 @@
     min-height: calc(var(--space-24) * 2);
 }
 
-.inspiration-gallery {
+.inspiration-hall-grid {
     display: grid;
     gap: var(--space-3);
     grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: stretch;
 }
 @media (max-width: 1180px) {
-    .inspiration-gallery {
+    .inspiration-hall-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
-.inspiration-card {
+.inspiration-hall-card {
     position: relative;
     display: flex;
     min-width: 0;
@@ -198,8 +198,8 @@
     transition: background-color var(--user-motion);
 }
 
-.inspiration-card:hover,
-.inspiration-card:focus-within {
+.inspiration-hall-card:hover,
+.inspiration-hall-card:focus-within {
     background: var(--library-surface-hover);
 }
 
@@ -241,8 +241,8 @@
     object-fit: cover;
     transition: filter var(--user-motion);
 }
-.inspiration-card:hover .inspiration-card-cover img,
-.inspiration-card:focus-within .inspiration-card-cover img {
+.inspiration-hall-card:hover .inspiration-card-cover img,
+.inspiration-hall-card:focus-within .inspiration-card-cover img {
     filter: brightness(0.8);
 }
 .inspiration-card-source {
@@ -262,8 +262,8 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.inspiration-card:hover .inspiration-card-source,
-.inspiration-card:focus-within .inspiration-card-source {
+.inspiration-hall-card:hover .inspiration-card-source,
+.inspiration-hall-card:focus-within .inspiration-card-source {
     opacity: 0;
 }
 
@@ -297,8 +297,8 @@
 }
 
 .inspiration-card-actions.is-visible,
-.inspiration-card:hover .inspiration-card-actions,
-.inspiration-card:focus-within .inspiration-card-actions {
+.inspiration-hall-card:hover .inspiration-card-actions,
+.inspiration-hall-card:focus-within .inspiration-card-actions {
     opacity: 1;
     pointer-events: auto;
 }
@@ -353,8 +353,8 @@
     opacity: 0;
     transition: opacity var(--user-motion);
 }
-.inspiration-card:hover .inspiration-card-body,
-.inspiration-card:focus-within .inspiration-card-body {
+.inspiration-hall-card:hover .inspiration-card-body,
+.inspiration-hall-card:focus-within .inspiration-card-body {
     opacity: 1;
 }
 
@@ -527,22 +527,22 @@
         }
     }
     @container (max-width: 1180px) {
-        & .inspiration-gallery {
+        & .inspiration-hall-grid {
             --showcase-columns: 5;
         }
     }
     @container (max-width: 960px) {
-        & .inspiration-gallery {
+        & .inspiration-hall-grid {
             --showcase-columns: 4;
         }
     }
     @container (max-width: 740px) {
-        & .inspiration-gallery {
+        & .inspiration-hall-grid {
             --showcase-columns: 3;
         }
     }
     @container (max-width: 530px) {
-        & .inspiration-gallery {
+        & .inspiration-hall-grid {
             --showcase-columns: 2;
         }
     }
@@ -555,19 +555,19 @@
         }
     }
 
-    & .inspiration-gallery {
+    & .inspiration-hall-grid {
         grid-template-columns: repeat(var(--showcase-columns), minmax(0, 1fr));
         gap: clamp(10px, 1.1vw, 16px);
     }
 
-    & .inspiration-card {
+    & .inspiration-hall-card {
         aspect-ratio: auto;
         border-radius: var(--r-lg);
         background: var(--library-surface);
         box-shadow: none;
     }
 
-    & .inspiration-card:is(:hover, :focus-within) {
+    & .inspiration-hall-card:is(:hover, :focus-within) {
         background: var(--library-surface-hover);
     }
 
@@ -693,7 +693,7 @@
     gap: var(--space-2);
 }
 
-.inspiration-detail-actions {
+.inspiration-hall-detail-actions {
     justify-content: flex-start;
 }
 
@@ -752,7 +752,7 @@
     .inspiration-hall-filters {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .inspiration-gallery {
+    .inspiration-hall-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: var(--space-3);
     }
@@ -809,7 +809,7 @@
 }
 
 @media (max-width: 340px) {
-    .inspiration-gallery,
+    .inspiration-hall-grid,
     .inspiration-hall-filters {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -829,7 +829,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .inspiration-card,
+    .inspiration-hall-card,
     .inspiration-card-actions,
     .inspiration-card-action,
     .inspiration-icon-button,

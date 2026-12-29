@@ -182,7 +182,7 @@
         padding-inline: 6px;
     }
 }
-:root[data-skin="longying-ink"].dark :is(.inspiration-card, .asset-library-card, .canvas-collection-card, .drama-library-card) {
+:root[data-skin="longying-ink"].dark :is(.inspiration-card, .inspiration-hall-card, .asset-library-card, .canvas-collection-card, .drama-library-card) {
     background-image: none;
 }
 :root[data-skin="longying-ink"].dark :is(.inspiration-card-cover, .asset-library-card .assets-cover)::after {

@@ -516,7 +516,7 @@ export function InspirationHall({ onUse, landing = false }: { onUse: (item: Crea
                     <WorkspaceLoadingState label="正在准备灵感" rows={3} />
                 ) : paged.length ? (
                     <>
-                        <div className="inspiration-gallery">
+                        <div className="inspiration-hall-grid">
                             {paged.map((item) => {
                                 const id = catalogIdOf(item);
                                 return (
@@ -625,7 +625,7 @@ function InspirationCard({
     const { t } = useTranslation();
     const favoriteLabel = favorite ? "取消收藏" : "收藏";
     return (
-        <article className="inspiration-card">
+        <article className="inspiration-hall-card">
             <button type="button" className="inspiration-card-open" aria-label={`查看灵感：${item.title}`} aria-haspopup="dialog" onClick={onOpen}>
                 <span className="inspiration-card-cover">
                     <InspirationCover key={item.image} image={item.image} defer />

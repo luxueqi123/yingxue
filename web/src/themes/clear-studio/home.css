@@ -87,13 +87,14 @@ html[data-skin="clear-studio"] {
         max-width: 2040px;
         margin-top: 56px;
     }
-    .inspiration-gallery .inspiration-card {
+    .inspiration-gallery .inspiration-card,
+    .inspiration-hall-grid .inspiration-hall-card {
         box-shadow: none;
         border: 1px solid var(--studio-line);
         border-radius: 14px;
     }
     @container (min-width:1500px) {
-        .creation-home-scroll .inspiration-gallery {
+        .creation-home-scroll .inspiration-hall-grid {
             grid-template-columns: repeat(6, minmax(0, 1fr));
         }
     }

@@ -71,7 +71,7 @@ export function InspirationDetailModal({
                                     <h2 className="text-[var(--fs-heading,16px)] font-semibold leading-6 text-foreground">{item.title}</h2>
                                     {item.description ? <p className="mt-1 text-xs leading-5 text-foreground/58">{item.description}</p> : null}
                                 </div>
-                                <div className="inspiration-detail-actions flex shrink-0 items-center gap-2">
+                                <div className="inspiration-hall-detail-actions flex shrink-0 items-center gap-2">
                                     <Tooltip title={favorite ? "取消收藏" : "收藏"}>
                                         <button type="button" data-icon-only className="inspiration-icon-button" aria-label={favorite ? "取消收藏灵感" : "收藏灵感"} aria-pressed={favorite} onClick={() => onToggleFavorite(item)}>
                                             <span aria-hidden="true">
