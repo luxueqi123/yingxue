@@ -69,6 +69,33 @@ func TestUpdateUnknownResourceDimensionsWritesCanonicalObject(t *testing.T) {
 	}
 }
 
+func TestUpdateUnknownVideoDurationUsesOwnedReadyObject(t *testing.T) {
+	r := objectTestRepository(t)
+	source := &model.Resource{ID: "legacy-video", UserID: "alice", Provider: "local", Status: model.ResourceStatusReady, ObjectKey: "alice/legacy.mp4", Kind: "video", MimeType: "video/mp4", Size: 10}
+	if err := r.CreateResource(source); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.EnsureResourceObject(source); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		user           string
+		duration, want int64
+	}{{"bob", 99, 0}, {"alice", -1, 0}, {"alice", 5062, 5062}, {"alice", 1000, 5062}} {
+		if err := r.UpdateUnknownVideoDuration(step.user, source.ID, step.duration); err != nil {
+			t.Fatal(err)
+		}
+		resolved, err := r.ResourceForUser("alice", source.ID)
+		if err != nil || resolved.DurationMs != step.want {
+			t.Fatalf("step %+v: resolved=%+v err=%v", step, resolved, err)
+		}
+		var row model.Resource
+		if err := r.db.First(&row, "id = ?", source.ID).Error; err != nil || row.DurationMs != step.want {
+			t.Fatalf("step %+v: stored=%+v err=%v", step, row, err)
+		}
+	}
+}
+
 func TestUpdateUnknownResourceDimensionsRejectsRetiredObject(t *testing.T) {
 	for _, status := range []string{resourceObjectStatusMigrated, "deleting"} {
 		t.Run(status, func(t *testing.T) {
@@ -88,18 +115,21 @@ func TestUpdateUnknownResourceDimensionsRejectsRetiredObject(t *testing.T) {
 			if err != nil || updated {
 				t.Fatalf("%s object repaired: updated=%v err=%v", status, updated, err)
 			}
+			if err := r.UpdateUnknownVideoDuration("alice", source.ID, 5062); err != nil {
+				t.Fatal(err)
+			}
 			var object model.ResourceObject
 			if err := r.db.First(&object, "id = ?", source.ObjectID).Error; err != nil {
 				t.Fatal(err)
 			}
-			if object.Width != 0 || object.Height != 0 {
+			if object.Width != 0 || object.Height != 0 || object.DurationMs != 0 {
 				t.Fatalf("%s object was overwritten: %dx%d", status, object.Width, object.Height)
 			}
 			var row model.Resource
 			if err := r.db.First(&row, "id = ?", source.ID).Error; err != nil {
 				t.Fatal(err)
 			}
-			if row.Width != 0 || row.Height != 0 {
+			if row.Width != 0 || row.Height != 0 || row.DurationMs != 0 {
 				t.Fatalf("%s resource row diverged from unavailable object: %dx%d", status, row.Width, row.Height)
 			}
 		})

@@ -230,8 +230,18 @@ func TestPublishedVideoTemplateSelectsOriginalClip(t *testing.T) {
 	if err != nil || !bytes.Equal(original, second) || resource.UserID != viewer.ID {
 		t.Fatalf("wrong clip for viewer: %v", err)
 	}
-	if err := db.Model(&model.Resource{}).Where("id = ?", id).Updates(map[string]any{"width": 0, "height": 0, "duration_ms": 0}).Error; err != nil {
-		t.Fatal(err)
+	if resource.ObjectID == "" {
+		t.Fatal("expected an imported resource object")
+	}
+	// Simulate an old import with missing facts in both the viewer row and the canonical object.
+	for _, target := range []struct {
+		table any
+		id    string
+	}{{&model.Resource{}, id}, {&model.ResourceObject{}, resource.ObjectID}} {
+		result := db.Model(target.table).Where("id = ?", target.id).Updates(map[string]any{"width": 0, "height": 0, "duration_ms": 0})
+		if result.Error != nil || result.RowsAffected != 1 {
+			t.Fatalf("clear facts for %T: rows=%d err=%v", target.table, result.RowsAffected, result.Error)
+		}
 	}
 	again, err := svc.UseVideoTemplateReference(t.Context(), viewer.ID, item.ID, "ending")
 	if err != nil || *again != *ending {
@@ -240,6 +250,10 @@ func TestPublishedVideoTemplateSelectsOriginalClip(t *testing.T) {
 	restored, err := svc.repo.ResourceForUser(viewer.ID, id)
 	if err != nil || restored.Width != ending.Width || restored.Height != ending.Height || restored.DurationMs != ending.DurationMs {
 		t.Fatalf("missing facts were not restored in the viewer's resource row: %+v, %v", restored, err)
+	}
+	var stored model.Resource
+	if err := db.First(&stored, "id = ?", id).Error; err != nil || stored.Width != ending.Width || stored.Height != ending.Height || stored.DurationMs != ending.DurationMs {
+		t.Fatalf("stored viewer facts: %+v, %v", stored, err)
 	}
 	request := workbench.TaskInput{Kind: WorkbenchKindVideo, ToolID: item.ID, Prompt: "Film", Model: "video", LogicalModelID: "logical",
 		TemplateSelection: &workbench.TemplateSelection{Mode: "background", Options: []string{"keep-light"}},

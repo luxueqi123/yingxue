@@ -72,9 +72,40 @@ func (r *Repository) UpdateUnknownResourceDimensions(userID string, id string, w
 }
 
 func (r *Repository) UpdateUnknownVideoDuration(userID string, id string, durationMs int64) error {
-	return r.db.Model(&model.Resource{}).
-		Where("id = ? AND user_id = ? AND kind = ? AND status = ? AND COALESCE(duration_ms, 0) <= 0", id, userID, "video", model.ResourceStatusReady).
-		Update("duration_ms", durationMs).Error
+	if durationMs <= 0 {
+		return nil
+	}
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		var resource model.Resource
+		if err := tx.First(&resource, "id = ? AND user_id = ? AND kind = ? AND status = ?", id, userID, "video", model.ResourceStatusReady).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil
+			}
+			return err
+		}
+		objectID := strings.TrimSpace(resource.ObjectID)
+		if objectID != "" {
+			// Bound resources read duration from the canonical object, including after a template is reused.
+			if err := lockReadyResourceObject(tx, objectID); err != nil {
+				if errors.Is(err, ErrResourceObjectUnavailable) {
+					return nil
+				}
+				return err
+			}
+			var object model.ResourceObject
+			if err := tx.First(&object, "id = ? AND kind = ?", objectID, "video").Error; err != nil {
+				return err
+			}
+			if object.DurationMs > 0 {
+				durationMs = object.DurationMs
+			} else if err := tx.Model(&object).Update("duration_ms", durationMs).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Model(&model.Resource{}).
+			Where("id = ? AND user_id = ? AND kind = ? AND status = ? AND COALESCE(object_id, '') = ? AND COALESCE(duration_ms, 0) <= 0", id, userID, "video", model.ResourceStatusReady, objectID).
+			Update("duration_ms", durationMs).Error
+	})
 }
 
 // UnknownDimensionLocalVideoResources 按 ID 游标返回本地存储中尺寸未知的就绪视频资源，供有界回填分批处理。

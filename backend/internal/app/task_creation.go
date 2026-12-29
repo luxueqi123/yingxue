@@ -47,7 +47,8 @@ func (s *Service) CreateTask(userID string, req CreateTaskRequest) (*model.Task,
 	if err != nil {
 		return nil, err
 	}
-	if err := s.applyStoredReferenceMediaMetadata(userID, normalizedInput); err != nil {
+	contentOwner := firstNonEmpty(req.teamContentKey, userID)
+	if err := s.applyStoredReferenceMediaMetadata(contentOwner, normalizedInput); err != nil {
 		return nil, err
 	}
 	layeredGeneration, err := taskInputRequestsLayeredGeneration(normalizedInput)
@@ -161,7 +162,6 @@ func (s *Service) CreateTask(userID string, req CreateTaskRequest) (*model.Task,
 	if err != nil {
 		return nil, err
 	}
-	contentOwner := firstNonEmpty(req.teamContentKey, userID)
 	activeTasks, err := s.repo.ActiveTaskCountForUser(contentOwner)
 	if err != nil {
 		return nil, err
