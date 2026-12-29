@@ -63,7 +63,7 @@ func TestMembershipPaymentAndCyclesIdempotent(t *testing.T) {
 		t.Fatalf("subs %v %v", subs, err)
 	}
 	account, err := repo.CreditAccount("user")
-	if err != nil || account.AvailableMicrocredits != plan.MonthlyCreditsMicrocredits {
+	if err != nil || account.AvailableMicrocredits != plan.MonthlyCreditsMicrocredits || account.GiftAvailableMicrocredits != account.AvailableMicrocredits {
 		t.Fatalf("annual paid must only grant first month: %v %v", account, err)
 	}
 	after := MembershipMonthBoundary(subs[0].StartsAt, 3).Add(time.Minute)
@@ -80,7 +80,7 @@ func TestMembershipPaymentAndCyclesIdempotent(t *testing.T) {
 	if err := db.First(account, "user_id = ?", "user").Error; err != nil {
 		t.Fatal(err)
 	}
-	if account.AvailableMicrocredits != plan.MonthlyCreditsMicrocredits {
+	if account.AvailableMicrocredits != plan.MonthlyCreditsMicrocredits || account.GiftAvailableMicrocredits != account.AvailableMicrocredits {
 		t.Fatalf("missed expired cycles must not accumulate: %d", account.AvailableMicrocredits)
 	}
 	stale := plan
@@ -106,6 +106,34 @@ func seedMemberLot(t *testing.T, db *gorm.DB, expires time.Time) {
 		t.Fatal(err)
 	}
 }
+func TestMembershipTransferPreservesExpiringGiftSource(t *testing.T) {
+	repo, db := newTeamWalletTestRepo(t)
+	if err := db.AutoMigrate(&model.MembershipCreditLot{}, &model.MembershipSubscription{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&model.CreditAccount{}).Where("id = ?", model.PersonalCreditAccountID("owner")).Updates(map[string]any{
+		"has_membership_credits": true, "gift_available_microcredits": 100, "topup_available_microcredits": 1900,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	if err := db.Create(&model.MembershipCreditLot{ID: "expiring", UserID: "owner", ReferenceKey: "expiring", GrantedMicrocredits: 100, AvailableMicrocredits: 100, ExpiresAt: now.Add(time.Hour)}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.TransferTeamCredits("owner", "team", "", "fund", 150, "fund-with-membership"); err != nil {
+		t.Fatal(err)
+	}
+	assertCreditSourceAccountByID(t, repo, model.PersonalCreditAccountID("owner"), model.CreditAccount{
+		AvailableMicrocredits: 1850, GiftAvailableMicrocredits: 100, TopupAvailableMicrocredits: 1750,
+	})
+	if err := repo.ExpireMembershipCredits("owner", now.Add(2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	assertCreditSourceAccountByID(t, repo, model.PersonalCreditAccountID("owner"), model.CreditAccount{
+		AvailableMicrocredits: 1750, TopupAvailableMicrocredits: 1750,
+	})
+}
+
 func TestMembershipFreezeExpiryAndOriginalReturn(t *testing.T) {
 	db := memberDB(t)
 	repo := New(db)

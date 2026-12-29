@@ -251,7 +251,7 @@ func TestQueryPendingPaymentOrdersFailureRotatesBatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	config := model.PaymentProviderConfig{ID: "cfg-q", ProviderID: provider.Descriptor().ID, PluginID: provider.Descriptor().PluginID, Version: 1, ConfigCipher: `{"k":"v"}`}
+	config := model.PaymentProviderConfig{ID: "cfg-q", ProviderID: provider.Descriptor().ID, PluginID: provider.Descriptor().PluginID, Version: 1, Enabled: true, ConfigCipher: `{"k":"v"}`}
 	if err := db.Create(&config).Error; err != nil {
 		t.Fatal(err)
 	}

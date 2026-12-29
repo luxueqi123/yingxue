@@ -38,8 +38,7 @@ func (s *Service) deleteUserAssetsWithResources(userID string, ids []string, pur
 	// 删除语义（遵循 AGENTS.md 第 4 节素材删除规则）：
 	//   - 无论普通删除、回收站（archived）直删还是 purge=true 彻底删除，都先检查项目、画布、
 	//     任务和其他业务引用；有引用则保留素材并返回引用来源，无引用才清理素材记录。
-	//   - purge=true 与回收站直删仅不再因「画布历史快照」拦截，并清理已删资源的画布历史索引；
-	//     实时画布、项目关联与进行中的任务引用对所有删除方式均生效。
+	//   - 所有删除方式保留画布历史快照引用，最终在资源锁内复验。
 	//   - 被其他素材复用的资源与物理对象都保留，物理删除一律经 Outbox 异步执行。
 	deleteReferencedResources, team, err := resolveAssetDeleteMode(userID, assetRecords, purge)
 	if err != nil {
@@ -87,7 +86,7 @@ func (s *Service) deleteUserAssetsWithResources(userID string, ids []string, pur
 	deletionJobs := resourceDeletionJobs(userID, physicalObjects)
 	// 业务记录和 Outbox 必须在同一事务提交。事务失败时物理文件完全不动；
 	// 提交成功后由幂等 worker 清理，进程退出或对象存储暂时失败都可继续重试。
-	if err := s.repo.DeleteAssetsAndResources(userID, assetIDs, ownedIDs, deletionJobs, deleteReferencedResources); err != nil {
+	if err := s.repo.DeleteAssetsAndResources(userID, assetIDs, ownedIDs, deletionJobs); err != nil {
 		return assetDeleteFailure(err, team)
 	}
 	if len(deletionJobs) > 0 {
@@ -205,7 +204,7 @@ func (s *Service) checkAssetDeleteProtectedResources(userID string, ownedIDs []s
 }
 
 func (s *Service) assetDeleteReferenceSnapshot(userID string, assetIDs, ownedIDs []string) (repository.ResourceReferenceSnapshot, error) {
-	// 实时任务、画布与项目引用对普通删除和彻底删除都必须拦截；画布历史索引在彻底删除时由事务清理。
+	// 先收集实时引用，再对排除共享对象后的待删资源复验画布历史。
 	return s.repo.ResourceReferenceSnapshotExcludingAssets(userID, assetIDs, ownedIDs)
 }
 
@@ -239,7 +238,7 @@ func addDirectReferenceUsages(snapshot repository.ResourceReferenceSnapshot, own
 			sharedAssetResourceIDs[reference.ResourceID] = struct{}{}
 			continue
 		}
-		// 画布历史快照索引在彻底删除/回收站直删时由事务内清理，非彻底删除由事务内 RequireNoCanvasHistoryReferences 拦截。
+		// 此处尚未排除其他素材仍在使用的资源；事务仅对实际待删资源检查历史。
 		if reference.Kind == "画布历史版本" || reference.Kind == "画布历史" {
 			continue
 		}

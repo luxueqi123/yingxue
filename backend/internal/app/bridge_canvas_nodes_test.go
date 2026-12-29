@@ -114,7 +114,7 @@ func TestBridgeCanvasMediaBindingsAndRollback(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	seed := json.RawMessage(`{"id":"media-check","revision":0,"nodes":[{"id":"old","type":"image","resourceId":"image"},{"id":"prompt","type":"text","content":"web prompt"}],"connections":[{"id":"edge","fromNodeId":"old","toNodeId":"prompt"}]}`)
+	seed := json.RawMessage(`{"id":"media-check","revision":0,"chatSessions":[],"nodes":[{"id":"old","type":"image","resourceId":"image"},{"id":"prompt","type":"text","content":"web prompt"}],"connections":[{"id":"edge","fromNodeId":"old","toNodeId":"prompt"}]}`)
 	if _, err := svc.UpsertUserCanvasProject(user, seed); err != nil {
 		t.Fatal(err)
 	}

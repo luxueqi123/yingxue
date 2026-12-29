@@ -114,9 +114,10 @@ func (r *Repository) CompleteEPayPaymentOrder(id string, providerTradeNo string)
 			return err
 		}
 		if err := tx.Model(&model.CreditAccount{}).Where("user_id = ?", order.UserID).Updates(map[string]any{
-			"available_microcredits": gorm.Expr("available_microcredits + ?", order.CreditsMicrocredits),
-			"version":                gorm.Expr("version + 1"),
-			"updated_at":             now,
+			"available_microcredits":       gorm.Expr("available_microcredits + ?", order.CreditsMicrocredits),
+			"topup_available_microcredits": gorm.Expr("topup_available_microcredits + ?", order.CreditsMicrocredits),
+			"version":                      gorm.Expr("version + 1"),
+			"updated_at":                   now,
 		}).Error; err != nil {
 			return err
 		}

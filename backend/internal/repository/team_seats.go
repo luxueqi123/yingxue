@@ -84,7 +84,11 @@ func grantPurchasedTeamSeats(tx *gorm.DB, order *model.PaymentOrder, now time.Ti
 		return ErrPaymentCreditOverflow
 	}
 	pool.AvailableMicrocredits += order.CreditsMicrocredits
-	if err := tx.Model(&pool).Updates(map[string]any{"available_microcredits": pool.AvailableMicrocredits, "version": gorm.Expr("version+1")}).Error; err != nil {
+	if err := tx.Model(&pool).Updates(map[string]any{
+		"available_microcredits":       pool.AvailableMicrocredits,
+		"topup_available_microcredits": gorm.Expr("topup_available_microcredits + ?", order.CreditsMicrocredits),
+		"version":                      gorm.Expr("version+1"),
+	}).Error; err != nil {
 		return err
 	}
 	ref := "team-seat-payment:" + order.ID

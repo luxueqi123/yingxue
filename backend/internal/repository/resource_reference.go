@@ -765,11 +765,11 @@ func (r *Repository) AssetBusinessReferences(userID string, assetID string) ([]R
 	return result, nil
 }
 
-func (r *Repository) DeleteAssetAndResources(userID string, assetID string, resourceIDs []string, deletionJobs []model.ResourceDeletionJob, deleteReferencedResources bool) error {
-	return r.DeleteAssetsAndResources(userID, []string{assetID}, resourceIDs, deletionJobs, deleteReferencedResources)
+func (r *Repository) DeleteAssetAndResources(userID string, assetID string, resourceIDs []string, deletionJobs []model.ResourceDeletionJob) error {
+	return r.DeleteAssetsAndResources(userID, []string{assetID}, resourceIDs, deletionJobs)
 }
 
-func (r *Repository) DeleteAssetsAndResources(userID string, assetIDs []string, resourceIDs []string, deletionJobs []model.ResourceDeletionJob, deleteReferencedResources bool) error {
+func (r *Repository) DeleteAssetsAndResources(userID string, assetIDs []string, resourceIDs []string, deletionJobs []model.ResourceDeletionJob) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		logReferences, err := New(tx).APICallLogResourceReferences(userID, resourceIDs)
 		if err != nil {
@@ -810,39 +810,23 @@ func (r *Repository) DeleteAssetsAndResources(userID string, assetIDs []string, 
 				return ErrOfficialResourceReferenced
 			}
 		}
-		if deleteReferencedResources {
-			// 彻底删除：移除被删资源的画布历史索引，让删除 worker 可以释放物理对象；
-			// 历史快照正文保留，恢复该版本时由画布断链修复处理失效媒体。
-			if len(resourceIDs) > 0 {
-				// 与历史快照写入串行化，避免清除索引后又插入外键引用。
-				if r.Dialect() == "postgres" {
-					var resources []model.Resource
-					if err := tx.Select("id").Where("id IN ?", resourceIDs).Order("id").Clauses(clause.Locking{Strength: "UPDATE"}).Find(&resources).Error; err != nil {
-						return err
-					}
-				}
-				if err := tx.Where("resource_id IN ?", resourceIDs).Delete(&model.CanvasSnapshotResource{}).Error; err != nil {
-					return err
-				}
-			}
-		} else {
-			if r.Dialect() == "postgres" && len(resourceIDs) > 0 {
-				var lockedResources []model.Resource
-				if err := tx.Select("id").Where("id IN ?", resourceIDs).Order("id").Clauses(clause.Locking{Strength: "UPDATE"}).Find(&lockedResources).Error; err != nil {
-					return err
-				}
-			}
-			if err := New(tx).RequireNoCanvasHistoryReferences(resourceIDs); err != nil {
+		// 与历史快照写入串行化，禁止以清理索引代替历史引用校验。
+		if r.Dialect() == "postgres" && len(resourceIDs) > 0 {
+			var lockedResources []model.Resource
+			if err := tx.Select("id").Where("id IN ?", resourceIDs).Order("id").Clauses(clause.Locking{Strength: "UPDATE"}).Find(&lockedResources).Error; err != nil {
 				return err
 			}
-			references, err := New(tx).taskResourceReferences(userID, resourceIDs)
-			if err != nil {
-				return err
-			}
-			for _, reference := range references {
-				if reference.BlocksAssetDelete() {
-					return ErrResourceCleanupStillReferenced
-				}
+		}
+		if err := New(tx).RequireNoCanvasHistoryReferences(resourceIDs); err != nil {
+			return err
+		}
+		references, err := New(tx).taskResourceReferences(userID, resourceIDs)
+		if err != nil {
+			return err
+		}
+		for _, reference := range references {
+			if reference.BlocksAssetDelete() {
+				return ErrResourceCleanupStillReferenced
 			}
 		}
 		versionIDs := tx.Model(&model.AssetVersion{}).Select("id").Where("asset_id IN ?", assetIDs)

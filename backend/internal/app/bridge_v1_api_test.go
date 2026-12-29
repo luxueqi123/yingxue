@@ -221,7 +221,7 @@ func TestBridgeCanvasReconnectSurvivesWebSync(t *testing.T) {
 	dev := pairTestBridgeDevice(t, svc, userID)
 	const canvasID = "bridge-reconnect"
 	// 旧版桥接把端点写在 from/to 和 source/target。四张图共用同一提示词节点。
-	raw := json.RawMessage(`{"id":"` + canvasID + `","revision":0,"nodes":[
+	raw := json.RawMessage(`{"id":"` + canvasID + `","revision":0,"chatSessions":[],"nodes":[
 		{"id":"prompt","type":"text"},{"id":"a","type":"image"},{"id":"b","type":"image"},
 		{"id":"c","type":"image"},{"id":"d","type":"image"}],"connections":[
 		{"id":"e-a","from":"a","to":"prompt","source":"a","target":"prompt"},

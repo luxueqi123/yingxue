@@ -47,7 +47,7 @@ func (r *Repository) UpsertAsset(asset *model.Asset) error {
 	return r.db.Create(asset).Error
 }
 func (r *Repository) DeleteAsset(userID string, id string) error {
-	return r.DeleteAssetAndResources(userID, id, nil, nil, false)
+	return r.DeleteAssetAndResources(userID, id, nil, nil)
 }
 func (r *Repository) FindExpiredArchivedAssets(cutoff time.Time, limit int) ([]model.Asset, error) {
 	var assets []model.Asset

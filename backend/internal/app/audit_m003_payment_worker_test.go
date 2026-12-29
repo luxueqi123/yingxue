@@ -92,7 +92,7 @@ func TestM003ReconcileExpiredPaymentOrdersLogsRestoreWriteFailure(t *testing.T) 
 	if err := db.Create(&order).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Exec(`CREATE TRIGGER m003_block_order_restore BEFORE UPDATE ON payment_orders WHEN NEW.status = 'pending' BEGIN SELECT RAISE(ABORT, 'm003 restore write boom'); END;`).Error; err != nil {
+	if err := db.Exec(`CREATE TRIGGER m003_block_order_restore BEFORE UPDATE ON payment_topup_orders WHEN NEW.status = 'pending' BEGIN SELECT RAISE(ABORT, 'm003 restore write boom'); END;`).Error; err != nil {
 		t.Fatal(err)
 	}
 	registry, err := payment.NewRegistry()

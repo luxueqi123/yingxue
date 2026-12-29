@@ -45,6 +45,13 @@ func TestReferralMigration51PreservesExistingLedgerOrdersAndChecksums(t *testing
 		if err := db.Table(table).Find(&rows).Error; err != nil {
 			t.Fatal(err)
 		}
+		// 146 将未分来源的旧余额完整归入 legacy，其他值包括总额和版本必须不变。
+		if table == "credit_accounts" {
+			for _, row := range rows {
+				row["legacy_available_microcredits"] = row["available_microcredits"]
+				row["legacy_reserved_microcredits"] = row["reserved_microcredits"]
+			}
+		}
 		encoded, err := json.Marshal(rows)
 		if err != nil {
 			t.Fatal(err)

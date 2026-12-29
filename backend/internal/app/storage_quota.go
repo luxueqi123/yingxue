@@ -135,11 +135,7 @@ func (s *Service) createTaskWithStorageQuotaLocked(repo *repository.Repository, 
 	if err := validateTaskStorageQuotaWithPolicy(usage, incomingBytes, policy.Resource); err != nil {
 		return err
 	}
-	if billingOrder != nil {
-		err = repo.CreateTaskWithCreditReservation(task, billingOrder, policy.Task.ActiveTaskLimit, policy.Task.AgentMaxRunsPerUser)
-	} else {
-		err = repo.CreateTaskWithActiveLimit(task, policy.Task.ActiveTaskLimit, policy.Task.AgentMaxRunsPerUser)
-	}
+	err = persistTaskAfterQuotaCheck(repo, task, billingOrder, policy)
 	if err == nil {
 		s.recordTaskStorageDeltaLocked(task.UserID, 1, incomingBytes)
 	}
@@ -162,6 +158,11 @@ func createTaskWithStorageQuotaRepository(repo *repository.Repository, task *mod
 	if err := checkTaskStorage(repo, task, policy.Resource); err != nil {
 		return err
 	}
+	return persistTaskAfterQuotaCheck(repo, task, billingOrder, policy)
+}
+
+// 缓存和事务入口必须经过相同的创作者权限、预算和任务入账校验。
+func persistTaskAfterQuotaCheck(repo *repository.Repository, task *model.Task, billingOrder *model.BillingOrder, policy RuntimePolicySetting) error {
 	if task.CreatorKeyID != "" {
 		if billingOrder != nil {
 			return repo.RunCreatorAgentJob(task.CreatorKeyID, task.UserID, task, billingOrder, func(tx *repository.Repository) error {

@@ -113,7 +113,7 @@ func TestPurgeAssetsBatchSharedResourcesAndHistory(t *testing.T) {
 		}
 	}
 	for _, record := range []any{
-		&model.Asset{ID: "first", UserID: "user-1", Status: model.AssetVersionStatusConfirmed, PayloadJSON: `{"resourceIds":["batch-shared","same-object"]}`},
+		&model.Asset{ID: "first", UserID: "user-1", Status: model.AssetVersionStatusConfirmed, PayloadJSON: `{"resourceIds":["batch-shared","same-object","keep-shared"]}`},
 		&model.Asset{ID: "second", UserID: "user-1", Status: model.AssetVersionStatusArchived, PayloadJSON: `{}`},
 		&model.AssetVersion{ID: "second-version", AssetID: "second", DefinitionJSON: `{"resourceId":"batch-shared"}`},
 		&model.AssetRepresentation{ID: "second-representation", AssetVersionID: "second-version", Role: "image", ResourceID: "batch-shared", MetadataJSON: `{}`},
@@ -153,7 +153,7 @@ func TestPurgeAssetsBatchSharedResourcesAndHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// D4：任务/画布仍引用时必须拒绝；解除实时引用后批量彻底删除才继续，画布历史索引由事务清理。
+	// 任务和画布使用了所选素材的共享资源。解除实时引用后仍由未选素材保留该资源及其历史索引。
 	if err := svc.PurgeUserAssets("user-1", []string{"first", " second ", "first"}); err == nil || !strings.Contains(err.Error(), "引用") {
 		t.Fatalf("referenced purge err = %v, want rejection", err)
 	}

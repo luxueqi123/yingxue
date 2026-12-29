@@ -48,8 +48,24 @@ func TestSessionTeamPricing(t *testing.T) {
 			t.Fatal("invalid session received guest pricing")
 		}
 	}
-	if read(include, "", "profile-user", false) != nil || read(include, cookie, "other", false) != nil || read(include, cookie, "guest", false) != nil {
+	if read(include, "", "profile-user", false) != nil {
 		t.Fatal("unexpected identity received pricing")
+	}
+	for _, expected := range []string{"other", "guest"} {
+		req := httptest.NewRequest(http.MethodGet, "/api/auth/session"+include, nil)
+		req.AddCookie(&http.Cookie{Name: service.SessionCookieName, Value: cookie})
+		req.Header.Set("X-Canvas-Expected-User", expected)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		var response struct {
+			Code int
+			Data json.RawMessage
+		}
+		if rec.Code != http.StatusForbidden || json.Unmarshal(rec.Body.Bytes(), &response) != nil ||
+			response.Code != http.StatusForbidden || string(response.Data) != "null" ||
+			rec.Header().Get("Cache-Control") != "private, no-store" {
+			t.Fatalf("identity mismatch %q must reject without user or pricing: %d %s", expected, rec.Code, rec.Body)
+		}
 	}
 	checkAccount := func() map[string]json.RawMessage {
 		t.Helper()

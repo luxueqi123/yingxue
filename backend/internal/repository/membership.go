@@ -149,7 +149,13 @@ func grantMembershipCycles(tx *gorm.DB, sub *model.MembershipSubscription, now t
 			return result.Error
 		}
 		if result.RowsAffected == 1 {
-			updated := tx.Model(&model.CreditAccount{}).Where("user_id = ? AND available_microcredits <= ?", sub.UserID, maxPaymentCreditBalance-lot.AvailableMicrocredits).Updates(map[string]any{"available_microcredits": gorm.Expr("available_microcredits + ?", lot.AvailableMicrocredits), "has_membership_credits": true, "version": gorm.Expr("version + 1"), "updated_at": now})
+			updated := tx.Model(&model.CreditAccount{}).Where("user_id = ? AND available_microcredits <= ?", sub.UserID, maxPaymentCreditBalance-lot.AvailableMicrocredits).Updates(map[string]any{
+				"available_microcredits":      gorm.Expr("available_microcredits + ?", lot.AvailableMicrocredits),
+				"gift_available_microcredits": gorm.Expr("gift_available_microcredits + ?", lot.AvailableMicrocredits),
+				"has_membership_credits":      true,
+				"version":                     gorm.Expr("version + 1"),
+				"updated_at":                  now,
+			})
 			if updated.Error != nil {
 				return updated.Error
 			}

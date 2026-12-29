@@ -425,11 +425,6 @@ func validateProviderContributions(manifest Manifest) error {
 		if err := validateImageInputRequirements(provider); err != nil {
 			return fmt.Errorf("provider %q image inputs: %w", provider.ID, err)
 		}
-		if provider.Upload != nil {
-			if err := validateManifestUpload(provider); err != nil {
-				return err
-			}
-		}
 		if err := validateProviderContribution(manifest, index, provider, providerIDs); err != nil {
 			return err
 		}
@@ -562,16 +557,8 @@ func validateProviderOperations(provider ManifestProvider, backend string) error
 		return fmt.Errorf("provider %q detachedPolling requires a poll operation", provider.ID)
 	}
 	if provider.Upload != nil {
-		if err := validateProviderNamedOperation(provider.ID, "upload operation", &provider.Upload.ManifestOperation, false); err != nil {
+		if err := validateManifestUpload(provider); err != nil {
 			return err
-		}
-		if provider.Upload.ID == nil || len(provider.Upload.Kinds) == 0 {
-			return fmt.Errorf("provider %q upload operation requires kinds and id mapping", provider.ID)
-		}
-		for _, kind := range provider.Upload.Kinds {
-			if kind != "image" && kind != "video" && kind != "audio" {
-				return fmt.Errorf("provider %q upload kind %q is unsupported", provider.ID, kind)
-			}
 		}
 	}
 	if err := validateProviderNamedOperation(provider.ID, "cancel operation", provider.Cancel, false); err != nil {

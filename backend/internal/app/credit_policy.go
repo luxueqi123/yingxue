@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"infinite-canvas/backend/internal/model"
+	"infinite-canvas/backend/internal/platform"
 	"infinite-canvas/backend/internal/repository"
 
 	"gorm.io/gorm"
@@ -94,7 +95,11 @@ func validateCreditPolicy(policy CreditPolicy) error {
 
 // 积分策略直接读取数据库，避免关闭赠送后其他实例继续沿用旧额度。
 func (s *Service) creditPolicy() (CreditPolicy, error) {
-	setting, err := s.repo.SystemSetting(creditPolicySettingKey)
+	return creditPolicyWithRepo(s.repo)
+}
+
+func creditPolicyWithRepo(repo *repository.Repository) (CreditPolicy, error) {
+	setting, err := repo.SystemSetting(creditPolicySettingKey)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return defaultCreditPolicy(), nil
 	}
@@ -156,11 +161,12 @@ func (s *Service) ensureSignupBonus(userID string) error {
 }
 
 func (s *Service) ensureSignupBonusWithRepo(repo *repository.Repository, userID string) error {
-	enabled, err := s.FeatureEnabled(FeatureCredits)
+	// 注册事务中的开关、奖励策略和入账必须使用同一个连接及快照。
+	enabled, err := platform.FeatureEnabledWithRepo(repo, FeatureCredits)
 	if err != nil || !enabled {
 		return err
 	}
-	policy, err := s.creditPolicy()
+	policy, err := creditPolicyWithRepo(repo)
 	if err != nil || policy.SignupBonusMicrocredits == 0 {
 		return err
 	}

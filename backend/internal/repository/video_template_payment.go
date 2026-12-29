@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 	"infinite-canvas/backend/internal/model"
 )
 
@@ -49,16 +48,15 @@ func fulfillTemplateVideo(tx *gorm.DB, payment *model.PaymentOrder, reference st
 	// Only these freshly paid, permanent credits fund this task. Existing video vouchers
 	// and expiring membership lots are never drawn into a cash purchase.
 	reserve := func(db *gorm.DB, order *model.BillingOrder) error {
-		var acct model.CreditAccount
-		if err := db.Clauses(clause.Locking{Strength: "UPDATE"}).First(&acct, "user_id = ?", payment.UserID).Error; err != nil {
-			return err
-		}
 		amount := order.AmountMicrocredits
 		order.ReservedAmountMicrocredits = amount
 		order.BillingAccountID = model.PersonalCreditAccountID(order.UserID)
-		acct.AvailableMicrocredits -= amount
-		acct.ReservedMicrocredits += amount
-		if err := db.Model(&acct).Updates(map[string]any{"available_microcredits": acct.AvailableMicrocredits, "reserved_microcredits": acct.ReservedMicrocredits, "version": gorm.Expr("version+1")}).Error; err != nil {
+		order.ImageReservedMicrocredits, order.VideoReservedMicrocredits = 0, 0
+		order.GiftReservedMicrocredits, order.LegacyReservedMicrocredits = 0, 0
+		order.TopupReservedMicrocredits = amount
+		paid := poolAllocation{General: generalSplit{Topup: amount}}
+		acct, err := applyAccountPoolDeltas(db, *order, negateAllocation(paid), paid, true, false)
+		if err != nil {
 			return err
 		}
 		if err := db.Create(order).Error; err != nil {

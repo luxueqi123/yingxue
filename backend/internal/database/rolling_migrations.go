@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
+	"time"
 
 	"gorm.io/gorm"
 	"infinite-canvas/backend/internal/rolloutschema"
@@ -95,6 +97,17 @@ func ApplyRollingMigration(db *gorm.DB, expected rolloutschema.Plan) error {
 		data, err := fingerprintRollingTables(tx, catalog.tables, schema, ledgerLimits)
 		if err != nil {
 			return err
+		}
+		// 137 已引入资源对象，147 只补绑定。先在无触发器的临时副本上计算
+		// 允许的完整行指纹，真实迁移仍须逐表比对，不能跳过任何旧列或旧表。
+		if expected.From.Main >= 137 && slices.Contains(expected.Main, rolloutschema.Migration{
+			Version: 147, Name: "resource_objects_backfill", Checksum: "sha256:resource-objects-backfill-v133",
+		}) {
+			stamp := tx.NowFunc()
+			tx = tx.Session(&gorm.Session{NowFunc: func() time.Time { return stamp }})
+			if err := projectResourceBackfill(tx, catalog.tables, schema, data); err != nil {
+				return err
+			}
 		}
 		if err := MigrateSchema(tx); err != nil {
 			return err

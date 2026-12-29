@@ -100,6 +100,9 @@ func TestReferralCampaignGrantsFreezesRecoversAndPreservesHistory(t *testing.T) 
 		if err := db.First(&a, "user_id=?", id).Error; err != nil {
 			t.Fatal(err)
 		}
+		if a.GiftAvailableMicrocredits+a.TopupAvailableMicrocredits+a.LegacyAvailableMicrocredits != a.AvailableMicrocredits || a.GiftAvailableMicrocredits < 0 {
+			t.Fatalf("reward sources do not match balance: %+v", a)
+		}
 		return a.AvailableMicrocredits
 	}
 	// The pre-campaign paid friend counts toward the tier, but the old order earns no new bonus.
@@ -114,7 +117,7 @@ func TestReferralCampaignGrantsFreezesRecoversAndPreservesHistory(t *testing.T) 
 	if count != 0 {
 		t.Fatal("retroactive reward")
 	}
-	if err = db.Model(&model.CreditAccount{}).Where("user_id = ?", "friend").Update("available_microcredits", CreditScale).Error; err != nil {
+	if err = db.Model(&model.CreditAccount{}).Where("user_id = ?", "friend").Updates(map[string]any{"available_microcredits": CreditScale, "gift_available_microcredits": CreditScale}).Error; err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {
@@ -126,7 +129,7 @@ func TestReferralCampaignGrantsFreezesRecoversAndPreservesHistory(t *testing.T) 
 	if w.Status != "recovering" || w.RecoveredMicrocredits != CreditScale || balance("friend") != 0 {
 		t.Fatalf("partial recovery: %+v", w)
 	}
-	if err = db.Model(&model.CreditAccount{}).Where("user_id = ?", "friend").Update("available_microcredits", 4*CreditScale).Error; err != nil {
+	if err = db.Model(&model.CreditAccount{}).Where("user_id = ?", "friend").Updates(map[string]any{"available_microcredits": 4 * CreditScale, "topup_available_microcredits": 4 * CreditScale}).Error; err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {

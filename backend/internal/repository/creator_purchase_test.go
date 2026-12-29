@@ -85,10 +85,10 @@ func TestCreatorPurchaseTeamAndIndividualSettlement(t *testing.T) {
 		}
 	}
 	var pool, personal model.CreditAccount
-	if err := db.First(&pool, "id = ?", model.TeamPoolCreditAccountID("company")).Error; err != nil || pool.AvailableMicrocredits != 80884*model.MicrocreditsPerCNYFen {
+	if err := db.First(&pool, "id = ?", model.TeamPoolCreditAccountID("company")).Error; err != nil || pool.TopupAvailableMicrocredits != pool.AvailableMicrocredits || pool.AvailableMicrocredits != 80884*model.MicrocreditsPerCNYFen {
 		t.Fatalf("team pool %v %v", pool, err)
 	}
-	if err := db.First(&personal, "id = ?", model.PersonalCreditAccountID("owner")).Error; err != nil || personal.AvailableMicrocredits != 60662*model.MicrocreditsPerCNYFen {
+	if err := db.First(&personal, "id = ?", model.PersonalCreditAccountID("owner")).Error; err != nil || personal.GiftAvailableMicrocredits != personal.AvailableMicrocredits || personal.AvailableMicrocredits != 60662*model.MicrocreditsPerCNYFen {
 		t.Fatalf("personal %v %v", personal, err)
 	}
 	usage, err := repo.TeamSeatUsage("company", time.Now())
@@ -114,6 +114,7 @@ func TestCreatorPurchaseVideoPaymentQueuesOnceOrCreditsWallet(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			createCreditSourceAccount(t, repo, "buyer", 100, 0, 0, 0, 200)
 			spec := &TemplateTaskSnapshot{Task: model.Task{ID: "video", UserID: "buyer", Type: "canvas_video", Operation: "reference_to_video", Status: model.TaskStatusQueued, BillingOrderID: "bill"}, Billing: model.BillingOrder{ID: "bill", TaskID: "video", UserID: "buyer", AmountMicrocredits: 1_400_000, IdempotencyKey: "video"}}
 			spec.Task.InputJSON = `{"resourceIds":["input"]}`
 			order := model.PaymentOrder{ID: "paid", ProductID: "clip", ProductKind: model.TopupProductKindTemplateVideo, TemplateTaskID: "video", UserID: "buyer", ProviderID: "test", MerchantOrderNo: "charge", IdempotencyKey: "key", Status: model.PaymentOrderPending, AmountFen: 2, ChargeAmountFen: 2, Currency: "CNY", ChargeCurrency: "CNY", CreditsMicrocredits: 2_000_000, PurchaseFingerprint: "clip-intent"}
@@ -151,8 +152,19 @@ func TestCreatorPurchaseVideoPaymentQueuesOnceOrCreditsWallet(t *testing.T) {
 			if err := db.Model(&model.TaskResourceReference{}).Where("task_id = ? AND resource_id = ?", "video", "input").Count(&refs).Error; err != nil || refs != wantTasks {
 				t.Fatalf("template task references=%d, want %d: %v", refs, wantTasks, err)
 			}
-			if balance.AvailableMicrocredits != wantAvailable || balance.ReservedMicrocredits != wantReserved || tasks != wantTasks || prepared != 0 {
+			if balance.AvailableMicrocredits != wantAvailable+100 || balance.ReservedMicrocredits != wantReserved || tasks != wantTasks || prepared != 0 {
 				t.Fatalf("available=%d reserved=%d tasks=%d prepared=%d", balance.AvailableMicrocredits, balance.ReservedMicrocredits, tasks, prepared)
+			}
+			assertCreditSourceAccountByID(t, repo, balance.ID, model.CreditAccount{
+				AvailableMicrocredits: wantAvailable + 100, ReservedMicrocredits: wantReserved,
+				GiftAvailableMicrocredits: 100, VideoAvailableMicrocredits: 200,
+				TopupAvailableMicrocredits: wantAvailable, TopupReservedMicrocredits: wantReserved,
+			})
+			if eligible {
+				var billing model.BillingOrder
+				if err := db.First(&billing, "id = ?", "bill").Error; err != nil || billing.TopupReservedMicrocredits != wantReserved || billing.GiftReservedMicrocredits != 0 || billing.VideoReservedMicrocredits != 0 {
+					t.Fatalf("cash reservation must use the new payment: %v, %v", billing, err)
+				}
 			}
 		})
 	}

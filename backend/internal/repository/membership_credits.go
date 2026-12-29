@@ -268,6 +268,12 @@ func restoreMembershipLot(tx *gorm.DB, lot *model.MembershipCreditLot, amount in
 	return tx.Model(&model.MembershipCreditLot{}).Where("reference_key = ? AND user_id = ?", key, lot.UserID).Updates(map[string]any{"granted_microcredits": gorm.Expr("granted_microcredits + ?", amount), "available_microcredits": gorm.Expr("available_microcredits + ?", amount), "updated_at": now}).Error
 }
 
+// 会员批次不可转赠或用于抵扣撤销奖励。升级前未分来源的部分只能从 legacy 扣除。
+func membershipCreditSplit(account model.CreditAccount, amount int64) generalSplit {
+	gift := min(amount, max(account.GiftAvailableMicrocredits, int64(0)))
+	return generalSplit{Gift: gift, Legacy: amount - gift}
+}
+
 func expireMembershipLots(tx *gorm.DB, userID string, now time.Time) error {
 	var lots []model.MembershipCreditLot
 	if err := tx.Where("user_id = ? AND expires_at <= ? AND available_microcredits > 0", userID, now).Find(&lots).Error; err != nil {
@@ -278,11 +284,13 @@ func expireMembershipLots(tx *gorm.DB, userID string, now time.Time) error {
 		if err := tx.Model(&lot).Updates(map[string]any{"available_microcredits": 0, "expired_microcredits": gorm.Expr("expired_microcredits + ?", amount), "updated_at": now}).Error; err != nil {
 			return err
 		}
-		if err := tx.Model(&model.CreditAccount{}).Where("user_id = ?", userID).Updates(map[string]any{"available_microcredits": gorm.Expr("available_microcredits - ?", amount), "version": gorm.Expr("version + 1"), "updated_at": now}).Error; err != nil {
+		var before model.CreditAccount
+		if err := tx.First(&before, "user_id = ?", userID).Error; err != nil {
 			return err
 		}
-		var account model.CreditAccount
-		if err := tx.First(&account, "user_id = ?", userID).Error; err != nil {
+		expiring := poolAllocation{General: membershipCreditSplit(before, amount)}
+		account, err := applyAccountPoolDeltas(tx, model.BillingOrder{UserID: userID, BillingAccountID: before.ID}, negateAllocation(expiring), poolAllocation{}, false, false)
+		if err != nil {
 			return err
 		}
 		key := "membership-expire:" + lot.ID + ":" + fmt.Sprint(lot.ExpiredMicrocredits+amount)

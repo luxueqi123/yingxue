@@ -17,7 +17,7 @@ import (
 func TestPaymentPluginUpgradePreservesPinnedConfig(t *testing.T) {
 	svc, db := newYingxuePaymentTestService(t)
 	var calls atomic.Int32
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		if err := r.ParseForm(); err != nil {
 			t.Error(err)

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"infinite-canvas/backend/internal/model"
+	"infinite-canvas/backend/internal/repository"
 
 	"gorm.io/gorm"
 )
@@ -148,7 +149,12 @@ func (s *Service) UpdateFeatureAvailability(actor *model.User, value FeatureAvai
 }
 
 func (s *Service) FeatureEnabled(feature string) (bool, error) {
-	_, value, err := s.readFeatureAvailability()
+	return FeatureEnabledWithRepo(s.repo, feature)
+}
+
+// FeatureEnabledWithRepo 使用调用方的事务，避免在注册事务中另取连接。
+func FeatureEnabledWithRepo(repo *repository.Repository, feature string) (bool, error) {
+	_, value, err := readFeatureAvailability(repo)
 	if err != nil {
 		return false, err
 	}
@@ -241,7 +247,11 @@ func (s *Service) RequireFeature(feature string) error {
 }
 
 func (s *Service) readFeatureAvailability() (*model.SystemSetting, FeatureAvailability, error) {
-	setting, err := s.repo.SystemSetting(featureAvailabilitySettingKey)
+	return readFeatureAvailability(s.repo)
+}
+
+func readFeatureAvailability(repo *repository.Repository) (*model.SystemSetting, FeatureAvailability, error) {
+	setting, err := repo.SystemSetting(featureAvailabilitySettingKey)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, DefaultFeatureAvailability(), nil
 	}

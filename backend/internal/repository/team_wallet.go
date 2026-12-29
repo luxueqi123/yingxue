@@ -206,6 +206,7 @@ func (r *Repository) transferTeamCredits(transfer model.CreditTransfer) (*TeamCr
 	}
 	// 转出个人余额时按先赠后充扣减；团队余额无法证明来源，统一记入 legacy，转入个人时同样保留为 legacy。
 	sourceAccount := accounts[transfer.SourceAccountID]
+	var expiring int64
 	if sourceAccount.TeamID == "" && sourceAccount.HasMembershipCredits {
 		if err := prepareMembershipCredits(r.db, sourceAccount.UserID); err != nil {
 			return nil, err
@@ -213,7 +214,6 @@ func (r *Repository) transferTeamCredits(transfer model.CreditTransfer) (*TeamCr
 		if err := r.db.First(sourceAccount, "id = ?", sourceAccount.ID).Error; err != nil {
 			return nil, err
 		}
-		var expiring int64
 		if err := r.db.Model(&model.MembershipCreditLot{}).Where("user_id = ? AND available_microcredits > 0", sourceAccount.UserID).
 			Select("COALESCE(SUM(available_microcredits), 0)").Scan(&expiring).Error; err != nil {
 			return nil, err
@@ -222,7 +222,8 @@ func (r *Repository) transferTeamCredits(transfer model.CreditTransfer) (*TeamCr
 			return nil, ErrInsufficientCredits
 		}
 	}
-	taken, rem := allocateGeneral(generalAvailableSplit(*sourceAccount), generalReservedSplit(*sourceAccount), transfer.AmountMicrocredits)
+	transferable := generalAvailableSplit(*sourceAccount).minus(membershipCreditSplit(*sourceAccount, expiring))
+	taken, rem := allocateGeneral(transferable, generalReservedSplit(*sourceAccount), transfer.AmountMicrocredits)
 	if rem > 0 {
 		return nil, ErrInsufficientCredits
 	}

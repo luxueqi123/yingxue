@@ -95,11 +95,16 @@ func recoverReferralReward(tx *gorm.DB, reward *model.ReferralReward, now time.T
 	remaining := reward.AmountMicrocredits - reward.RecoveredMicrocredits
 	amount := min(remaining, max(int64(0), account.AvailableMicrocredits-memberBalance))
 	if amount > 0 {
-		after := account.AvailableMicrocredits - amount
-		if err := tx.Model(&account).Updates(map[string]any{"available_microcredits": gorm.Expr("available_microcredits - ?", amount), "version": gorm.Expr("version + 1")}).Error; err != nil {
+		recoverable := generalAvailableSplit(account).minus(membershipCreditSplit(account, memberBalance))
+		taken, rem := allocateGeneral(recoverable, generalSplit{}, amount)
+		if rem != 0 {
+			return ErrBillingStateConflict
+		}
+		updated, err := applyAccountPoolDeltas(tx, model.BillingOrder{UserID: reward.UserID, BillingAccountID: account.ID}, poolAllocation{General: taken.negate()}, poolAllocation{}, true, false)
+		if err != nil {
 			return err
 		}
-		entry := model.CreditLedgerEntry{ID: newRepositoryID(), UserID: reward.UserID, ActorUserID: reward.RevokedBy, Type: model.CreditLedgerReferral, Note: "撤销推广活动奖励", PaymentOrderID: reward.PaymentOrderID, AmountMicrocredits: -amount, AvailableDeltaMicrocredits: -amount, AvailableAfterMicrocredits: after, ReservedAfterMicrocredits: account.ReservedMicrocredits}
+		entry := model.CreditLedgerEntry{ID: newRepositoryID(), UserID: reward.UserID, ActorUserID: reward.RevokedBy, Type: model.CreditLedgerReferral, Note: "撤销推广活动奖励", PaymentOrderID: reward.PaymentOrderID, AmountMicrocredits: -amount, AvailableDeltaMicrocredits: -amount, AvailableAfterMicrocredits: updated.AvailableMicrocredits, ReservedAfterMicrocredits: account.ReservedMicrocredits}
 		if err := tx.Create(&entry).Error; err != nil {
 			return err
 		}

@@ -16,8 +16,12 @@ func migrateResourceObjects(tx *gorm.DB) error {
 	if err := tx.AutoMigrate(&model.Resource{}, &model.ResourceObject{}, &model.ResourceObjectPin{}, &model.ResourceDeletionJob{}); err != nil {
 		return err
 	}
+	return backfillResourceObjects(tx, "resources", "resource_objects")
+}
+
+func backfillResourceObjects(tx *gorm.DB, resourcesTable, objectsTable string) error {
 	var resources []model.Resource
-	query := tx.Where("status = ? AND object_key <> '' AND COALESCE(object_id, '') = ''", model.ResourceStatusReady)
+	query := tx.Table(resourcesTable).Where("status = ? AND object_key <> '' AND COALESCE(object_id, '') = ''", model.ResourceStatusReady)
 	if tx.Migrator().HasTable(&model.ResourceOffloadJob{}) {
 		// 待补传文件仍由原有 worker 管理，先完成迁移存储位置，再允许惰性对象化。
 		query = query.Where("NOT (COALESCE(provider, '') IN ? AND object_key IN (?))", []string{"", "local"}, tx.Model(&model.ResourceOffloadJob{}).Select("local_object_key").Where("status IN ?", []model.ResourceOffloadStatus{model.ResourceOffloadStatusPending, model.ResourceOffloadStatusProcessing, model.ResourceOffloadStatusFailed}))
@@ -51,11 +55,11 @@ func migrateResourceObjects(tx *gorm.DB) error {
 		}
 		digest := sha256.Sum256([]byte(strings.Join([]string{provider, strings.TrimRight(strings.TrimSpace(resource.Endpoint), "/"), strings.TrimSpace(resource.Bucket), resource.ObjectKey}, "\x00")))
 		object := model.ResourceObject{ID: hex.EncodeToString(digest[:]), Status: "ready", ResourceID: resource.ID, Provider: resource.Provider, Endpoint: resource.Endpoint, Bucket: resource.Bucket, StorageSettingID: resource.StorageSettingID, ObjectKey: resource.ObjectKey, ContentSHA256: resource.ContentSHA256, Size: resource.Size, MimeType: resource.MimeType, Kind: resource.Kind, Width: resource.Width, Height: resource.Height, DurationMs: resource.DurationMs, ETag: resource.ETag, PlaybackStatus: resource.PlaybackStatus, PlaybackObjectKey: resource.PlaybackObjectKey, ThumbnailStatus: resource.ThumbnailStatus, ThumbnailMimeType: resource.ThumbnailMimeType, ThumbnailSize: resource.ThumbnailSize, ThumbnailWidth: resource.ThumbnailWidth, ThumbnailHeight: resource.ThumbnailHeight}
-		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&object).Error; err != nil {
+		if err := tx.Table(objectsTable).Clauses(clause.OnConflict{DoNothing: true}).Create(&object).Error; err != nil {
 			return err
 		}
 		// An internal storage backfill must not change the user's modification time.
-		if err := tx.Model(&resource).UpdateColumn("object_id", object.ID).Error; err != nil {
+		if err := tx.Table(resourcesTable).Model(&resource).UpdateColumn("object_id", object.ID).Error; err != nil {
 			return err
 		}
 	}

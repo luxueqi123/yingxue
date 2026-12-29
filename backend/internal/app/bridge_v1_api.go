@@ -77,15 +77,16 @@ func (s *Service) BridgeCreateCanvas(device *model.BridgeDevice, req BridgeCreat
 	id := "canvas_" + newID()
 	now := time.Now().UTC().Format(time.RFC3339)
 	doc := map[string]any{
-		"id":          id,
-		"name":        title,
-		"title":       title,
-		"description": sanitizeBridgeText(req.Description, 500, ""),
-		"revision":    0,
-		"nodes":       []any{},
-		"connections": []any{},
-		"createdAt":   now,
-		"updatedAt":   now,
+		"id":           id,
+		"name":         title,
+		"title":        title,
+		"description":  sanitizeBridgeText(req.Description, 500, ""),
+		"revision":     0,
+		"nodes":        []any{},
+		"connections":  []any{},
+		"chatSessions": []any{},
+		"createdAt":    now,
+		"updatedAt":    now,
 	}
 	raw, err := json.Marshal(doc)
 	if err != nil {

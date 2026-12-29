@@ -18,7 +18,7 @@ func TestNonForcedAssetDeleteBlocksTaskResourceReference(t *testing.T) {
 		}
 	}
 
-	err := repo.DeleteAssetsAndResources("u-lock", []string{asset.ID}, []string{resource.ID}, nil, false)
+	err := repo.DeleteAssetsAndResources("u-lock", []string{asset.ID}, []string{resource.ID}, nil)
 	if !errors.Is(err, ErrResourceCleanupStillReferenced) {
 		t.Fatalf("DeleteAssetsAndResources err = %v, want ErrResourceCleanupStillReferenced", err)
 	}
