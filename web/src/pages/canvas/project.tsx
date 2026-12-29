@@ -1922,6 +1922,8 @@ function InfiniteCanvasPage() {
         mentionReferencesByNodeId,
         nodeById,
         nodeRenderLODById,
+        nodeRank,
+        priorityIds,
         previewNode,
         reduceMediaEffects,
         relatedHighlight,
@@ -3664,7 +3666,15 @@ function InfiniteCanvasPage() {
                                             onClose={closeReferencePick}
                                         />
                                     ) : null}
-                                    <CanvasGestureRenderWindow containerRef={containerRef} viewport={viewport} size={size} query={queryGesturePreview} connections={displayConnections} filterConnections={filterSceneConnections}>
+                                    <CanvasGestureRenderWindow
+                                        containerRef={containerRef}
+                                        viewport={viewport}
+                                        size={size}
+                                        query={queryGesturePreview}
+                                        connections={displayConnections}
+                                        sourceConnections={connections}
+                                        filterConnections={filterSceneConnections}
+                                    >
                                         {(gestureNodes, visibleDisplayConnections) => (
                                             <CanvasViewport
                                                 interactive={canvasView === "canvas"}
@@ -3726,6 +3736,8 @@ function InfiniteCanvasPage() {
                                                             immediateRenderNodeIds={immediateRenderNodeIds}
                                                             renderViewBounds={renderViewBounds}
                                                             nodeRenderLODById={nodeRenderLODById}
+                                                            nodeRank={nodeRank}
+                                                            priorityIds={priorityIds}
                                                             nodeStackOrder={nodeStackOrder}
                                                             frameChildrenById={frameChildrenById}
                                                             linkedFolderPreviewNodesById={linkedFolderPreviewNodesById}
