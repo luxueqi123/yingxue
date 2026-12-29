@@ -59,6 +59,7 @@ function ProjectList({
     onMore: () => void;
     onLibrary: () => void;
 }) {
+    const { t } = useInterfaceTranslation();
     const userId = useUserStore((s) => s.user?.id);
     const ready = useUserStore((s) => s.hydrated);
     const local = useCanvasStore((s) => (!userId && ready && s.hydrated ? s.projects : undefined));
@@ -77,37 +78,37 @@ function ProjectList({
     }
     return (
         <>
-            <header>全部画布</header>
+            <header>{t("canvasLibraryAll")}</header>
             <div className="canvas-project-list-scroll">
                 {[...rows.values()].map((row) => (
                     <div key={row.id} data-active={row.id === activeId} className="canvas-project-list-row">
                         <button type="button" title={row.title} aria-current={row.id === activeId || undefined} onClick={() => onActivate(row.id)}>
                             <CanvasTabIcon />
-                            <span>{row.title || "未命名画布"}</span>
+                            <span>{row.title || t("canvasHistoryUntitled")}</span>
                         </button>
                         {row.id === activeId && (
-                            <button type="button" aria-label="当前画布操作" onClick={onMore}>
+                            <button type="button" aria-label={t("canvasToolbarMenu")} onClick={onMore}>
                                 <Ellipsis size={16} aria-hidden />
                             </button>
                         )}
                     </div>
                 ))}
-                {library.isFetching && <div role="status">正在加载画布…</div>}
+                {library.isFetching && <div role="status">{t("canvasUi.libraryLoading")}</div>}
                 {library.isError ? (
                     <button type="button" onClick={() => void (library.isFetchNextPageError ? library.fetchNextPage() : library.refetch())}>
-                        加载失败，重试
+                        {t("canvasLibraryLoadFailed")}
                     </button>
                 ) : (
                     library.hasNextPage && (
                         <button type="button" disabled={library.isFetching} onClick={() => void library.fetchNextPage()}>
-                            加载更多
+                            {t("agentSettingsUiLoadMore")}
                         </button>
                     )
                 )}
             </div>
             <button type="button" onClick={onLibrary}>
                 <Library size={16} aria-hidden />
-                打开画布库
+                {t("canvasUi.openLibrary")}
             </button>
         </>
     );
@@ -179,8 +180,8 @@ export function CanvasProjectTabs(props: CanvasProjectTabsProps) {
         const names = new Map(projects.map((item) => [item.id, item.title]));
         for (const draft of Object.values(drafts)) if (draft.scope === scope) names.set(draft.project.id, draft.project.title);
         names.set(activeId, title);
-        return [...new Set([...opened, activeId])].filter((id) => names.has(id)).map((id) => ({ id, title: names.get(id) || "未命名画布" }));
-    }, [projects, drafts, scope, activeId, title, opened]);
+        return [...new Set([...opened, activeId])].filter((id) => names.has(id)).map((id) => ({ id, title: names.get(id) || t("canvasHistoryUntitled") }));
+    }, [projects, drafts, scope, activeId, title, opened, t]);
     useEffect(() => {
         if (!ready) return;
         client.setQueryData<string[]>(key, (ids = []) => (ids.includes(activeId) ? ids : [...ids, activeId]));
@@ -229,11 +230,11 @@ export function CanvasProjectTabs(props: CanvasProjectTabsProps) {
             <button
                 type="button"
                 className="canvas-project-tab-list-trigger"
-                aria-label="切换项目画布"
+                aria-label={t("canvasUi.switchProjectCanvas")}
                 aria-haspopup="dialog"
                 aria-expanded={popup?.mode === "list"}
                 aria-controls={popup?.mode === "list" ? dialogId : undefined}
-                title="切换项目画布"
+                title={t("canvasUi.switchProjectCanvas")}
                 disabled={disabled}
                 onClick={(e) => toggle(e.currentTarget, "list")}
             >
@@ -241,11 +242,11 @@ export function CanvasProjectTabs(props: CanvasProjectTabsProps) {
             </button>
             <div className="canvas-project-strip">
                 {overflow.controls && (
-                    <button type="button" className="canvas-tabs-prev" aria-label="向左滚动画布页签" disabled={!overflow.left} onClick={() => overflow.shift(-1)}>
+                    <button type="button" className="canvas-tabs-prev" aria-label={t("canvasUi.tabsLeft")} disabled={!overflow.left} onClick={() => overflow.shift(-1)}>
                         <ChevronLeft size={14} />
                     </button>
                 )}
-                <div ref={overflow.strip} className="canvas-project-tab-list" role="tablist" aria-label="画布" data-canvas-wheel-scroll>
+                <div ref={overflow.strip} className="canvas-project-tab-list" role="tablist" aria-label={t("canvasToolbarCanvases")} data-canvas-wheel-scroll>
                     {tabs.map((tab, index) => {
                         const active = tab.id === activeId;
                         return (
@@ -253,7 +254,7 @@ export function CanvasProjectTabs(props: CanvasProjectTabsProps) {
                                 {active && props.isTitleEditing ? (
                                     <input
                                         autoFocus
-                                        aria-label="画布名称"
+                                        aria-label={t("canvasToolbarName")}
                                         value={props.titleDraft}
                                         maxLength={120}
                                         onFocus={(e) => e.currentTarget.select()}
@@ -278,7 +279,7 @@ export function CanvasProjectTabs(props: CanvasProjectTabsProps) {
                                             aria-selected={active}
                                             tabIndex={active ? 0 : -1}
                                             disabled={disabled}
-                                            title={active ? `${tab.title}，点击修改画布名称` : tab.title}
+                                            title={active ? `${tab.title} · ${t("canvasToolbarEditName")}` : tab.title}
                                             onKeyDown={(e) => tabKey(e, index)}
                                             onClick={() => (active ? props.onStartTitleEditing() : activate(tab.id))}
                                         >
@@ -287,14 +288,14 @@ export function CanvasProjectTabs(props: CanvasProjectTabsProps) {
                                         </button>
                                         {active ? (
                                             <>
-                                                <button type="button" className="canvas-tab-pencil" aria-label="重命名画布" title="重命名画布" disabled={disabled} onClick={props.onStartTitleEditing}>
+                                                <button type="button" className="canvas-tab-pencil" aria-label={t("canvasToolbarRename")} title={t("canvasToolbarRename")} disabled={disabled} onClick={props.onStartTitleEditing}>
                                                     <Pencil size={13} aria-hidden />
                                                 </button>
                                                 <button
                                                     type="button"
                                                     className="canvas-tab-actions"
-                                                    aria-label="画布操作菜单"
-                                                    title="画布操作菜单"
+                                                    aria-label={t("canvasToolbarMenu")}
+                                                    title={t("canvasToolbarMenu")}
                                                     disabled={disabled}
                                                     aria-expanded={popup?.mode === "actions"}
                                                     aria-controls={popup?.mode === "actions" ? dialogId : undefined}
@@ -308,8 +309,8 @@ export function CanvasProjectTabs(props: CanvasProjectTabsProps) {
                                         <button
                                             type="button"
                                             className="canvas-tab-close"
-                                            aria-label={`关闭页签 ${tab.title}`}
-                                            title={active && tabs.length === 1 ? "关闭画布并返回画布库" : "关闭页签"}
+                                            aria-label={t("canvasUi.tabDismiss", { title: tab.title })}
+                                            title={t(active && tabs.length === 1 ? "canvasUi.closeAndReturn" : "canvasUi.tabClose")}
                                             disabled={disabled}
                                             onClick={active ? closeActive : () => removeTab(tab.id)}
                                         >
@@ -322,12 +323,12 @@ export function CanvasProjectTabs(props: CanvasProjectTabsProps) {
                     })}
                 </div>
                 {overflow.controls && (
-                    <button type="button" className="canvas-tabs-next" aria-label="向右滚动画布页签" disabled={!overflow.right} onClick={() => overflow.shift(1)}>
+                    <button type="button" className="canvas-tabs-next" aria-label={t("canvasUi.tabsRight")} disabled={!overflow.right} onClick={() => overflow.shift(1)}>
                         <ChevronRight size={14} />
                     </button>
                 )}
             </div>
-            <button type="button" className="canvas-project-tab-new" aria-label="新建画布" title="新建画布" disabled={disabled} onClick={() => void navigate({ type: "create" })}>
+            <button type="button" className="canvas-project-tab-new" aria-label={t("canvasToolbarNew")} title={t("canvasToolbarNew")} disabled={disabled} onClick={() => void navigate({ type: "create" })}>
                 <Plus size={16} strokeWidth={1.5} aria-hidden />
             </button>
             <AnimatePresence>
@@ -336,7 +337,7 @@ export function CanvasProjectTabs(props: CanvasProjectTabsProps) {
                         key={popup.mode}
                         id={dialogId}
                         anchor={popup.anchor}
-                        label={popup.mode === "list" ? "项目画布" : "画布操作"}
+                        label={t(popup.mode === "list" ? "canvasLibraryProjectCanvas" : "canvasLibraryActions")}
                         placement="below"
                         className="canvas-project-list-popover"
                         width={popup.mode === "list" ? 220 : 180}
@@ -348,19 +349,19 @@ export function CanvasProjectTabs(props: CanvasProjectTabsProps) {
                             <>
                                 <button type="button" onClick={run(props.onStartTitleEditing)}>
                                     <Pencil />
-                                    重命名画布
+                                    {t("canvasToolbarRename")}
                                 </button>
                                 <button type="button" onClick={() => void navigate({ type: "create" })}>
                                     <Plus />
-                                    新建画布
+                                    {t("canvasToolbarNew")}
                                 </button>
                                 <button type="button" onClick={() => void navigate({ type: "copy" })}>
                                     <Copy />
-                                    复制画布
+                                    {t("canvasUi.duplicateCanvas")}
                                 </button>
                                 <button type="button" onClick={run(props.onSave)}>
                                     <Save />
-                                    保存
+                                    {t("canvasToolbarSave")}
                                 </button>
                                 {props.onForceSave && (
                                     <button type="button" onClick={run(props.onForceSave)}>
@@ -370,31 +371,31 @@ export function CanvasProjectTabs(props: CanvasProjectTabsProps) {
                                 )}
                                 <button type="button" onClick={run(props.onOpenSearch)}>
                                     <Search />
-                                    搜索节点
+                                    {t("canvasToolbarSearch")}
                                 </button>
                                 <button type="button" onClick={run(() => props.onViewChange(props.view === "canvas" ? "assets" : "canvas"))}>
                                     <PanelsLeftBottom />
-                                    {props.view === "canvas" ? "切换到资产视图" : "切换到画布视图"}
+                                    {t(props.view === "canvas" ? "canvasSwitchToAssets" : "canvasSwitchToCanvas")}
                                 </button>
                                 <button type="button" onClick={run(props.onImportImage)}>
                                     <Upload />
-                                    导入素材
+                                    {t("canvasToolbarImportMedia")}
                                 </button>
                                 <button type="button" disabled={!props.canUndo} onClick={run(props.onUndo)}>
                                     <Undo2 />
-                                    撤销
+                                    {t("canvasToolbarUndo")}
                                 </button>
                                 <button type="button" disabled={!props.canRedo} onClick={run(props.onRedo)}>
                                     <Redo2 />
-                                    重做
+                                    {t("canvasToolbarRedo")}
                                 </button>
                                 <button type="button" disabled={disabled} onClick={closeActive}>
                                     <X />
-                                    关闭画布
+                                    {t("canvasUi.closeCanvas")}
                                 </button>
                                 <button type="button" className="is-danger" onClick={run(props.onDeleteProject)}>
                                     <Trash2 />
-                                    删除当前画布
+                                    {t("canvasToolbarDelete")}
                                 </button>
                             </>
                         )}

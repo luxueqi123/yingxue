@@ -171,7 +171,7 @@ test("page 模式：通过 referralLink 生成的 /register?ref= 预填推广码
                                 <Route path="/register" element={<AuthRoutePanel view="register" />} />
                                 <Route path="/login" element={<AuthRoutePanel view="login" />} />
                             </Route>
-                            <Route path="/" element={<div data-home>home</div>} />
+                            <Route path="/home" element={<div data-home>home</div>} />
                         </Routes>
                     </MemoryRouter>
                 </antd.ConfigProvider>
@@ -180,8 +180,10 @@ test("page 模式：通过 referralLink 生成的 /register?ref= 预填推广码
     });
 
     // 登录阶段：不显示推广码输入框，提交登录请求不带 referralCode
+    expect(document.querySelector<HTMLInputElement>('input[aria-label="推广码（选填）"]')?.value).toBe("AB23CD45");
+    await act(async () => document.querySelector<HTMLButtonElement>(".auth-form-switch button")!.click());
     expect(document.querySelector('input[aria-label="推广码（选填）"]')).toBeNull();
-    await input("用户名 / 邮箱", "new-user");
+    await input("账号 / 手机号 / 邮箱", "new-user");
     await input("密码", "local-test-only-password");
     await act(async () => document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
     await submitForm();
@@ -189,6 +191,7 @@ test("page 模式：通过 referralLink 生成的 /register?ref= 预填推广码
     expect(writes[0]?.path).toBe("/auth/login");
     expect(writes[0]?.body.referralCode).toBeUndefined();
 
+    await act(async () => document.querySelector<HTMLButtonElement>(".auth-form-switch button")!.click());
     // 进入注册视图：首次渲染即自动预填格式化后的推广码
     const refInput = document.querySelector<HTMLInputElement>('input[aria-label="推广码（选填）"]');
     expect(refInput).toBeTruthy();
@@ -208,7 +211,7 @@ test("page 模式：通过 referralLink 生成的 /register?ref= 预填推广码
                                 <Route path="/register" element={<AuthRoutePanel view="register" />} />
                                 <Route path="/login" element={<AuthRoutePanel view="login" />} />
                             </Route>
-                            <Route path="/" element={<div data-home>home</div>} />
+                            <Route path="/home" element={<div data-home>home</div>} />
                         </Routes>
                     </MemoryRouter>
                 </antd.ConfigProvider>
@@ -217,6 +220,8 @@ test("page 模式：通过 referralLink 生成的 /register?ref= 预填推广码
     });
     expect(document.querySelector<HTMLInputElement>('input[aria-label="推广码（选填）"]')!.value).toBe("");
 
+    await input("用户名", "new-user");
+    await input("密码", "local-test-only-password");
     await input("确认密码", "local-test-only-password");
     const agreement = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     expect(agreement.checked).toBe(false);
@@ -244,7 +249,7 @@ test("modal 模式：通过 referralLink 生成的 /register?ref= 跳转弹窗�
                             <Route path="/register" element={<AuthRoutePanel view="register" />} />
                             <Route path="/login" element={<AuthRoutePanel view="login" />} />
                         </Route>
-                        <Route path="/" element={<div data-home>home</div>} />
+                        <Route path="/home" element={<div data-home>home</div>} />
                     </Routes>
                 </MemoryRouter>
             </antd.ConfigProvider>,
@@ -255,11 +260,13 @@ test("modal 模式：通过 referralLink 生成的 /register?ref= 跳转弹窗�
         await new Promise((r) => setTimeout(r, 80));
     });
 
-    expect(document.querySelector("[data-location]")?.textContent).toBe("/");
+    expect(document.querySelector("[data-location]")?.textContent).toBe("/home");
     expect(window.sessionStorage.getItem("yingce:referral-code")).toBe("WX23AB45");
+    expect(document.querySelector<HTMLInputElement>('input[aria-label="推广码（选填）"]')?.value).toBe("WX23AB45");
+    await act(async () => document.querySelector<HTMLButtonElement>(".auth-form-switch button")!.click());
     expect(document.querySelector('input[aria-label="推广码（选填）"]')).toBeNull();
 
-    await input("用户名 / 邮箱", "new-user");
+    await input("账号 / 手机号 / 邮箱", "new-user");
     await input("密码", "local-test-only-password");
     await act(async () => document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
     await submitForm();
@@ -267,10 +274,13 @@ test("modal 模式：通过 referralLink 生成的 /register?ref= 跳转弹窗�
     expect(writes[0]?.path).toBe("/auth/login");
     expect(writes[0]?.body.referralCode).toBeUndefined();
 
+    await act(async () => document.querySelector<HTMLButtonElement>(".auth-form-switch button")!.click());
     const refInput = document.querySelector<HTMLInputElement>('input[aria-label="推广码（选填）"]');
     expect(refInput).toBeTruthy();
     expect(refInput!.value).toBe("WX23AB45");
 
+    await input("用户名", "new-user");
+    await input("密码", "local-test-only-password");
     await input("确认密码", "local-test-only-password");
     const agreement = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     expect(agreement.checked).toBe(false);

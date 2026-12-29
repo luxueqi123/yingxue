@@ -260,6 +260,9 @@ jobs:
           fi
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      - name: Install the locked Canvas Agent dependencies for cross-runtime tests
+        working-directory: canvas-agent
+        run: bun install --frozen-lockfile --ignore-scripts
       - name: Check formatting
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}

@@ -374,7 +374,11 @@ test("Create forwards owned result assets through one new canvas and the project
     expect(createPage).not.toContain("<Link to={canvasPath}>");
     expect(canvasIndex).toContain('const handoffMode = mode === "handoff"');
     expect(canvasIndex).toContain('mode !== "new" && mode !== "recent" && mode !== "handoff"');
-    expect(canvasProject).toContain('import { canvasAssetHandoffAttempt, finalizeCanvasAssetHandoff, uninsertedCanvasAssetHandoffPayloads } from "@/lib/canvas/canvas-asset-handoff"');
+    const handoffImports = canvasProject
+        .match(/import \{([^}]+)\} from "@\/lib\/canvas\/canvas-asset-handoff"/)?.[1]
+        .split(",")
+        .map((name) => name.trim());
+    expect(handoffImports).toEqual(expect.arrayContaining(["canvasAssetHandoffIds", "consumeCanvasAssetHandoff", "canvasAssetHandoffAttempt", "finalizeCanvasAssetHandoff", "uninsertedCanvasAssetHandoffPayloads"]));
     expect(canvasProject).toContain('if (!projectLoaded || !assetsHydrated || searchParams.get("mode") !== "handoff") return');
     expect(canvasProject).toContain("const pendingPayloads = uninsertedCanvasAssetHandoffPayloads(nodesRef.current, payloads)");
     expect(canvasProject).toContain("await flushCanvasStorePersistence()");

@@ -104,6 +104,11 @@ export function fitVideoNodeToSource(node: CanvasNodeData, sourceWidth?: number,
 export function ensureMediaNodeMinimumSize(node: CanvasNodeData) {
     if (node.type !== CanvasNodeType.Image && node.type !== CanvasNodeType.Video) return node;
     const title = node.title === "New Generation" ? "图片" : node.title === "Video" ? "视频" : node.title;
+    // Only clamp legacy automatic image previews. Authored frames and decoded media keep their saved geometry.
+    if (node.type === CanvasNodeType.Image && node.width > 0 && node.height > 0 && !node.metadata?.manualSize && !node.metadata?.locked && !node.metadata?.naturalWidth && !node.metadata?.naturalHeight && (node.width > IMAGE_NODE_MAX_SIZE.width || node.height > IMAGE_NODE_MAX_SIZE.height)) {
+        const { width, height } = fitImageNodeSize(node.width, node.height);
+        return { ...node, title, width, height, position: { x: node.position.x + (node.width - width) / 2, y: node.position.y + (node.height - height) / 2 } };
+    }
     if (node.width > 0 && node.height > 0) return title === node.title ? node : { ...node, title };
     const metadata = node.metadata;
     const natural = metadata?.naturalWidth && metadata.naturalHeight ? { width: metadata.naturalWidth, height: metadata.naturalHeight } : null;

@@ -9,10 +9,14 @@ import { CanvasFloatingLayer, useCanvasMenuEscape } from "@/components/canvas/ca
 import type { CanvasShortDramaProgress, CanvasShortDramaStepId } from "@/lib/canvas/canvas-short-drama";
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
 import { CanvasNodeType, type CanvasNodeData } from "@/types/canvas";
+import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 
 import "./canvas-short-drama-entry.css";
 
+const stepMessageKeys = { style: "entryChooseStyle", story: "entryEnterStory", storyboard: "entryGenerateStoryboard", video: "entryGenerateVideo", final: "entryMergeFilm" } as const;
+
 export function CanvasLinkedProjectEmptyState({ projectName, hasChapter, onAddFirstChapter, onOpenAssets, onAddText }: { projectName: string; hasChapter: boolean; onAddFirstChapter: () => void; onOpenAssets: () => void; onAddText: () => void }) {
+    const { t } = useInterfaceTranslation();
     const theme = canvasThemes[useActiveTheme()];
     return (
         <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center px-4 pb-16 pt-20">
@@ -24,7 +28,7 @@ export function CanvasLinkedProjectEmptyState({ projectName, hasChapter, onAddFi
                     <div className="min-w-0">
                         <h2 className="truncate text-sm font-semibold">{projectName}</h2>
                         <p className="mt-0.5 text-[var(--fs-label)]" style={{ color: theme.node.muted }}>
-                            项目画布为空
+                            {t("entryProjectEmpty")}
                         </p>
                     </div>
                 </div>
@@ -37,7 +41,7 @@ export function CanvasLinkedProjectEmptyState({ projectName, hasChapter, onAddFi
                         style={{ borderColor: theme.node.stroke, background: theme.node.fill }}
                     >
                         <Plus className="size-3.5 shrink-0" />
-                        <span className="truncate">添加首章</span>
+                        <span className="truncate">{t("entryFirstChapter")}</span>
                     </button>
                     <button
                         type="button"
@@ -46,11 +50,11 @@ export function CanvasLinkedProjectEmptyState({ projectName, hasChapter, onAddFi
                         style={{ borderColor: theme.node.stroke, background: theme.node.fill }}
                     >
                         <Images className="size-3.5 shrink-0" />
-                        <span className="truncate">项目资产</span>
+                        <span className="truncate">{t("timelineProjectAssets")}</span>
                     </button>
                     <button type="button" onClick={onAddText} className="flex h-9 min-w-0 items-center justify-center gap-1 rounded-md border px-2 text-[var(--fs-label)] font-medium" style={{ borderColor: theme.node.stroke, background: theme.node.fill }}>
                         <Type className="size-3.5 shrink-0" />
-                        <span className="truncate">新建文本</span>
+                        <span className="truncate">{t("entryNewText")}</span>
                     </button>
                 </div>
             </div>
@@ -60,7 +64,9 @@ export function CanvasLinkedProjectEmptyState({ projectName, hasChapter, onAddFi
 
 /** 关联短剧的精修画布为空：从短剧投送内容开始精修，写回只经“采用到短剧”。 */
 export function CanvasDramaEmptyState({ dramaName, studioPath, episodeLabel, onProjectEpisode, onAddText }: { dramaName: string; studioPath: string; episodeLabel?: string; onProjectEpisode?: () => void; onAddText: () => void }) {
+    const { t } = useInterfaceTranslation();
     const theme = canvasThemes[useActiveTheme()];
+    const episode = episodeLabel || t("canvasUi.firstEpisode");
     const actionStyle = { borderColor: theme.node.stroke, background: theme.node.fill, color: theme.node.text };
     return (
         <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center px-4 pb-16 pt-20">
@@ -70,9 +76,9 @@ export function CanvasDramaEmptyState({ dramaName, studioPath, episodeLabel, onP
                         <Clapperboard className="size-4" />
                     </span>
                     <div className="min-w-0">
-                        <h2 className="truncate text-sm font-semibold">{dramaName} · 精修画布</h2>
+                        <h2 className="truncate text-sm font-semibold">{dramaName} · {t("canvasUi.polishCanvas")}</h2>
                         <p className="mt-0.5 text-[var(--fs-label)]" style={{ color: theme.node.muted }}>
-                            从左侧短剧侧栏投送设定、剧情段或成片；精修后在节点工具栏点“采用到短剧”写回。
+                            {t("canvasUi.dramaSendHint")}
                         </p>
                     </div>
                 </div>
@@ -83,18 +89,18 @@ export function CanvasDramaEmptyState({ dramaName, studioPath, episodeLabel, onP
                         onClick={onProjectEpisode}
                         className="flex h-9 min-w-0 items-center justify-center gap-1 rounded-md border px-2 text-[var(--fs-label)] font-medium disabled:opacity-35"
                         style={actionStyle}
-                        title={onProjectEpisode ? `把${episodeLabel || "第一集"}的剧情段投送到画布` : "还没有可投送的剧情段"}
+                    title={onProjectEpisode ? t("canvasUi.sendScenes", { episode }) : t("canvasUi.noScenes")}
                     >
                         <LayoutGrid className="size-3.5 shrink-0" />
-                        <span className="truncate">投送{episodeLabel || "第一集"}</span>
+                    <span className="truncate">{t("canvasUi.sendEpisode", { episode })}</span>
                     </button>
                     <Link to={studioPath} className="flex h-9 min-w-0 items-center justify-center gap-1 rounded-md border px-2 text-[var(--fs-label)] font-medium" style={actionStyle}>
                         <FolderKanban className="size-3.5 shrink-0" />
-                        <span className="truncate">打开制作台</span>
+                        <span className="truncate">{t("coverageUi.079")}</span>
                     </Link>
                     <button type="button" onClick={onAddText} className="flex h-9 min-w-0 items-center justify-center gap-1 rounded-md border px-2 text-[var(--fs-label)] font-medium" style={actionStyle}>
                         <Type className="size-3.5 shrink-0" />
-                        <span className="truncate">新建文本</span>
+                        <span className="truncate">{t("entryNewText")}</span>
                     </button>
                 </div>
             </div>
@@ -170,13 +176,14 @@ function CanvasGuidedCapabilities({
     onAddText?: () => void;
     onAddScript?: () => void;
 }) {
+    const { t } = useInterfaceTranslation();
     const [prompt, setPrompt] = useState("");
     const quick = [
-        onCreatePipeline ? { key: "pipeline", label: "自己创作", icon: <Workflow />, onClick: onCreatePipeline } : null,
-        onStartFreeform ? { key: "freeform", label: "空白画布", icon: <LayoutGrid />, onClick: onStartFreeform } : null,
-        onAddScript ? { key: "script", label: "空白分镜", icon: <Clapperboard />, onClick: onAddScript } : null,
-        onAddText ? { key: "text", label: "新建文本", icon: <Type />, onClick: onAddText } : null,
-        onUpload ? { key: "upload", label: "导入素材", icon: <Upload />, onClick: onUpload } : null,
+        onCreatePipeline ? { key: "pipeline", label: t("canvasEntry.manual"), icon: <Workflow />, onClick: onCreatePipeline } : null,
+        onStartFreeform ? { key: "freeform", label: t("canvasEntry.blank"), icon: <LayoutGrid />, onClick: onStartFreeform } : null,
+        onAddScript ? { key: "script", label: t("canvasEntry.storyboard"), icon: <Clapperboard />, onClick: onAddScript } : null,
+        onAddText ? { key: "text", label: t("canvasEntry.text"), icon: <Type />, onClick: onAddText } : null,
+        onUpload ? { key: "upload", label: t("canvasEntry.import"), icon: <Upload />, onClick: onUpload } : null,
     ].filter((item): item is NonNullable<typeof item> => item !== null);
     const submit = () => {
         const value = prompt.trim();
@@ -186,6 +193,7 @@ function CanvasGuidedCapabilities({
     };
     return (
         <>
+            <h2 className="w-full text-center text-base font-semibold">{t("canvasEntry.lead")}<strong>{t("canvasEntry.end")}</strong></h2>
             {onSubmitPrompt ? (
                 <form
                     className="canvas-entry-guided__composer"
@@ -197,8 +205,8 @@ function CanvasGuidedCapabilities({
                     <textarea
                         rows={1}
                         value={prompt}
-                        placeholder="描述你想拍的故事，交给 Agent"
-                        aria-label="描述你想拍的故事"
+                        placeholder={t("canvasEntry.placeholder")}
+                        aria-label={t("canvasEntry.prompt")}
                         onChange={(event) => setPrompt(event.target.value)}
                         onKeyDown={(event) => {
                             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -207,13 +215,13 @@ function CanvasGuidedCapabilities({
                             }
                         }}
                     />
-                    <button type="submit" disabled={!prompt.trim()} aria-label="交给 Agent">
+                    <button type="submit" disabled={!prompt.trim()} aria-label={t("canvasEntry.agent")}>
                         <ArrowUp aria-hidden="true" />
                     </button>
                 </form>
             ) : null}
             {quick.length ? (
-                <div className="canvas-entry-guided__quick" role="group" aria-label="更多创作起点">
+                <div className="canvas-entry-guided__quick" role="group" aria-label={t("entryCreationStartingPoints")}>
                     {quick.map((item) => (
                         <button key={item.key} type="button" onClick={item.onClick}>
                             {item.icon}
@@ -544,13 +552,19 @@ function CanvasFreeformBoard({
     onContextMenu?: (event: MouseEvent<HTMLDivElement>) => void;
     extra?: ReactNode;
 }) {
+    const { t } = useInterfaceTranslation();
     const stageRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     const fallbackCards = useMemo<CanvasEntryCard[]>(() => {
         const pick = (id: string, label: string, icon: LucideIcon): CanvasEntryCard => ({ id, label, icon, command: id, action: ENTRY_ACTION_FOR_ID[id] });
-        const cards = [pick("script", "分镜脚本", Clapperboard), pick("project-character", "角色卡", UserRound), pick("image", "图片", ImageIcon), pick("video", "视频", Video)];
-        return cards.map((card) => ({ ...card, disabled: !commands.some((command) => command.id === card.command) }));
-    }, [commands]);
+        const cards = [pick("script", t("createScript"), Clapperboard), pick("project-character", t("contextCharacter"), UserRound), pick("image", t("createImage"), ImageIcon), pick("video", t("createVideo"), Video)];
+        const additional = commands.filter(({ id }) => id === CanvasNodeType.Text || id === CanvasNodeType.Audio);
+        return cards.map((card) => {
+            if (commands.some((command) => command.id === card.command)) return card;
+            const alternate = additional.shift();
+            return alternate ? pick(alternate.id, alternate.label, alternate.id === CanvasNodeType.Audio ? AudioLines : Type) : { ...card, disabled: true };
+        });
+    }, [commands, t]);
     const cards = useMemo(() => {
         if (config === undefined) return fallbackCards;
         const capabilities = Object.fromEntries((["script", "character", "image", "video", "audio", "text"] as const).map((kind) => [kind, commands.some((command) => ENTRY_ACTION_FOR_ID[command.id] === kind)]));
@@ -710,11 +724,11 @@ function CanvasFreeformBoard({
         >
             <div className="canvas-entry-board__column" ref={contentRef} data-canvas-wheel-scroll>
                 <p className="canvas-entry-board__hint">
-                    <span>双击画布</span>
+                    <span>{t("canvasUi.doubleClickCanvas")}</span>
                     <PointerDoubleClickIcon />
-                    <span>创建节点</span>
+                    <span>{t("canvasUi.createNode")}</span>
                 </p>
-                <div className="canvas-entry-board__cards" role="group" aria-label="选择创作起点" aria-busy={cardEntrance || undefined}>
+                <div className="canvas-entry-board__cards" role="group" aria-label={t("entryCreationStartingPoints")} aria-busy={cardEntrance || undefined}>
                     {cards.map((card, index) => {
                         const Icon = card.icon;
                         return (
@@ -724,7 +738,7 @@ function CanvasFreeformBoard({
                                 className="canvas-entry-board__card"
                                 style={{ "--entry-index": index } as CSSProperties}
                                 disabled={card.disabled}
-                                title={card.disabled ? `${card.label}当前不可用` : undefined}
+                                title={card.disabled ? t("canvasUi.cardUnavailable", { name: card.label }) : undefined}
                                 onPointerDown={(event) => event.stopPropagation()}
                                 onDoubleClick={(event) => event.stopPropagation()}
                                 onClick={() => runCard(card)}
@@ -735,10 +749,12 @@ function CanvasFreeformBoard({
                         );
                     })}
                 </div>
-                {cards.length === 0 ? (
-                    <button type="button" className="canvas-entry-board__empty" ref={triggerRef} onClick={onAddFirst}>
+                {cards.length === 0 || commands.length > 0 ? (
+                    <button type="button" className="canvas-entry-board__empty" ref={triggerRef}
+                        aria-label={cards.length ? t("entryMoreToolsLabel") : t("canvasUi.addFirstItem")}
+                        aria-expanded={createOpen} onClick={() => createOpen ? onOpenChange(false) : onAddFirst()}>
                         <Plus aria-hidden="true" />
-                        添加第一项
+                        {cards.length ? t("entryMoreTools") : t("canvasUi.addFirstItem")}
                     </button>
                 ) : null}
                 {extra ? <div className="canvas-entry-guided">{extra}</div> : null}
@@ -748,7 +764,7 @@ function CanvasFreeformBoard({
             {createOpen ? (
                 <CanvasFloatingLayer
                     kind="create"
-                    label="添加节点"
+                    label={t("createAddNodes")}
                     placement="below"
                     width={360}
                     autoFocus
@@ -767,6 +783,7 @@ function CanvasFreeformBoard({
 }
 
 export function CanvasShortDramaGuide({ progress, collapsed, onToggle, onSkip, onStepClick }: { progress: CanvasShortDramaProgress; collapsed: boolean; onToggle: () => void; onSkip: () => void; onStepClick: (stepId: CanvasShortDramaStepId) => void }) {
+    const { t } = useInterfaceTranslation();
     const theme = canvasThemes[useActiveTheme()];
     if (!progress.active || collapsed) return null;
     return (
@@ -811,7 +828,7 @@ export function CanvasShortDramaGuide({ progress, collapsed, onToggle, onSkip, o
                                     className="whitespace-nowrap text-[var(--fs-caption)] font-semibold transition-colors duration-150 motion-reduce:transition-none"
                                     style={{ color: step.status === "current" ? theme.accent.primary : step.status === "completed" ? theme.node.text : theme.node.muted }}
                                 >
-                                    {step.label}
+                                    {t(stepMessageKeys[step.id])}
                                 </span>
                             </button>
                         </Fragment>
@@ -827,7 +844,7 @@ export function CanvasShortDramaGuide({ progress, collapsed, onToggle, onSkip, o
                     onClick={onSkip}
                 >
                     <X className="size-3" />
-                    跳过导引
+                    {t("entrySkipGuide")}
                 </button>
             ) : null}
             <button
@@ -835,7 +852,7 @@ export function CanvasShortDramaGuide({ progress, collapsed, onToggle, onSkip, o
                 className="grid size-8 shrink-0 place-items-center rounded-md outline-none transition hover:bg-black/5 focus-visible:ring-2 dark:hover:bg-white/10"
                 style={{ color: theme.node.muted, "--tw-ring-color": theme.accent.primary } as CSSProperties}
                 onClick={onToggle}
-                aria-label="折叠短剧流程"
+                aria-label={t("entryCollapseGuide")}
             >
                 <ChevronUp className="size-3.5" />
             </button>
@@ -844,15 +861,16 @@ export function CanvasShortDramaGuide({ progress, collapsed, onToggle, onSkip, o
 }
 
 export function CanvasStylePlaceholderNodeContent({ onChoose }: { onChoose: () => void }) {
+    const { t } = useInterfaceTranslation();
     const theme = canvasThemes[useActiveTheme()];
     return (
         <div className="flex h-full w-full flex-col items-center justify-center px-6 text-center" style={{ color: theme.node.text }}>
             <span className="grid size-10 place-items-center rounded-md" style={{ background: `${theme.accent.primary}16`, color: theme.accent.primary }}>
                 <Palette className="size-5" />
             </span>
-            <div className="mt-3 text-sm font-semibold">项目画风</div>
+            <div className="mt-3 text-sm font-semibold">{t("entryProjectStyle")}</div>
             <div className="mt-1 text-xs" style={{ color: theme.node.muted }}>
-                待选择
+                {t("entryStylePending")}
             </div>
             <button
                 type="button"
@@ -865,13 +883,14 @@ export function CanvasStylePlaceholderNodeContent({ onChoose }: { onChoose: () =
                 }}
             >
                 <Palette className="size-3.5" />
-                选择画风
+                {t("entryChooseStyle")}
             </button>
         </div>
     );
 }
 
 export function CanvasStoryInputNodeContent({ node, onEdit }: { node: CanvasNodeData; onEdit: () => void }) {
+    const { t } = useInterfaceTranslation();
     const theme = canvasThemes[useActiveTheme()];
     const content = (node.metadata?.content || "").replace(/\s+/g, " ").trim();
     return (
@@ -881,11 +900,11 @@ export function CanvasStoryInputNodeContent({ node, onEdit }: { node: CanvasNode
                     <span className="grid size-8 shrink-0 place-items-center rounded-md" style={{ background: theme.toolbar.itemHover, color: theme.node.muted }}>
                         <AlignLeft className="size-4" />
                     </span>
-                    <span className="truncate text-sm font-semibold">故事梗概</span>
+                    <span className="truncate text-sm font-semibold">{t("entryStorySynopsis")}</span>
                 </div>
             </div>
             <div className="mt-4 min-h-0 flex-1 overflow-hidden border-t pt-3 text-xs leading-6" style={{ borderColor: theme.node.stroke, color: content ? theme.node.muted : theme.node.placeholder }}>
-                {content || "写下题材、角色、冲突和结局方向…"}
+                {content || t("entryStoryPlaceholder")}
             </div>
             <button
                 type="button"
@@ -898,7 +917,7 @@ export function CanvasStoryInputNodeContent({ node, onEdit }: { node: CanvasNode
                 }}
             >
                 <Pencil className="size-3.5" />
-                编辑故事
+                {t("entryEditStory")}
             </button>
         </div>
     );

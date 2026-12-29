@@ -215,7 +215,7 @@ test("Dreamina submission uncertainty is not an accepted background task", () =>
 test("Canvas task surfaces route Dreamina uncertainty through shared display semantics without cancellation", async () => {
     const [nodeSource, detailSource, scriptSource, taskCenterSource, createSource] = await Promise.all([
         moduleGroupSource("components/canvas/canvas-node-content.tsx"),
-        Bun.file(new URL("../src/pages/canvas/canvas-project-status-dialogs.tsx", import.meta.url)).text(),
+        Bun.file(new URL("../src/pages/canvas/canvas-task-details.tsx", import.meta.url)).text(),
         Bun.file(new URL("../src/components/canvas/canvas-script-node.tsx", import.meta.url)).text(),
         Bun.file(new URL("../src/pages/tasks/index.tsx", import.meta.url)).text(),
         Bun.file(new URL("../src/pages/create/index.tsx", import.meta.url)).text(),
@@ -227,7 +227,7 @@ test("Canvas task surfaces route Dreamina uncertainty through shared display sem
     expect(nodeSource).not.toContain("取消生成");
     expect(nodeSource).not.toContain('node.metadata?.taskStage || (taskId ? "任务处理中" : "正在创建任务")');
     expect(detailSource).toContain("generationTaskStageLabel(task)");
-    expect(detailSource).toContain("generationTaskShowsProgress(task) ? <TaskDetailItem");
+    expect(detailSource).toContain("active && generationTaskShowsProgress(task)");
     expect(detailSource).not.toContain("task.stage || taskStatusText(task.status)");
     expect(scriptSource).toContain("generationTaskStageLabel(displayTask)");
     expect(scriptSource).toContain("generationTaskShowsProgress(displayTask)");

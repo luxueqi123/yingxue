@@ -46,6 +46,7 @@ test("real topbar labels switch language without translating or changing the can
         const html = renderToStaticMarkup(<MemoryRouter><CanvasTopBar
             view="canvas" onViewChange={noAction}
             projectHeading={<CanvasProjectHeading
+            activeId="my-canvas" scope="my-space" ready={true} onNavigate={noAction}
                 view="canvas" onViewChange={noAction} onOpenSearch={noAction}
                 title="中文原工程 {name}" titleDraft="中文原工程 {name}" isTitleEditing={false}
                 canUndo={false} canRedo={false} onUndo={noAction} onRedo={noAction}
@@ -61,8 +62,8 @@ test("real topbar labels switch language without translating or changing the can
         /></MemoryRouter>);
         const en = locale === "en-US";
         expect(html).toContain("中文原工程 {name}");
-        for (const label of en ? ["Open canvas menu", "Rename canvas", "Import canvas", "Version history", "Share canvas"]
-            : ["打开画布菜单", "重命名画布", "导入第三方画布", "版本记录", "分享画布"]) {
+        for (const label of en ? ["Canvas toolbar", "Media performance", "Open canvas menu", "Rename canvas", "Import canvas", "Version history", "Share canvas"]
+            : ["画布顶部功能区", "媒体性能", "打开画布菜单", "重命名画布", "导入第三方画布", "版本记录", "分享画布"]) {
             expect(html).toContain(`aria-label="${label}"`);
         }
         expect(html).not.toContain(`aria-label="${en ? "重命名画布" : "Rename canvas"}"`);

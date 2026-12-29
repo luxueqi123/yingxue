@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import { loadInterfaceLocale } from "../src/lib/interface-locale";
+const messages = await loadInterfaceLocale("zh-CN");
 import { agentDockWidthBounds, AGENT_DOCK_DEFAULT_WIDTH, clampAgentDockWidth, restoreAgentPanelDock } from "@/lib/canvas/agent-panel-dock";
 import { AGENT_PANEL_DRAG_THRESHOLD, AGENT_PANEL_LAYOUT_KEY, changeAgentPanelLayout, clampAgentPanelLayout, defaultAgentPanelLayout, restoreAgentPanelLayout } from "@/lib/canvas/agent-panel-layout";
 import { clampAgentLauncherPosition, moveAgentLauncher, restoreAgentLauncherPosition, resolveAgentLauncherAvatarHeight } from "@/lib/canvas/agent-launcher-position";
@@ -129,7 +131,9 @@ describe("L01–L03 shell contracts and CSS", () => {
         expect(panel).toContain("canvas-workspace-rail-home");
         expect(panel).not.toContain("hasLocalHeading");
         expect(panel).not.toContain("heading:");
-        for (const label of ["节点列表", "素材广场", "资产库", "添加节点", "全部功能", "导演台", "编辑器", "任务", "历史"]) expect(panel).toContain(label);
+        const labels = [...panel.matchAll(/labelKey: "([^"]+)"/g)].map((match) => messages[match[1] as keyof typeof messages]);
+        expect(labels).toEqual(["节点列表", "素材广场", "资产库", "添加节点", "全部功能", "导演台", "编辑器", "任务", "历史"]);
+        expect(panel).toContain("t(entry.labelKey)");
         expect(panel).toContain("onInsertAssets");
         expect(panel).toContain("onCancelTask");
         expect(panel).toContain("<CanvasWorkspaceHistoryPanel");
@@ -149,7 +153,7 @@ describe("L01–L03 shell contracts and CSS", () => {
         expect(menu).toContain("shortDramaGuide.onToggle");
         expect(menu).toContain("openWorkspaceWallet");
         expect(menu).toContain("CanvasShortcutsModal");
-        expect(menu).toContain('aria-label="画布顶部功能区"');
+        expect(menu).toContain('aria-label={t("canvasUi.topToolbar")}');
     });
     test("project popover, 140 base/88 min, and zoom menu do not hard-code the sample's height", () => {
         const css = readFileSync(resolve(root, "../../pages/canvas/canvas-project-tabs.css"), "utf8");

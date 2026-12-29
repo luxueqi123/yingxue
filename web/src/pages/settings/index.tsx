@@ -323,7 +323,9 @@ export default function SettingsPage({ defaultSection = "profile", standaloneCha
                                             >
                                                 <span className={`shrink-0 md:mt-0.5 ${selected ? "text-[var(--workspace-accent)]" : ""}`}>{item.icon}</span>
                                                 <span className="min-w-0">
-                                                    <span className="block whitespace-nowrap text-sm font-medium md:whitespace-normal">{item.key === "comfyui" ? "ComfyUI Bridge" : item.key === "local-cli" ? t("localTools") : t(`settings.sections.${item.key}.label`)}</span>
+                                                    <span className="block whitespace-nowrap text-sm font-medium md:whitespace-normal">
+                                                        {item.key === "comfyui" ? "ComfyUI Bridge" : item.key === "local-cli" ? t("localTools") : t(`settings.sections.${item.key}.label`)}
+                                                    </span>
                                                     <span className="mt-1 hidden text-[var(--fs-label)] leading-4 text-current opacity-65 md:block">
                                                         {item.key === "comfyui" ? t("settingsUi.bridgeWorkflow") : item.key === "local-cli" ? t("settingsUi.runtimeLink") : t(`settings.sections.${item.key}.description`)}
                                                     </span>

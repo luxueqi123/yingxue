@@ -284,17 +284,17 @@ export function WalletTopupPanel({
                 {!products.length && onRedeem ? (
                     <WorkspaceState compact icon="wallet" title={t("account.wallet.topup.unavailableTitle")} description={t("account.wallet.topup.unavailableDescription")} action={<Button onClick={onRedeem}>{t("account.wallet.redeemTitle")}</Button>} />
                 ) : (
-                <TopupGroup
-                    kind={kind}
-                    products={products}
-                    selectedProductId={selectedProduct?.id || ""}
-                    onSelectProduct={onSelectProduct}
-                    belowCards={kind === "credits" && previewDescription ? <small className="wallet-shop-description">{previewDescription}</small> : null}
-                >
-                    {kind === "storage" ? <StorageSummary usage={storageUsage} grants={storageGrants} onCleanAssets={onCleanAssets} /> : null}
-                    {kind === "membership" && membership && <MembershipSchedule state={membership} selected={selectedProduct} />}
-                    {kind === "membership" && membershipError && <p role="alert">{membershipError}</p>}
-                </TopupGroup>
+                    <TopupGroup
+                        kind={kind}
+                        products={products}
+                        selectedProductId={selectedProduct?.id || ""}
+                        onSelectProduct={onSelectProduct}
+                        belowCards={kind === "credits" && previewDescription ? <small className="wallet-shop-description">{previewDescription}</small> : null}
+                    >
+                        {kind === "storage" ? <StorageSummary usage={storageUsage} grants={storageGrants} onCleanAssets={onCleanAssets} /> : null}
+                        {kind === "membership" && membership && <MembershipSchedule state={membership} selected={selectedProduct} />}
+                        {kind === "membership" && membershipError && <p role="alert">{membershipError}</p>}
+                    </TopupGroup>
                 )}
             </div>
 

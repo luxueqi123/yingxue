@@ -58,7 +58,12 @@ const income: WalletHistoryEntry = {
 
 const signedInUser = { id: "wallet-user", username: "wallet", displayName: "wallet", status: "active", role: "user", createdAt, updatedAt: createdAt } as const;
 
-async function renderWallet(initialTab: "income" | "history" | "membership" | "topup" = "history", productResponseGate?: Promise<void>, checkout?: { usdCnyRate: string | null }, { creditsEnabled = true, failProductsOnce = false, failStorage = false } = {}) {
+async function renderWallet(
+    initialTab: "income" | "history" | "membership" | "topup" = "history",
+    productResponseGate?: Promise<void>,
+    checkout?: { usdCnyRate: string | null },
+    { creditsEnabled = true, failProductsOnce = false, failStorage = false } = {},
+) {
     const requests: WalletRequest[] = [];
     const reads: string[] = [];
     apiClient.defaults.adapter = async (request) => {
@@ -221,7 +226,9 @@ test("without credits, storage errors do not imply a zero quota or offer redempt
 test("payment configuration failure offers retry before the empty-state redemption action", async () => {
     const modal = await renderWallet("topup", undefined, undefined, { failProductsOnce: true });
     try {
-        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
         expect(document.querySelector('[role="alert"]')?.textContent).toContain("套餐服务暂不可用");
         expect(document.body.textContent).not.toContain("在线充值暂不可用");
         await clickButton("重试");

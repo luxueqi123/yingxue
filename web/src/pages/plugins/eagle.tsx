@@ -149,11 +149,11 @@ export default function EagleLibraryPage() {
             <WorkspacePage className="studio-collection-page eagle-library-page">
                 <div className="studio-band">
                     <PageHeader
-                    title={t("pluginUi.eaglePageTitle")}
-                    description={t("pluginUi.eaglePageDescription", { brand: brandName })}
+                        title={t("pluginUi.eaglePageTitle")}
+                        description={t("pluginUi.eaglePageDescription", { brand: brandName })}
                         actions={
-                        <Button icon={<ArrowLeft className="size-3.5" />} onClick={() => navigate(back.to, { state: back.state, replace: true })}>
-                            {t("galleryBack")}
+                            <Button icon={<ArrowLeft className="size-3.5" />} onClick={() => navigate(back.to, { state: back.state, replace: true })}>
+                                {t("galleryBack")}
                             </Button>
                         }
                     />
@@ -166,7 +166,7 @@ export default function EagleLibraryPage() {
                         description={t("pluginUi.enableSourceDescription", { brand: brandName })}
                         action={
                             <Button type="primary" icon={<Settings2 className="size-4" />} onClick={() => navigate("/plugins")}>
-                        {t("pluginUi.enableInPlugins")}
+                                {t("pluginUi.enableInPlugins")}
                             </Button>
                         }
                     />
@@ -182,8 +182,8 @@ export default function EagleLibraryPage() {
             <WorkspacePage className="studio-collection-page assets-library-page eagle-library-page">
                 <div className="studio-band">
                     <PageHeader
-                    title={t("pluginUi.eaglePageTitle")}
-                    description={t("pluginUi.eaglePageDescription", { brand: brandName })}
+                        title={t("pluginUi.eaglePageTitle")}
+                        description={t("pluginUi.eaglePageDescription", { brand: brandName })}
                         meta={<span className="app-projects-header-meta assets-header-meta">{error ? t("pluginUi.eagleConnectionError") : loading || !hydrated ? t("pluginUi.readingEagleFiles") : t("pluginUi.eagleConnected")}</span>}
                         actions={
                             <div className="assets-header-actions">
@@ -279,7 +279,7 @@ export default function EagleLibraryPage() {
                             <div className="eagle-folder-summary">
                                 <nav aria-label={t("pluginUi.eagleFolderPath")} className="eagle-folder-path">
                                     <button type="button" className="truncate rounded px-2 py-1 hover:bg-surface-hover" onClick={() => handleFolderSelect("root")}>
-                                    {t("pluginUi.eagleRootLibrary")}
+                                        {t("pluginUi.eagleRootLibrary")}
                                     </button>
                                     {folderPath.map((folder) => (
                                         <span key={folder.id} className="contents">
@@ -297,13 +297,13 @@ export default function EagleLibraryPage() {
                                             <h2 className="truncate text-base font-semibold" title={currentFolder?.name}>
                                                 {currentFolder?.name || t("pluginUi.allAssets")}
                                             </h2>
-                                        <span className="app-projects-header-meta">{t("pluginUi.assetCount", { count: items.length })}</span>
+                                            <span className="app-projects-header-meta">{t("pluginUi.assetCount", { count: items.length })}</span>
                                         </div>
-                                    <p>{currentFolder ? t("pluginUi.currentFolderManaged", { brand: brandName }) : t("pluginUi.allEagleFiles")}</p>
+                                        <p>{currentFolder ? t("pluginUi.currentFolderManaged", { brand: brandName }) : t("pluginUi.allEagleFiles")}</p>
                                     </div>
                                     <div className="flex flex-wrap items-center gap-2">
-                                    <Button icon={<FolderPlus className="size-3.5" />} onClick={() => setFolderName((value) => (value ? "" : t("pluginUi.newFolder")))}>
-                                        {t("pluginUi.newFolder")}
+                                        <Button icon={<FolderPlus className="size-3.5" />} onClick={() => setFolderName((value) => (value ? "" : t("pluginUi.newFolder")))}>
+                                            {t("pluginUi.newFolder")}
                                         </Button>
                                         <Button
                                             icon={<Download className="size-3.5" />}
@@ -313,7 +313,7 @@ export default function EagleLibraryPage() {
                                                 if (firstFile?.fileUrl) window.open(firstFile.fileUrl, "_blank", "noopener,noreferrer");
                                             }}
                                         >
-                                        {t("pluginUi.downloadCurrent")}
+                                            {t("pluginUi.downloadCurrent")}
                                         </Button>
                                     </div>
                                 </div>

@@ -38,6 +38,8 @@ git worktree add --detach "$scratch/previous" "refs/tags/$baseline"
 trap 'git worktree remove --force "$scratch/previous"' EXIT
 previous="$scratch/previous/web"
 (cd "$previous" && bun install --frozen-lockfile)
+# Match the candidate's cross-runtime dependencies without borrowing its lockfile.
+(cd "$scratch/previous/canvas-agent" && bun install --frozen-lockfile --ignore-scripts)
 previous_report="$RUNNER_TEMP/yingxue-web-baseline.json"
 status=0
 CANVAS_WEB_TEST_ROOT="$previous" CANVAS_WEB_TEST_FAILURE_REPORT="$previous_report" \

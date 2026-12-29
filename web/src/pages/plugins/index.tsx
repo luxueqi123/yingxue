@@ -50,7 +50,7 @@ import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { usePluginStore } from "@/stores/use-plugin-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
-import type { InterfaceLocale, InterfaceMessageKey, InterfaceTranslate } from "@/lib/interface-locale";
+import { interfaceTranslator, type InterfaceLocale, type InterfaceMessageKey, type InterfaceTranslate } from "@/lib/interface-locale";
 
 import { PluginDetailsModal } from "./plugin-documentation-modals";
 import "./plugins.css";
@@ -206,12 +206,14 @@ export default function PluginsPage() {
     }, [categoryFilter, installations, pluginStates, visiblePlugins, search, statusFilter, trustFilter, upstreamFilter, t, locale]);
 
     const pluginSections = useMemo(
-        () =>
-            pluginSectionMeta
+        () => {
+            const translate = interfaceTranslator(locale);
+            return pluginSectionMeta
                 .filter((section) => categoryFilter === "all" || section.key === categoryFilter)
-                .map((section) => ({ ...section, plugins: filteredPlugins.filter((plugin) => pluginMatchesCategory(plugin.manifest, section.key)) }))
-                .filter((section) => section.plugins.length > 0),
-        [categoryFilter, filteredPlugins],
+                .map((section) => ({ ...section, label: translate(section.label), description: translate(section.description), plugins: filteredPlugins.filter((plugin) => pluginMatchesCategory(plugin.manifest, section.key)) }))
+                .filter((section) => section.plugins.length > 0);
+        },
+        [categoryFilter, filteredPlugins, locale],
     );
 
     const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -313,7 +315,7 @@ export default function PluginsPage() {
                                 value={categoryFilter}
                                 options={pluginCategories.map(({ key, label }) => ({ value: key, label: `${t(label)} · ${categoryCounts[key]}` }))}
                                 onChange={selectCategory}
-                                ariaLabel={t("pluginUi.filterLabel")}
+                                ariaLabel={t("pluginUi.categoryFilterAria")}
                             />
                             <Select
                                 className="plugins-filter"
@@ -379,8 +381,8 @@ export default function PluginsPage() {
                                                     <SectionIcon className="size-4" />
                                                 </span>
                                                 <div>
-                                                    <h2>{t(section.label)}</h2>
-                                                    <p>{t(section.description)}</p>
+                                                    <h2>{section.label}</h2>
+                                                    <p>{section.description}</p>
                                                 </div>
                                                 <span className="plugin-section-count">{section.plugins.length}</span>
                                             </header>
@@ -510,7 +512,7 @@ export default function PluginsPage() {
                             <EmptyState
                                 className="plugins-empty"
                                 icon={SlidersHorizontal}
-                            title={t("pluginUi.emptyTitle")}
+                            title={t(categoryFilter !== "all" && categoryCounts[categoryFilter] === 0 ? "pluginUi.noPluginType" : "pluginUi.emptyTitle")}
                             description={t("pluginUi.emptyDescription")}
                                 action={
                                     <Button

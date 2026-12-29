@@ -441,30 +441,30 @@ export default function SkillsPage() {
     const renderSkillCard = (skill: Skill) => {
         const rootId = curation?.enabled ? effectiveCurationRoot(skill, curation) : "";
         return (
-        <SkillCard
-            key={skill.skillId}
-            skill={skill}
-            accentKey={rootId && rootId !== "__unassigned__" ? rootId : skill.tag}
-            rootLabel={rootId ? curationRoots.find((root) => root.id === rootId)?.name : undefined}
-            showCategory={!isLibraryScope && !categoryFiltered}
-            categories={categories}
-            t={t}
-            locale={locale}
-            libraryCategories={libraryCategories}
-            canCategorize={isLibraryScope}
-            canManage={isAdmin && skill.isOwner}
-            loading={mutatingID === skill.skillId}
-            onOpen={() => void openSkill(skill)}
-            onUse={() => useSkillInCreation(skill)}
-            useLabel={translate("creator.skillUse")}
-            onAdd={() => void toggleAdded(skill)}
-            onLike={() => void toggleLiked(skill)}
-            onEdit={() => void openEditor(skill)}
-            onOpenWorkbench={() => openWorkbench(skill)}
-            onDelete={() => confirmDelete(skill)}
-            onSetLibraryCategory={(categoryId) => void assignLibraryCategory(skill, categoryId)}
-        />
-    );
+            <SkillCard
+                key={skill.skillId}
+                skill={skill}
+                accentKey={rootId && rootId !== "__unassigned__" ? rootId : skill.tag}
+                rootLabel={rootId ? curationRoots.find((root) => root.id === rootId)?.name : undefined}
+                showCategory={!isLibraryScope && !categoryFiltered}
+                categories={categories}
+                t={t}
+                locale={locale}
+                libraryCategories={libraryCategories}
+                canCategorize={isLibraryScope}
+                canManage={isAdmin && skill.isOwner}
+                loading={mutatingID === skill.skillId}
+                onOpen={() => void openSkill(skill)}
+                onUse={() => useSkillInCreation(skill)}
+                useLabel={translate("creator.skillUse")}
+                onAdd={() => void toggleAdded(skill)}
+                onLike={() => void toggleLiked(skill)}
+                onEdit={() => void openEditor(skill)}
+                onOpenWorkbench={() => openWorkbench(skill)}
+                onDelete={() => confirmDelete(skill)}
+                onSetLibraryCategory={(categoryId) => void assignLibraryCategory(skill, categoryId)}
+            />
+        );
     };
     const skillContent =
         loading && !skills.length ? (
@@ -513,16 +513,16 @@ export default function SkillsPage() {
             <WorkspacePage className="library-page skills-library-page" grid>
                 <div className="studio-band skills-library-band">
                     <PageHeader
-                    title={t("skillsUi.pageTitle")}
-                    description={t("skillsUi.pageDescription")}
+                        title={t("skillsUi.pageTitle")}
+                        description={t("skillsUi.pageDescription")}
                         actions={
                             <>
                                 <Button icon={<Sparkles className="size-4" />} onClick={() => setRecommendationsOpen(true)}>
-                            {t("nativeControls.skillRecommendations")}
+                                    {t("skillsUi.addRecommended")}
                                 </Button>
                                 {isAdmin ? (
                                     <Button type="primary" icon={<Plus className="size-4" />} onClick={() => setInstallOpen(true)}>
-                                {t("skillsUi.installSkill")}
+                                        {t("skillsUi.installSkill")}
                                     </Button>
                                 ) : null}
                             </>
@@ -882,14 +882,21 @@ export function SkillCard({
                 </h3>
                 <div className="skill-tile-corner">
                     {skill.isOwner ? (
-                    <span className="skill-tile-own" title={t("skillsUi.ownerSkill")}>
-                        {t("skillsUi.scopeMine")}
+                        <span className="skill-tile-own" title={t("skillsUi.ownerSkill")}>
+                            {t("skillsUi.scopeMine")}
                         </span>
                     ) : (
-                    <Tooltip title={skill.isAdded ? t("skillsUi.removeFromMine") : t("skillsUi.addSkillToLibrary")}>
-                        <button type="button" className="skill-tile-add" aria-pressed={skill.isAdded} aria-label={t(skill.isAdded ? "skillsUi.removeFromMineAria" : "skillsUi.addToMineAria", { name: skill.skillName })} disabled={loading} onClick={onAdd}>
-                            {loading ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : skill.isAdded ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
-                            <span>{t(skill.isAdded ? "skillsUi.added" : "skillsUi.addAction")}</span>
+                        <Tooltip title={skill.isAdded ? t("skillsUi.removeFromMine") : t("skillsUi.addSkillToLibrary")}>
+                            <button
+                                type="button"
+                                className="skill-tile-add"
+                                aria-pressed={skill.isAdded}
+                                aria-label={t(skill.isAdded ? "skillsUi.removeFromMineAria" : "skillsUi.addToMineAria", { name: skill.skillName })}
+                                disabled={loading}
+                                onClick={onAdd}
+                            >
+                                {loading ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : skill.isAdded ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
+                                <span>{t(skill.isAdded ? "skillsUi.added" : "skillsUi.addAction")}</span>
                             </button>
                         </Tooltip>
                     )}
@@ -904,11 +911,17 @@ export function SkillCard({
                             menu={{
                                 selectable: true,
                                 selectedKeys: [skill.libraryCategoryId || "__uncategorized__"],
-                                    items: [{ key: "__uncategorized__", label: t("skillsUi.uncategorized") }, ...libraryCategories.map((category) => ({ key: category.id, label: category.name }))],
+                                items: [{ key: "__uncategorized__", label: t("skillsUi.uncategorized") }, ...libraryCategories.map((category) => ({ key: category.id, label: category.name }))],
                                 onClick: ({ key }) => onSetLibraryCategory(key === "__uncategorized__" ? "" : key),
                             }}
                         >
-                            <button type="button" className="skill-tile-chip is-picker" aria-label={t("skillsUi.setSkillCategoryAria", { category: libraryCategoryLabel })} title={t("skillsUi.libraryCategoryTooltip", { category: libraryCategoryLabel })} disabled={loading}>
+                            <button
+                                type="button"
+                                className="skill-tile-chip is-picker"
+                                aria-label={t("skillsUi.setSkillCategoryAria", { category: libraryCategoryLabel })}
+                                title={t("skillsUi.libraryCategoryTooltip", { category: libraryCategoryLabel })}
+                                disabled={loading}
+                            >
                                 <FolderInput aria-hidden="true" />
                                 <span title={libraryCategoryLabel}>{libraryCategoryLabel}</span>
                                 <ChevronDown aria-hidden="true" />
@@ -920,8 +933,8 @@ export function SkillCard({
                         </span>
                     ) : null}
                     {skill.isPrivate ? (
-                            <Tooltip title={t("skillsUi.privateOnly")}>
-                                <span className="skill-tile-private" role="img" aria-label={t("skillsUi.privateOnly")}>
+                        <Tooltip title={t("skillsUi.privateOnly")}>
+                            <span className="skill-tile-private" role="img" aria-label={t("skillsUi.privateOnly")}>
                                 <Lock aria-hidden="true" />
                             </span>
                         </Tooltip>

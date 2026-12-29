@@ -81,9 +81,10 @@ export const canvasThemes = {
             beam: "#e5e5e5",
         },
         canvas: {
-            background: "#1A1A1A",
-            dot: "rgba(255,255,255,.32)",
-            line: "rgba(255,255,255,.32)",
+            // LTV archived --bg-canvas; custom project colors still resolve independently.
+            background: "#171717",
+            dot: "rgba(175,175,175,.80)",
+            line: "rgba(175,175,175,.80)",
             selectionFill: "rgba(255,255,255,.12)",
         },
         node: {

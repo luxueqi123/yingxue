@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { setActiveUserScope } from "../src/lib/user-scope";
 import { DEFAULT_CANVAS_COLOR_THEME } from "../src/lib/canvas-theme";
 
 import {
@@ -183,7 +184,7 @@ describe("canvas custom appearance", () => {
     });
 
     test("stores defaults locally with the active account scope", () => {
-        window.localStorage.setItem("infinite-canvas:active-user-scope", "account-A");
+        setActiveUserScope("account-A");
         const value = { appearance: customCanvasAppearanceFromTheme("dark"), backgroundMode: "lines" as const };
         writeCanvasAppearanceDefault(value);
 
@@ -191,6 +192,10 @@ describe("canvas custom appearance", () => {
         expect(readCanvasAppearanceDefault()).toEqual(value);
 
         window.localStorage.setItem("infinite-canvas:active-user-scope", "account-B");
+        expect(readCanvasAppearanceDefault()).toEqual(value);
+        setActiveUserScope("account-B");
         expect(readCanvasAppearanceDefault()).toBeNull();
+        setActiveUserScope("account-A");
+        expect(readCanvasAppearanceDefault()).toEqual(value);
     });
 });

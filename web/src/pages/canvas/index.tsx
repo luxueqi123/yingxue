@@ -282,7 +282,7 @@ function CanvasLibrary() {
                 {selectedIds.length ? (
                     <div className="collection-selection-bar" role="group" aria-label="批量操作">
                         <strong className="mr-auto font-medium tabular-nums" aria-live="polite">
-                                {t("canvasLibrarySelected", { count: selectedIds.length })}
+                            {t("canvasLibrarySelected", { count: selectedIds.length })}
                         </strong>
                         {!workspaceTeamId && (
                             <Button
@@ -341,8 +341,8 @@ function CanvasLibrary() {
                             </p>
                         ) : null}
                     </>
-                        ) : keyword || projectFilter !== "all" ? (
-                            <WorkspaceState compact icon="canvas" title={t("canvasLibraryNoMatch")} description={t("canvasLibraryNoMatchHint")} />
+                ) : keyword || projectFilter !== "all" ? (
+                    <WorkspaceState compact icon="canvas" title={t("canvasLibraryNoMatch")} description={t("canvasLibraryNoMatchHint")} />
                 ) : (
                     <div className="collection-first-use">
                         <WorkspaceState

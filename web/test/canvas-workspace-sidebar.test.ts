@@ -1,5 +1,6 @@
 import { loadInterfaceLocale as preloadInterfaceLocale } from "../src/lib/interface-locale";
 await preloadInterfaceLocale("en-US");
+const messages = await preloadInterfaceLocale("zh-CN");
 
 import { expect, test } from "bun:test";
 import { zhCN as canvasAZh } from "../src/i18n/messages/areas/canvasA/zh-CN";
@@ -20,12 +21,14 @@ test("canvas removes the standalone asset tray while retaining sidebar assets an
 
 test("workspace keeps a permanent rail and independent task/history entries", () => {
     const source = component("canvas-workspace-panel.tsx");
-    for (const label of ["节点列表", "素材广场", "资产库", "添加节点", "全部功能", "导演台", "编辑器", "任务", "历史"]) expect(source).toContain(label);
+    const labels = [...source.matchAll(/labelKey: "([^"]+)"/g)].map((match) => messages[match[1] as keyof typeof messages]);
+    expect(labels).toEqual(["节点列表", "素材广场", "资产库", "添加节点", "全部功能", "导演台", "编辑器", "任务", "历史"]);
     expect(source).not.toContain("主页");
     expect(source).not.toContain('id: "tools"');
     expect(source).not.toContain("CanvasWorkspaceToolPanel");
     expect(source).not.toContain("onInsertTool");
-    expect(source).toContain('aria-label="画布工作区菜单"');
+    expect(source).toContain('aria-label={t("canvasUi.workspaceMenu")}');
+    expect(messages["canvasUi.workspaceMenu"]).toBe("画布工作区菜单");
     expect(source).toContain('aria-pressed={id === "editor" ? undefined : open && pinned === id}');
     expect(source).toContain('aria-expanded={id === "editor" ? undefined : visible && tab === id}');
     expect(source).toContain('aria-haspopup={id === "editor" ? "dialog" : undefined}');

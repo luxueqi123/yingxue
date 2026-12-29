@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { Clapperboard, CloudDownload, CopyPlus, Ellipsis, Focus, Folder, ImagePlus, Workflow, LoaderCircle, PanelsLeftBottom, Search, Share2, Zap } from "lucide-react";
+import { Clapperboard, Gauge, History, CloudDownload, CopyPlus, Ellipsis, Focus, Folder, ImagePlus, Workflow, LoaderCircle, PanelsLeftBottom, Search, Share2, Zap } from "lucide-react";
 import { Button, Dropdown } from "antd";
 import { Link } from "react-router";
 import { workspacePath } from "@/lib/workspace-routes";
@@ -16,6 +16,8 @@ import { canvasThemes, type CanvasTheme } from "@/lib/canvas-theme";
 import { CanvasProjectTabs, type CanvasProjectTabsProps } from "./canvas-project-tabs";
 import { useCanvasThemeStore } from "@/stores/canvas/use-canvas-theme-store";
 import { useUserStore } from "@/stores/use-user-store";
+import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
+import type { CanvasMediaPerformanceMode } from "@/types/canvas";
 import { CanvasShortcutsModal } from "./canvas-shortcuts-modal";
 
 export type CanvasProjectView = "canvas" | "assets";
@@ -27,6 +29,10 @@ type CanvasProjectHeadingProps = CanvasProjectTabsProps & {
 
 type CanvasTopBarProps = Pick<CanvasProjectHeadingProps, "view" | "onViewChange" | "onOpenSearch"> & {
     projectHeading?: ReactNode;
+    versionsOpen: boolean;
+    onToggleVersions: () => void;
+    mediaPerformanceMode: CanvasMediaPerformanceMode;
+    onMediaPerformanceModeChange: (mode: CanvasMediaPerformanceMode) => void;
     onImportLibTV: () => void;
     onImportTapNow: () => void;
     onImportJimeng: () => void;
@@ -38,9 +44,10 @@ type CanvasTopBarProps = Pick<CanvasProjectHeadingProps, "view" | "onViewChange"
 };
 
 export function CanvasProjectHeading({ syncIcon, projectContext, ...tabs }: CanvasProjectHeadingProps) {
+    const { t } = useInterfaceTranslation();
     const theme = canvasThemes[useCanvasThemeStore((state) => state.theme)];
-    const projectName = projectContext ? projectContext.projectName.trim() || "未命名项目" : "画布库";
-    const projectHint = projectContext?.kind === "drama" ? `打开短剧制作台：${projectName}` : `返回项目：${projectName}`;
+    const projectName = projectContext ? projectContext.projectName.trim() || t("canvasUi.projectFallback") : t("canvasUi.canvasList");
+    const projectHint = t(projectContext?.kind === "drama" ? "canvasUi.dramaStudioLink" : "canvasToolbarBackProject", { name: projectName });
     const projectLabel = (
         <>
             <Folder size={16} aria-hidden />
@@ -66,7 +73,7 @@ export function CanvasProjectHeading({ syncIcon, projectContext, ...tabs }: Canv
                     {projectLabel}
                 </Link>
             ) : (
-                <button type="button" className="canvas-topbar-project-name" title="独立画布，返回画布库" aria-label="返回画布库" disabled={!tabs.ready} onClick={() => void tabs.onNavigate({ type: "library" })}>
+                <button type="button" className="canvas-topbar-project-name" title={t("canvasToolsUi.canvasLibraryBack")} aria-label={t("canvasToolsUi.canvasLibraryBack")} disabled={!tabs.ready} onClick={() => void tabs.onNavigate({ type: "library" })}>
                     {projectLabel}
                 </button>
             )}
@@ -74,21 +81,34 @@ export function CanvasProjectHeading({ syncIcon, projectContext, ...tabs }: Canv
             <CanvasProjectTabs key={tabs.scope} {...tabs} />
             {syncIcon ? <div className="canvas-topbar-sync">{syncIcon}</div> : null}
             {projectContext ? (
-                <button type="button" className="canvas-topbar-project-context" onClick={tabs.onOpenSearch} title="搜索并定位章节或镜头">
-                    {projectContext.chapterLabel || `${projectContext.nodeCount} 个节点`}
+                <button type="button" className="canvas-topbar-project-context" onClick={tabs.onOpenSearch} title={t("canvasToolbarFindShot")}>
+                    {projectContext.chapterLabel || t("canvasToolbarNodes", { count: projectContext.nodeCount })}
                     {projectContext.shotLabel ? ` · ${projectContext.shotLabel}` : ""}
-                    {projectContext.selectedCount ? ` · 已选 ${projectContext.selectedCount}` : ""}
+                    {projectContext.selectedCount ? ` · ${t("canvasToolbarSelected", { count: projectContext.selectedCount })}` : ""}
                 </button>
             ) : null}
         </div>
     );
 }
 
-export function CanvasTopBar({ projectHeading, view, onViewChange, onOpenSearch, onImportLibTV, onImportTapNow, onImportJimeng, onImportCanvas, onShare, shortcutRequestNonce, onEnterFocusMode, shortDramaGuide }: CanvasTopBarProps) {
+export function CanvasTopBar({ projectHeading, versionsOpen, onToggleVersions, mediaPerformanceMode, onMediaPerformanceModeChange, view, onViewChange, onOpenSearch, onImportLibTV, onImportTapNow, onImportJimeng, onImportCanvas, onShare, shortcutRequestNonce, onEnterFocusMode, shortDramaGuide }: CanvasTopBarProps) {
+    const { locale, t } = useInterfaceTranslation();
     const theme = canvasThemes[useCanvasThemeStore((state) => state.theme)];
     const dockStyle = { ...canvasDockStyle(theme, theme.node.text), background: undefined, boxShadow: undefined, borderColor: undefined };
     const user = useUserStore((state) => state.user);
-    const shareLabel = user?.role === "admin" ? "发布与分享" : "分享画布";
+    const shareLabel = t(user?.role === "admin" ? "canvasUi.publishShare" : "canvasToolbarShare");
+    const importItems = [
+        ...(onImportCanvas ? [{ key: "canvas-zip", icon: <CopyPlus className="size-4" />, label: t("canvasUi.importZip"), onClick: onImportCanvas }] : []),
+        { key: "libtv", icon: <CopyPlus className="size-4" />, label: t("canvasImportTitle", { source: "LibTV" }), onClick: onImportLibTV },
+        { key: "tapnow", icon: <CloudDownload className="size-4" />, label: t("canvasImportTitle", { source: "TapNow" }), onClick: onImportTapNow },
+        { key: "jimeng", icon: <ImagePlus className="size-4" />, label: t("canvasImportTitle", { source: locale.startsWith("zh") ? "即梦" : "Jimeng" }), onClick: onImportJimeng },
+    ];
+    const performanceItems = (["auto", "quality", "performance"] as const).map((mode) => ({
+        key: mode,
+        label: t(mode === "auto" ? "canvasToolbarAuto" : mode === "quality" ? "canvasToolbarQuality" : "canvasToolbarFast"),
+        onClick: () => onMediaPerformanceModeChange(mode),
+    }));
+    const guideLabel = t(shortDramaGuide?.collapsed ? "canvasToolbarExpandDrama" : "canvasToolbarCollapseDrama");
     const creditsEnabled = useUserStore((state) => state.features.creditsEnabled);
     const teamsEnabled = useUserStore((state) => state.features.teamsEnabled);
     const compact = useMediaQuery("(max-width: 767px)");
@@ -102,7 +122,7 @@ export function CanvasTopBar({ projectHeading, view, onViewChange, onOpenSearch,
 
     return (
         <>
-            <header aria-label="画布顶部功能区" className="canvas-topbar pointer-events-none absolute inset-x-0 top-0 z-[var(--z-toolbar)] grid h-[var(--canvas-topbar-h)] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center">
+            <header aria-label={t("canvasUi.topToolbar")} className="canvas-topbar pointer-events-none absolute inset-x-0 top-0 z-[var(--z-toolbar)] grid h-[var(--canvas-topbar-h)] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center">
                 {projectHeading}
 
                 <CanvasViewSwitch view={view} onChange={onViewChange} dockStyle={dockStyle} theme={theme} />
@@ -117,19 +137,18 @@ export function CanvasTopBar({ projectHeading, view, onViewChange, onOpenSearch,
                                 menu={{
                                     style: { maxHeight: "calc(100dvh - var(--canvas-topbar-h) - var(--space-4))", overflowY: "auto", overscrollBehavior: "contain" },
                                     items: [
-                                        { key: "search", icon: <Search className="size-4" />, label: "搜索节点", onClick: onOpenSearch },
-                                        { key: "focus", icon: <Focus className="size-4" />, label: "进入专注模式", onClick: onEnterFocusMode },
+                                        { key: "search", icon: <Search className="size-4" />, label: t("canvasToolbarSearch"), onClick: onOpenSearch },
+                                        { key: "focus", icon: <Focus className="size-4" />, label: t("canvasToolbarFocus"), onClick: onEnterFocusMode },
+                                    { key: "versions", icon: <History className="size-4" />, label: t("canvasToolbarVersions"), onClick: onToggleVersions },
+                                    { key: "media", icon: <Gauge className="size-4" />, label: t("canvasToolbarPerformanceMode"), children: performanceItems },
                                         ...(onShare ? [{ key: "share", icon: <Share2 className="size-4" />, label: shareLabel, onClick: onShare }] : []),
-                                        ...(shortDramaGuide ? [{ key: "guide", icon: <Clapperboard className="size-4" />, label: shortDramaGuide.collapsed ? "展开短剧流程" : "收起短剧流程", onClick: shortDramaGuide.onToggle }] : []),
+                                        ...(shortDramaGuide ? [{ key: "guide", icon: <Clapperboard className="size-4" />, label: guideLabel, onClick: shortDramaGuide.onToggle }] : []),
                                         { type: "divider" },
-                                        ...(onImportCanvas ? [{ key: "canvas-zip", icon: <CopyPlus className="size-4" />, label: "导入画布 ZIP", onClick: onImportCanvas }] : []),
-                                        { key: "libtv", icon: <CopyPlus className="size-4" />, label: "导入 LibTV 画布", onClick: onImportLibTV },
-                                        { key: "tapnow", icon: <CloudDownload className="size-4" />, label: "导入 TapNow 画布", onClick: onImportTapNow },
-                                        { key: "jimeng", icon: <ImagePlus className="size-4" />, label: "导入即梦画布", onClick: onImportJimeng },
+                                    ...importItems,
                                     ],
                                 }}
                             >
-                                <button type="button" className="canvas-topbar-action canvas-mobile-actions-trigger grid place-items-center rounded-full" aria-label="画布操作">
+                                <button type="button" className="canvas-topbar-action canvas-mobile-actions-trigger grid place-items-center rounded-full" aria-label={t("canvasToolbarMenu")}>
                                     <Ellipsis className="size-5" />
                                 </button>
                             </Dropdown>
@@ -137,56 +156,59 @@ export function CanvasTopBar({ projectHeading, view, onViewChange, onOpenSearch,
                         </div>
                     ) : (
                         <div className="canvas-topbar-desktop-actions contents">
-                            <div className="canvas-topbar-commands" role="group" aria-label="画布工具">
-                                <CanvasTopBarTooltip label="搜索画布节点">
-                                    <Button type="text" className="canvas-topbar-action" icon={<Search className="size-4" />} onClick={onOpenSearch} aria-label="搜索画布节点" />
+                            <div className="canvas-topbar-commands" role="group" aria-label={t("canvasUi.headerTools")}>
+                                <CanvasTopBarTooltip label={t("canvasToolbarSearchCanvas")}>
+                                    <Button type="text" className="canvas-topbar-action" icon={<Search className="size-4" />} onClick={onOpenSearch} aria-label={t("canvasToolbarSearchCanvas")} />
                                 </CanvasTopBarTooltip>
-                                <CanvasTopBarTooltip label="导入第三方画布" suppressed={importMenuOpen}>
+                                <CanvasTopBarTooltip label={t("canvasToolbarImport")} suppressed={importMenuOpen}>
                                     <Dropdown
                                         trigger={["click"]}
                                         placement="bottomRight"
                                         onOpenChange={setImportMenuOpen}
-                                        menu={{
-                                            items: [
-                                                ...(onImportCanvas ? [{ key: "canvas-zip", icon: <CopyPlus className="size-4" />, label: "导入画布 ZIP", onClick: onImportCanvas }] : []),
-                                                { key: "libtv", icon: <CopyPlus className="size-4" />, label: "导入 LibTV 画布", onClick: onImportLibTV },
-                                                { key: "tapnow", icon: <CloudDownload className="size-4" />, label: "导入 TapNow 画布", onClick: onImportTapNow },
-                                                { key: "jimeng", icon: <ImagePlus className="size-4" />, label: "导入即梦画布", onClick: onImportJimeng },
-                                            ],
-                                        }}
+                                menu={{ items: importItems }}
                                     >
-                                        <Button type="text" className="canvas-topbar-action canvas-topbar-import-button" icon={<CloudDownload className="size-4" />} aria-label="导入第三方画布">
-                                            <span className="hidden lg:inline">导入画布</span>
+                                        <Button type="text" className="canvas-topbar-action canvas-topbar-import-button" icon={<CloudDownload className="size-4" />} aria-label={t("canvasToolbarImport")}>
+                                            <span className="hidden lg:inline">{t("canvasUi.importCanvas")}</span>
                                         </Button>
                                     </Dropdown>
                                 </CanvasTopBarTooltip>
-                                <CanvasTopBarTooltip label="进入专注模式（Shift + Ctrl/Cmd + F）">
-                                    <Button type="text" className="canvas-topbar-action" icon={<Focus className="size-4" />} onClick={onEnterFocusMode} aria-label="进入专注模式" />
+                            <CanvasTopBarTooltip label={t("canvasToolbarPerformanceMode")}>
+                                <Dropdown trigger={["click"]} placement="bottomRight" menu={{ selectable: true, selectedKeys: [mediaPerformanceMode], items: performanceItems }}>
+                                    <Button type="text" className="canvas-topbar-action" icon={<Gauge className="size-4" />} aria-label={t("canvasToolbarPerformance")} />
+                                </Dropdown>
+                            </CanvasTopBarTooltip>
+                            <CanvasTopBarTooltip label={t("canvasToolbarVersionsHint")}>
+                                <Button type="text" className="canvas-topbar-action" icon={<History className="size-4" />}
+                                    style={{ background: versionsOpen ? theme.toolbar.activeBg : undefined }}
+                                    aria-label={t("canvasToolbarVersions")} aria-pressed={versionsOpen} onClick={onToggleVersions} />
+                            </CanvasTopBarTooltip>
+                            <CanvasTopBarTooltip label={t("canvasToolbarFocusHint")}>
+                                    <Button type="text" className="canvas-topbar-action" icon={<Focus className="size-4" />} onClick={onEnterFocusMode} aria-label={t("canvasToolbarFocus")} />
                                 </CanvasTopBarTooltip>
                             </div>
                             {user && creditsEnabled ? (
-                                <CanvasTopBarTooltip label="打开积分中心">
+                                <CanvasTopBarTooltip label={t("canvasToolbarCredits")}>
                                     <button
                                         type="button"
                                         className="canvas-topbar-action canvas-topbar-wallet inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs tabular-nums"
-                                        aria-label="打开积分中心"
+                                        aria-label={t("canvasToolbarCredits")}
                                         onClick={() => openWorkspaceWallet()}
                                     >
                                         {refreshing && availableMicrocredits === null ? <LoaderCircle className="size-3.5 animate-spin opacity-60" /> : <Zap aria-hidden className="size-3.5" fill="currentColor" />}
-                                        <span>{availableMicrocredits === null ? "--" : (availableMicrocredits / 1_000_000).toLocaleString("zh-CN", { maximumFractionDigits: 3 })}</span>
+                                        <span>{availableMicrocredits === null ? "--" : (availableMicrocredits / 1_000_000).toLocaleString(locale, { maximumFractionDigits: 3 })}</span>
                                     </button>
                                 </CanvasTopBarTooltip>
                             ) : null}
                             {user && <WorkspaceAccountMenu showSpaceCredits={creditsEnabled && teamsEnabled} />}
                             {shortDramaGuide ? (
-                                <CanvasTopBarTooltip label={shortDramaGuide.collapsed ? "展开短剧流程" : "收起短剧流程"}>
+                            <CanvasTopBarTooltip label={guideLabel}>
                                     <Button
                                         type="text"
                                         className="canvas-topbar-action px-2"
                                         style={{ color: theme.node.text, background: shortDramaGuide.collapsed ? undefined : theme.toolbar.activeBg }}
                                         icon={<Clapperboard className="size-4" />}
                                         onClick={shortDramaGuide.onToggle}
-                                        aria-label="短剧流程"
+                                        aria-label={t("canvasToolbarDrama")}
                                         aria-pressed={!shortDramaGuide.collapsed}
                                     >
                                         <span className="tabular-nums">{shortDramaGuide.progress.completedCount}/5</span>
@@ -217,13 +239,14 @@ export function CanvasTopBar({ projectHeading, view, onViewChange, onOpenSearch,
 
 // 单按钮保留两个方向的视图切换；原状态通过 aria-label 与当前图标表达。
 function CanvasViewSwitch({ view, onChange, dockStyle, theme }: { view: CanvasProjectView; onChange: (view: CanvasProjectView) => void; dockStyle: CSSProperties; theme: CanvasTheme }) {
+    const { t } = useInterfaceTranslation();
     return (
-        <CanvasTopBarTooltip label="切换画布 / 资产视图">
+        <CanvasTopBarTooltip label={t("canvasUi.viewSwitch")}>
             <button
                 type="button"
                 className="canvas-topbar-view-switch pointer-events-auto col-start-2 row-start-1 inline-flex size-7 items-center justify-center justify-self-center rounded-lg"
                 style={{ ...dockStyle, color: `var(--canvas-frame-ink, ${theme.node.text})` }}
-                aria-label={view === "canvas" ? "切换到资产视图" : "切换到画布视图"}
+                aria-label={t(view === "canvas" ? "canvasSwitchToAssets" : "canvasSwitchToCanvas")}
                 onClick={() => onChange(view === "canvas" ? "assets" : "canvas")}
             >
                 {view === "canvas" ? <PanelsLeftBottom className="size-4" /> : <Workflow className="size-4" />}

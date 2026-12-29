@@ -60,6 +60,7 @@ export function CanvasScriptEditor({
     onStopBatch?: (batchId: string) => void;
 }) {
     const { t } = useInterfaceTranslation();
+    const columnOptions = useMemo(() => STORYBOARD_COLUMN_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) })), [t]);
     const [query, setQuery] = useState("");
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [onlySelected, setOnlySelected] = useState(false);
@@ -226,9 +227,9 @@ export function CanvasScriptEditor({
     const toggleSelected = (rowId: string) => setSelectedIds((current) => (current.includes(rowId) ? current.filter((id) => id !== rowId) : [...current, rowId]));
     const textField = (field: TextField, minRows = 2) => (
         <label className="canvas-script-editor-field" data-editor-field={field} key={field}>
-            <span>{STORYBOARD_COLUMN_OPTIONS.find((option) => option.value === field)?.label}</span>
+            <span>{columnOptions.find((option) => option.value === field)?.label}</span>
             <Input.TextArea
-                aria-label={`镜头 ${activeRow?.shotNumber} ${STORYBOARD_COLUMN_OPTIONS.find((option) => option.value === field)?.label}`}
+                aria-label={`镜头 ${activeRow?.shotNumber} ${columnOptions.find((option) => option.value === field)?.label}`}
                 value={activeRow?.[field] || ""}
                 autoSize={{ minRows, maxRows: 14 }}
                 disabled={writeDisabled}
@@ -249,7 +250,7 @@ export function CanvasScriptEditor({
     );
     const columnKeys = compact ? ["shotNumber", "plotDescription"] : ["shotNumber", ...visibleColumns.filter((key) => key !== "shotNumber")];
     const columns: ColumnsType<StoryboardRow> = columnKeys.map((key) => {
-        const label = STORYBOARD_COLUMN_OPTIONS.find((option) => option.value === key)?.label || "";
+        const label = columnOptions.find((option) => option.value === key)?.label || "";
         return {
             key,
             title: key === "plotDescription" && compact ? "画面与台词" : label,
@@ -341,12 +342,12 @@ export function CanvasScriptEditor({
                                 已锁定
                             </span>
                         ) : null}
-                        <Button type="text" icon={fullscreen ? <Minimize2 size={16} /> : <Expand size={16} />} aria-label={fullscreen ? "退出全屏" : "全屏查看"} title={fullscreen ? "退出全屏" : "全屏查看"} onClick={() => setFullscreen(!fullscreen)} />
-                        <Button type="text" icon={<X size={18} />} aria-label="关闭分镜表格" onClick={onClose} />
+                        <Button type="text" icon={fullscreen ? <Minimize2 size={16} /> : <Expand size={16} />} aria-label={t(fullscreen ? "projectUi.exitFullscreen" : "canvasUi.fullscreen")} title={t(fullscreen ? "projectUi.exitFullscreen" : "canvasUi.fullscreen")} onClick={() => setFullscreen(!fullscreen)} />
+                        <Button type="text" icon={<X size={18} />} aria-label={t("canvasUi.closeShots")} onClick={onClose} />
                     </div>
                 </header>
                 <div className="canvas-script-editor-workspace">
-                    <section className="canvas-script-editor-overview" aria-label="连续分镜表">
+                    <section className="canvas-script-editor-overview" aria-label={t("canvasUi.reading")}>
                         <div className="canvas-script-editor-toolbar">
                             <Select
                                 aria-label={t("canvasScriptUi079")}
@@ -355,7 +356,7 @@ export function CanvasScriptEditor({
                                 options={views.map((view) => ({ value: view.id, label: view.id === "default" && view.name === "脚本视图" ? t("canvasScriptUi119") : view.id === "creative" && view.name === "创意视图" ? t("canvasScriptUi120") : view.name }))}
                                 onChange={(id) => onViewsChange(views, id)}
                             />
-                            <Input className="canvas-script-editor-search" prefix={<Search size={15} />} allowClear placeholder="搜索画面、台词、资产" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="筛选分镜" />
+                            <Input className="canvas-script-editor-search" prefix={<Search size={15} />} allowClear placeholder={t("canvasUi.searchShots")} value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("canvasUi.filterShots")} />
                             <Popover
                                 trigger="click"
                                 placement="bottomLeft"
@@ -368,7 +369,7 @@ export function CanvasScriptEditor({
                                         <span>镜号、时长与景别始终可见；完整内容在右侧编辑。</span>
                                         <CheckboxGroup
                                             className="script-column-picker"
-                                            options={STORYBOARD_COLUMN_OPTIONS.filter((option) => option.value !== "shotNumber")}
+                                            options={columnOptions.filter((option) => option.value !== "shotNumber")}
                                             value={visibleColumns.filter((value) => value !== "shotNumber")}
                                             onChange={(values) => onVisibleColumnsChange(["shotNumber", ...values])}
                                         />
@@ -387,7 +388,7 @@ export function CanvasScriptEditor({
                             </Button>
                         </div>
                         <div className="canvas-script-editor-overview-meta">
-                            <span>{query || onlySelected ? `显示 ${filteredRows.length}/${rows.length} 个镜头` : "分镜顺序"}</span>
+                            <span>{query || onlySelected ? `显示 ${filteredRows.length}/${rows.length} 个镜头` : t("canvasUi.shotOrder")}</span>
                             <span>选择一镜，连续修改</span>
                         </div>
                         <div className="canvas-script-editor-table-area" ref={setTableArea}>
@@ -435,7 +436,7 @@ export function CanvasScriptEditor({
                                     selectedRowKeys: selectedIds,
                                     columnTitle: (
                                         <Checkbox
-                                            aria-label="批量选择当前列表"
+                                            aria-label={t("canvasUi.selectList")}
                                             disabled={writeDisabled || !filteredRows.length}
                                             checked={Boolean(filteredRows.length && filteredRows.every((row) => selectedIds.includes(row.id)))}
                                             indeterminate={filteredRows.some((row) => selectedIds.includes(row.id)) && !filteredRows.every((row) => selectedIds.includes(row.id))}
@@ -480,12 +481,12 @@ export function CanvasScriptEditor({
                                 </div>
                                 <div className="canvas-script-editor-bulk-actions">
                                     <Select
-                                        ariaLabel="视频生成方式"
+                                        ariaLabel={t("canvasUi.videoMode")}
                                         value={videoInputMode}
                                         disabled={writeDisabled}
                                         options={[
-                                            { value: "direct", label: "直接生成视频" },
-                                            { value: "keyframe", label: "用首帧生成视频" },
+                                            { value: "direct", label: t("canvasUi.direct") },
+                                            { value: "keyframe", label: t("canvasUi.frame") },
                                         ]}
                                         onChange={(mode) => {
                                             if (!writeDisabled) onVideoInputModeChange(mode);
@@ -529,7 +530,7 @@ export function CanvasScriptEditor({
                                         分镜表
                                     </Button>
                                     <div>
-                                        <span>当前镜头</span>
+                                        <span>{t("canvasUi.currentShot")}</span>
                                         <h3>
                                             镜头 {String(activeRow.shotNumber).padStart(2, "0")}
                                             <small>
@@ -538,8 +539,8 @@ export function CanvasScriptEditor({
                                         </h3>
                                     </div>
                                     <nav aria-label="连续切换镜头">
-                                        <Button type="text" aria-label="上一镜" title="上一镜" icon={<ChevronLeft size={18} />} disabled={activeIndex <= 0} onClick={() => selectRow(rows[activeIndex - 1])} />
-                                        <Button type="text" aria-label="下一镜" title="下一镜" icon={<ChevronRight size={18} />} disabled={activeIndex >= rows.length - 1} onClick={() => selectRow(rows[activeIndex + 1])} />
+                                        <Button type="text" aria-label={t("canvasUi.prev")} title={t("canvasUi.prev")} icon={<ChevronLeft size={18} />} disabled={activeIndex <= 0} onClick={() => selectRow(rows[activeIndex - 1])} />
+                                        <Button type="text" aria-label={t("canvasUi.next")} title={t("canvasUi.next")} icon={<ChevronRight size={18} />} disabled={activeIndex >= rows.length - 1} onClick={() => selectRow(rows[activeIndex + 1])} />
                                     </nav>
                                 </div>
                                 <Segmented<DetailTab>
@@ -576,7 +577,7 @@ export function CanvasScriptEditor({
                                         <>
                                             <div className="canvas-script-editor-shot-settings">
                                                 <label className="canvas-script-editor-field" data-editor-field="durationSeconds">
-                                                    <span>时长</span>
+                                                    <span>{t("canvasScriptUi092")}</span>
                                                     <InputNumber
                                                         min={1}
                                                         max={60}
@@ -590,13 +591,13 @@ export function CanvasScriptEditor({
                                                     />
                                                 </label>
                                                 <label className="canvas-script-editor-field" data-editor-field="shotSize">
-                                                    <span>景别</span>
+                                                    <span>{t("canvasScriptUi102")}</span>
                                                     <Select
                                                         ariaLabel={`镜头 ${activeRow.shotNumber} 景别`}
                                                         value={activeRow.shotSize || undefined}
-                                                        placeholder="选择景别"
+                                                        placeholder={t("canvasScriptUi051")}
                                                         disabled={writeDisabled}
-                                                        options={["特写", "近景", "中景", "全景", "远景"].map((value) => ({ value, label: value }))}
+                                                        options={[{ value: "特写", label: t("canvasScriptUi052") }, { value: "近景", label: t("canvasScriptUi053") }, { value: "中景", label: t("canvasScriptUi054") }, { value: "全景", label: t("projectUi.shotSizeWide") }, { value: "远景", label: t("canvasScriptUi055") }]}
                                                         onChange={(shotSize) => updateRow({ shotSize })}
                                                     />
                                                 </label>
@@ -633,12 +634,12 @@ export function CanvasScriptEditor({
                                             <label className="canvas-script-editor-field">
                                                 <span>全片视频生成方式</span>
                                                 <Select
-                                                    ariaLabel="当前脚本视频生成方式"
+                                                    ariaLabel={t("canvasUi.videoMode")}
                                                     value={videoInputMode}
                                                     disabled={writeDisabled}
                                                     options={[
-                                                        { value: "direct", label: "直接生成视频" },
-                                                        { value: "keyframe", label: "用首帧生成视频" },
+                                                        { value: "direct", label: t("canvasUi.direct") },
+                                                        { value: "keyframe", label: t("canvasUi.frame") },
                                                     ]}
                                                     onChange={(mode) => {
                                                         if (!writeDisabled) onVideoInputModeChange(mode);
@@ -686,7 +687,7 @@ export function CanvasScriptEditor({
                                             ],
                                         }}
                                     >
-                                        <Button type="text" icon={<MoreHorizontal size={16} />} aria-label="镜头操作" />
+                                        <Button type="text" icon={<MoreHorizontal size={16} />} aria-label={t("canvasUi.actions")} />
                                     </Dropdown>
                                     <Popconfirm
                                         open={deleteOpen}

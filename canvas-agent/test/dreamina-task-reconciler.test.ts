@@ -166,7 +166,14 @@ test("dispose aborts a poll-heartbeat state-lock waiter before it can renew", as
         await reconciler.start();
         await observing;
         releaseExternalLock = await acquireStateLock(box.stateFile);
-        await renewing;
+        // The production heartbeat is unref'ed. Keep this standalone test alive only until the first renewal.
+        await Promise.race([
+            renewing,
+            new Promise<never>((_, reject) => {
+                timeout = setTimeout(() => reject(new Error("poll heartbeat did not reach the state lock")), 2_000);
+            }),
+        ]);
+        if (timeout) clearTimeout(timeout);
         releaseObserve();
         await committingSyncError;
 

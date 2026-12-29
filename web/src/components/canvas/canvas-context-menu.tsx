@@ -1,3 +1,5 @@
+import type { InterfaceTranslate } from "@/lib/interface-locale";
+import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import {
     ArrowLeft,
@@ -162,6 +164,7 @@ export function CanvasNodeContextMenu({
     containerRef,
 }: CanvasNodeContextMenuProps) {
     const theme = canvasThemes[useActiveTheme()];
+    const { t } = useInterfaceTranslation();
     const uid = useId().replace(/:/g, "");
     const rootLayerId = `canvas-context-root-${uid}`;
     const addLayerId = `canvas-context-add-${uid}`;
@@ -330,14 +333,14 @@ export function CanvasNodeContextMenu({
     const canOpenVersions = Boolean(onOpenVersions && hasMediaVersionHistory(node));
     const versionDetail = canOpenVersions ? (versionCurrent ? `当前 V${versionCurrent.number} · ${formatRelativeTime(versionCurrent.createdAt)}` : "当前内容未在历史中，可切回旧版本") : "重新生成或替换后保留旧版本";
     const versionMenuButton = onOpenVersions ? (
-        <MenuButton icon={<History />} label="版本历史" badge={versionCount > 1 ? String(versionCount) : undefined} detail={versionDetail} disabled={!canOpenVersions} onClick={() => runAction(onOpenVersions)} />
+        <MenuButton icon={<History />} label={t("sharedDialogsUi.versionHistory")} badge={versionCount > 1 ? String(versionCount) : undefined} detail={versionDetail} disabled={!canOpenVersions} onClick={() => runAction(onOpenVersions)} />
     ) : null;
     const skippedDownloadCount = Math.max(0, selectedCount - downloadableSelectionCount);
     const downloadSelectionButton = hasMultiSelection ? (
         <MenuButton
             icon={<Download />}
-            label={downloadableSelectionCount ? `下载 ${downloadableSelectionCount} 个资源` : "下载资源"}
-            detail={!downloadableSelectionCount ? "选区内没有图片、视频或音频" : skippedDownloadCount ? `逐个下载，跳过 ${skippedDownloadCount} 个非媒体节点` : "逐个下载为独立文件"}
+            label={downloadableSelectionCount ? t("canvasCompleteUi.downloadAssetCount", { value0: downloadableSelectionCount }) : t("canvasCompleteUi.downloadAssets")}
+            detail={!downloadableSelectionCount ? t("canvasCompleteUi.noDownloadableMedia") : skippedDownloadCount ? t("canvasCompleteUi.skipInvalidAssets", { value0: skippedDownloadCount }) : t("canvasCompleteUi.individualDownloads")}
             disabled={!onDownloadSelection || !downloadableSelectionCount}
             onClick={() => onDownloadSelection && runAction(onDownloadSelection)}
         />
@@ -373,7 +376,7 @@ export function CanvasNodeContextMenu({
             closeAdd(true);
         }
     };
-    const rootLabel = menu.type === "canvas" ? "画布操作" : menu.type === "node" ? (isFrame && frameColorOpen ? "设置背板颜色" : isMedia && categoryOpen ? "设置资产分类" : "节点操作") : "连接操作";
+    const rootLabel = menu.type === "canvas" ? t("contextCanvas") : menu.type === "node" ? t(isFrame && frameColorOpen ? "canvasUi.frameColor" : isMedia && categoryOpen ? "contextCategory" : "contextActions") : t("contextConnection");
 
     return (
         <>
@@ -402,8 +405,8 @@ export function CanvasNodeContextMenu({
                     <SpotlightSurface ref={rootRef} spotlightColor={theme.toolbar.itemHover} className="canvas-context-spotlight" contentClassName="canvas-context-scroll thin-scrollbar">
                         {menu.type === "node" && isFrame && frameColorOpen ? (
                             <>
-                                <MenuHeader title="设置背板颜色" description={node?.title} onBack={() => setFrameColorOpen(false)} />
-                                <MenuSection label="颜色" />
+                                <MenuHeader title={t("canvasUi.frameColor")} description={node?.title} onBack={() => setFrameColorOpen(false)} />
+                                <MenuSection label={t("canvasPrevisUi196")} />
                                 <div className="grid grid-cols-4 gap-2 px-2 pb-2">
                                     {FRAME_COLOR_OPTIONS.map((option) => (
                                         <button
@@ -422,12 +425,12 @@ export function CanvasNodeContextMenu({
                                         </button>
                                     ))}
                                 </div>
-                                <MenuButton icon={<PanelTop />} label="恢复默认颜色" onClick={() => runAction(() => onSetFrameColor(undefined))} />
+                                <MenuButton icon={<PanelTop />} label={t("canvasUi.restoreColor")} onClick={() => runAction(() => onSetFrameColor(undefined))} />
                             </>
                         ) : menu.type === "node" && isMedia && categoryOpen ? (
                             <>
-                                <MenuHeader title="设置资产分类" description={node?.title || nodeTypeLabel(node)} onBack={() => setCategoryOpen(false)} />
-                                <MenuSection label="项目用途" />
+                                <MenuHeader title={t("contextCategory")} description={node?.title || nodeTypeLabel(node, t)} onBack={() => setCategoryOpen(false)} />
+                                <MenuSection label={t("contextUsage")} />
                                 {assetCategoryOptions.map((option) => (
                                     <MenuButton
                                         key={option.value}
@@ -440,16 +443,17 @@ export function CanvasNodeContextMenu({
                             </>
                         ) : menu.type === "canvas" ? (
                             <>
+                            <MenuHeader title={t("contextCanvas")} />
                                 {hasMultiSelection ? (
                                     <>
-                                        <MenuButton icon={<LayoutTemplate className="size-4" />} label="自适应整理画布" detail="保持相对布局并加大边距" disabled={!onSpreadSelection} onClick={() => onSpreadSelection && runAction(onSpreadSelection)} />
+                                        <MenuButton icon={<LayoutTemplate className="size-4" />} label={t("contextSpread")} detail={t("contextSpreadDetail")} disabled={!onSpreadSelection} onClick={() => onSpreadSelection && runAction(onSpreadSelection)} />
                                         {downloadSelectionButton}
                                         <MenuDivider />
                                     </>
                                 ) : null}
                                 <MenuButton
                                     icon={<Plus className="size-4" />}
-                                    label="添加节点"
+                                    label={t("createAddNodes")}
                                     expanded={panel === "add"}
                                     addTrigger
                                     onClick={() => {
@@ -463,93 +467,94 @@ export function CanvasNodeContextMenu({
                                         if (panel === "add") focusAddFirst();
                                     }}
                                 />
-                                <MenuButton icon={<Upload className="size-4" />} label="上传到这里" onClick={() => runAction(onUpload)} />
-                                {!isProjectLinked ? <MenuButton icon={<FolderOpen className="size-4" />} label="从素材库插入" onClick={() => runAction(onOpenAssets)} /> : null}
+                                <MenuButton icon={<Upload className="size-4" />} label={t("contextUpload")} onClick={() => runAction(onUpload)} />
+                                {!isProjectLinked ? <MenuButton icon={<FolderOpen className="size-4" />} label={t("contextInsertAsset")} onClick={() => runAction(onOpenAssets)} /> : null}
                                 <MenuDivider />
-                                <MenuButton icon={<Undo2 className="size-4" />} label="撤销" shortcut="⌘Z" disabled={!canUndo} onClick={() => runAction(onUndo)} />
-                                <MenuButton icon={<Redo2 className="size-4" />} label="重做" shortcut="⇧⌘Z" disabled={!canRedo} onClick={() => runAction(onRedo)} />
-                                <MenuButton icon={<Clipboard className="size-4" />} label="粘贴" shortcut="⌘V" disabled={!canPaste} onClick={() => runAction(onPaste)} />
+                            <MenuSection label={t("contextHistory")} />
+                                <MenuButton icon={<Undo2 className="size-4" />} label={t("canvasToolbarUndo")} shortcut="⌘Z" disabled={!canUndo} onClick={() => runAction(onUndo)} />
+                                <MenuButton icon={<Redo2 className="size-4" />} label={t("canvasToolbarRedo")} shortcut="⇧⌘Z" disabled={!canRedo} onClick={() => runAction(onRedo)} />
+                                <MenuButton icon={<Clipboard className="size-4" />} label={t("contextPaste")} shortcut="⌘V" disabled={!canPaste} onClick={() => runAction(onPaste)} />
                             </>
                         ) : menu.type === "node" && hasMultiSelection ? (
                             <>
-                                <MenuHeader title={`已选 ${selectedCount} 个节点`} />
-                                <MenuSection label="选区" />
-                                <MenuButton icon={<LayoutTemplate />} label="自适应整理画布" detail="保持相对布局并加大边距" disabled={!onSpreadSelection} onClick={() => onSpreadSelection && runAction(onSpreadSelection)} />
+                            <MenuHeader title={t("contextSelected", { count: selectedCount })} />
+                                <MenuSection label={t("contextSelection")} />
+                                <MenuButton icon={<LayoutTemplate />} label={t("contextSpread")} detail={t("contextSpreadDetail")} disabled={!onSpreadSelection} onClick={() => onSpreadSelection && runAction(onSpreadSelection)} />
                                 <MenuDivider />
-                                <MenuButton icon={<Copy />} label={`复制 ${selectedCount} 个节点`} shortcut="⌘C" disabled={!onCopySelection} onClick={() => onCopySelection && runAction(onCopySelection)} />
+                            <MenuButton icon={<Copy />} label={t("contextCopyCount", { count: selectedCount })} shortcut="⌘C" disabled={!onCopySelection} onClick={() => onCopySelection && runAction(onCopySelection)} />
                                 {downloadSelectionButton}
-                                <MenuButton icon={<AtSign />} label="发送到 Agent" disabled={!onSendToAgent} onClick={() => onSendToAgent && runAction(onSendToAgent)} />
-                                <MenuButton icon={<Trash2 />} label={`删除 ${selectedCount} 个节点`} danger disabled={!onDeleteSelection} onClick={() => onDeleteSelection && runAction(onDeleteSelection)} />
+                                <MenuButton icon={<AtSign />} label={t("contextAgent")} disabled={!onSendToAgent} onClick={() => onSendToAgent && runAction(onSendToAgent)} />
+                            <MenuButton icon={<Trash2 />} label={t("toolbarDeleteCount", { count: selectedCount })} danger disabled={!onDeleteSelection} onClick={() => onDeleteSelection && runAction(onDeleteSelection)} />
                             </>
                         ) : menu.type === "node" ? (
                             <>
                                 {isCharacterReference ? (
                                     <>
-                                        <MenuHeader title="角色卡" description={node?.metadata?.characterName || node?.title} />
-                                        <MenuSection label="角色引用" />
-                                        <MenuButton icon={<UserRound />} label="查看角色详情" onClick={() => runAction(onEditText)} />
+                                        <MenuHeader title={t("contextCharacter")} description={node?.metadata?.characterName || node?.title} />
+                                        <MenuSection label={t("contextCharacterRef")} />
+                                        <MenuButton icon={<UserRound />} label={t("contextCharacterDetail")} onClick={() => runAction(onEditText)} />
                                         <MenuDivider />
-                                        <MenuSection label="节点" />
-                                        <MenuButton icon={<AtSign />} label="发送到 Agent" disabled={!onSendToAgent} onClick={() => onSendToAgent && runAction(onSendToAgent)} />
-                                        <MenuButton icon={<Copy />} label="复制角色引用" shortcut="⌘C" onClick={() => runAction(onCopyNode)} />
-                                        <MenuButton icon={<Layers3 />} label="创建引用副本" shortcut="⌘D" onClick={() => runAction(onDuplicate)} />
-                                        <MenuButton icon={<Trash2 />} label="删除节点" danger onClick={() => runAction(onDelete)} />
+                                        <MenuSection label={t("contextNode")} />
+                                        <MenuButton icon={<AtSign />} label={t("contextAgent")} disabled={!onSendToAgent} onClick={() => onSendToAgent && runAction(onSendToAgent)} />
+                                        <MenuButton icon={<Copy />} label={t("contextCopyCharacter")} shortcut="⌘C" onClick={() => runAction(onCopyNode)} />
+                                        <MenuButton icon={<Layers3 />} label={t("contextDuplicateRef")} shortcut="⌘D" onClick={() => runAction(onDuplicate)} />
+                                        <MenuButton icon={<Trash2 />} label={t("contextDeleteNode")} danger onClick={() => runAction(onDelete)} />
                                     </>
                                 ) : isMedia ? (
                                     <>
-                                        <MenuHeader title={isImage ? "图片" : "视频"} description={node?.title || nodeTypeLabel(node)} />
-                                        <MenuSection label="查看与归档" />
-                                        <MenuButton icon={<Maximize2 />} label="进入全景预览" disabled={!canOpenPreview} onClick={() => runAction(onViewMedia)} />
-                                        {onAdoptToDrama ? <MenuButton icon={<CircleCheckBig />} label="采用到短剧" detail={isImage ? "设为设定参考图" : "设为剧情段视频"} disabled={!hasNodeContent} onClick={() => runAction(onAdoptToDrama)} /> : null}
+                                    <MenuHeader title={t(isImage ? "contextImage" : "contextVideo")} description={node?.title || nodeTypeLabel(node, t)} />
+                                        <MenuSection label={t("contextArchive")} />
+                                        <MenuButton icon={<Maximize2 />} label={t("contextPreview")} disabled={!canOpenPreview} onClick={() => runAction(onViewMedia)} />
+                                        {onAdoptToDrama ? <MenuButton icon={<CircleCheckBig />} label={t("canvasUi.adoptDrama")} detail={t(isImage ? "canvasUi.referenceDrama" : "canvasUi.sceneDrama")} disabled={!hasNodeContent} onClick={() => runAction(onAdoptToDrama)} /> : null}
                                         {versionMenuButton}
-                                        <MenuButton icon={<Tags />} label="设置资产分类" chevron onClick={() => setCategoryOpen(true)} />
-                                        {isImage ? <MenuButton icon={<CloudUpload />} label="上传到方舟素材库" onClick={() => runAction(onUploadToArkPrivateAsset)} /> : null}
+                                        <MenuButton icon={<Tags />} label={t("contextCategory")} chevron onClick={() => setCategoryOpen(true)} />
+                                        {isImage ? <MenuButton icon={<CloudUpload />} label={t("contextArk")} onClick={() => runAction(onUploadToArkPrivateAsset)} /> : null}
                                         <MenuDivider />
-                                        <MenuSection label="节点" />
-                                        <MenuButton icon={<AtSign />} label="发送到 Agent" disabled={!onSendToAgent} onClick={() => onSendToAgent && runAction(onSendToAgent)} />
-                                        <MenuButton icon={<Copy />} label="复制节点" shortcut="⌘C" onClick={() => runAction(onCopyNode)} />
-                                        {isImage ? <MenuButton icon={<Clipboard />} label="复制为图片" disabled={!hasNodeContent} onClick={() => runAction(onCopyContent)} /> : null}
-                                        <MenuButton icon={<Link2 />} label={isImage ? "复制图片地址" : "复制视频地址"} disabled={!canCopyMediaUrl} onClick={() => runAction(onCopyMediaUrl)} />
-                                        <MenuButton icon={<Copy />} label="创建生成副本" onClick={() => runAction(onCreateGenerationCopy)} />
-                                        <MenuButton icon={<Layers3 />} label="创建参数变体" shortcut="⌘D" onClick={() => runAction(onDuplicate)} />
-                                        <MenuButton icon={<Trash2 />} label="删除节点" danger onClick={() => runAction(onDelete)} />
+                                        <MenuSection label={t("contextNode")} />
+                                        <MenuButton icon={<AtSign />} label={t("contextAgent")} disabled={!onSendToAgent} onClick={() => onSendToAgent && runAction(onSendToAgent)} />
+                                        <MenuButton icon={<Copy />} label={t("contextCopyNode")} shortcut="⌘C" onClick={() => runAction(onCopyNode)} />
+                                        {isImage ? <MenuButton icon={<Clipboard />} label={t("contextCopyImage")} disabled={!hasNodeContent} onClick={() => runAction(onCopyContent)} /> : null}
+                                    <MenuButton icon={<Link2 />} label={t(isImage ? "contextImageUrl" : "contextVideoUrl")} disabled={!canCopyMediaUrl} onClick={() => runAction(onCopyMediaUrl)} />
+                                        <MenuButton icon={<Copy />} label={t("contextGenerationCopy")} onClick={() => runAction(onCreateGenerationCopy)} />
+                                        <MenuButton icon={<Layers3 />} label={t("contextVariant")} shortcut="⌘D" onClick={() => runAction(onDuplicate)} />
+                                        <MenuButton icon={<Trash2 />} label={t("contextDeleteNode")} danger onClick={() => runAction(onDelete)} />
                                     </>
                                 ) : (
                                     <>
-                                        <MenuHeader title={node?.title || nodeTypeLabel(node)} />
-                                        <MenuSection label="节点操作" />
+                                        <MenuHeader title={node?.title || nodeTypeLabel(node, t)} />
+                                        <MenuSection label={t("contextActions")} />
                                         {isFrame ? (
                                             <>
                                                 <MenuButton
                                                     icon={isFolder ? <FolderOpen /> : <PanelTop />}
-                                                    label={node?.metadata?.frame?.collapsed ? `展开${isFolder ? "文件夹" : "背板"}` : `折叠${isFolder ? "文件夹" : "背板"}`}
+                                        label={t(node?.metadata?.frame?.collapsed ? (isFolder ? "contextExpandFolder" : "contextExpandFrame") : isFolder ? "contextCollapseFolder" : "contextCollapseFrame")}
                                                     onClick={() => runAction(onToggleFrame)}
                                                 />
-                                                {!isFolder ? <MenuButton icon={<PanelTop />} label="设置背板颜色" chevron onClick={() => setFrameColorOpen(true)} /> : null}
+                                                {!isFolder ? <MenuButton icon={<PanelTop />} label={t("canvasUi.frameColor")} chevron onClick={() => setFrameColorOpen(true)} /> : null}
                                             </>
                                         ) : (
-                                            <MenuButton icon={<FolderPlus />} label="保存到我的素材" disabled={!canSaveAsset} onClick={() => runAction(onSaveAsset)} />
+                                            <MenuButton icon={<FolderPlus />} label={t("contextSave")} disabled={!canSaveAsset} onClick={() => runAction(onSaveAsset)} />
                                         )}
-                                        {isText ? <MenuButton icon={<Maximize2 />} label="放大编辑" onClick={() => runAction(onEditText)} /> : null}
-                                        {isDrawing ? <MenuButton icon={<Pencil />} label="打开绘图" onClick={() => runAction(onOpenDrawing)} /> : null}
+                                        {isText ? <MenuButton icon={<Maximize2 />} label={t("contextEdit")} onClick={() => runAction(onEditText)} /> : null}
+                                        {isDrawing ? <MenuButton icon={<Pencil />} label={t("contextDrawing")} onClick={() => runAction(onOpenDrawing)} /> : null}
                                         {isAudio ? versionMenuButton : null}
-                                        {isText ? <MenuButton icon={<ImageIcon />} label="用文本生图" disabled={!canGenerateFromText} onClick={() => runAction(onGenerateImage)} /> : null}
-                                        {onCreateDramaFromStoryboard ? <MenuButton icon={<Clapperboard />} label="交给短剧自动制作" detail="按分镜原样转录，生成参考图与视频" onClick={() => runAction(onCreateDramaFromStoryboard)} /> : null}
+                                        {isText ? <MenuButton icon={<ImageIcon />} label={t("contextGenerate")} disabled={!canGenerateFromText} onClick={() => runAction(onGenerateImage)} /> : null}
+                                        {onCreateDramaFromStoryboard ? <MenuButton icon={<Clapperboard />} label={t("canvasUi.autoDrama")} detail={t("canvasUi.autoDramaDetail")} onClick={() => runAction(onCreateDramaFromStoryboard)} /> : null}
                                         <MenuDivider />
-                                        <MenuSection label="副本与内容" />
-                                        <MenuButton icon={<AtSign />} label="发送到 Agent" disabled={!onSendToAgent} onClick={() => onSendToAgent && runAction(onSendToAgent)} />
-                                        <MenuButton icon={<Copy />} label={isFrame ? `复制${isFolder ? "文件夹" : "背板"}及内容` : "复制节点"} shortcut="⌘C" onClick={() => runAction(onCopyNode)} />
-                                        {isText ? <MenuButton icon={<Clipboard />} label="复制文本" disabled={!hasNodeContent} onClick={() => runAction(onCopyContent)} /> : null}
-                                        <MenuButton icon={<Copy />} label={isFrame ? `创建${isFolder ? "文件夹" : "背板"}副本` : "创建参数变体"} shortcut="⌘D" onClick={() => runAction(onDuplicate)} />
-                                        <MenuButton icon={<Clipboard />} label="粘贴" shortcut="⌘V" disabled={!canPaste} onClick={() => runAction(onPaste)} />
-                                        <MenuButton icon={<Trash2 />} label={isFrame ? `删除${isFolder ? "文件夹" : "背板"}` : "删除节点"} danger onClick={() => runAction(onDelete)} />
+                                        <MenuSection label={t("contextCopies")} />
+                                        <MenuButton icon={<AtSign />} label={t("contextAgent")} disabled={!onSendToAgent} onClick={() => onSendToAgent && runAction(onSendToAgent)} />
+                                    <MenuButton icon={<Copy />} label={t(isFrame ? (isFolder ? "contextCopyFolder" : "contextCopyFrame") : "contextCopyNode")} shortcut="⌘C" onClick={() => runAction(onCopyNode)} />
+                                        {isText ? <MenuButton icon={<Clipboard />} label={t("contextCopyText")} disabled={!hasNodeContent} onClick={() => runAction(onCopyContent)} /> : null}
+                                    <MenuButton icon={<Copy />} label={t(isFrame ? (isFolder ? "contextDuplicateFolder" : "contextDuplicateFrame") : "contextVariant")} shortcut="⌘D" onClick={() => runAction(onDuplicate)} />
+                                        <MenuButton icon={<Clipboard />} label={t("contextPaste")} shortcut="⌘V" disabled={!canPaste} onClick={() => runAction(onPaste)} />
+                                    <MenuButton icon={<Trash2 />} label={t(isFrame ? (isFolder ? "contextDeleteFolder" : "contextDeleteFrame") : "contextDeleteNode")} danger onClick={() => runAction(onDelete)} />
                                     </>
                                 )}
                             </>
                         ) : (
                             <>
-                                <MenuHeader title="连接" />
-                                <MenuButton icon={<Trash2 className="size-4" />} label="删除连接" danger onClick={() => runAction(onDelete)} />
+                                <MenuHeader title={t("contextConnection")} />
+                                <MenuButton icon={<Trash2 className="size-4" />} label={t("contextDeleteConnection")} danger onClick={() => runAction(onDelete)} />
                             </>
                         )}
                     </SpotlightSurface>
@@ -566,7 +571,7 @@ export function CanvasNodeContextMenu({
                     placement="pointer"
                     autoFocus
                     initialFocus={worldAnchor ? "first" : "active"}
-                    label="添加节点"
+                    label={t("createAddNodes")}
                     getPoint={getAddPoint}
                     getAnchor={getAddAnchor}
                     subscribePosition={subscribeAddPosition}
@@ -626,9 +631,11 @@ function AddNodeContextMenu({
     onOpenProjectCharacters: () => void;
     onOpenPoseLibrary?: () => void;
 }) {
+    const { locale } = useInterfaceTranslation();
     const installations = usePluginStore((state) => state.installations);
     const pluginStates = usePluginStore((state) => state.pluginStates);
     const createContext: AddNodeMenuContext = {
+        locale,
         workspaceMode,
         isProjectLinked,
         enabledPluginIds: new Set(installations.filter((item) => pluginStates[item.manifest.id]?.effectiveEnabled ?? item.enabled).map((item) => item.manifest.id)),
@@ -663,10 +670,11 @@ function AddNodeContextMenu({
 }
 
 function MenuHeader({ title, description, onBack }: { title: string; description?: string; onBack?: () => void }) {
+    const { t } = useInterfaceTranslation();
     return (
         <div className="canvas-command-menu__heading">
             {onBack ? (
-                <button type="button" onClick={onBack} className="canvas-context-go-back" aria-label="返回媒体操作">
+                <button type="button" onClick={onBack} className="canvas-context-go-back" aria-label={t("contextBack")}>
                     <ArrowLeft />
                 </button>
             ) : null}
@@ -749,15 +757,15 @@ function MenuDivider() {
     return <CanvasMenuSeparator />;
 }
 
-function nodeTypeLabel(node?: CanvasNodeData | null) {
-    if (!node) return "节点";
-    if (node.type === CanvasNodeType.Image) return "图片节点";
-    if (node.type === CanvasNodeType.Text) return "文本节点";
-    if (node.type === CanvasNodeType.Script) return "分镜脚本节点";
-    if (node.type === CanvasNodeType.Skill) return "技能节点";
-    if (node.type === CanvasNodeType.Video) return "视频节点";
-    if (node.type === CanvasNodeType.Audio) return "音频节点";
-    if (node.type === CanvasNodeType.Drawing) return "绘图节点";
-    if (node.type === CanvasNodeType.Frame) return isCanvasFolderNode(node) ? "文件夹" : "背板";
-    return "生成配置节点";
+function nodeTypeLabel(node: CanvasNodeData | null | undefined, t: InterfaceTranslate) {
+    if (!node) return t("contextNode");
+    if (node.type === CanvasNodeType.Image) return t("contextImageNode");
+    if (node.type === CanvasNodeType.Text) return t("contextTextNode");
+    if (node.type === CanvasNodeType.Script) return t("contextScriptNode");
+    if (node.type === CanvasNodeType.Skill) return t("contextSkillNode");
+    if (node.type === CanvasNodeType.Video) return t("contextVideoNode");
+    if (node.type === CanvasNodeType.Audio) return t("contextAudioNode");
+    if (node.type === CanvasNodeType.Drawing) return t("contextDrawingNode");
+    if (node.type === CanvasNodeType.Frame) return t(isCanvasFolderNode(node) ? "contextFolder" : "contextFrame");
+    return t("contextGenerationNode");
 }

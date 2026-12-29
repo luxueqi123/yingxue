@@ -1,3 +1,5 @@
+import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
+import type { InterfaceMessageKey } from "@/lib/interface-locale";
 import { CanvasWorkspaceAssetPanel } from "./canvas-workspace-asset-panel";
 import { CanvasWorkspaceHistoryPanel } from "./canvas-workspace-history-panel";
 import type { InsertAssetPayload } from "./asset-picker-modal";
@@ -48,16 +50,16 @@ const AddNode = createLucideIcon("AddNode", [
     ["path", { d: "m12 13 9 2.5-4 1.8-2 4.2Z", key: "pointer" }],
 ]);
 const ToolTray = createLucideIcon("ToolTray", [["path", { d: "M2 11h20v6c0 2-1.6 3.5-3.5 3.5h-13C3.6 20.5 2 19 2 17ZM5 11V5l2-2 2 2v6m4 0V4h5a2 2 0 0 1 2 2v5m-7-4h3", key: "tools" }]]);
-const workspaceEntries: { id: WorkspaceTab | "editor"; label: string; icon: LucideIcon; group?: boolean }[] = [
-    { id: "nodes", label: "节点列表", icon: NodeStack },
-    { id: "assets", label: "素材广场", icon: MaterialShapes },
-    { id: "library", label: "资产库", icon: AssetFolder },
-    { id: "create", label: "添加节点", icon: AddNode, group: true },
-    { id: "commands", label: "全部功能", icon: ToolTray },
-    { id: "director", label: "导演台", icon: PersonStanding },
-    { id: "editor", label: "编辑器", icon: Clapperboard },
-    { id: "tasks", label: "任务", icon: ListChecks, group: true },
-    { id: "history", label: "历史", icon: History },
+const workspaceEntries: { id: WorkspaceTab | "editor"; labelKey: InterfaceMessageKey; icon: LucideIcon; group?: boolean }[] = [
+    { id: "nodes", labelKey: "canvasUi.list", icon: NodeStack },
+    { id: "assets", labelKey: "canvasUi.gallery", icon: MaterialShapes },
+    { id: "library", labelKey: "canvasUi.library", icon: AssetFolder },
+    { id: "create", labelKey: "createAddNodes", icon: AddNode, group: true },
+    { id: "commands", labelKey: "canvasUi.allTools", icon: ToolTray },
+    { id: "director", labelKey: "createPrevis", icon: PersonStanding },
+    { id: "editor", labelKey: "canvasUi.editor", icon: Clapperboard },
+    { id: "tasks", labelKey: "tasks", icon: ListChecks, group: true },
+    { id: "history", labelKey: "workspaceHistory", icon: History },
 ];
 
 function useWorkspacePreview() {
@@ -174,6 +176,7 @@ export function CanvasWorkspacePanel({
     const { preview, schedule, dismiss, clearPending } = useWorkspacePreview();
     const tab = preview ?? pinned;
     const visible = open || preview !== null;
+    const { t } = useInterfaceTranslation();
     const colorTheme = useActiveTheme();
     const theme = canvasThemes[colorTheme];
     const [query, setQuery] = useState("");
@@ -354,10 +357,10 @@ export function CanvasWorkspacePanel({
         if (id === "nodes" || id === "assets" || id === "tasks" || id === "history") return true;
         if (!actions) return false;
         return id !== "director" || actions.commands.some((command) => command.id === "previs");
-    });
+    }).map((entry) => ({ ...entry, label: t(entry.labelKey) }));
     const content = (
         <div className="canvas-workspace-panel relative flex h-full min-h-0 flex-col text-foreground" data-canvas-wheel-scroll>
-            <button className="canvas-workspace-close" type="button" aria-label="关闭工作区" onClick={closePanel}>
+            <button className="canvas-workspace-close" type="button" aria-label={t("workspaceClose")} onClick={closePanel}>
                 <PanelLeft className="size-3.5" aria-hidden />
             </button>
             {tab === "nodes" && <CanvasWorkspaceNodeListPanel nodes={nodes} config={config} results={results} query={query} deferredQuery={deferredQuery} selectedNodeIds={selectedNodeIds} onQueryChange={setQuery} onFocus={onFocus} />}
@@ -369,10 +372,10 @@ export function CanvasWorkspacePanel({
                 <>
                     {tasks.error ? (
                         <div role="alert" className="p-4">
-                            任务加载失败。<Button onClick={() => void tasks.refetch()}>重试</Button>
+                            {t("workspaceTaskError")}<Button onClick={() => void tasks.refetch()}>{t("canvasLibraryRetry")}</Button>
                         </div>
                     ) : tasks.loading ? (
-                        <p className="p-4">正在加载任务…</p>
+                        <p className="p-4">{t("workspaceTaskLoading")}</p>
                     ) : history ? (
                         <CanvasWorkspaceHistoryPanel tasks={tasks.allTasks} refreshing={tasks.refreshing} onRefresh={() => void tasks.refetch()} onCancelTask={onCancelTask} />
                     ) : (
@@ -423,8 +426,8 @@ export function CanvasWorkspacePanel({
                     }
                 }}
             >
-                <nav className="canvas-workspace-rail" aria-label="画布工作区菜单" data-canvas-wheel-scroll>
-                    <Link to={workspacePath("/")} className="canvas-workspace-rail-home" aria-label="工作区入口" title="工作区入口" onPointerEnter={dismiss}>
+                <nav className="canvas-workspace-rail" aria-label={t("canvasUi.workspaceMenu")} data-canvas-wheel-scroll>
+                    <Link to={workspacePath("/")} className="canvas-workspace-rail-home" aria-label={t("toolbarWorkspace")} title={t("toolbarWorkspace")} onPointerEnter={dismiss}>
                         <BrandLogo
                             className="size-6"
                             fallback={
@@ -480,8 +483,8 @@ export function CanvasWorkspacePanel({
                         onKeyDown={markKeyboard}
                         aria-expanded={open}
                         aria-controls={open ? "canvas-workspace-details" : undefined}
-                        aria-label={open ? "折叠面板" : "展开面板"}
-                        title={open ? "收起面板，扩大画布" : "展开工作区面板"}
+                        aria-label={t(open ? "workspaceCollapsePanel" : "workspaceExpandPanel")}
+                        title={t(open ? "workspaceCollapseHint" : "workspaceExpandHint")}
                     >
                         <PanelLeftOpen />
                     </button>
@@ -490,7 +493,7 @@ export function CanvasWorkspacePanel({
                     <aside
                         id="canvas-workspace-details"
                         className="min-h-0 min-w-0 flex-1"
-                        aria-label="画布工作区"
+                        aria-label={t("workspaceTitle")}
                         onPointerEnter={clearPending}
                         onClickCapture={(event) => {
                             if (preview && (event.target as Element).closest("button:not(.canvas-workspace-close), input, select, [role='option']")) pinTab(tab);
@@ -508,7 +511,7 @@ export function CanvasWorkspacePanel({
                     className="canvas-workspace-resize"
                     role="separator"
                     aria-orientation="vertical"
-                    aria-label="调整工作区宽度"
+                    aria-label={t("canvasUi.resize")}
                     aria-valuemin={Math.min(CANVAS_WORKSPACE_PANEL_DEFAULT_WIDTH, resolveCanvasWorkspacePanelMaxWidth(effectiveWidth, layoutInset))}
                     aria-valuemax={resolveCanvasWorkspacePanelMaxWidth(effectiveWidth, layoutInset)}
                     aria-valuenow={displayWidth}

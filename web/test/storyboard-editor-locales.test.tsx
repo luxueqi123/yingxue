@@ -15,7 +15,7 @@ const { CanvasScriptNodeContent } = await import("../src/components/canvas/canva
 test("both storyboard editor surfaces have real French and German copy for every referenced label", async () => {
     const defaults = await loadInterfaceLocale("zh-CN");
     const keys = new Set<string>();
-    for (const name of ["canvas-script-node.tsx", "canvas-script-node-parts.tsx", "storyboard-assets-cell.tsx", "storyboard-reference-cell.tsx"]) {
+    for (const name of ["canvas-script-node.tsx", "canvas-script-editor.tsx", "canvas-script-editor-model.ts", "canvas-script-node-parts.tsx", "storyboard-assets-cell.tsx", "storyboard-reference-cell.tsx"]) {
         const source = readFileSync(new URL(`../src/components/canvas/${name}`, import.meta.url), "utf8");
         for (const match of source.matchAll(/["']([A-Za-z][\w.]+)["']/g)) if (match[1] in defaults) keys.add(match[1]);
     }

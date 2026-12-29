@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { loadInterfaceLocale } from "../src/lib/interface-locale";
+
+const labels = await loadInterfaceLocale("zh-CN");
 
 describe("workspace credit gift mark", () => {
     test("workspace balances use the theme mark and the canvas has a compact monochrome wallet entry", () => {
@@ -12,7 +15,8 @@ describe("workspace credit gift mark", () => {
         expect(topBar).toContain("useThemePack()?.creditMark ?? Coins");
         expect(topBar.match(/<BalanceMark aria-hidden/g)).toHaveLength(2);
         expect(canvas).toContain('<Zap aria-hidden className="size-3.5" fill="currentColor" />');
-        expect(canvas).toContain('aria-label="打开积分中心"');
+        expect(canvas).toContain('aria-label={t("canvasToolbarCredits")}');
+        expect(labels.canvasToolbarCredits).toBe("打开积分中心");
         expect(canvas).toContain("openWorkspaceWallet()");
         expect(canvas).not.toContain("Coins");
         expect(mark).toContain("#FFB34A");

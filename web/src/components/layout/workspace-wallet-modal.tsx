@@ -233,7 +233,7 @@ export function WorkspaceWalletModal({
     };
 
     const title = t(creditsEnabled ? "account.wallet.shop.title" : "account.wallet.titleStorage");
-    const account = preview ? undefined : balance.account ?? wallet?.account;
+    const account = preview ? undefined : (balance.account ?? wallet?.account);
     const generalSources = resolveGeneralCreditSources(account);
     const available = account ? account.availableMicrocredits + (account.imageAvailableMicrocredits || 0) + (account.videoAvailableMicrocredits || 0) : 0;
     const reserved = account ? account.reservedMicrocredits + (account.imageReservedMicrocredits || 0) + (account.videoReservedMicrocredits || 0) : 0;
@@ -247,16 +247,7 @@ export function WorkspaceWalletModal({
     const centerName = creditsEnabled ? t("nav.tools.wallet") : t("account.wallet.topupCenter");
 
     const tabButton = (id: WalletModalTab, label: string) => (
-        <button
-            key={id}
-            id={`${panelId}-${id}`}
-            type="button"
-            role="tab"
-            aria-controls={panelId}
-            aria-selected={activeTab === id}
-            tabIndex={activeTab === id ? 0 : -1}
-            onClick={() => id === "income" || id === "history" ? openHistory(id) : setTab(id)}
-        >
+        <button key={id} id={`${panelId}-${id}`} type="button" role="tab" aria-controls={panelId} aria-selected={activeTab === id} tabIndex={activeTab === id ? 0 : -1} onClick={() => (id === "income" || id === "history" ? openHistory(id) : setTab(id))}>
             {label}
         </button>
     );
@@ -264,11 +255,12 @@ export function WorkspaceWalletModal({
         setTab("redeem");
         document.getElementById(`${panelId}-redeem`)?.focus();
     };
-    const productsError = productQuery.isError && !preview ? (
-        <div className="workspace-wallet-content wallet-shop-membership">
-            <Alert type="error" title={t("account.wallet.configLoadFailed")} description={productQuery.error.message} action={<Button onClick={() => void productQuery.refetch()}>{t("common.retry")}</Button>} />
-        </div>
-    ) : null;
+    const productsError =
+        productQuery.isError && !preview ? (
+            <div className="workspace-wallet-content wallet-shop-membership">
+                <Alert type="error" title={t("account.wallet.configLoadFailed")} description={productQuery.error.message} action={<Button onClick={() => void productQuery.refetch()}>{t("common.retry")}</Button>} />
+            </div>
+        ) : null;
 
     const topupPanel = (
         <WalletTopupPanel
@@ -356,7 +348,8 @@ export function WorkspaceWalletModal({
                             ) : null}
                             <button
                                 type="button"
-                                className="workspace-wallet-balance is-storage" aria-pressed={activeTab === "storage"}
+                                className="workspace-wallet-balance is-storage"
+                                aria-pressed={activeTab === "storage"}
                                 aria-label={storageQuery.isError ? t("account.layout.storage.retryLabel") : t("account.wallet.viewStorage")}
                                 onClick={() => (storageQuery.isError ? void storageQuery.refetch() : setTab("storage"))}
                             >
@@ -440,67 +433,74 @@ export function WorkspaceWalletModal({
                         <div className="workspace-wallet-actions" role="presentation">
                             {tabButton("storage", t("account.wallet.storage"))}
                             {tabButton("orders", t("account.payment.ordersTitle"))}
-                            {creditsEnabled && <>
-                                {tabButton("redeem", t("account.wallet.tabRedeem"))}
-                                {tabButton("income", t("account.wallet.tabIncome"))}
-                                {tabButton("history", t("account.wallet.tabHistory"))}
-                            </>}
+                            {creditsEnabled && (
+                                <>
+                                    {tabButton("redeem", t("account.wallet.tabRedeem"))}
+                                    {tabButton("income", t("account.wallet.tabIncome"))}
+                                    {tabButton("history", t("account.wallet.tabHistory"))}
+                                </>
+                            )}
                         </div>
                     </div>
                     <div className="workspace-wallet-panel" role="tabpanel" id={panelId} aria-labelledby={`${panelId}-${activeTab}`}>
-
-                    {activeTab === "membership" ? (
-                        (preview?.membership ?? (
-                            <>
-                                <WalletMembershipPanel
-                                    membership={subscription}
-                                    onManage={() => {
-                                        onClose();
-                                        navigate("/membership");
-                                    }}
-                                />
-                                {membershipSales && productsError ? productsError : membershipSales && (categoryProducts.length > 0 || productQuery.isPending) ? topupPanel : membership.data?.periods.length ? <MembershipSchedule state={membership.data} /> : null}
-                            </>
-                        ))
-                    ) : activeTab === "unlimited" ? (
-                        <div className="workspace-wallet-content">
-                            <div className="workspace-wallet-shop-empty">
-                                <Infinity size={27} aria-hidden />
-                                <p>{t("account.wallet.shop.noUnlimited")}</p>
-                            </div>
-                        </div>
-                    ) : activeTab === "topup" || activeTab === "storage" ? (
-                        productsError ?? topupPanel
-                    ) : preview ? (
-                        <div className="workspace-wallet-content">
-                            <div className="workspace-wallet-shop-empty">
-                                <p>{t("account.wallet.shop.previewAccount")}</p>
-                            </div>
-                        </div>
-                    ) : activeTab === "orders" ? (
-                        <PaymentOrdersPanel onOpen={(id) => void payment.showOrder(id)} />
-                    ) : activeTab === "redeem" ? (
-                        <div className="workspace-wallet-content is-redeem">
-                            <section className="workspace-wallet-section is-redeem">
-                                <div className="workspace-wallet-section-heading">
-                                    <div>
-                                        <h3>{t("account.wallet.redeemTitle")}</h3>
-                                        <p>
-                                            {t("account.wallet.redeemDescription")}
-                                            {redeemPurchaseUrl ? (
-                                                <a className="workspace-wallet-redeem-link" href={redeemPurchaseUrl} target="_blank" rel="noopener noreferrer">
-                                                    {t("account.wallet.redeemGet")}
-                                                </a>
-                                            ) : null}
-                                        </p>
-                                    </div>
-                                    <div className="workspace-wallet-redeem-row">
-                                        <Input size="large" value={code} maxLength={32} placeholder={t("account.wallet.redeemPlaceholder")} onChange={(event) => setCode(event.target.value.replace(/\s/g, ""))} onPressEnter={() => void redeem()} />
-                                        <Button size="large" loading={redeeming} disabled={code.trim().length !== 32} onClick={() => void redeem()}>
-                                            {t("account.wallet.redeemSubmit")}
-                                        </Button>
-                                    </div>
+                        {activeTab === "membership" ? (
+                            (preview?.membership ?? (
+                                <>
+                                    <WalletMembershipPanel
+                                        membership={subscription}
+                                        onManage={() => {
+                                            onClose();
+                                            navigate("/membership");
+                                        }}
+                                    />
+                                    {membershipSales && productsError ? (
+                                        productsError
+                                    ) : membershipSales && (categoryProducts.length > 0 || productQuery.isPending) ? (
+                                        topupPanel
+                                    ) : membership.data?.periods.length ? (
+                                        <MembershipSchedule state={membership.data} />
+                                    ) : null}
+                                </>
+                            ))
+                        ) : activeTab === "unlimited" ? (
+                            <div className="workspace-wallet-content">
+                                <div className="workspace-wallet-shop-empty">
+                                    <Infinity size={27} aria-hidden />
+                                    <p>{t("account.wallet.shop.noUnlimited")}</p>
                                 </div>
+                            </div>
+                        ) : activeTab === "topup" || activeTab === "storage" ? (
+                            (productsError ?? topupPanel)
+                        ) : preview ? (
+                            <div className="workspace-wallet-content">
+                                <div className="workspace-wallet-shop-empty">
+                                    <p>{t("account.wallet.shop.previewAccount")}</p>
+                                </div>
+                            </div>
+                        ) : activeTab === "orders" ? (
+                            <PaymentOrdersPanel onOpen={(id) => void payment.showOrder(id)} />
+                        ) : activeTab === "redeem" ? (
+                            <div className="workspace-wallet-content is-redeem">
+                                <section className="workspace-wallet-section is-redeem">
+                                    <div className="workspace-wallet-section-heading">
+                                        <div>
+                                            <h3>{t("account.wallet.redeemTitle")}</h3>
+                                            <p>
+                                                {t("account.wallet.redeemDescription")}
+                                                {redeemPurchaseUrl ? (
+                                                    <a className="workspace-wallet-redeem-link" href={redeemPurchaseUrl} target="_blank" rel="noopener noreferrer">
+                                                        {t("account.wallet.redeemGet")}
+                                                    </a>
+                                                ) : null}
+                                            </p>
+                                        </div>
+                                        <div className="workspace-wallet-redeem-row">
+                                            <Input size="large" value={code} maxLength={32} placeholder={t("account.wallet.redeemPlaceholder")} onChange={(event) => setCode(event.target.value.replace(/\s/g, ""))} onPressEnter={() => void redeem()} />
+                                            <Button size="large" loading={redeeming} disabled={code.trim().length !== 32} onClick={() => void redeem()}>
+                                                {t("account.wallet.redeemSubmit")}
+                                            </Button>
+                                        </div>
+                                    </div>
                                 </section>
                             </div>
                         ) : (

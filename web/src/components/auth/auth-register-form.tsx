@@ -3,7 +3,7 @@ import { App, Button, Checkbox, Input } from "antd";
 import { Info, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { assertActiveAuthSession, clearReferralCode, readReferralCode } from "@/lib/auth-entry";
+import { REFERRAL_CODE_LENGTH, assertActiveAuthSession, formatReferralCodeInput, isValidReferralCode, clearReferralCode, readReferralCode } from "@/lib/auth-entry";
 import { getAuthSession, invalidateAuthSessionCache, register } from "@/services/api/auth";
 import { ApiError } from "@/services/api/request";
 import { emptyVerification, registrationVerificationRequired, verificationMethods, type VerificationMethod } from "@/services/api/verification";
@@ -29,7 +29,9 @@ export function AuthRegisterForm({ settings, settingsFailed, onReloadSettings, o
     const [createdUserId, setCreatedUserId] = useState("");
     const recoveryNoticeRef = useRef<HTMLSpanElement>(null);
     const [retryCountdown, setRetryCountdown] = useState(0);
-    const [referralCode] = useState(readReferralCode);
+    const [referralCode, setReferralCode] = useState(readReferralCode);
+    const normalizedReferralCode = formatReferralCodeInput(referralCode);
+    const referralCodeInvalid = Boolean(normalizedReferralCode && !isValidReferralCode(normalizedReferralCode));
     const agreement = useAuthAgreement(settings);
     const canRegister = Boolean(settings && (settings.firstUser || settings.registrationEnabled));
     const verificationRequired = Boolean(settings && !settings.firstUser && (registrationVerificationRequired(settings) || settings.smsRegistration || settings.smsAndEmailRegistration));
@@ -58,7 +60,17 @@ export function AuthRegisterForm({ settings, settingsFailed, onReloadSettings, o
             if (!expectedUserId) {
                 if (password !== confirmPassword) throw new Error(t("auth.register.mismatch"));
                 if (verificationRequired && !verification.ticket) throw new Error(t("auth.register.needCode"));
-                const result = await captcha.run((proof) => register({ username: username.trim(), password, ...(verificationRequired ? verification : {}), ...(showEmail ? { email: email.trim() } : {}), acceptedTerms: agreementAccepted, ...(referralCode ? { referralCode } : {}), ...proof }));
+                const result = await captcha.run((proof) =>
+                    register({
+                        username: username.trim(),
+                        password,
+                        ...(verificationRequired ? verification : {}),
+                        ...(showEmail ? { email: email.trim() } : {}),
+                        acceptedTerms: agreementAccepted,
+                        ...(!settings?.firstUser && normalizedReferralCode && !referralCodeInvalid ? { referralCode: normalizedReferralCode } : {}),
+                        ...proof,
+                    }),
+                );
                 expectedUserId = result.user.id;
                 setCreatedUserId(expectedUserId);
                 clearReferralCode();
@@ -108,6 +120,27 @@ export function AuthRegisterForm({ settings, settingsFailed, onReloadSettings, o
                 {showEmail ? <Input size="large" type="email" value={email} onChange={(event) => setEmail(event.target.value)} aria-label={t("auth.verification.email")} placeholder={t("auth.login.emailRequiredPlaceholder")} autoComplete="email" required disabled={submitting || blocked} /> : null}
                 {methods.length > 1 ? <AuthTabs id={tabsId} label={t("auth.register.method")} items={methods.map((value) => ({ value, label: value === "sms" ? t("auth.register.smsTab") : t("auth.register.emailTab") }))} value={method} disabled={submitting} onChange={(value) => { setChosenMethod(value); setVerification({ ...emptyVerification }); }} /> : null}
                 {method ? <VerificationFields key={method} purpose="register" method={method} value={verification} onChange={setVerification} captcha={captcha} disabled={submitting || blocked} /> : null}
+                {!settings?.firstUser ? (
+                    <>
+                        <Input
+                            size="large"
+                            allowClear
+                            value={referralCode}
+                            maxLength={REFERRAL_CODE_LENGTH}
+                            onChange={(event) => setReferralCode(formatReferralCodeInput(event.target.value))}
+                            aria-label={t("auth.register.referralCode")}
+                            placeholder={t("auth.register.referralCodePlaceholder")}
+                            autoComplete="off"
+                            disabled={submitting || blocked}
+                            status={referralCodeInvalid ? "warning" : undefined}
+                        />
+                        {referralCodeInvalid ? (
+                            <span className="auth-turnstile-status" role="note">
+                                {t("auth.register.referralCodeInvalidHint")}
+                            </span>
+                        ) : null}
+                    </>
+                ) : null}
             </div>
             {captcha.widget}
             {settings ? <div className="auth-agreement-row" data-accepted={agreementAccepted ? "true" : "false"}><Checkbox checked={agreementAccepted} onChange={(event) => setAgreementAccepted(event.target.checked)}><span className="auth-agreement-label">{t("auth.register.agree")}</span></Checkbox><button type="button" className="auth-agreement-link" onClick={() => setAgreementOpen(true)}>《{agreement.title}》</button></div> : null}

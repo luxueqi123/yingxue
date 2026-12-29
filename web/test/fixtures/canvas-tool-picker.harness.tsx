@@ -50,6 +50,26 @@ async function render(tool: CanvasTool) {
     useAssetStore.setState({ assets: [] });
     requests.length = 0;
     apiClient.defaults.adapter = async (config) => {
+        // Lazy thumbnails may resolve during any interaction; only a display read of the fixture is allowed.
+        if (config.method === "post" && config.url === "/resources/access") {
+            const batch = JSON.parse(config.data) as { resourceId: string; purpose: string; variant: string }[];
+            if (batch.length && batch.every(({ resourceId, purpose, variant }) => resourceId === "clip" && purpose === "display" && ["thumbnail", "playback", "original"].includes(variant))) {
+                const items = batch.map(({ resourceId, variant }) => ({
+                    resourceId,
+                    access: {
+                        resourceId,
+                        requestedVariant: variant,
+                        actualVariant: variant,
+                        delivery: "platform-local",
+                        url: "/clip.mp4",
+                        issuedAt: new Date().toISOString(),
+                        refreshAt: new Date(Date.now() + 60_000).toISOString(),
+                        revision: "fixture",
+                    },
+                }));
+                return { config, status: 200, statusText: "OK", headers: {}, data: { code: 0, data: { items } } };
+            }
+        }
         requests.push(`${config.method} ${config.url} ${config.params?.kind}`);
         const asset = {
             id: "remote&1",
@@ -169,7 +189,8 @@ test.each(["click", "drop", "failure"])("人物图上传只有素材云同步成
             Object.defineProperty(input, "files", { configurable: true, value: [file] });
             input.dispatchEvent(new Event("change", { bubbles: true }));
         }
-        await Bun.sleep(30);
+        const deadline = Date.now() + 2_000;
+        while (saved.mock.calls.length === 0 && Date.now() < deadline) await Bun.sleep(10);
     });
     expect(saved, document.querySelector(".asset-picker-footer-error")?.textContent ?? "").toHaveBeenCalledTimes(1);
     expect(router.state.location.pathname).toBe("/");

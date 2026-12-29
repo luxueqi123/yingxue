@@ -1,27 +1,28 @@
+import type { InterfaceMessageKey } from "@/lib/interface-locale";
 import { storyboardRowVideoPrompt } from "@/lib/canvas/canvas-project-domain";
 import { CanvasNodeType, type CanvasNodeData, type StoryboardColumn, type StoryboardRow } from "@/types/canvas";
 
 export const STORYBOARD_READING_COLUMNS: StoryboardColumn[] = ["shotNumber", "plotDescription", "dialogue", "assets"];
-export const STORYBOARD_COLUMN_OPTIONS: Array<{ label: string; value: StoryboardColumn }> = [
-    { label: "镜头", value: "shotNumber" },
-    { label: "时长", value: "durationSeconds" },
-    { label: "画面描述", value: "plotDescription" },
-    { label: "台词/旁白", value: "dialogue" },
-    { label: "镜头意图", value: "narrativeIntent" },
-    { label: "观众视点", value: "viewerPOV" },
-    { label: "表演调度", value: "performanceBlocking" },
-    { label: "景别", value: "shotSize" },
-    { label: "情绪", value: "emotion" },
-    { label: "光影氛围", value: "lightingAndAtmosphere" },
-    { label: "音效", value: "audioEffects" },
-    { label: "镜头设计", value: "camera" },
-    { label: "运镜", value: "motion" },
-    { label: "时间节拍", value: "timeBeats" },
-    { label: "图片提示词", value: "imageGenerationPrompt" },
-    { label: "视频提示词", value: "videoMotionPrompt" },
-    { label: "关联资产", value: "assets" },
-    { label: "连续性出口", value: "continuityOut" },
-    { label: "负面要求", value: "negativePrompt" },
+export const STORYBOARD_COLUMN_OPTIONS: Array<{ labelKey: InterfaceMessageKey; value: StoryboardColumn }> = [
+    { labelKey: "canvasUi.shot", value: "shotNumber" },
+    { labelKey: "canvasScriptUi092", value: "durationSeconds" },
+    { labelKey: "canvasScriptUi093", value: "plotDescription" },
+    { labelKey: "canvasScriptUi094", value: "dialogue" },
+    { labelKey: "canvasScriptUi095", value: "narrativeIntent" },
+    { labelKey: "canvasScriptUi096", value: "viewerPOV" },
+    { labelKey: "canvasScriptUi097", value: "performanceBlocking" },
+    { labelKey: "canvasScriptUi102", value: "shotSize" },
+    { labelKey: "canvasScriptUi103", value: "emotion" },
+    { labelKey: "canvasScriptUi104", value: "lightingAndAtmosphere" },
+    { labelKey: "canvasScriptUi105", value: "audioEffects" },
+    { labelKey: "canvasScriptUi106", value: "camera" },
+    { labelKey: "canvasScriptUi107", value: "motion" },
+    { labelKey: "canvasScriptUi108", value: "timeBeats" },
+    { labelKey: "canvasScriptUi109", value: "imageGenerationPrompt" },
+    { labelKey: "canvasScriptUi110", value: "videoMotionPrompt" },
+    { labelKey: "canvasScriptUi111", value: "assets" },
+    { labelKey: "canvasScriptUi112", value: "continuityOut" },
+    { labelKey: "canvasScriptUi113", value: "negativePrompt" },
 ];
 
 export function storyboardReadingColumns(columns?: StoryboardColumn[]) {

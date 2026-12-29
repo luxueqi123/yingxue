@@ -467,7 +467,7 @@ export const nodeHoverToolbarTools: ToolDefinition[] = [
         icon: <History className="size-3.5" />,
         defaultVisible: true,
         defaultOrder: 147,
-        nodeToolbar: { group: "workspace", order: 10, section: (ctx) => toolText(ctx, "nodeTools.versionGroup"), description: (ctx) => toolText(ctx, "nodeTools.versionHint") },
+        nodeToolbar: { group: (ctx) => (hasImage(ctx) ? "more" : "workspace"), order: 10, section: (ctx) => toolText(ctx, "nodeTools.versionGroup"), description: (ctx) => toolText(ctx, "nodeTools.versionHint") },
         // 只有一个版本时没有可回看的内容，不占工具条位置。
         applicable: (ctx) => Boolean(ctx.handlers.onNodeVersions) && hasMediaVersionHistory(ctx.node),
         run: (ctx) => ctx.handlers.onNodeVersions?.(ctx.node!),

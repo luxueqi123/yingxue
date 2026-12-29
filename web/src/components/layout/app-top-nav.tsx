@@ -49,7 +49,6 @@ export function AppWorkspaceShell({ children }: { children: ReactNode }) {
     const effectiveSidebarCollapsed = !mobileViewport && desktopSidebarCollapsed;
     const mobileDrawerOpen = mobileViewport && mobileSidebarExpanded && !hideChrome;
 
-
     useEffect(() => {
         const viewport = window.matchMedia("(max-width: 1023px)");
         const update = () => setMobileViewport(viewport.matches);
@@ -134,7 +133,16 @@ export function AppWorkspaceShell({ children }: { children: ReactNode }) {
     return (
         <>
             <WorkspaceTopBarExtensionProvider onOpenPalette={() => setPaletteOpen(true)}>
-                <div className={cn("app-workspace-shell flex h-dvh min-h-0 w-full flex-col overflow-hidden", effectiveSidebarCollapsed && "is-sidebar-collapsed", ltvHome && "is-ltv-home", spatialWorkbench && "is-spatial", creationWorkspace && "is-creation-workspace", studioAurora && "is-studio-aurora")}>
+                <div
+                    className={cn(
+                        "app-workspace-shell flex h-dvh min-h-0 w-full flex-col overflow-hidden",
+                        effectiveSidebarCollapsed && "is-sidebar-collapsed",
+                        ltvHome && "is-ltv-home",
+                        spatialWorkbench && "is-spatial",
+                        creationWorkspace && "is-creation-workspace",
+                        studioAurora && "is-studio-aurora",
+                    )}
+                >
                     {mobileDrawerOpen ? <button type="button" tabIndex={-1} className="app-workspace-sidebar-scrim lg:hidden" aria-label={t("collapse")} onClick={() => setMobileSidebarExpanded(false)} /> : null}
 
                     {showGlobalTopBar ? <BannerAnnouncementsSlider /> : null}
@@ -167,7 +175,14 @@ export function AppWorkspaceShell({ children }: { children: ReactNode }) {
 
                         <div inert={mobileDrawerOpen} className="app-workspace-stage relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                             {showGlobalTopBar ? <WorkspaceTopBar sidebarOpen={mobileViewport ? mobileSidebarExpanded : !effectiveSidebarCollapsed} onToggleSidebar={toggleSidebar} /> : null}
-                            {signedIn && !teamWorkspace && pathname !== "/projects/new" && !pathname.startsWith("/dramas/") ? <Suspense fallback={null}><ModelSetupGuide compact={showGlobalTopBar && (mobileViewport || !creationWorkspace)} hidden={episodeCut || pathname === "/login" || pathname === "/register" || pathname.startsWith("/admin") || pathname.startsWith("/teams")} /></Suspense> : null}
+                            {signedIn && !teamWorkspace && pathname !== "/projects/new" && !pathname.startsWith("/dramas/") ? (
+                                <Suspense fallback={null}>
+                                    <ModelSetupGuide
+                                        compact={showGlobalTopBar && (mobileViewport || !creationWorkspace)}
+                                        hidden={episodeCut || pathname === "/login" || pathname === "/register" || pathname.startsWith("/admin") || pathname.startsWith("/teams")}
+                                    />
+                                </Suspense>
+                            ) : null}
                             <div className={cn("relative z-10 min-h-0 min-w-0 flex-1 overflow-hidden", showGlobalTopBar && "workspace-route-content")}>{children}</div>
                         </div>
                     </div>

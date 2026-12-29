@@ -708,8 +708,15 @@ function EcommerceWorkspace({ scope }: { scope: string }) {
         }
     }, [plan, tasks, session]);
 
+    // Task creation and the following server save may finish after the next prompt or image drop.
+    // Keep the server snapshot immutable, but merge its receipt into the live draft and local checkpoint.
+    function withTaskReceipt(current: EcommerceDraft, submitted: EcommerceDraft, receipt: EcommerceDraft): EcommerceDraft {
+        if (composerFingerprint(current) === composerFingerprint(submitted)) return receipt;
+        return { ...current, directionsTaskId: receipt.directionsTaskId, planningTaskId: receipt.planningTaskId };
+    }
+
     const save = useCallback(
-        async (nextDraft: EcommerceDraft, nextPlan: EcommercePlan | null, owner = session, options?: { advanceRound?: boolean }) => {
+        async (nextDraft: EcommerceDraft, nextPlan: EcommercePlan | null, owner = session, options?: { advanceRound?: boolean; submitted?: EcommerceDraft }) => {
             nextDraft = { ...nextDraft, creativeOptions: normalizeCreativeOptions(nextDraft) };
             const hasHistory = Boolean(nextPlan?.previousImages?.length);
             // A brand-new session may already know this server supports rounds
@@ -724,7 +731,8 @@ function EcommerceWorkspace({ scope }: { scope: string }) {
             const cached = peekEcommerceWorkspace(scope);
             if (cached?.sessionId === owner.id || isCurrent(owner)) {
                 setEcommerceActiveProject(scope, saved.id);
-                void writeEcommerceWorkspace(scope, { sessionId: owner.id, project: saved, draft: nextDraft, plan: nextPlan, creationMode: cached?.creationMode || creationMode, autoGenerate: cached?.autoGenerate ?? autoGenerate }).catch(() => {
+                const checkpoint = options?.submitted && isCurrent(owner) ? withTaskReceipt(draftRef.current, options.submitted, nextDraft) : nextDraft;
+                void writeEcommerceWorkspace(scope, { sessionId: owner.id, project: saved, draft: checkpoint, plan: nextPlan, creationMode: cached?.creationMode || creationMode, autoGenerate: cached?.autoGenerate ?? autoGenerate }).catch(() => {
                     if (isCurrent(owner)) setCacheError("服务端已保存，本机草稿缓存失败");
                 });
             }
@@ -754,10 +762,8 @@ function EcommerceWorkspace({ scope }: { scope: string }) {
             // Keep prior results in this project's canvas when saving the next round.
             const nextDraft = { ...draft, planningTaskId: undefined };
             const previousPlan = archiveCommercePlan(plan, owner.project ? projectDraft(owner.project) : undefined);
-            const saved = await save(nextDraft, previousPlan, owner, { advanceRound: true });
+            await save(nextDraft, previousPlan, owner, { advanceRound: true });
             if (!isCurrent(owner)) return;
-            projectRef.current = saved;
-            setProject(saved);
             draftRef.current = nextDraft;
             setDraft(nextDraft);
             setPlan(previousPlan);
@@ -765,13 +771,6 @@ function EcommerceWorkspace({ scope }: { scope: string }) {
             setPlanningTask(undefined);
             setPlanningSaveError(false);
             autoStartRef.current = false;
-            setEcommerceActiveProject(scope, saved.id);
-            await writeEcommerceWorkspace(scope, { sessionId: owner.id, project: saved, draft: nextDraft, plan: previousPlan, creationMode, autoGenerate }).catch(() => setCacheError("服务端已保存，本机草稿缓存失败"));
-            if (!isCurrent(owner)) return;
-            const params = new URLSearchParams({ project: saved.id });
-            if (sourceCanvasId) params.set("canvas", sourceCanvasId);
-            if (sourceAgentNodeId) params.set("agentNode", sourceAgentNodeId);
-            navigate(`/ecommerce?${params.toString()}`, { replace: true });
             setStage("新配置已保存，原有图片保留在当前画布");
             message.success("草稿已保存，原有图片保留在当前画布");
         } catch (cause) {
@@ -1185,7 +1184,7 @@ function EcommerceWorkspace({ scope }: { scope: string }) {
                 await writeEcommerceWorkspace(scope, {
                     sessionId: cached?.project?.id === destination.id ? cached.sessionId : owner.id,
                     project: destination,
-                    draft: nextDraft,
+                    draft: isCurrent(owner) ? withTaskReceipt(draftRef.current, draft, nextDraft) : nextDraft,
                     plan: existingPlan,
                     creationMode,
                     autoGenerate,
@@ -1194,11 +1193,11 @@ function EcommerceWorkspace({ scope }: { scope: string }) {
                     if (isCurrent(owner)) setCacheError("本机缓存失败，服务端任务回执已保留");
                 });
             }
-            await save(nextDraft, existingPlan, owner);
+            await save(nextDraft, existingPlan, owner, { submitted: draft });
             if (isCurrent(owner)) {
                 setPlan(existingPlan);
                 stylePickerPendingRef.current = !followup;
-                setDraft(nextDraft);
+                setDraft((current) => withTaskReceipt(current, draft, nextDraft));
                 setChosenDirection(null);
                 setDirectionsTask(task);
                 if (!followup) clearSubmittedComposer(snapshot);
@@ -1384,15 +1383,21 @@ function EcommerceWorkspace({ scope }: { scope: string }) {
             setEcommercePlanningReceipt(scope, destination.id, task.id);
             sessionStorage.setItem(`ecommerce-composer-submitted:${scope}:${destination.id}`, composerFingerprint(resolvedDraft));
             if (peekEcommerceWorkspace(scope)?.sessionId === owner.id || isCurrent(owner)) {
-                void writeEcommerceWorkspace(scope, { sessionId: owner.id, project: destination, draft: nextDraft, plan: previousPlan, creationMode: "ai", autoGenerate: Boolean(selectedDirection) || autoGenerate, submittedDraft: resolvedDraft }).catch(
-                    () => {
-                        if (isCurrent(owner)) setCacheError("本机缓存失败，任务回执已保留，请保存草稿");
-                    },
-                );
+                void writeEcommerceWorkspace(scope, {
+                    sessionId: owner.id,
+                    project: destination,
+                    draft: isCurrent(owner) ? withTaskReceipt(draftRef.current, draft, nextDraft) : nextDraft,
+                    plan: previousPlan,
+                    creationMode: "ai",
+                    autoGenerate: Boolean(selectedDirection) || autoGenerate,
+                    submittedDraft: resolvedDraft,
+                }).catch(() => {
+                    if (isCurrent(owner)) setCacheError("本机缓存失败，任务回执已保留，请保存草稿");
+                });
             }
-            await save(nextDraft, previousPlan, owner);
+            await save(nextDraft, previousPlan, owner, { submitted: draft });
             if (isCurrent(owner)) {
-                setDraft(nextDraft);
+                setDraft((current) => withTaskReceipt(current, draft, nextDraft));
                 setPlan(previousPlan);
                 setPlanningTask(task);
                 clearSubmittedComposer(resolvedDraft);

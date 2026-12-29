@@ -1,7 +1,7 @@
 import { CanvasInteractionContext } from "@/components/canvas/canvas-interaction-preferences";
 import { useCanvasInteractionPreferences } from "@/components/canvas/canvas-interaction-preferences";
 import { canvasNavigableNodes } from "@/lib/canvas/canvas-content-fit";
-import { getCanvasNodesBounds } from "@/lib/canvas/canvas-viewport";
+import { getCanvasNodesBounds, viewportForBounds } from "@/lib/canvas/canvas-viewport";
 import { arrangeViewportForBounds } from "@/lib/canvas/canvas-node-arrangement";
 import { workspacePath, workspaceTeamId } from "@/lib/workspace-routes";
 import { useCanvasTransferAccess } from "@/hooks/use-canvas-transfer-access";
@@ -3656,6 +3656,13 @@ function InfiniteCanvasPage() {
                         {!focusMode ? (
                             <CanvasTopBar
                                 projectHeading={projectHeading}
+                                versionsOpen={versions.open}
+                                onToggleVersions={() => {
+                                    closeAgent();
+                                    versions.toggle();
+                                }}
+                                mediaPerformanceMode={mediaPerformanceMode}
+                                onMediaPerformanceModeChange={setMediaPerformanceMode}
                                 view={canvasView}
                                 onViewChange={changeCanvasView}
                                 onImportLibTV={() => setLibTVImportOpen(true)}

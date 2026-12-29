@@ -28223,8 +28223,6 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
     flex: none;
     overflow: visible;
     padding-inline: 20px !important;
-    border-bottom: var(--stroke-1) solid var(--user-border) !important;
-    background: color-mix(in srgb, var(--user-page-bg) 92%, transparent) !important;
     color: var(--user-ink) !important;
 }
 .app-user-workspace .app-workspace-topbar-breadcrumb {

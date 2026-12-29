@@ -85,7 +85,10 @@ test("login defaults to account or phone plus password and never registers",asyn
     expect(document.querySelector('input[autocomplete="new-password"]')).toBeNull();
     await fill("账号 / 手机号 / 邮箱","13800138000");await fill("密码","test-password-42");
     await act(async()=>document.querySelector("form")!.dispatchEvent(new dom.Event("submit",{bubbles:true,cancelable:true})));await settle();
-    expect(post.mock.calls[0]).toEqual(["/auth/login",{username:"13800138000",password:"test-password-42"}]);
+    expect(post).not.toHaveBeenCalled();
+    await act(async()=>document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+    await act(async()=>document.querySelector("form")!.dispatchEvent(new dom.Event("submit",{bubbles:true,cancelable:true})));await settle();
+    expect(post.mock.calls[0]).toEqual(["/auth/login",{username:"13800138000",password:"test-password-42",acceptedTerms:true},{session:"public"}]);
     expect(document.body.textContent).not.toContain("登录 / 注册");
 });
 test("registration closure retains existing SMS login without asking for signup",async()=>{

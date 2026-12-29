@@ -41,11 +41,11 @@ test("stored image and video poster resolve independently while the original pro
         const editor = host.querySelector<HTMLElement>('[contenteditable="true"]')!;
         expect(editor).not.toBeNull();
         expect([...editor.querySelectorAll("img")].map((image) => image.src)).toEqual([
-            "https://media.example.test/resource%3Acomposer-image.png",
-            "https://media.example.test/resource%3Acomposer-poster.png",
+            "http://localhost/api/resources/composer-image/file?variant=thumbnail",
+            "http://localhost/api/resources/composer-poster/file?variant=thumbnail",
         ]);
-        expect(resourceKeys).toContain("resource:composer-image");
-        expect(resourceKeys).toContain("resource:composer-poster");
+        expect(resourceKeys).not.toContain("resource:composer-image");
+        expect(resourceKeys).not.toContain("resource:composer-poster");
         expect(resourceKeys).not.toContain("resource:composer-film");
         expect(editor.querySelector("video")).toBeNull();
         expect(serializeEditableValue(editor)).toBe(prompt);
@@ -101,8 +101,8 @@ test("one pending drawing does not hold back ready previews or video frame selec
         await act(async () => root.render(<CanvasConfigComposer canvasId="independent-previews" nodeId="config" inputs={inputs} generationMode="video" value={prompt} onChange={(next) => { writes.push(next); }} onMetadataChange={(patch) => { frameChanges.push(patch); }} onClose={() => {}} />));
         const editor = host.querySelector<HTMLElement>('[contenteditable="true"]')!;
         expect([...editor.querySelectorAll("img")].map((image) => image.src)).toEqual([
-            "https://media.example.test/resource%3Aindependent-image.png",
-            "https://media.example.test/resource%3Aindependent-poster.png",
+            "http://localhost/api/resources/independent-image/file?variant=thumbnail",
+            "http://localhost/api/resources/independent-poster/file?variant=thumbnail",
         ]);
         expect(drawingPending.has("independent-previews")).toBe(true);
         const frameButton = host.querySelector<HTMLButtonElement>('button[title="首帧"]');

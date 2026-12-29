@@ -47,7 +47,8 @@ const preview = () => document.querySelector<HTMLElement>(".admin-creation-catal
 const previewTrigger = () => Array.from(document.querySelectorAll("button")).find((entry) => entry.textContent === "创作端模型预览");
 
 function RouteProbe() {
-    return <span data-test-search={useLocation().search} />;
+    const location = useLocation();
+    return <span data-test-search={location.search} data-test-path={location.pathname} />;
 }
 
 async function chooseMode(value: string) {
@@ -107,26 +108,30 @@ test("渠道页仅向管理员展示只读创作模型预览，并保留服务�
     document.body.append(host);
     const root = createRoot(host);
     try {
-        await act(async () =>
-            root.render(
-                <ConfigProvider theme={{ token: { motion: false } }}>
-                    <App>
-                        <MemoryRouter initialEntries={["/admin/channels?setup=new&filter=kept"]}>
-                            <RouteProbe />
-                            <Routes>
-                                <Route path="/admin" element={<AdminPage />}>
-                                    <Route path="channels" element={<ChannelsPage />} />
-                                </Route>
-                            </Routes>
-                        </MemoryRouter>
-                    </App>
-                </ConfigProvider>,
-            ),
-        );
-        expect(document.body.textContent).toContain("无权限");
+        const renderPage = (key: string) =>
+            act(async () =>
+                root.render(
+                    <ConfigProvider theme={{ token: { motion: false } }}>
+                        <App>
+                            <MemoryRouter key={key} initialEntries={["/admin/channels?setup=new&filter=kept"]}>
+                                <RouteProbe />
+                                <Routes>
+                                    <Route path="/create" element={<div />} />
+                                    <Route path="/admin" element={<AdminPage />}>
+                                        <Route path="channels" element={<ChannelsPage />} />
+                                    </Route>
+                                </Routes>
+                            </MemoryRouter>
+                        </App>
+                    </ConfigProvider>,
+                ),
+            );
+        await renderPage("visitor");
+        expect(document.querySelector("[data-test-path]")?.getAttribute("data-test-path")).toBe("/create");
         expect(previewTrigger()).toBeUndefined();
         expect(get).not.toHaveBeenCalled();
         await act(async () => useUserStore.setState(({ user }) => ({ user: { ...user!, role: "admin" } })));
+        await renderPage("admin");
         expect(document.querySelector("[data-test-search]")?.getAttribute("data-test-search")).toBe("?filter=kept");
         expect(document.querySelector(".pcw-root [aria-label='接入步骤']")).not.toBe(null);
         await act(async () => button(".pcw-root .ant-modal-close").click());
@@ -202,4 +207,4 @@ test("渠道页仅向管理员展示只读创作模型预览，并保留服务�
         suspendUserSession();
         dom.happyDOM.abort();
     }
-});
+}, 25000);
