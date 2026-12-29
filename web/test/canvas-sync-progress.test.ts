@@ -169,7 +169,7 @@ writeFileSync(join(dir, "journal.ts"), `
 import * as owner from "./journal-owner";
 import { clearJournalDatabase } from "./journal-database";
 import { fixture } from "./dependencies";
-export { CanvasMutationJournalBusyError } from "./journal-owner";
+export { CanvasMutationJournalBusyError, clearDeletedCanvasJournal } from "./journal-owner";
 export { clearJournalDatabase };
 export async function readCanvasMutationJournal(scope) {
     const entries = await owner.readCanvasMutationJournal(scope);

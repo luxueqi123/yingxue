@@ -35,7 +35,7 @@ import { canonicalGenerationMetadata, nodeGenerationPrompt } from "@/lib/canvas/
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
 import { workflowProviderPluginEnabled } from "@/lib/plugins/builtin/workflows";
 import { usePluginStore } from "@/stores/use-plugin-store";
-import type { CanvasGenerationMode, CanvasNodeData, CanvasNodeMetadata, CanvasWorkspaceMode, CanvasVideoEditOperation } from "@/types/canvas";
+import type { CanvasGenerationMode, CanvasNodeData, CanvasNodeMetadata, CanvasWorkspaceMode } from "@/types/canvas";
 import { Select } from "@/components/ui/base/select";
 import { mediaSettingIssues, resolvedMediaConfig } from "@/lib/media-settings";
 type CanvasConfigNodePanelProps = {
@@ -388,13 +388,6 @@ export function CanvasConfigNodePanel({ node, isRunning, inputSummary, onConfigC
             </Button>
         </div>
     );
-}
-function defaultVideoOperation(inputSummary: CanvasConfigNodePanelProps["inputSummary"]): CanvasVideoEditOperation {
-    const visualInputCount = inputSummary.imageCount + inputSummary.characterCount;
-    if (inputSummary.audioCount > 0 && visualInputCount === 0 && inputSummary.videoCount === 0) return "audio_to_video";
-    if (inputSummary.videoCount > 0) return "extend";
-    if (visualInputCount > 0) return "image_to_video";
-    return "text_to_video";
 }
 export function WorkflowParameterControls({
     fields,

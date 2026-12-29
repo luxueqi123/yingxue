@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import localforage from "localforage";
 
 import { rebaseCanvasProjects } from "../src/lib/canvas/canvas-storage-revision";
@@ -20,6 +20,24 @@ import type { CanvasOperationsRequest } from "../src/services/api/user-data";
 import { useUserStore } from "../src/stores/use-user-store";
 import { CANVAS_HISTORY_STORE_KEY, useCanvasHistoryStore } from "../src/stores/canvas/use-canvas-history-store";
 import { repairMissingCanvasAssets } from "../src/services/canvas-asset-repair";
+
+const originalForage = { getItem: localforage.getItem, setItem: localforage.setItem, removeItem: localforage.removeItem, keys: localforage.keys };
+
+beforeEach(() => {
+    // Journal cleanup and recovery use removeItem/keys as well as the catalog's getItem/setItem.
+    const entries = new Map<string, unknown>();
+    localforage.getItem = (async (key: string) => entries.get(key) ?? null) as typeof localforage.getItem;
+    localforage.setItem = (async (key: string, value: unknown) => {
+        entries.set(key, value);
+        return value;
+    }) as typeof localforage.setItem;
+    localforage.removeItem = (async (key: string) => { entries.delete(key); }) as typeof localforage.removeItem;
+    localforage.keys = (async () => Array.from(entries.keys())) as typeof localforage.keys;
+});
+
+afterEach(() => {
+    Object.assign(localforage, originalForage);
+});
 
 test("creation recovery observes streaming text tasks after reload", () => {
     const conversations = [
@@ -107,7 +125,7 @@ function storedCanvasProject(id: string, title: string): CanvasProject {
     };
 }
 
-test("localforage catalog adapter propagates IndexedDB failures without touching localStorage", async () => {
+test("localforage catalog adapter propagates IndexedDB failures without using localStorage as a catalog fallback", async () => {
     const originalWindow = (globalThis as { window?: unknown }).window;
     const originalGetItem = localforage.getItem.bind(localforage);
     const originalSetItem = localforage.setItem.bind(localforage);
@@ -118,7 +136,7 @@ test("localforage catalog adapter propagates IndexedDB failures without touching
         value: {
             localStorage: {
                 getItem: (key: string) => {
-                    localStorageCalls.push(`get:${key}`);
+                if (key !== "infinite-canvas:active-user-scope") localStorageCalls.push(`get:${key}`);
                     return null;
                 },
                 setItem: (key: string) => {
@@ -182,8 +200,10 @@ test("Canvas flush rejects a failed catalog write and retries the retained C1 sn
         },
     });
     localforage.getItem = (async (key: string) => durableValues.get(key) ?? null) as typeof localforage.getItem;
+    localforage.removeItem = (async (key: string) => { durableValues.delete(key); }) as typeof localforage.removeItem;
+    localforage.keys = (async () => Array.from(durableValues.keys())) as typeof localforage.keys;
     localforage.setItem = (async (key: string, value: string) => {
-        if (failWrites) throw new Error("canvas catalog write failed");
+        if (failWrites && key.includes(CANVAS_STORE_KEY)) throw new Error("canvas catalog write failed");
         durableValues.set(key, value);
         return value;
     }) as typeof localforage.setItem;
@@ -4692,6 +4712,7 @@ test("user session establishes its canvas baseline while the model catalog remai
     Object.defineProperty(globalThis, "window", {
         configurable: true,
         value: {
+            dispatchEvent: () => true,
             setTimeout: () => 1,
             clearTimeout: () => undefined,
             localStorage: {

@@ -184,7 +184,7 @@ export function collectImageStorageKeys(value: unknown, keys = new Set<string>()
 
 async function fetchImageBlob(input: string, init?: RequestInit) {
     const response = await fetch(input, init);
-    if (!response.ok) throw new Error(translate("imageUpload.requestFailed", { status: response.status }));
+    if (!response.ok) throw new Error(translate("imageUpload.requestFailed", { status: `HTTP ${response.status}` }));
     return normalizeImageBlob(await response.blob());
 }
 

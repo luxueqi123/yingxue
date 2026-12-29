@@ -42,6 +42,12 @@ mock.module("@/services/canvas-mutation-journal", () => ({
     readCanvasMutationJournal: async (scope: string) => [...records.values()].filter((entry) => entry.scope === scope).map(clone),
     persistCanvasMutation: async (entry: PendingCanvasMutation) => { records.set(entry.journalId, clone(entry)); },
     removeCanvasMutation: async (entry: PendingCanvasMutation) => { records.delete(entry.journalId); },
+    clearDeletedCanvasJournal: async (scope: string, projectId: string, entries: PendingCanvasMutation[]) => {
+        for (const entry of entries) {
+            if (entry.scope !== scope || entry.projectId !== projectId) throw new Error("journal scope mismatch");
+            records.delete(entry.journalId);
+        }
+    },
 }));
 mock.module("@/services/api/user-data", () => ({
     applyRemoteCanvasOperations: async (_id: string, request: CanvasOperationsRequest) => {

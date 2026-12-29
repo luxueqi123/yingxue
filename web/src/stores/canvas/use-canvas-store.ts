@@ -307,7 +307,7 @@ export function withCanvasStorePersistenceLock<T>(scope: string, operation: () =
 }
 function clearCanvasSaveTimer(scope: string) {
     const timer = canvasSaveTimers.get(scope);
-    if (!timer) return;
+    if (timer === undefined) return;
     clearTimeout(timer);
     canvasSaveTimers.delete(scope);
 }
@@ -686,7 +686,7 @@ const canvasStorage: PersistStorage<CanvasStore> = {
             baseRevision,
             state: queuedState,
             token,
-                remoteSnapshots: queued?.remoteSnapshots ? new Map(queued.remoteSnapshots) : undefined,
+            remoteSnapshots: queued?.remoteSnapshots ? new Map(queued.remoteSnapshots) : undefined,
         });
         markCanvasLocalPersistencePending(nextState.projects);
         clearCanvasSaveTimer(scope);

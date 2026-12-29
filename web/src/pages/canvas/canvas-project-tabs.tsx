@@ -362,12 +362,12 @@ export function CanvasProjectTabs(props: CanvasProjectTabsProps) {
                                     <Save />
                                     保存
                                 </button>
-                            {props.onForceSave && (
-                                <button type="button" onClick={run(props.onForceSave)}>
-                                    <CloudUpload />
-                                    {t("canvasToolbarRepairSave")}
-                                </button>
-                            )}
+                                {props.onForceSave && (
+                                    <button type="button" onClick={run(props.onForceSave)}>
+                                        <CloudUpload />
+                                        {t("canvasToolbarRepairSave")}
+                                    </button>
+                                )}
                                 <button type="button" onClick={run(props.onOpenSearch)}>
                                     <Search />
                                     搜索节点

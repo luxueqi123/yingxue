@@ -3,7 +3,8 @@ import localforage from "localforage";
 import { apiClient } from "@/services/api/request";
 import { setActiveUserScope } from "@/lib/user-scope";
 import { deleteCanvasProjectsWithRemoteSync, initializeRemoteUserDataSession, loadCanvasProjectForEditing, resetRemoteUserDataSync } from "@/services/user-data-sync";
-import { flushCanvasStorePersistence, useCanvasStore, type CanvasProject } from "@/stores/canvas/use-canvas-store";
+import { CANVAS_STORE_KEY, flushCanvasStorePersistence, useCanvasStore, type CanvasProject } from "@/stores/canvas/use-canvas-store";
+import { readCanvasMutationJournal } from "@/services/canvas-mutation-journal";
 import { flushAssetStorePersistence, useAssetStore } from "@/stores/use-asset-store";
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -101,6 +102,7 @@ describe("M090 user-data-sync 删除清理与切号基线校验", () => {
         disk.set(`yingce:canvas-confirmed-baselines:user:${scope}`, JSON.stringify([baseline]));
         useCanvasStore.setState({ projects: [baseline] });
         await initializeRemoteUserDataSession("u");
+        expect((await readCanvasMutationJournal(scope)).map((entry) => entry.projectId)).toEqual(["canvas"]);
         apiClient.defaults.adapter = async (config) => {
             if (String(config.url) === "/canvas-projects/canvas" && config.method === "delete") return ok(config, { id: "canvas" });
             throw new Error(`unexpected request: ${config.method} ${config.url}`);
@@ -111,6 +113,7 @@ describe("M090 user-data-sync 删除清理与切号基线校验", () => {
         const journal = JSON.parse(String(disk.get(`yingce:canvas-mutation-journal:user:${scope}`) || "[]")) as Array<{ projectId: string }>;
         const baselines = JSON.parse(String(disk.get(`yingce:canvas-confirmed-baselines:user:${scope}`) || "[]")) as Array<{ id: string }>;
         expect(journal.some((entry) => entry.projectId === "canvas")).toBe(false);
+        expect(await readCanvasMutationJournal(scope)).toEqual([]);
         expect(baselines.some((entry) => entry.id === "canvas")).toBe(false);
     });
 
@@ -123,7 +126,7 @@ describe("M090 user-data-sync 删除清理与切号基线校验", () => {
         };
         let switched = false;
         localforage.setItem = (async (key: string, value: unknown) => {
-            if (!switched && String(key) === `yingce:canvas_store:user:${scope}`) {
+            if (!switched && String(key) === `${CANVAS_STORE_KEY}:user:${scope}`) {
                 switched = true;
                 setActiveUserScope(otherScope);
             }
@@ -132,6 +135,7 @@ describe("M090 user-data-sync 删除清理与切号基线校验", () => {
         }) as typeof localforage.setItem;
 
         await expect(loadCanvasProjectForEditing("canvas")).rejects.toThrow("账号已切换");
+        expect(switched).toBe(true);
         expect(disk.has(`yingce:canvas-confirmed-baselines:user:${otherScope}`)).toBe(false);
     });
 });

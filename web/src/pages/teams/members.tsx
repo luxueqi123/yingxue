@@ -7,7 +7,21 @@ import { Link, useNavigate, useOutletContext } from "react-router";
 import { PageHeader, TableSurface } from "@/components/layout/workspace-page";
 import { AppModal } from "@/components/ui/product/app-modal";
 import { teamCredits, teamKeys } from "@/lib/team-query-keys";
-import { getTeamSeats, setTeamMemberBudget, type TeamMember, disbandTeam, inviteTeamUser, leaveTeam, listTeamInvitations, listTeamMembers, removeTeamMember, revokeTeamInvitation, searchTeamInviteCandidates, transferTeamOwnership, type TeamSummary } from "@/services/api/teams";
+import {
+    getTeamSeats,
+    setTeamMemberBudget,
+    type TeamMember,
+    disbandTeam,
+    inviteTeamUser,
+    leaveTeam,
+    listTeamInvitations,
+    listTeamMembers,
+    removeTeamMember,
+    revokeTeamInvitation,
+    searchTeamInviteCandidates,
+    transferTeamOwnership,
+    type TeamSummary,
+} from "@/services/api/teams";
 import { useUserStore } from "@/stores/use-user-store";
 import "./teams.css";
 

@@ -28,7 +28,15 @@ import { CanvasAudioStemTask } from "@/components/canvas/canvas-audio-stem-task"
 import { videoDraftFinalResolutions, getGenerationCount } from "@/lib/canvas/canvas-project-generation";
 import { buildImageToPrevisAgentPrompt, buildImageToPrevisDisplayText } from "@/lib/canvas/image-to-previs-agent";
 
-import { CanvasDramaEmptyState, CanvasFreeformEmptyState, CanvasLinkedProjectEmptyState, CanvasShortDramaEmptyState, CanvasShortDramaGuide, CanvasStoryInputNodeContent, CanvasStylePlaceholderNodeContent } from "@/components/canvas/canvas-short-drama-entry";
+import {
+    CanvasDramaEmptyState,
+    CanvasFreeformEmptyState,
+    CanvasLinkedProjectEmptyState,
+    CanvasShortDramaEmptyState,
+    CanvasShortDramaGuide,
+    CanvasStoryInputNodeContent,
+    CanvasStylePlaceholderNodeContent,
+} from "@/components/canvas/canvas-short-drama-entry";
 import { canvasNodeCanResyncTask } from "@/lib/canvas/canvas-task-state";
 
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
@@ -195,10 +203,8 @@ import { useCanvasConnectionController } from "./use-canvas-connection-controlle
 import { useCanvasOperationHistory } from "./use-canvas-operation-history";
 import { useCanvasAssistantVisibility } from "./use-canvas-assistant-visibility";
 
-
 import { useCanvasActiveTasks } from "./use-canvas-active-tasks";
 import { getPanelWidthBounds } from "./canvas-assistant-panel-column";
-
 
 import { shouldAutoConnectCanvasRuntime } from "@/lib/canvas/local-runtime-connection";
 import { readLocalRuntimeBootstrapState } from "@/services/local-runtime-bootstrap";
@@ -419,7 +425,6 @@ function InfiniteCanvasPage() {
     const [titleEditing, setTitleEditing] = useState(false);
     const [titleDraft, setTitleDraft] = useState("");
     const [shortcutRequestNonce, setShortcutRequestNonce] = useState(0);
-    const [cinematicAgentEntry, setCinematicAgentEntry] = useState(false);
     const codexAutoConnect = shouldAutoConnectCanvasRuntime(searchParams);
     const codexCompactAgent = codexAutoConnect && readLocalRuntimeBootstrapState().legacyDeepLinkRejected;
     const [creationBrief, setCreationBrief] = useState<(CanvasCreationBriefPrefill & { projectId: string }) | null>(null);
@@ -578,7 +583,8 @@ function InfiniteCanvasPage() {
         agentFocus,
         persistLocalEdits,
         clearCanvasFiles,
-        createAndOpenProject, navigateCanvas,
+        createAndOpenProject,
+        navigateCanvas,
         currentProject,
         deleteCurrentProject,
         renameCurrentProject,
@@ -822,7 +828,6 @@ function InfiniteCanvasPage() {
             const draftKey = `${canvasStorageScope}:${projectId}:conversation`;
             if (briefHandoffRef.current === draftKey) return;
             briefHandoffRef.current = draftKey;
-            setCinematicAgentEntry(false);
             openAgent();
             if (briefId)
                 setSearchParams(
@@ -851,7 +856,6 @@ function InfiniteCanvasPage() {
             selectedNodeIdsRef.current = selection;
             setSelectedNodeIds(selection);
             setSelectedConnectionId(null);
-            setCinematicAgentEntry(false);
             setCreationBrief({ ...draft, projectId });
             openAgent();
         } catch (error) {
@@ -4667,26 +4671,26 @@ function InfiniteCanvasPage() {
             </main>
             {previsNodeId && activePrevisScene ? (
                 <CanvasFullscreenLayer title="世界引擎" description="准备场景、镜头与空间控制。">
-                                    <PrevisEditor
-                                        {...(activePrevisScene.director ? { nodes, connections, nodeId: previsNodeId } : {})}
-                                        open
-                                        canvasId={projectId}
-                                        scene={activePrevisScene}
-                                        imageNodes={nodes.filter((node) => node.type === CanvasNodeType.Image && Boolean(node.metadata?.content || node.metadata?.storageKey))}
-                                        initialMode={dramaPrevisEntry?.nodeId === previsNodeId ? dramaPrevisEntry.mode : undefined}
-                                        initialInspector={dramaPrevisEntry?.nodeId === previsNodeId ? dramaPrevisEntry.inspector : undefined}
-                                        onClose={() => {
-                                            setPrevisNodeId(null);
-                                            setDramaPrevisEntry(null);
-                                        }}
-                                        onChange={savePrevisScene}
-                                        onApply={applyPrevisOutput}
-                                        onAddToCanvas={addPrevisToCanvas}
-                                        onDeleteImageNode={(nodeId) => deleteNodes(new Set([nodeId]))}
-                                        onFlush={async () => {
-                                            await flushCanvasStorePersistence();
-                                            await saveRemoteUserDataNow(projectId);
-                                        }}
+                    <PrevisEditor
+                        {...(activePrevisScene.director ? { nodes, connections, nodeId: previsNodeId } : {})}
+                        open
+                        canvasId={projectId}
+                        scene={activePrevisScene}
+                        imageNodes={nodes.filter((node) => node.type === CanvasNodeType.Image && Boolean(node.metadata?.content || node.metadata?.storageKey))}
+                        initialMode={dramaPrevisEntry?.nodeId === previsNodeId ? dramaPrevisEntry.mode : undefined}
+                        initialInspector={dramaPrevisEntry?.nodeId === previsNodeId ? dramaPrevisEntry.inspector : undefined}
+                        onClose={() => {
+                            setPrevisNodeId(null);
+                            setDramaPrevisEntry(null);
+                        }}
+                        onChange={savePrevisScene}
+                        onApply={applyPrevisOutput}
+                        onAddToCanvas={addPrevisToCanvas}
+                        onDeleteImageNode={(nodeId) => deleteNodes(new Set([nodeId]))}
+                        onFlush={async () => {
+                            await flushCanvasStorePersistence();
+                            await saveRemoteUserDataNow(projectId);
+                        }}
                         onboardingScope={previsOnboardingScope}
                     />
                 </CanvasFullscreenLayer>

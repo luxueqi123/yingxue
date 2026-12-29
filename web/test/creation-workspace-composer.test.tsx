@@ -30,6 +30,7 @@ mock.module("@/components/ai/working-indicator", () => ({ WorkingGlow: () => nul
 mock.module("@/components/image-size-picker", () => ({ ImageSizePicker: () => null }));
 mock.module("@/constant/credits", () => ({ CreditSymbol: () => null, requestCreditCost: () => null }));
 mock.module("motion/react", () => ({
+    AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
     Reorder: { Group: ({ as: Tag = "ul", children, axis, values, onReorder, layoutScroll, ...props }: React.ComponentProps<"ul"> & { as?: React.ElementType; axis?: unknown; values?: unknown; onReorder?: unknown; layoutScroll?: boolean }) => <Tag {...props}>{children}</Tag>, Item: "li" },
     LayoutGroup: ({ children }: { children: React.ReactNode }) => <>{children}</>,
     motion: { div: "div", span: "span" },

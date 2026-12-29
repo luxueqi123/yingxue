@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 
-
 import { BannerAnnouncementsSlider } from "@/components/layout/banner-announcements-slider";
 import { readWorkspaceSidebarCollapsed, writeWorkspaceSidebarCollapsed } from "@/components/layout/workspace-sidebar-state";
 import { WorkspaceSidebarNav } from "@/components/layout/workspace-sidebar-nav";

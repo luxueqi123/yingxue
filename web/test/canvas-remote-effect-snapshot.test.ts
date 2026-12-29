@@ -6,7 +6,7 @@ import { CanvasNodeType } from '../src/types/canvas';
 
 test.each(['before', 'during', 'retry'] as const)('remote stamps survive edits %s the first durable write', async scenario => {
     const previousScope = getActiveUserScope(), previousProjects = useCanvasStore.getState().projects;
-    const get = localforage.getItem, set = localforage.setItem;
+    const get = localforage.getItem, set = localforage.setItem, remove = localforage.removeItem, keys = localforage.keys;
     const oldWindow = globalThis.window;
     const values = new Map<string, string>(), preferences = new Map<string, string>();
     Object.defineProperty(globalThis, 'window', { configurable: true, value: { localStorage: {
@@ -14,16 +14,18 @@ test.each(['before', 'during', 'retry'] as const)('remote stamps survive edits %
         setItem: (key: string, value: string) => preferences.set(key, value), removeItem: (key: string) => preferences.delete(key),
     } } });
     localforage.getItem = (async (key: string) => values.get(key) ?? null) as typeof get;
+    localforage.removeItem = (async (k: string) => { values.delete(k); }) as typeof remove;
+    localforage.keys = (async () => Array.from(values.keys())) as typeof keys;
     let firstWrite = true;
-    localforage.setItem = (async (key: string, value: string) => {
-        if (firstWrite) {
+    localforage.setItem = (async (storageKey: string, value: string) => {
+        if (firstWrite && storageKey === key) {
             firstWrite = false;
             if (scenario === 'retry') throw new Error('first snapshot write failed');
             if (scenario === 'during') useCanvasStore.getState().updateProject(project.id, {
                 nodes: project.nodes.map(node => ({ ...node, title: 'edited during write' })),
             });
         }
-        values.set(key, value); return value;
+        values.set(storageKey, value); return value;
     }) as typeof set;
     const scope = `remote-confirmed-stamp-${scenario}`, key = `infinite-canvas:canvas_store:user:${scope}`;
     const project: CanvasProject = { id: 'remote', title: 'remote', revision: 2, createdAt: '', updatedAt: '', connections: [], chatSessions: [], activeChatId: null,
@@ -56,7 +58,7 @@ test.each(['before', 'during', 'retry'] as const)('remote stamps survive edits %
     } finally {
         setActiveUserScope(previousScope);
         withCanvasStorePersistenceSuppressed(() => useCanvasStore.setState({ projects: previousProjects }));
-        localforage.getItem = get; localforage.setItem = set;
+        localforage.getItem = get; localforage.setItem = set; localforage.removeItem = remove; localforage.keys = keys;
         if (oldWindow === undefined) delete (globalThis as { window?: unknown }).window;
         else Object.defineProperty(globalThis, 'window', { configurable: true, value: oldWindow });
     }

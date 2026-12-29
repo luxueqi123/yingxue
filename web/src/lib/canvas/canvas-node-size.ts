@@ -104,15 +104,7 @@ export function fitVideoNodeToSource(node: CanvasNodeData, sourceWidth?: number,
 export function ensureMediaNodeMinimumSize(node: CanvasNodeData) {
     if (node.type !== CanvasNodeType.Image && node.type !== CanvasNodeType.Video) return node;
     const title = node.title === "New Generation" ? "图片" : node.title === "Video" ? "视频" : node.title;
-    if (node.metadata?.manualSize || node.metadata?.freeResize || node.metadata?.locked) return title === node.title ? node : { ...node, title };
-    if (node.type === CanvasNodeType.Image) {
-        const metadata = node.metadata;
-        const natural = metadata?.naturalWidth && metadata.naturalHeight ? (metadata.imageLayerMaterial ? fitImageMaterialNodeSize(metadata.naturalWidth, metadata.naturalHeight) : fitImageNodeSize(metadata.naturalWidth, metadata.naturalHeight)) : null;
-        const size = natural || (!metadata?.content && metadata?.size ? imageNodeSizeFromRatio(metadata.size) : null) || (node.width > 0 && node.height > 0 ? fitImageNodeSize(node.width, node.height) : NODE_DEFAULT_SIZE[CanvasNodeType.Image]);
-        if (size.width === node.width && size.height === node.height && title === node.title) return node;
-        return { ...node, title, width: size.width, height: size.height, position: { x: node.position.x + node.width / 2 - size.width / 2, y: node.position.y + node.height / 2 - size.height / 2 } };
-    }
-    // 已有内容的视频按记录过的真实画面（或首帧）比例校正，未激活播放的节点重载后也不会继续横着显示竖屏视频。
+    if (node.width > 0 && node.height > 0) return title === node.title ? node : { ...node, title };
     const metadata = node.metadata;
     const natural = metadata?.naturalWidth && metadata.naturalHeight ? { width: metadata.naturalWidth, height: metadata.naturalHeight } : null;
     const size =

@@ -14,7 +14,21 @@ import type { DreaminaLocalModel } from "@/services/local-dreamina-model-catalog
 import { workspaceTeamId } from "@/lib/workspace-routes";
 import type { CapabilitySpec, PublicChannelModelAvailability, PublicLogicalModelPriceTier } from "@/services/api/logical-models";
 import { type WorkflowFieldMapping, normalizeRunningHubCapability, normalizeRunningHubWorkflowKind, normalizeSavedWorkflowFields, mergeWorkflowFieldMappings, normalizeWorkflowFieldMappings } from "./config-workflow-fields";
-import { decodeChannelModel, modelOptionName, modelOptionsFromChannels, normalizeModelOptionValue, CHANNEL_MODEL_SEPARATOR, uniqueModelOptions, encodeChannelModel, hasSystemModelPrice, isChannelModelValue, modelDisplayName, modelIcon, modelOptionLabel, normalizeRawModelName } from "./config-model-options";
+import {
+    decodeChannelModel,
+    modelOptionName,
+    modelOptionsFromChannels,
+    normalizeModelOptionValue,
+    CHANNEL_MODEL_SEPARATOR,
+    uniqueModelOptions,
+    encodeChannelModel,
+    hasSystemModelPrice,
+    isChannelModelValue,
+    modelDisplayName,
+    modelIcon,
+    modelOptionLabel,
+    normalizeRawModelName,
+} from "./config-model-options";
 
 export { CHANNEL_MODEL_SEPARATOR, normalizeRawModelName, uniqueModelOptions } from "./config-model-options";
 export { mergeWorkflowFieldMappings, normalizeRunningHubCapability, normalizeRunningHubWorkflowKind, normalizeWorkflowFieldMappings, type WorkflowFieldMapping } from "./config-workflow-fields";

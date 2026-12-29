@@ -113,6 +113,29 @@ export async function persistCanvasMutation(entry: PendingCanvasMutation) {
     }
 }
 
+// 旧版的两个数组仅用于迁移，不能整表重写或移除其他标签页未导入的新操作。
+// 已导入的收据保留在 legacyImports，防止旧标签页将已删除画布的操作重新导入。
+export async function clearDeletedCanvasJournal(scope: string, projectId: string, entries: PendingCanvasMutation[]) {
+    const storage = localForageStorageForScope(scope);
+    const mutationIds = new Set(entries.map((entry) => entry.request.mutationId));
+    for (const entry of entries) {
+        if (entry.scope !== scope || entry.projectId !== projectId) throw new Error("待清理画布记录归属不符");
+        await removeCanvasMutation(entry);
+    }
+    for (const key of ["yingce:canvas-mutation-journal", "yingce:canvas-confirmed-baselines"]) {
+        const raw = await storage.getItem(key);
+        if (!raw) continue;
+        const rows: unknown = JSON.parse(raw);
+        if (!Array.isArray(rows)) throw new Error("画布恢复记录格式无效，原记录已保留");
+        const keep = rows.filter((row) => key === "yingce:canvas-mutation-journal"
+            ? row?.projectId !== projectId || !mutationIds.has(row?.request?.mutationId)
+            : row?.id !== projectId);
+        if (keep.length === rows.length || (await storage.getItem(key)) !== raw) continue;
+        if (keep.length) await storage.setItem(key, JSON.stringify(keep));
+        else await storage.removeItem(key);
+    }
+}
+
 export async function removeCanvasMutation(entry: PendingCanvasMutation) {
     const db = await journalDatabase();
     try {

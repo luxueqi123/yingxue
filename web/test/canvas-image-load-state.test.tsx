@@ -59,7 +59,6 @@ const { CanvasNodeActionContext } = await import("../src/components/canvas/canva
 const { CanvasNodeType } = await import("../src/types/canvas");
 import type { CanvasNodeData } from "../src/types/canvas";
 const { canvasThemes } = await import("../src/lib/canvas-theme");
-const { CanvasNodeType } = await import("../src/types/canvas");
 const { useInterfaceLocaleStore } = await import("../src/stores/use-interface-locale-store");
 
 const accessRequests: unknown[] = [];

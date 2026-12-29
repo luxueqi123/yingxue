@@ -220,7 +220,9 @@ export function refreshSystemChannels({ invalidate = false, reuseFresh = false }
     const promise = (async () => {
         try {
             const options = modelCatalogQuery(userId);
-            const catalog = await appQueryClient.fetchQuery({ ...options, staleTime: reuseFresh ? options.staleTime : 0 });
+            // 保存后不可复用保存前仍在途的同键查询，否则会重新启用已禁用的模型。
+            if (invalidate) void appQueryClient.cancelQueries({ queryKey: options.queryKey, exact: true });
+            const catalog = await appQueryClient.fetchQuery({ ...options, staleTime: reuseFresh && !invalidate ? options.staleTime : 0 });
             if (!isCurrentSession(generation, userId)) throw new DOMException("账号已切换，请重新加载", "AbortError");
             if (revision !== catalogRevision) return catalogRequest?.promise;
             const channels = modelCatalogChannels(catalog);

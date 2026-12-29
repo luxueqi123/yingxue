@@ -1,6 +1,34 @@
 import { ConfigProvider, Dropdown, type MenuProps } from "antd";
 
-import { Activity, ArrowLeft, BarChart3, BellRing, Bot, ChevronDown, Coins, CreditCard, FileClock, HardDrive, Home, Infinity as InfinityIcon, LibraryBig, Moon, Palette, PanelLeft, PlugZap, RadioTower, Rows3, Settings2, Shapes, ShieldCheck, Sun, UsersRound, Wand2, BookMarked, Crown, Gift, Inbox, Megaphone, Sparkles, TicketCheck } from "lucide-react";
+import {
+    Activity,
+    ArrowLeft,
+    BarChart3,
+    BellRing,
+    Bot,
+    ChevronDown,
+    Coins,
+    CreditCard,
+    FileClock,
+    HardDrive,
+    Home,
+    Infinity as InfinityIcon,
+    LibraryBig,
+    Moon,
+    Palette,
+    PanelLeft,
+    PlugZap,
+    RadioTower,
+    Rows3,
+    Settings2,
+    Shapes,
+    ShieldCheck,
+    Sun,
+    UsersRound,
+    Wand2,
+    Crown,
+    Sparkles,
+} from "lucide-react";
 import { createContext, Suspense, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
@@ -101,18 +129,41 @@ const adminNavigation: AdminNavigationGroup[] = [
         key: "users",
         label: "用户与财务",
         items: [
-            { path: "/admin/users", keywords: "账号 用户 权限 封禁 密码", label: "用户管理", shortLabel: "用户", icon: <UsersRound className="size-4" /> },
-            { path: "/admin/user-groups", keywords: "用户组 倍率 VIP 定价", label: "用户分组", shortLabel: "分组", icon: <Crown className="size-4" /> },
-            { path: "/admin/credit-operations", keywords: "积分 余额 账务 退款", label: "积分运营", shortLabel: "积分", icon: <Coins className="size-4" /> },
-            { path: "/admin/payments", keywords: "支付 充值 订单 商品 支付宝 微信", label: "支付充值", shortLabel: "支付", icon: <CreditCard className="size-4" /> },
+            {
+                path: "/admin/users",
+                label: "用户与分组",
+                shortLabel: "用户",
+                keywords: "账号 用户 权限 封禁 密码 用户组 倍率 VIP 定价",
+                icon: <UsersRound className="size-4" />,
+                tabs: [
+                    { path: "/admin/users", label: "用户列表", keywords: "账号 用户 权限 封禁 密码 添加用户" },
+                    { path: "/admin/user-groups", label: "用户分组", keywords: "用户组 倍率 VIP 折扣 渠道可见范围" },
+                ],
+            },
+            {
+                path: "/admin/payments",
+                label: "支付与兑换",
+                shortLabel: "支付",
+                keywords: "支付 充值 订单 商品 会员卡 兑换码 激活码 支付宝 微信 对账",
+                icon: <CreditCard className="size-4" />,
+                tabs: [
+                    { path: "/admin/payments", label: "支付充值", searchOnly: true, keywords: "支付 充值 订单 商品 会员卡 对账" },
+                    { path: "/admin/redemption-codes", label: "兑换码", searchOnly: true, keywords: "兑换码 激活码 批次 核销" },
+                ],
+            },
+            {
+                path: "/admin/credit-operations",
+                label: "积分与推广",
+                shortLabel: "积分",
+                keywords: "积分 余额 账务 退款 调账 签到 推广 邀请 佣金 返佣",
+                icon: <Coins className="size-4" />,
+                tabs: [
+                    { path: "/admin/credit-operations", label: "积分运营", keywords: "积分 余额 账务 退款 人工调账 注册赠送 签到" },
+                    { path: "/admin/referral", label: "推广返佣", keywords: "推广 邀请 佣金 返佣 推广人" },
+                ],
+            },
             { path: "/admin/membership", keywords: "会员 套餐 月付 年付 积分", label: "会员套餐", shortLabel: "会员", icon: <Crown className="size-4" /> },
-            { path: "/admin/redemption-codes", keywords: "兑换码 激活码 充值", label: "兑换码", shortLabel: "兑换", icon: <TicketCheck className="size-4" /> },
-            { path: "/admin/referral", keywords: "推广 邀请 佣金 返佣", label: "推广中心", shortLabel: "推广", icon: <Gift className="size-4" /> },
-            { path: "/admin/announcements", keywords: "公告 更新 弹窗", label: "系统公告", shortLabel: "公告", icon: <BellRing className="size-4" /> },
-            { path: "/admin/banner-announcements", keywords: "通知 横幅", label: "常驻通知", shortLabel: "通知", icon: <Megaphone className="size-4" /> },
-            { path: "/admin/feedbacks", keywords: "反馈 工单 建议 问题", label: "用户反馈", shortLabel: "反馈", icon: <Inbox className="size-4" /> },
             { path: "/admin/works", keywords: "作品 投稿 审核 精选 发布", label: "作品投稿", shortLabel: "投稿", icon: <Sparkles className="size-4" /> },
-            { path: "/admin/agent-lessons", keywords: "Agent 记忆 经验", label: "Agent 记忆", shortLabel: "记忆", icon: <BookMarked className="size-4" /> },
         ],
     },
     {

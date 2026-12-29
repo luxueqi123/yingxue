@@ -4,10 +4,11 @@ await preloadInterfaceLocale("en-US");
 import { afterAll, expect, mock, test } from "bun:test";
 import { renderInLocale } from "./helpers/locale-render";
 import { MemoryRouter } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { interfaceTranslator, type InterfaceLocale } from "../src/lib/interface-locale";
 
 let locale: InterfaceLocale = "en-US";
-const renderToStaticMarkup = (node: React.ReactNode) => renderInLocale(node, locale);
+const renderToStaticMarkup = (node: React.ReactNode) => renderInLocale(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>, locale);
 mock.module("../src/stores/use-interface-locale-store", () => ({
     useInterfaceTranslation: () => ({ locale, t: interfaceTranslator(locale) }),
     useInterfaceLocaleStore: (select: (state: { loadFailed: boolean; setLocale: () => void }) => unknown) => select({
