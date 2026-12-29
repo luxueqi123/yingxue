@@ -48,7 +48,7 @@
 .app-user-workspace .creation-empty-suggest.is-illustrated .suggest-card-hover { display: none; }
 .app-user-workspace .creation-empty-suggest.is-illustrated .suggest-icon { display: none; }
 .app-user-workspace .creation-empty-suggest.is-illustrated .suggest-copy { position: relative; flex: 1; gap: 0; padding-right: 12px; }
-.app-user-workspace .creation-empty-suggest.is-illustrated .suggest-copy strong { color: white!important; font-size: 12px!important; }
+.app-user-workspace .creation-empty-suggest.is-illustrated .suggest-copy strong { max-width: 100%; color: white!important; font-size: 12px!important; white-space: normal; overflow-wrap: anywhere; }
 .app-user-workspace .creation-empty-suggest.is-illustrated .suggest-copy > span { color: rgba(255,255,255,.85)!important; font-size: 11px!important; line-height: 1.6; max-height: 0; opacity: 0; overflow: hidden; transition: max-height 350ms cubic-bezier(.33,.68,0,1), opacity 350ms, margin 350ms; }
 .app-user-workspace .creation-empty-suggest.is-illustrated .suggest-card:is(:hover, :focus-visible) .suggest-copy > span { max-height: 40px; opacity: 1; margin-top: 4px; }
 .suggest-theme-arrow { position: absolute; right: 12px; top: 12px; z-index: 1; color: white; opacity: 0; transform: translate(-3px,3px); transition: opacity 350ms, transform 350ms; }
