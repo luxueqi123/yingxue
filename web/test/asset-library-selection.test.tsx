@@ -36,37 +36,26 @@ test.each(["/api/resources/detail-image/file", "https://old.example/expired-orig
     expect(html).toContain('aria-label="放大"');
 });
 
-async function card(selected: boolean, selectionMode: boolean) {
+async function card(selected: boolean, selectionMode: boolean, item: Asset = asset, onRename?: () => void) {
     const onSelect = mock(() => {});
     const onOpen = mock(() => {});
     const host = document.createElement("div"); document.body.append(host);
     const root = createRoot(host); mounts.push({ root, host });
-    await act(async () => root.render(<AssetCard asset={asset} selected={selected} selectionMode={selectionMode} onSelect={onSelect} onOpen={onOpen} onEdit={() => {}} onCopy={() => {}} onDownload={() => {}} onDelete={() => {}} folderOptions={[]} onMoveToFolder={() => {}} />));
+    await act(async () => root.render(<AssetCard asset={item} onRename={onRename} selected={selected} selectionMode={selectionMode} onSelect={onSelect} onOpen={onOpen} onEdit={() => {}} onCopy={() => {}} onDownload={() => {}} onDelete={() => {}} folderOptions={[]} onMoveToFolder={() => {}} />));
     const cover = host.querySelector<HTMLButtonElement>(".assets-cover-link")!;
     const body = host.querySelector<HTMLButtonElement>(".asset-collection-body")!;
     expect(cover).not.toBeNull(); expect(body).not.toBeNull();
-    return { onSelect, onOpen, cover, body };
+    return { onSelect, onOpen, host, cover, body };
 }
 
 describe("素材库分页多选", () => {
-    test.each(["image", "video", "audio", "model", "text", "entity"] as const)("%s 素材有独立名称编辑入口", (kind) => {
+    test.each(["image", "video", "audio", "model", "text", "entity"] as const)("%s 素材有独立名称编辑入口", async (kind) => {
         const onRename = mock(() => {});
-        const element = AssetCard({
-            asset: { ...asset, kind, data: kind === "entity" ? { definition: {}, visualStatus: "draft" } : asset.data } as Asset,
-            selected: false,
-            onSelect: () => {},
-            onOpen: () => {},
-            onEdit: () => {},
-            onRename,
-            onCopy: () => {},
-            onDownload: () => {},
-            onDelete: () => {},
-            folderOptions: [],
-            onMoveToFolder: () => {},
-        });
-        const nameButton = element.props.children[1].props.children[1];
-        expect(nameButton.props["aria-label"]).toBe("修改素材名称：第二页素材");
-        nameButton.props.onClick();
+        const item = { ...asset, kind, data: kind === "entity" ? { definition: {}, visualStatus: "draft" } : asset.data } as Asset;
+        const { host } = await card(false, false, item, onRename);
+        const nameButton = host.querySelector<HTMLButtonElement>(".asset-card-rename")!;
+        expect(nameButton.getAttribute("aria-label")).toBe("修改素材名称：第二页素材");
+        nameButton.click();
         expect(onRename).toHaveBeenCalledTimes(1);
     });
     test("跨页选择合并去重，取消只影响指定素材", () => {
@@ -90,6 +79,9 @@ describe("素材库分页多选", () => {
 
     test("普通模式点击封面和文字仍打开预览", async () => {
         const entry = await card(false, false);
+        expect(entry.cover.getAttribute("aria-label")).toBe("查看素材：第二页素材");
+        expect(entry.cover.hasAttribute("aria-pressed")).toBe(false);
+        expect(entry.body.hasAttribute("aria-pressed")).toBe(false);
         entry.cover.dispatchEvent(click());
         entry.body.dispatchEvent(click());
         expect(entry.onOpen).toHaveBeenCalledTimes(2);
@@ -98,6 +90,9 @@ describe("素材库分页多选", () => {
 
     test.each([false, true])("多选模式封面和文字直接切换选择（原选中：%s）", async (selected) => {
         const entry = await card(selected, true);
+        expect(entry.cover.getAttribute("aria-label")).toBe("选择 第二页素材");
+        expect(entry.cover.getAttribute("aria-pressed")).toBe(String(selected));
+        expect(entry.body.getAttribute("aria-pressed")).toBe(String(selected));
         entry.cover.dispatchEvent(click());
         entry.body.dispatchEvent(click());
         expect(entry.onSelect.mock.calls).toEqual([

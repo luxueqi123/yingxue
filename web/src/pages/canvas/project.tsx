@@ -47,18 +47,19 @@ import { copyImageAddressFallback } from "@/lib/canvas/canvas-image-address-fall
 import { createCanvasStateWriter } from "@/lib/canvas/canvas-editor-state";
 import { canCancelGenerationTask } from "@/lib/generation-task-display";
 import { generationErrorMessage } from "@/lib/generation-error";
-import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type SetStateAction } from "react";
-
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Dispatch, MouseEvent as ReactMouseEvent, SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams, useLocation } from "react-router";
 import { loadAssetsForUse, saveRemoteUserDataNow } from "@/services/user-data-sync";
-import { canvasAssetHandoffIds, canvasAssetHandoffAttempt, finalizeCanvasAssetHandoff, uninsertedCanvasAssetHandoffPayloads } from "@/lib/canvas/canvas-asset-handoff";
+import { getRemoteAsset } from "@/services/api/user-data";
+import { canvasToolDraft, canvasToolHandoff, type CanvasTool } from "@/lib/creation/canvas-tools";
+import { canvasAssetHandoffIds, consumeCanvasAssetHandoff, canvasAssetHandoffAttempt, finalizeCanvasAssetHandoff, uninsertedCanvasAssetHandoffPayloads } from "@/lib/canvas/canvas-asset-handoff";
 import { canDownloadCanvasNodeMedia } from "@/lib/canvas/canvas-media-download";
 import { useEffectiveConfig } from "@/stores/use-config-store";
 import { createCanvasGenerationLiveProjectAdapter, registerCanvasGenerationLiveProject } from "@/services/canvas-generation-consumer";
-import { getActiveUserScope } from "@/lib/user-scope";
-
+import { assertCurrentUserSession, captureUserSession, getActiveUserScope } from "@/lib/user-scope";
 import { uploadImage } from "@/services/image-storage";
 import { imageMetadata } from "@/lib/canvas/canvas-generation-task-sync";
 import copyToClipboard from "copy-to-clipboard";
@@ -73,7 +74,7 @@ import { summarizeCanvasContext } from "@/lib/canvas/canvas-context-summary";
 import { bindLtvCurrentReferences } from "@/lib/canvas/ltv-runtime-references";
 import { refreshCanvasCharacterReferenceNodes } from "@/lib/canvas/canvas-character-reference";
 import { flushAssetStorePersistence, useAssetStore, type ImageAsset } from "@/stores/use-asset-store";
-import { flushCanvasStorePersistence, useCanvasStore } from "@/stores/canvas/use-canvas-store";
+import { canvasDraftNavigationState, flushCanvasStorePersistence, useCanvasStore } from "@/stores/canvas/use-canvas-store";
 import { consumeCanvasCreationBrief, readCanvasCreationBrief, type CanvasCreationBriefPrefill } from "@/lib/canvas/canvas-creation-brief";
 import { ensureCanvasNodeAsset } from "@/services/project-asset-sync";
 import { useCanvasThemeStore, useCanvasThemeScope } from "@/stores/canvas/use-canvas-theme-store";
@@ -1183,12 +1184,13 @@ function InfiniteCanvasPage() {
     const selectedCharacterAudio = nodes.find((node) => selectedNodeIds.has(node.id) && node.type === CanvasNodeType.Audio && resourceIdFromStorageKey(node.metadata?.storageKey));
 
     useEffect(() => {
-        if (!projectLoaded || searchParams.get("mode") !== "handoff") return;
+        if (!projectLoaded || searchParams.has("studioTool") || searchParams.get("mode") !== "handoff") return;
         void loadAssetsForUse(canvasAssetHandoffIds(searchParams)).catch((error) => message.error(error instanceof Error ? error.message : "转入素材读取失败"));
     }, [projectLoaded, searchParams, message]);
 
     useEffect(() => {
         if (!projectLoaded || !assetsHydrated || searchParams.get("mode") !== "handoff") return;
+        if (searchParams.has("studioTool")) return;
         const attempt = canvasAssetHandoffAttempt(assets, searchParams);
         const { assetIds, payloads } = attempt;
         if (!assetIds.length) return;
@@ -1329,6 +1331,88 @@ function InfiniteCanvasPage() {
         finishGenerationRequest,
         bindGenerationTask,
     });
+
+    // 读取素材期间画布可能刚完成首屏测量，定位要使用最新尺寸。
+    const openCanvasTool = useEffectEvent((tool: CanvasTool, source: CanvasNodeData, target?: CanvasNodeData) => {
+        if (target?.type === CanvasNodeType.BatchTable) {
+            setSelectedNodeIds(new Set([target.id]));
+            const bounds = getCanvasNodesBounds([target]);
+            if (bounds) navigateViewport(viewportForBounds(bounds, size, { padding: 32 }));
+        } else if (target) focusCanvasNode(target.id);
+        else if (tool === "cut") setCutCanvasId(projectId);
+        else if (tool === "remove-background") openBackgroundRemoval(source);
+        else if (tool === "region") setRegionEditNodeId(source.id);
+        else if (tool === "upscale") setUpscaleNodeId(source.id);
+        else if (tool === "edit") {
+            setImageEditPreset(null);
+            setImageEditNodeId(source.id);
+        }
+    });
+
+    // 工具链接只接收刚创建的空白画布。直接读取账号下的素材，避免用本地旧记录打开已删除的图片或视频。
+    const receiveCanvasTool = useEffectEvent(async (active: () => boolean) => {
+        const session = captureUserSession();
+        if (workspaceTeamId || session.scope !== useUserStore.getState().user?.id) throw new Error("请在登录后的个人空间中打开画布工具");
+        const isEmptyDraft = () => Boolean(useCanvasStore.getState().getDraftProject(projectId)) && !nodesRef.current.length;
+        const { tool, asset } = await canvasToolHandoff(searchParams, isEmptyDraft(), getRemoteAsset);
+        if (!active()) return;
+        assertCurrentUserSession(session);
+        const resourceId = resourceIdFromStorageKey(asset.data.storageKey);
+        if (!resourceId) throw new Error("素材缺少可读取的资源，请重新选择");
+        const url = resourceFileUrl(resourceId);
+        const { storageKey, width, height, bytes, mimeType } = asset.data;
+        const media = { assetId: asset.id, title: asset.title, storageKey, width, height, bytes, mimeType };
+        const source = await createAssetPayloadNode(asset.kind === "image" ? { ...media, kind: "image", dataUrl: url } : { ...media, kind: "video", url, durationMs: asset.data.durationMs, hasAudio: asset.data.hasAudio }, getCanvasCenter());
+        if (!active()) return;
+        assertCurrentUserSession(session);
+        if (!isEmptyDraft()) throw new Error("画布内容已变化，请重新打开工具");
+
+        let nextNodes: CanvasNodeData[] = [source];
+        let nextConnections: CanvasConnection[] = [];
+        let target: CanvasNodeData | undefined;
+        if (tool === "remake") {
+            const draft = buildVideoRemakeDraft(source.id, nextNodes, nextConnections, effectiveConfig);
+            nextNodes = draft.nodes;
+            nextConnections = draft.connections;
+            target = draft.target;
+        } else if (tool === "breakdown" || tool === "try-on") {
+            const draft = canvasToolDraft(tool, source.id);
+            const spec = getNodeSpec(draft.type);
+            target = createCanvasNode(draft.type, { x: source.position.x + source.width + 96 + spec.width / 2, y: source.position.y + source.height / 2 }, draft.metadata);
+            target.title = draft.title;
+            nextNodes.push(target);
+            nextConnections.push({ id: nanoid(), toNodeId: target.id, ...draft.connection });
+        }
+
+        setNodes(nextNodes);
+        setConnections(nextConnections);
+        updateProject(projectId, { nodes: nodesRef.current, connections: nextConnections });
+        await flushCanvasStorePersistence();
+        if (!active()) return;
+        assertCurrentUserSession(session);
+        if (!useCanvasStore.getState().openProject(projectId) || !nodesRef.current.some((node) => node.id === source.id && node.metadata?.assetId === asset.id)) return;
+        openCanvasTool(tool, source, target);
+    });
+
+    useEffect(() => {
+        if (!projectLoaded || !searchParams.has("studioTool")) return;
+        let active = true;
+        const isCurrent = () => active && getActiveUserScope() === canvasStorageScope;
+        void receiveCanvasTool(isCurrent)
+            .catch((error: unknown) => {
+                if (isCurrent()) message.error(error instanceof Error ? error.message : "画布工具打开失败，请重新选择素材");
+            })
+            .finally(() => {
+                if (!isCurrent()) return;
+                const next = consumeCanvasAssetHandoff(searchParams);
+                next.delete("studioTool");
+                setSearchParams(next, { replace: true, state: { ...location.state, ...canvasDraftNavigationState(projectId) } });
+            });
+        return () => {
+            active = false;
+        };
+    }, [canvasStorageScope, location.state, message, projectId, projectLoaded, searchParams, setSearchParams]);
+
     useCanvasImageLayerGroups({ projectId, enabled: projectLoaded, nodes, nodesRef, setNodes, runningNodeId, activeLayerGroupIds });
     const extractLayerMaterials = useCanvasImageLayerMaterials({ projectId, domainProjectId: currentProject?.projectId, enabled: projectLoaded, nodes, nodesRef, setNodes, setConnections });
 

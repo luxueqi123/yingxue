@@ -5,11 +5,13 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { PaymentBrandIcon } from "@/components/payment-brand-icons";
 import { MembershipSchedule } from "@/components/payment/membership";
+import { WorkspaceState } from "@/components/layout/workspace-state";
 import { formatCredits } from "@/constant/credits";
 import { currentLocale, translate } from "@/i18n";
 import { accountStorageMeter, accountStorageStateMessage, formatStorageCapacity, formatStorageDate, formatStorageDuration } from "@/lib/account-storage-usage";
 import { estimatePaymentCharge, type PaymentOption } from "@/lib/payment-options";
 import { paymentOrderGrantLabel } from "@/lib/payment-order-grant";
+import { progressFillStyle } from "@/lib/progress-fill";
 import { cn } from "@/lib/utils";
 import type { MembershipStatus } from "@/services/api/membership";
 import { formatPaymentAmount, type TopupProduct, type TopupProductKind } from "@/services/api/payments";
@@ -167,23 +169,27 @@ function StorageSummary({ usage, grants, onCleanAssets }: { usage?: AccountFileS
     const activeGrants = grants.filter((grant) => storageGrantActive(grant));
     return (
         <div className="wallet-topup-storage">
-            <div className="wallet-topup-storage-usage">
-                <span>
-                    <Trans i18nKey="account.wallet.topup.used" values={{ used: usage ? meter.usedLabel : "--", total: usage ? meter.totalLabel : "--" }} components={{ b: <b /> }} />
-                </span>
-                <span
-                    className={cn("wallet-topup-storage-track", meter.tone !== "ok" && `is-${meter.tone}`)}
-                    role="progressbar"
-                    aria-label={t("account.layout.storage.progress")}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(meter.percent)}
-                >
-                    <span style={{ width: `${meter.percent}%` }} />
-                </span>
-                <span className="wallet-topup-storage-split">{meter.purchasedLabel ? t("account.wallet.topup.basePurchased", { base: meter.baseLabel, purchased: meter.purchasedLabel }) : t("account.wallet.topup.base", { size: meter.baseLabel })}</span>
-            </div>
-            {stateMessage ? (
+            {usage ? (
+                <div className="wallet-topup-storage-usage">
+                    <span>
+                        <Trans i18nKey="account.wallet.topup.used" values={{ used: meter.usedLabel, total: meter.totalLabel }} components={{ b: <b /> }} />
+                    </span>
+                    <span
+                        className={cn("wallet-topup-storage-track", meter.tone !== "ok" && `is-${meter.tone}`)}
+                        role="progressbar"
+                        aria-label={t("account.layout.storage.progress")}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round(meter.percent)}
+                    >
+                        <span style={progressFillStyle(meter.percent)} />
+                    </span>
+                    <span className="wallet-topup-storage-split">
+                        {meter.purchasedLabel ? t("account.wallet.topup.basePurchased", { base: meter.baseLabel, purchased: meter.purchasedLabel }) : t("account.wallet.topup.base", { size: meter.baseLabel })}
+                    </span>
+                </div>
+            ) : null}
+            {usage && stateMessage ? (
                 <div className={cn("wallet-topup-storage-alert", meter.state === "read_only" && "is-read-only")} role="status">
                     <CircleAlert aria-hidden="true" />
                     <span>{stateMessage}</span>
@@ -228,6 +234,7 @@ export function WalletTopupPanel({
     membership,
     membershipError,
     onCleanAssets,
+    onRedeem,
 }: {
     loading: boolean;
     kind: TopupProductKind;
@@ -252,6 +259,7 @@ export function WalletTopupPanel({
     membership?: MembershipStatus;
     membershipError?: string;
     onCleanAssets: () => void;
+    onRedeem?: () => void;
 }) {
     const { t } = useTranslation();
     if (loading) {
@@ -272,7 +280,10 @@ export function WalletTopupPanel({
 
     return (
         <div className="workspace-wallet-content wallet-topup">
-            <div className="wallet-topup-groups">
+            <div className={cn("wallet-topup-groups", !products.length && "is-empty")}>
+                {!products.length && onRedeem ? (
+                    <WorkspaceState compact icon="wallet" title={t("account.wallet.topup.unavailableTitle")} description={t("account.wallet.topup.unavailableDescription")} action={<Button onClick={onRedeem}>{t("account.wallet.redeemTitle")}</Button>} />
+                ) : (
                 <TopupGroup
                     kind={kind}
                     products={products}
@@ -284,6 +295,7 @@ export function WalletTopupPanel({
                     {kind === "membership" && membership && <MembershipSchedule state={membership} selected={selectedProduct} />}
                     {kind === "membership" && membershipError && <p role="alert">{membershipError}</p>}
                 </TopupGroup>
+                )}
             </div>
 
             {products.length > 0 && !previewDescription ? (

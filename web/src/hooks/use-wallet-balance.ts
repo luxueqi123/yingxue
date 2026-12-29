@@ -62,6 +62,7 @@ export function useWalletBalance(userId?: string, enabled = true) {
         account: query.data?.account ?? null,
         policy: query.data?.policy ?? null,
         refreshing: query.isFetching,
+        error: query.error,
         refresh: query.refetch,
     };
 }

@@ -116,7 +116,7 @@ function CanvasLibrary() {
             setOpeningProjectId(id);
             preloadProject();
             const back = agentMode || handoffMode ? workspaceBackTarget(location.state, "/canvas") : { to: location.pathname + location.search + location.hash, state: location.state };
-            window.requestAnimationFrame(() => navigate(workspacePath(`/canvas/${id}${forwardedQuery}`), { state: { ...canvasDraftNavigationState(id), returnTo: back.to, returnState: back.state } }));
+            window.requestAnimationFrame(() => navigate(workspacePath(`/canvas/${id}${forwardedQuery}`), { replace: handoffMode, state: { ...canvasDraftNavigationState(id), returnTo: back.to, returnState: back.state } }));
         },
         [agentMode, handoffMode, forwardedQuery, navigate, preloadProject, location],
     );
@@ -141,7 +141,18 @@ function CanvasLibrary() {
     const projectFilterLabel = projectFilter === "all" ? t("canvasLibraryAll") : projectFilter === "independent" ? t("canvasLibraryIndependent") : projectNames.get(projectFilter) || t("canvasLibraryProjectCanvas");
     const sortLabel = sort === "name" ? t("canvasLibrarySortName") : sort === "nodes" ? t("canvasLibrarySortNodes") : t("canvasLibrarySortUpdated");
     const projectFilterItems = useMemo(
-        () => [{ key: "all", label: t("canvasLibraryAll") }, { key: "independent", label: t("canvasLibraryIndependent") }, ...(projectQuery.data?.projects || []).map(({ project }) => ({ key: project.id, label: project.name }))],
+        () => [
+            { key: "all", label: t("canvasLibraryAll") },
+            { key: "independent", label: t("canvasLibraryIndependent") },
+            ...(projectQuery.data?.projects || []).map(({ project }) => ({
+                key: project.id,
+                label: (
+                    <span className="block max-w-56 truncate" title={project.name}>
+                        {project.name}
+                    </span>
+                ),
+            })),
+        ],
         [projectQuery.data, t],
     );
     const sortItems = [
@@ -254,8 +265,8 @@ function CanvasLibrary() {
                     <ListSearchInput value={keyword} placeholder={t("canvasLibrarySearch")} aria-label={t("canvasLibrarySearch")} onValueChange={setKeyword} />
                     {!workspaceTeamId && (
                         <Dropdown trigger={["click"]} placement="bottomLeft" menu={{ items: projectFilterItems, selectedKeys: [projectFilter], onClick: ({ key }) => setProjectFilter(String(key)) }}>
-                            <Button icon={<SlidersHorizontal />} aria-label={t("canvasLibraryFilter")}>
-                                {projectFilterLabel}
+                            <Button icon={<SlidersHorizontal />} aria-label={t("canvasLibraryFilter")} className="min-w-0 max-w-full" title={projectFilterLabel}>
+                                <span className="max-w-48 truncate">{projectFilterLabel}</span>
                             </Button>
                         </Dropdown>
                     )}
@@ -269,8 +280,10 @@ function CanvasLibrary() {
 
             <div className="collection-content">
                 {selectedIds.length ? (
-                    <div className="collection-selection-bar">
-                        <strong className="mr-auto font-medium">{t("canvasLibrarySelected", { count: selectedIds.length })}</strong>
+                    <div className="collection-selection-bar" role="group" aria-label="批量操作">
+                        <strong className="mr-auto font-medium tabular-nums" aria-live="polite">
+                                {t("canvasLibrarySelected", { count: selectedIds.length })}
+                        </strong>
                         {!workspaceTeamId && (
                             <Button
                                 size="small"
@@ -328,19 +341,25 @@ function CanvasLibrary() {
                             </p>
                         ) : null}
                     </>
+                        ) : keyword || projectFilter !== "all" ? (
+                            <WorkspaceState compact icon="canvas" title={t("canvasLibraryNoMatch")} description={t("canvasLibraryNoMatchHint")} />
                 ) : (
-                    <WorkspaceState
-                        icon="canvas"
-                        title={t(keyword || projectFilter !== "all" ? "canvasLibraryNoMatch" : "canvasLibraryEmpty")}
-                        description={t(keyword || projectFilter !== "all" ? "canvasLibraryNoMatchHint" : "canvasLibraryEmptyHint")}
-                        action={
-                            !keyword && projectFilter === "all" ? (
-                                <Button type="primary" icon={<Plus />} disabled={!hydrated || creating} loading={creating} onClick={createAndEnter}>
-                                    {t("canvasLibraryNew")}
+                    <div className="collection-first-use">
+                        <WorkspaceState
+                            compact
+                            icon="canvas"
+                            title="让第一个想法落在画布上"
+                            description="放入角色设定和镜头参考，连接节点，整理成一组分镜。"
+                            action={
+                                <Button type="primary" icon={<Plus />} disabled={!hydrated} title={hydrated ? undefined : "正在恢复本地画布，完成后可新建"} onClick={createAndEnter}>
+                                    新建画布
                                 </Button>
-                            ) : undefined
-                        }
-                    />
+                            }
+                        />
+                        <div className="collection-first-use-media">
+                            <img src="/skill-covers/workbench-flow.webp" alt="画布编排示例，角色三视图与镜头参考通过节点连线组合" width="640" height="360" decoding="async" />
+                        </div>
+                    </div>
                 )}
                 {hydrated && visibleProjects.length ? (
                     <div ref={loadMoreRef} className="library-load-more" aria-live="polite">

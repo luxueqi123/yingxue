@@ -58,7 +58,7 @@ const income: WalletHistoryEntry = {
 
 const signedInUser = { id: "wallet-user", username: "wallet", displayName: "wallet", status: "active", role: "user", createdAt, updatedAt: createdAt } as const;
 
-async function renderWallet(initialTab: "income" | "history" | "membership" | "topup" = "history", productResponseGate?: Promise<void>, checkout?: { usdCnyRate: string | null }) {
+async function renderWallet(initialTab: "income" | "history" | "membership" | "topup" = "history", productResponseGate?: Promise<void>, checkout?: { usdCnyRate: string | null }, { creditsEnabled = true, failProductsOnce = false, failStorage = false } = {}) {
     const requests: WalletRequest[] = [];
     const reads: string[] = [];
     apiClient.defaults.adapter = async (request) => {
@@ -96,6 +96,10 @@ async function renderWallet(initialTab: "income" | "history" | "membership" | "t
             case "/membership":
                 return response({ plans: [], active: null, subscriptions: [], lots: [] });
             case "/payments/products":
+                if (failProductsOnce) {
+                    failProductsOnce = false;
+                    throw new Error("套餐服务暂不可用");
+                }
                 await productResponseGate;
                 return response({ products: checkout ? [{ id: "credits", name: "积分充值", kind: "credits", currency: "CNY", amountFen: 1000, creditsMicrocredits: 1000000000, enabled: true, canPurchase: true }] : [] });
             case "/payments/providers":
@@ -113,6 +117,7 @@ async function renderWallet(initialTab: "income" | "history" | "membership" | "t
             case "/resources/storage-grants":
                 return response({ grants: [] });
             case "/resources/storage-usage":
+                if (failStorage) throw new Error("容量服务暂不可用");
                 return response({ usage: { usedBytes: 0, totalBytes: 1024 ** 3, baseBytes: 1024 ** 3, purchasedBytes: 0, overLimit: false, readOnly: false } });
             default:
                 throw new Error(`Unexpected request ${request.url}`);
@@ -127,7 +132,7 @@ async function renderWallet(initialTab: "income" | "history" | "membership" | "t
             <MemoryRouter>
                 <QueryClientProvider client={queryClient}>
                     <App>
-                        <WorkspaceWalletModal open initialTab={initialTab} onClose={() => {}} />
+                        <WorkspaceWalletModal open creditsEnabled={creditsEnabled} initialTab={initialTab} onClose={() => {}} />
                     </App>
                 </QueryClientProvider>
             </MemoryRouter>,
@@ -196,6 +201,65 @@ test.each([
     }
 });
 
+test("without credits, storage errors do not imply a zero quota or offer redemption", async () => {
+    const modal = await renderWallet("topup", undefined, undefined, { creditsEnabled: false, failStorage: true });
+    try {
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+        expect(document.querySelector('[role="tablist"]')?.getAttribute("aria-label")).toBe("充值中心");
+        expect(document.querySelectorAll('[role="tab"]')).toHaveLength(2);
+        expect(document.querySelector(".workspace-wallet-balance.is-storage")?.textContent).toContain("容量统计暂时不可用");
+        expect(document.querySelector('.wallet-topup-storage [role="progressbar"]')).toBeNull();
+        expect(document.body.textContent).not.toContain("兑换码");
+        expect(modal.requests).toHaveLength(0);
+    } finally {
+        await modal.close();
+    }
+});
+
+test("payment configuration failure offers retry before the empty-state redemption action", async () => {
+    const modal = await renderWallet("topup", undefined, undefined, { failProductsOnce: true });
+    try {
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+        expect(document.querySelector('[role="alert"]')?.textContent).toContain("套餐服务暂不可用");
+        expect(document.body.textContent).not.toContain("在线充值暂不可用");
+        await clickButton("重试");
+        expect(document.body.textContent).toContain("在线充值暂不可用");
+        await clickButton("兑换码");
+        const selected = document.querySelector('[role="tab"][aria-selected="true"]');
+        expect(selected?.textContent).toBe("兑换");
+        expect(document.activeElement).toBe(selected);
+    } finally {
+        await modal.close();
+    }
+});
+
+test("wallet keyboard navigation moves the single tab stop and keeps the selected panel labelled", async () => {
+    const modal = await renderWallet("history");
+    try {
+        const selected = () => document.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')!;
+        await act(async () => modal.requests[0]!.reply([]));
+        selected().focus();
+        for (const [key, label] of [
+            ["ArrowRight", "会员方案"],
+            ["End", "积分消耗历史"],
+            ["ArrowLeft", "充值记录"],
+            ["Home", "会员方案"],
+        ]) {
+            await act(async () => {
+                selected().dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true }));
+            });
+            expect(selected().textContent).toBe(label);
+            expect(document.activeElement).toBe(selected());
+            expect(document.querySelectorAll('[role="tab"][tabindex="0"]')).toHaveLength(1);
+            expect(document.getElementById(selected().getAttribute("aria-controls")!)?.getAttribute("aria-labelledby")).toBe(selected().id);
+        }
+    } finally {
+        await modal.close();
+    }
+});
+
 test("income sits before expenses, paginates separately and ignores late responses from the other tab", async () => {
     const modal = await renderWallet();
     try {
@@ -240,7 +304,7 @@ test("opening income directly uses its own empty state and retry filter", async 
     const modal = await renderWallet("income");
     try {
         expect(modal.requests[0]).toMatchObject({ type: "income", page: 1 });
-        expect(document.querySelector('.workspace-wallet-actions button[aria-pressed="true"]')?.textContent).toBe("充值记录");
+        expect(document.querySelector('.workspace-wallet-actions button[aria-selected="true"]')?.textContent).toBe("充值记录");
         await act(async () => modal.requests[0]!.fail("充值历史暂时无法读取"));
         expect(document.body.textContent).toContain("充值历史暂时无法读取");
         expect(document.body.textContent).not.toContain("还没有充值记录");
@@ -250,6 +314,41 @@ test("opening income directly uses its own empty state and retry filter", async 
         expect(document.body.textContent).toContain("还没有充值记录");
         expect(document.body.textContent).not.toContain("充值历史暂时无法读取");
         expect(document.body.textContent).not.toContain("提交生成任务后，消费与结算记录会显示在这里。");
+    } finally {
+        await modal.close();
+    }
+});
+
+test("balance card keeps exact totals visible and expands long credit sources separately", async () => {
+    const modal = await renderWallet("history");
+    try {
+        await act(async () =>
+            modal.requests[0]!.reply([], 0, {
+                availableMicrocredits: 912_345_678_901,
+                reservedMicrocredits: 4_123_456,
+                giftAvailableMicrocredits: 0,
+                giftReservedMicrocredits: 0,
+                topupAvailableMicrocredits: 0,
+                topupReservedMicrocredits: 0,
+                legacyAvailableMicrocredits: 912_345_678_901,
+                legacyReservedMicrocredits: 4_123_456,
+            }),
+        );
+        const value = document.querySelector('[data-testid="wallet-balance-value"]')!;
+        const button = value.closest("button")!;
+        const details = document.getElementById(button.getAttribute("aria-controls")!)!;
+        expect(value.textContent).toBe("912,345.678901");
+        expect(button.textContent).toContain("冻结 4.123456");
+        expect(button.textContent).not.toContain("历史未拆分");
+        expect(button.getAttribute("aria-expanded")).toBe("false");
+        expect(details.hidden).toBe(true);
+        await act(async () => button.click());
+        expect(button.getAttribute("aria-expanded")).toBe("true");
+        expect(details.hidden).toBe(false);
+        expect(details.textContent).toContain("历史未拆分 912,345.678901 (冻结 4.123456)");
+        await act(async () => button.click());
+        expect(details.hidden).toBe(true);
+        expect(modal.requests).toHaveLength(1);
     } finally {
         await modal.close();
     }

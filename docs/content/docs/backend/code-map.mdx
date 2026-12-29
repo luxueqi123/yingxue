@@ -112,7 +112,9 @@ description: 从产品功能快速定位主要代码入口
 - 段编辑的依赖失效：`repository/repository_drama.go` 的 `markLaterSegmentsStale` / `invalidateDramaSegment` 按作品衔接模式维护版本与排队任务；独立出片只影响本段，尾帧续接保留后续段级联失效。结果关联回归见 `app/drama_parallel_result_test.go`。
 
 - 纯逻辑：`backend/internal/production/`（作品圣经、分集与剧本提示词 `prompts.go`，模型输出解析 `parse.go`，分镜规则与时长 `storyboard.go` / `timing.go`，按视频模型上限切剧情段 `SegmentShotsForVideo`，段提示词素材稿 `segment_prompt.go` 与撰写要求 `segment_writer.go`，参考图方案 `assets.go`，用户分镜表直接导入 `storyboard_import.go`，原文台词逐句核对 `dialogue_check.go`）。
-- 调度循环：`backend/internal/app/drama_orchestrator.go`（同步任务结果 → 推导工作 → 按优先级派发，租约保证单项目单循环；成片时间线由各段视频拼接；短剧任务进入终态后 `wakeDramaAfterTask` 立即唤醒调度）；派发并发池（文字 / 参考图 / 段视频 / 成片各按“同时生成数”计算）、先集号后类型的优先级与排队原因 `dramaDispatchWaits` 在 `drama_dispatch.go`；段视频尾帧在调度循环外后台抽取，按视频资源去重并用租约防跨实例重复，见 `drama_tail_worker.go`；剧情段视频请求的组装、提交、回写与最后一帧抽取在 `drama_segment_video.go`（`prepareDramaSegment` 同时供预览与提交使用）。
+- `backend/internal/app/drama_orchestrator.go` 持有项目调度租约，同步任务终态并协调每轮制作。任务结束时 `wakeDramaAfterTask` 唤醒调度。分集窗口、参考图和段视频计划在 `drama_planning.go`，并发池、优先级、派发和队列等待原因在 `drama_dispatch.go`。
+- `drama_task_submission.go` 在同一事务创建任务、预留费用并绑定作业。`drama_billing.go` 根据订单状态判断等待与重试资格，`drama_media_retry.go` 处理原单恢复和自动重试，`drama_resilience.go` 处理模型切换与文本修复。
+- `drama_text_jobs.go` 提交文本作业并处理结构化结果，`drama_script_apply.go` 写入分镜，`drama_segment_prompt.go` 处理段提示词。`drama_segment_video.go` 通过 `prepareDramaSegment` 为预览与提交组装请求，并处理视频回写。后台尾帧抽取由 `drama_tail_worker.go` 去重并获取跨实例租约。
 - 服务与用户操作：`app/drama_service.go`（创建、摘要、单集详情与剧情段视图）、`drama_actions.go`（审阅、镜头编辑、段提示词与段视频、设定重做、放行）、`drama_editing.go`（逐集追加、插到某一集前后与删除集（持有调度租约，集号平移在 `repository_drama.go` 的 `shiftDramaEpisodeNumbers`）、原文与素材类型修改、插入 / 删除镜头、上传并锁定参考图、台词核对）、`drama_models.go`（模型目录、视频能力 `dramaVideoProfile`、报价预估）；类型在 `drama_types.go`。
 - 持久化：`model/models_drama.go`、`repository/repository_drama.go`（调度与用户写入均为列级条件更新）；迁移 v61–v67、v71、v73 在 `database/migrations.go`。HTTP：`handler/drama_routes.go`。
 - 渲染：`app/timeline_render_plan.go` / `task_render.go` 用 ffmpeg 合成，保留段视频自带的声音；按片段宽高比选择裁切或补黑边（`renderSegmentFit`），写入 AIGC 隐式标识（`renderAIGCLabel`）。媒体探测唯一入口 `app/media_probe.go`（宽高、时长、容器标签），存量视频尺寸修复在 `app/media_dimension_repair.go` 与 `repository/media_dimension_repair.go`。
@@ -260,7 +262,8 @@ LTV原提交字段投影在 `ltv-parameter-layers.ts`；普通配音参数映射
 | 功能 | 页面入口 | 主要协作模块 |
 | --- | --- | --- |
 | 首页与导航 | `web/src/pages/home/`、`web/src/layouts/user-layout.tsx` | `components/layout/workspace-sidebar-nav.tsx`、`workspace-sidebar-checkin.tsx`、`workspace-sidebar-storage-meter.tsx`、`router.tsx` |
-| 创作工作台 | `web/src/pages/create/index.tsx` | `creation-workspace.tsx`、`creation-conversations.ts`、`creation-types.ts`、`creation-assets.ts`、`creation-references.ts` |
+| 创作工作台 | `web/src/pages/create/index.tsx` | `creation-workspace.tsx`、`creation-conversations.ts`、`creation-types.ts`、`creation-references.ts`、`creation-assets.ts`、`creation-upload.ts` |
+| 创作工具导航 | `web/src/pages/create/creation-landing-tools.tsx` | `web/src/lib/creation/tool-destination.ts`、`workbench-links.ts`、`canvas-tools.ts`、`web/src/pages/create/canvas-tool-picker.tsx` |
 | 素材解析（`/toolbox/media-parse`） | `web/src/pages/workbench/media-parse-page.tsx` | `media-parse-result.tsx` 展示结果，`admin/workbench-tools/media-parse-panel.tsx` 管理设置。后端 `internal/mediaparse` 识别平台并转换响应，`internal/app/media_parse.go` 负责调用与结算。 |
 | 登录注册 | `web/src/pages/auth/` | `stores/use-user-store.ts`、`services/api/auth.ts`、后端 `internal/auth/` |
 | 积分与计费 | `web/src/components/layout/workspace-wallet-modal.tsx`、`pages/admin/components/platform-finance-panel.tsx` | `services/api/wallet.ts`、`services/api/payments.ts`、后端 `internal/app/finance.go`、`internal/app/payment.go`、`payment-plugins/`、`plugin-packages/official-payment-*` |

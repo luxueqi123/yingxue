@@ -48,6 +48,7 @@ export function PreferencesPane() {
                         <p>{t("settings.preferences.interfaceDescription")}</p>
                     </div>
                     <SettingsRow
+                        className="settings-option-row"
                         label={t("settings.preferences.theme")}
                         control={
                             <SegmentedControl<ThemeName>
@@ -63,6 +64,7 @@ export function PreferencesPane() {
                         }
                     />
                     <SettingsRow
+                        className="settings-option-row"
                         label={t("personalAppearance.skin")}
                         control={
                             <Select
@@ -78,9 +80,9 @@ export function PreferencesPane() {
                                 ]}
                             />
                         }
-                        controlClassName="w-[200px]"
+                        controlClassName="settings-option-input"
                     />
-                    <SettingsRow label={t("personalAppearance.avatar")} control={<PersonalAssistantControl userId={userId} />} controlClassName="w-full sm:w-[340px]" />
+                    <SettingsRow className="settings-option-row" label={t("personalAppearance.avatar")} control={<PersonalAssistantControl userId={userId} />} controlClassName="settings-option-input is-avatar" />
                     <SettingsRow label={t("language.label")} description={t("language.description")} align="top" control={null} className="border-b-0 pb-3" />
                     <LanguageOptionGrid />
                 </section>
@@ -95,6 +97,7 @@ export function PreferencesPane() {
                         control={<Switch checked={generationNotice} onChange={setGenerationNotice} aria-label={t("settings.preferences.generationNotice")} />}
                     />
                     <SettingsRow
+                        className="settings-option-row"
                         label={t("settings.preferences.generationSound")}
                         description={t("settings.preferences.generationSoundDescription")}
                         control={
@@ -113,6 +116,7 @@ export function PreferencesPane() {
                         <p>{t("settings.preferences.canvasDescription")}</p>
                     </div>
                     <SettingsRow
+                        className="settings-option-row"
                         label={t("settings.preferences.imageCount")}
                         control={
                             <InputNumber
@@ -124,7 +128,7 @@ export function PreferencesPane() {
                                 onChange={(value) => updateConfig("canvasImageCount", normalizeImageCount(String(value ?? defaultConfig.canvasImageCount)))}
                             />
                         }
-                        controlClassName="w-[200px]"
+                        controlClassName="settings-option-input"
                     />
                 </section>
             </div>

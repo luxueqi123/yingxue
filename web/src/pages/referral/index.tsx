@@ -2,7 +2,7 @@ import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, Button, Input, Skeleton } from "antd";
-import { ArrowDown, ArrowLeft, Check, Copy, Gift, RefreshCw, Users } from "lucide-react";
+import { ArrowDown, ArrowLeft, Check, Coins, Copy, CreditCard, Gift, RefreshCw, UserCheck, Users } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate } from "react-router";
 import { PageHeader, PaginationBar, WorkspacePage } from "@/components/layout/workspace-page";
@@ -197,7 +197,7 @@ export default function ReferralPage() {
     const total = records.data?.total ?? 0;
 
     return (
-        <WorkspacePage className="referral-page" fluid>
+        <WorkspacePage className="studio-collection-page referral-page" fluid>
             <div className="referral-page-shell">
                 <PageHeader
                     title={translate("creator.inviteCredits")}
@@ -214,11 +214,11 @@ export default function ReferralPage() {
                         </div>
                     }
                 />
-                <div className="mt-4 grid gap-4">
+                <div className="referral-page-content mt-4 grid gap-4">
                     {overview.isPending ? (
                         <Skeleton active paragraph={{ rows: 4 }} />
                     ) : overview.error ? (
-                        <div className="referral-page-link-card">
+                        <div role="alert" className="referral-page-link-card">
                             <p>{overview.error instanceof Error ? overview.error.message : t("followupUi.referralReadFailed")}</p>
                             <div>
                                 <Button onClick={() => void overview.refetch()}>{t("authRetry")}</Button>
@@ -305,10 +305,10 @@ export default function ReferralPage() {
                             ) : null}
                             <h2 className="mt-3 text-xl font-semibold">{translate("creator.referralResults")}</h2>
                             <section className="referral-page-stats" aria-label={t("followupUi.referralEarnings")}>
-                                <Stat label={t("followupUi.invitedRegistrations")} value={t("followupUi.peopleCount", { count: data.stats.inviteeCount })} />
-                                <Stat label={t("followupUi.payingInvitees")} value={t("followupUi.peopleCount", { count: data.stats.paidInviteeCount })} />
-                                <Stat label={t("followupUi.referredPurchases")} value={formatReferralYuan(data.stats.orderAmountFen)} />
-                                <Stat label={t("followupUi.totalReferralCredits")} value={formatReferralCredits(data.stats.commissionMicrocredits)} />
+                                <Stat icon={Users} label={t("followupUi.invitedRegistrations")} value={t("followupUi.peopleCount", { count: data.stats.inviteeCount })} />
+                                <Stat icon={UserCheck} label={t("followupUi.payingInvitees")} value={t("followupUi.peopleCount", { count: data.stats.paidInviteeCount })} />
+                                <Stat icon={CreditCard} label={t("followupUi.referredPurchases")} value={formatReferralYuan(data.stats.orderAmountFen)} />
+                                <Stat icon={Coins} label={t("followupUi.totalReferralCredits")} value={formatReferralCredits(data.stats.commissionMicrocredits)} />
                             </section>
                             <a href="#referral-records" className="referral-page-back w-fit">
                                 {translate("creator.referralFullStats")} <ArrowDown size={14} aria-hidden />
@@ -409,10 +409,13 @@ export default function ReferralPage() {
     );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, icon: Icon }: { label: string; value: string; icon: typeof Users }) {
     return (
         <div className="referral-page-stat">
-            <span>{label}</span>
+            <span>
+                {label}
+                <Icon className="size-4" aria-hidden />
+            </span>
             <strong>{value}</strong>
         </div>
     );

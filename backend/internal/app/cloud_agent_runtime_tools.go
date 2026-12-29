@@ -489,9 +489,7 @@ func (s *Service) advanceCloudAgentReadBatch(run *model.CloudAgentExecution, sta
 		return false, nil
 	}
 
-	s.storageMu.Lock()
-	defer s.storageMu.Unlock()
-	err := s.repo.MutateCloudAgent(run.UserID, run.ID, run.Revision, func(current *model.CloudAgentExecution, _ *repository.Repository) error {
+	err := s.mutateCloudAgentWithStorageLock(run, func(current *model.CloudAgentExecution, _ *repository.Repository) error {
 		for _, item := range outcomes {
 			var readLoopErr *cloudAgentReadLoopError
 			if errors.As(item.err, &readLoopErr) {
@@ -599,9 +597,7 @@ func (s *Service) requestCloudAgentToolApproval(run *model.CloudAgentExecution, 
 			return s.cloudAgentMediaError(run, state, "admission", false, false, err)
 		}
 	}
-	s.storageMu.Lock()
-	defer s.storageMu.Unlock()
-	return s.repo.MutateCloudAgent(run.UserID, run.ID, run.Revision, func(current *model.CloudAgentExecution, repo *repository.Repository) error {
+	return s.mutateCloudAgentWithStorageLock(run, func(current *model.CloudAgentExecution, repo *repository.Repository) error {
 		return s.applyCloudAgentToolApproval(run, current, state, call, binding, policy, plan, modelName, mediaRequest, preparedTask, mediaPreparation, repo)
 	})
 }
@@ -724,10 +720,8 @@ func (s *Service) executeCloudAgentTool(run *model.CloudAgentExecution, state *c
 	}
 	inspectionResult, inspectionErr := s.cloudAgentToolInspection(run, state, call, allowed, binding)
 	skillResult, skillErr := s.cloudAgentToolOutsideTransaction(run, state, call, allowed, toolPolicy)
-	s.storageMu.Lock()
-	defer s.storageMu.Unlock()
 	channelChanged := false
-	checkpointErr := s.repo.MutateCloudAgent(run.UserID, run.ID, run.Revision, func(current *model.CloudAgentExecution, repo *repository.Repository) error {
+	checkpointErr := s.mutateCloudAgentWithStorageLock(run, func(current *model.CloudAgentExecution, repo *repository.Repository) error {
 		return s.applyCloudAgentToolExecution(run, current, state, call, allowed, binding, toolPolicy, policy, inspectionResult, inspectionErr, skillResult, skillErr, &channelChanged, repo)
 	})
 	if checkpointErr == nil && channelChanged {

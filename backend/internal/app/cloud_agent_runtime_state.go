@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"infinite-canvas/backend/internal/model"
 	"infinite-canvas/backend/internal/prompts"
+	"infinite-canvas/backend/internal/repository"
 	"log"
 	"sort"
 	"strings"
@@ -541,6 +542,15 @@ func cloudAgentPruneReadCacheForCheckpoint(state *cloudAgentRuntime, limit int) 
 	}
 	return removed
 }
+
+// 涉及任务、资源或画布配额的检查点只在写事务内持有 storageMu。
+// 回调内使用事务仓库，模型预演和后续调度都要留在锁外。
+func (s *Service) mutateCloudAgentWithStorageLock(run *model.CloudAgentExecution, mutate func(*model.CloudAgentExecution, *repository.Repository) error) error {
+	s.storageMu.Lock()
+	defer s.storageMu.Unlock()
+	return s.repo.MutateCloudAgent(run.UserID, run.ID, run.Revision, mutate)
+}
+
 func cloudAgentSave(run *model.CloudAgentExecution, state *cloudAgentRuntime) error {
 	if run == nil || state == nil {
 		return errors.New("Agent runtime state is missing")

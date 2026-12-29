@@ -85,12 +85,20 @@ export const AgentLauncher = memo(function AgentLauncher({
     const assetScope = appearance.avatarAssetScope ?? "public";
     const publicManifest = useAppearanceStore((state) => (assetScope === "public" && state.appearance.canvas?.avatarBundleResourceId === appearance.avatarBundleResourceId ? state.appearance.avatarBundleManifest : undefined));
     const initialManifest = isAgentAvatarBundleManifest(publicManifest) ? publicManifest : null;
+    const [viewport, setViewport] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
+    useEffect(() => {
+        const resize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
+        window.addEventListener("resize", resize);
+        return () => window.removeEventListener("resize", resize);
+    }, []);
     const pathname = workspacePagePath(useLocation().pathname);
     const inParser = pathname === "/toolbox/media-parse";
-    // 素材解析的操作区靠右，默认使用小入口。在这里展开不会改写其他页面的偏好。
-    const [parserCollapsed, setParserCollapsed] = useState(true);
+    const home = pathname === "/" || pathname === "/home" || pathname === "/create";
+    // 窄屏创作表单和素材解析右侧有常用操作，局部展开不改写桌面形象偏好。
+    const compactEntry = inParser || (viewport.width < AGENT_LAUNCHER_COMPACT_VIEWPORT_WIDTH && (pathname === "/ecommerce" || pathname === "/toolbox/image" || pathname === "/toolbox/video"));
+    const [compactCollapsed, setCompactCollapsed] = useState(true);
     const [preferredCollapsed, setCollapsed] = useState(readAgentLauncherCollapsed);
-    const collapsed = inParser ? parserCollapsed : preferredCollapsed;
+    const collapsed = compactEntry ? compactCollapsed : preferredCollapsed;
     const bundleManifestURL = appearance.avatarBundleResourceId ? agentAvatarBundleFileURL(appearance.avatarBundleResourceId, "avatar.json", assetScope, appearanceRevision) : "/doll/avatar.json";
     const [bundleManifestState, setBundleManifestState] = useState<{ url: string; manifest: AgentAvatarBundleManifest | null } | null>(null);
     const currentBundleManifestState = bundleManifestState?.url === bundleManifestURL ? bundleManifestState : null;
@@ -129,17 +137,11 @@ export const AgentLauncher = memo(function AgentLauncher({
     const [readyBundleURL, setReadyBundleURL] = useState("");
     useEffect(() => setMediaError(false), [mediaURL]);
     const [live2DError, setLive2DError] = useState("");
-    const [viewport, setViewport] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
-    useEffect(() => {
-        const resize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
-        window.addEventListener("resize", resize);
-        return () => window.removeEventListener("resize", resize);
-    }, []);
     const toggleCollapsed = () => {
         const next = !collapsed;
         if (next) setReadyBundleURL("");
-        if (inParser) {
-            setParserCollapsed(next);
+        if (compactEntry) {
+            setCompactCollapsed(next);
             return;
         }
         setCollapsed(next);
@@ -164,14 +166,16 @@ export const AgentLauncher = memo(function AgentLauncher({
     const minRight = matchPath("/admin/channels", pathname) ? 44 : 0;
     // 收起后只留小圆球入口：不加载 Live2D / 动画，也不挡画布。位置以右下角为锚点，收起展开不跳位。
     const keepsAvatarSize = largeAvatar && !collapsed;
-    const height = capsule ? 40 : compactOrb ? 48 : collapsed ? AGENT_LAUNCHER_COLLAPSED_SIZE : keepsAvatarSize ? resolveAgentLauncherAvatarHeight(appearance.avatarHeight, aspectRatio, viewport, inCanvasEditor) : 76;
+    const homeMobile = home && viewport.width < AGENT_LAUNCHER_COMPACT_VIEWPORT_WIDTH;
+    const avatarHeight = home ? Math.min(appearance.avatarHeight, homeMobile ? 56 : 84) : appearance.avatarHeight;
+    const height = capsule ? 40 : compactOrb ? 48 : collapsed ? AGENT_LAUNCHER_COLLAPSED_SIZE : keepsAvatarSize ? resolveAgentLauncherAvatarHeight(avatarHeight, aspectRatio, viewport, inCanvasEditor) : 76;
     const width = capsule ? Math.min(180, 52 + Array.from(capsuleText).length * 14) : compactOrb ? 48 : collapsed ? AGENT_LAUNCHER_COLLAPSED_SIZE : keepsAvatarSize ? Math.round(height * aspectRatio) : 76;
     const compactParser = inParser && viewport.width < AGENT_LAUNCHER_COMPACT_VIEWPORT_WIDTH && collapsed;
     const reserveLabel = inCanvasEditor && viewport.width >= AGENT_LAUNCHER_COMPACT_VIEWPORT_WIDTH && !themeCapsule && appearance.launcherLabel;
     const { position, dragging, handlers } = useAgentLauncherPosition(onOpen, width, height, inCanvasEditor, {
         minRight,
         minBottom: reserveLabel ? AGENT_LAUNCHER_LABEL_CLEARANCE : 0,
-        defaultBottom: compactParser ? 20 : undefined,
+        defaultBottom: compactParser || homeMobile ? 20 : home ? AGENT_LAUNCHER_LABEL_CLEARANCE + 8 : undefined,
     });
     const { onClick, onKeyDown, onDoubleClick, ...pointerHandlers } = handlers;
     // 大形象的外框大多是透明像素：外框不接收指针，只有身体热区可点、可拖，透明处的点击落到下面的页面。
@@ -254,7 +258,7 @@ export const AgentLauncher = memo(function AgentLauncher({
                         <span aria-hidden="true">正在唤醒…</span>
                         <span className="sr-only">正在加载助手形象</span>
                     </span>
-                ) : !themeCapsule && appearance.launcherLabel && !collapsed ? (
+                ) : !homeMobile && !themeCapsule && appearance.launcherLabel && !collapsed ? (
                     <span className="canvas-agent-launcher-label">{appearance.launcherLabel}</span>
                 ) : null}
                 {live && live2DError ? (

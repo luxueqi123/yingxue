@@ -16,5 +16,5 @@ export function useAudioSampleRate(storageKey: string | undefined, url: string) 
             cancelled = true;
         };
     }, [key, storageKey, url]);
-    return result?.key === key ? result.sampleRate : undefined;
+    return result && result.key === key ? result.sampleRate : undefined;
 }

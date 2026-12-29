@@ -157,8 +157,7 @@ type CreateTaskRequest struct {
 	workbenchKind         string
 	creationPrepare       *creationTaskPreparation
 	admission             *taskAdmission
-	SessionID             string `json:"sessionId"`
-	approvalTx            *repository.Repository
+	SessionID             string         `json:"sessionId"`
 	ProjectID             string         `json:"projectId"`
 	Type                  string         `json:"type"`
 	Operation             string         `json:"operation"`
@@ -171,8 +170,6 @@ type CreateTaskRequest struct {
 	Input                 map[string]any `json:"input"`
 	TraceID               string         `json:"-"`
 	RequestID             string         `json:"-"`
-	// callerHoldsStorageMu is reserved for callers already holding storageMu.
-	callerHoldsStorageMu bool
 }
 
 type SessionDetail struct {

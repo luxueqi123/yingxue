@@ -6,17 +6,19 @@ import { createPortal } from "react-dom";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type ComponentRef, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 import Button from "antd/es/button";
 import Popover from "antd/es/popover";
+import Dropdown from "antd/es/dropdown";
+import { translate } from "@/i18n";
 import { useWorkspaceTopBarMount } from "@/components/layout/workspace-top-bar-extension";
 import { Tooltip } from "@/components/ui/base/tooltip";
 import { Reorder, LayoutGroup, motion, useReducedMotion, type Transition } from "motion/react";
 
 import { type ThinkingLevel, type ThinkingRequest } from "@/lib/text-thinking";
 import { ThinkingLevelSlider } from "@/components/thinking-level-slider";
-import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clock3, Film, History, Image as ImageIcon, LoaderCircle, Maximize2, MessageSquareText, Minimize2, Paperclip, Plus, SlidersHorizontal, Trash2, Waves, X, Orbit, PenLine } from "lucide-react";
+import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clock3, Film, History, Image as ImageIcon, LoaderCircle, Maximize2, MessageSquareText, Minimize2, Paperclip, ImagePlus, WandSparkles, Plus, SlidersHorizontal, Trash2, Waves, X, Orbit, PenLine } from "lucide-react";
 
 import { WorkingGlow } from "@/components/ai/working-indicator";
 import { formatVideoResolutionLabel as videoResolutionLabel } from "@/lib/video-generation-options";
-import { CanvasResourceMentionTextarea } from "@/components/canvas/canvas-resource-mention-textarea";
+import { CanvasResourceMentionTextarea, type CanvasResourceMentionTextareaActions } from "@/components/canvas/canvas-resource-mention-textarea";
 import { VoiceRecordingButton } from "@/components/conversation/voice-recording-button";
 import { CreationSkillPicker } from "@/components/creation-skill-picker";
 import type { Skill } from "@/services/api/skills";
@@ -158,6 +160,7 @@ export function CreationWorkspaceToolbar({
 
 type ComposerProps = {
     variant: "empty" | "thread";
+    studio?: { modePicker: ReactNode; history: ReactNode; canUseSkills: boolean; landing?: boolean };
     mode: CreationMode;
     prompt: string;
     setPrompt: (value: string) => void;
@@ -246,6 +249,11 @@ function clampCreationPromptHeight(height: number) {
 
 export function CreationComposer(props: ComposerProps) {
     const { t, locale } = useInterfaceTranslation();
+    const editorActions = useRef<CanvasResourceMentionTextareaActions>(null);
+    const embedded = props.variant === "empty";
+    const studio = embedded && props.studio;
+    const landing = studio && studio.landing;
+    const submitText = landing ? translate(`create.landing.submit.${props.mode}`) : t("composerStart");
     const [referenceDragOver, setReferenceDragOver] = useState(false);
     const [previewUrl, setPreviewUrl] = useState("");
     const [previewStorageKey, setPreviewStorageKey] = useState<string | undefined>(undefined);
@@ -304,7 +312,7 @@ export function CreationComposer(props: ComposerProps) {
     const showCost = creditsEnabled && generationCredits !== null && generationCredits !== undefined;
     const formattedCredits = generationCredits?.toLocaleString(locale, { maximumFractionDigits: 6 });
     const workingLabel = props.uploading ? t("composerUploading") : props.referenceReplacementBusy ? t("nativeControls.composerReplacing") : props.generationActive ? t("composerGenerating") : t("composerProcessing");
-    const actionLabel = interactionBusy || (props.generationActive && !canSubmit) ? workingLabel : showCost ? t(!userId || routeQuote?.estimated ? "composerSendCost" : "creationComposer.sendExactCost", { credits: formattedCredits! }) : t("composerSend");
+    const actionLabel = interactionBusy || (props.generationActive && !canSubmit) ? workingLabel : showCost ? t(!userId || routeQuote?.estimated ? "composerSendCost" : "creationComposer.sendExactCost", { credits: formattedCredits! }) : landing ? submitText : t("composerSend");
     // Send-button working state must span the WHOLE generation (not just the
     // submit-lock window): spinner + glow stay while a message is pending and
     // the composer is empty; typing a next prompt returns the arrow so the
@@ -428,16 +436,17 @@ export function CreationComposer(props: ComposerProps) {
         }
         return undefined;
     };
-    const embedded = props.variant === "empty";
-    const clearButton =
-        props.prompt.trim() || props.attachments.length || props.references.some((reference) => reference.active) ? (
-            <Tooltip title="清空提示词和参考内容">
-                <button type="button" className="creation-chat-control is-clear" onClick={props.onClearComposer} disabled={interactionBusy} aria-label="清空提示词和参考内容">
-                    <Trash2 />
-                    <span>清空</span>
-                </button>
-            </Tooltip>
-        ) : null;
+    const voice = <VoiceRecordingButton className="creation-voice-trigger" disabled={interactionBusy} onTranscribed={(text) => props.setPrompt(props.prompt.trim() ? `${props.prompt} ${text}` : text)} />;
+    const clearButton = (
+                    props.prompt.trim() || props.attachments.length || props.references.some((reference) => reference.active) ? (
+                        <Tooltip title={t("composerClear")}>
+                            <button type="button" className="creation-chat-control is-clear" onClick={props.onClearComposer} disabled={interactionBusy} aria-label={t("composerClear")}>
+                                <Trash2 />
+                                <span>{t("composerClearShort")}</span>
+                            </button>
+                        </Tooltip>
+                    ) : null
+    );
     const surface = (
         <SpotlightSurface
             className={`creation-chat-composer is-${props.variant}${referenceDragOver ? " is-reference-drag-over" : ""}`}
@@ -490,11 +499,26 @@ export function CreationComposer(props: ComposerProps) {
                 </div>
             ) : null}
             <div className="creation-chat-writing-surface">
+                {studio && (landing || referencesSupported) && !props.attachments.length ? (
+                    <Tooltip title={addReferenceLabel}>
+                        <button type="button" className="studio-reference" onClick={props.onOpenLibrary} disabled={interactionBusy || !canAddMoreReferences} aria-label={addReferenceLabel}>
+                            {landing ? (
+                                <>
+                                    <ImagePlus size={18} aria-hidden />
+                                    <span>{translate("create.landing.reference")}</span>
+                                </>
+                            ) : (
+                                <Plus aria-hidden />
+                            )}
+                        </button>
+                    </Tooltip>
+                ) : null}
                 <div className="creation-chat-editor">
                     <input ref={props.fileInputRef} type="file" hidden accept={creationUploadAccept(props.mode)} multiple onChange={props.onFileChange} />
                     <div className="creation-chat-editor-input" style={props.variant === "empty" ? { height: promptHeight } : undefined}>
                         <CanvasResourceMentionTextarea
                             ref={props.composerFocusRef}
+                                    actionsRef={studio ? editorActions : undefined}
                             value={props.prompt}
                             references={props.references}
                             mentionMenuWidth={400}
@@ -639,14 +663,16 @@ export function CreationComposer(props: ComposerProps) {
             </div> : null}
             <footer className="creation-chat-dock">
                 <div className="creation-chat-controls">
+                    {studio ? studio.modePicker : (
                     <CreationSkillPicker disabled={interactionBusy} open={props.skillPickerOpen} onOpenChange={props.onSkillPickerOpenChange} onSelect={props.onSelectSkill} onRequireLogin={props.onRequireLogin} />
+                    )}
                     {props.variant === "thread" && !workspaceTeamId ? <ModePicker mode={props.mode} onModeChange={props.onModeChange} /> : null}
                     <Tooltip title={t("composerUploadLocal")}>
                         <button type="button" className="creation-chat-control" disabled={interactionBusy || !canAddMoreReferences} onClick={() => props.onRequireLogin ? props.onRequireLogin() : props.fileInputRef.current?.click()} aria-label={t("composerUploadLocal")}>
                             <Paperclip /><span>{t("composerAttachment")}</span>
                         </button>
                     </Tooltip>
-                    {referencesSupported && !props.attachments.length ? (
+                    {!studio && referencesSupported && !props.attachments.length ? (
                         <Tooltip title={addReferenceLabel}>
                             <button type="button" className="creation-chat-control" onClick={props.onOpenLibrary} disabled={interactionBusy || !canAddMoreReferences} aria-label={addReferenceLabel}>
                                 <Plus aria-hidden="true" />
@@ -654,7 +680,7 @@ export function CreationComposer(props: ComposerProps) {
                             </button>
                         </Tooltip>
                     ) : null}
-                    <VoiceRecordingButton className="creation-voice-trigger" disabled={interactionBusy} onTranscribed={(text) => props.setPrompt(props.prompt.trim() ? `${props.prompt} ${text}` : text)} />
+                    {!studio && voice}
                     {canOptimizePrompt ? (
                         <Tooltip title={t("composerOptimizeHint")}>
                             <button type="button" className="creation-chat-control" onClick={() => setPromptOptimizerOpen(true)} aria-label={t("composerOptimize")} aria-expanded={promptOptimizerOpen} aria-haspopup="dialog">
@@ -689,16 +715,17 @@ export function CreationComposer(props: ComposerProps) {
                             <ThinkingControl levels={props.textThinkingLevels} value={props.textThinkingRequest} resolvedLevel={props.textThinkingLevel} onChange={props.setTextThinkingLevel} disabled={interactionBusy} />
                         </>
                     ) : null}
-                    {props.prompt.trim() || props.attachments.length || props.references.some((reference) => reference.active) ? (
-                        <Tooltip title={t("composerClear")}>
-                            <button type="button" className="creation-chat-control is-clear" onClick={props.onClearComposer} disabled={interactionBusy} aria-label={t("composerClear")}>
-                                <Trash2 />
-                                <span>{t("composerClearShort")}</span>
-                            </button>
-                        </Tooltip>
+                    {studio && studio.canUseSkills ? (
+                        <button type="button" className="creation-chat-control studio-skills" disabled={interactionBusy} onClick={() => editorActions.current?.openReferencePicker()} aria-label={translate("nav.tools.skills")}>
+                            <WandSparkles aria-hidden />
+                            <span>{t("nav.tools.skills")}</span>
+                        </button>
                     ) : null}
+                    {!embedded && clearButton}
                 </div>
                 {embedded && clearButton}
+                {studio && studio.history}
+                {studio && voice}
                 <Button
                     type="text"
                     className={`creation-submit ${showCost ? "has-cost" : ""}`}
@@ -722,7 +749,7 @@ export function CreationComposer(props: ComposerProps) {
                     ) : null}
                     <span className="creation-submit-action" aria-hidden>
                         {showWorkingSpinner ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
-                        <span>{showWorkingSpinner ? workingLabel : t("composerStart")}</span>
+                        <span>{showWorkingSpinner ? workingLabel : submitText}</span>
                     </span>
                 </Button>
             </footer>
@@ -839,6 +866,37 @@ export function CreationModeCard({ mode, agentActive, onModeChange, onAgentSelec
             </div>
             <div className="creation-mode-panel">{children}</div>
         </HoverBorderGradient>
+    );
+}
+
+export function StudioModePicker({ active, onChange }: { active: CreationModeKey; onChange: (next: CreationModeKey) => void }) {
+    const { t } = useInterfaceTranslation();
+    const options = homeModeOptions.map((item) => ({ ...item, label: item.mode === "agent" ? item.label : t(item.label) }));
+    const current = options.find((item) => item.mode === active) ?? options[0];
+    return (
+        <Dropdown
+            trigger={["click"]}
+            placement="bottomLeft"
+            classNames={{ root: "creation-mode-dropdown" }}
+            menu={{
+                selectable: true,
+                selectedKeys: [active],
+                items: options.map(({ mode, label, icon }) => ({
+                    key: mode,
+                    label,
+                    icon,
+                    onClick: () => {
+                        if (mode !== active) onChange(mode);
+                    },
+                })),
+            }}
+        >
+            <button type="button" aria-haspopup="menu" aria-label={`${t("creationModes")}：${current.label}`} className="creation-chat-control studio-mode-picker">
+                {current.icon}
+                <span>{current.label}</span>
+                <ChevronDown aria-hidden />
+            </button>
+        </Dropdown>
     );
 }
 
@@ -1057,7 +1115,7 @@ function GenerationSettingsMenu(props: ComposerProps) {
             classNames={{ root: "creation-control-popover", container: "creation-control-popover-surface", content: "creation-control-popover-content" }}
             content={panel}
         >
-            <button ref={triggerRef} type="button" className="creation-chat-control" aria-label={t("createUiSettingsSummary", { summary })}>
+            <button ref={triggerRef} type="button" className="creation-chat-control is-settings" aria-label={t("createUiSettingsSummary", { summary })}>
                 <SlidersHorizontal />
                 <span>{summary}</span>
                 <ChevronDown className={open ? "is-open" : ""} />

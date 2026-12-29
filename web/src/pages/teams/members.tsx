@@ -4,7 +4,7 @@ import { Alert, App, Button, Checkbox, InputNumber, Input, Popconfirm, Select, T
 import { useTranslation } from "react-i18next";
 import { UserPlus } from "lucide-react";
 import { Link, useNavigate, useOutletContext } from "react-router";
-import { PageHeader, TableSurface } from "@/components/layout/workspace-page";
+import { PageHeader, TableSurface, WorkspacePage } from "@/components/layout/workspace-page";
 import { AppModal } from "@/components/ui/product/app-modal";
 import { teamCredits, teamKeys } from "@/lib/team-query-keys";
 import {
@@ -129,7 +129,7 @@ export function TeamMembersPane() {
         setDisbandOpen(true);
     };
     const busy = action.isPending || transfer.isPending || disband.isPending;
-    return (
+    const content = (
         <div className="team-pane space-y-5">
             <div className="studio-band team-pane-band">
                 <PageHeader
@@ -331,12 +331,12 @@ export function TeamMembersPane() {
                     {query && candidates.isFetching ? <p role="status">正在搜索…</p> : null}
                     {query && candidates.data?.length === 0 ? <p>未找到可匹配的用户</p> : null}
                     {candidates.data?.map((candidate) => (
-                        <div key={candidate.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
-                            <div>
+                        <div key={candidate.id} className="flex items-center justify-between gap-3 rounded-lg bg-muted p-3">
+                            <div className="min-w-0 wrap-anywhere">
                                 <strong>{candidate.displayName || candidate.username}</strong>
                                 <p className="text-xs text-foreground/60">@{candidate.username}</p>
                             </div>
-                            <Button size="small" disabled={candidate.status !== "available" || busy} onClick={() => action.mutate({ kind: "invite", id: candidate.id })}>
+                            <Button className="shrink-0" size="small" disabled={candidate.status !== "available" || busy} onClick={() => action.mutate({ kind: "invite", id: candidate.id })}>
                                 {candidate.status === "member" ? "已加入" : candidate.status === "pending" ? "待接受" : "邀请"}
                             </Button>
                         </div>
@@ -445,4 +445,5 @@ export function TeamMembersPane() {
             </AppModal>
         </div>
     );
+    return <WorkspacePage className="studio-collection-page">{content}</WorkspacePage>;
 }

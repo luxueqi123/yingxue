@@ -1539,7 +1539,7 @@
 
     .app-workspace-sidebar-scrim {
         position: absolute;
-        z-index: 30;
+        z-index: var(--z-modal);
         inset: 0;
         border: 0;
         background: rgba(0, 0, 0, 0.42);
@@ -1853,7 +1853,7 @@
 
         .app-workspace-shell .app-workspace-sidebar.is-mobile-expanded {
             position: absolute;
-            z-index: 40;
+            z-index: var(--z-modal-overlay);
             inset: 6px auto 6px 6px;
             width: min(264px, calc(100vw - 58px)) !important;
             border: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent);
@@ -2434,14 +2434,14 @@
         overflow: hidden;
     }
 
+    /* 顶栏、导航和路由内容共用主工作区的壁纸。 */
     .app-workspace-topbar {
         position: relative;
         z-index: var(--z-toolbar);
         height: var(--workspace-topbar-height, 56px);
         border: 0;
-        border-bottom: 1px solid var(--workspace-border);
         border-radius: 0;
-        background: color-mix(in srgb, var(--workspace-content) 94%, transparent);
+        background: transparent;
         box-shadow: none;
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
@@ -2454,6 +2454,7 @@
         -webkit-backdrop-filter: blur(22px) saturate(120%);
     }
 
+    /* 顶栏图标按钮：与次要按钮同高（34px）的纯图标文字按钮，悬停才出现底色（docs/ui-design-system.md §3.0）。 */
     .app-workspace-topbar-icon-button {
         display: inline-flex;
         width: 36px;
@@ -5802,7 +5803,9 @@
     }
 
     .studio-band .app-page-header {
+        position: relative;
         background: transparent;
+        backdrop-filter: none;
         border-bottom: 0;
         padding-inline: 0;
     }
@@ -16806,13 +16809,7 @@ html:not(.dark) .creation-duration-menu strong {
     background: var(--previs-dock-active-surface);
     color: var(--previs-dock-fg-strong);
 }
-.app-workspace-shell.is-creation-workspace,
-.app-workspace-shell.is-creation-workspace .app-workspace-stage {
-    background: var(--workspace-page) !important;
-}
-
-html:not(.dark) .app-workspace-shell.is-creation-workspace,
-html:not(.dark) .app-workspace-shell.is-creation-workspace .app-workspace-stage {
+.app-workspace-shell.is-creation-workspace {
     background: var(--workspace-page) !important;
 }
 
@@ -24916,8 +24913,6 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
     justify-content: flex-end;
     gap: 12px;
     padding: 0 20px;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.055);
-    background: #ffffff;
 }
 
 .app-user-workspace .app-workspace-topbar-breadcrumb {
@@ -25369,7 +25364,7 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
 .app-user-workspace .app-workspace-sidebar-storage-total {
     flex: none;
     overflow: hidden;
-    color: color-mix(in srgb, var(--user-ink, var(--foreground)) 46%, transparent);
+    color: var(--user-ink-soft);
     font-size: var(--fs-tiny);
     font-variant-numeric: tabular-nums;
     text-overflow: ellipsis;
@@ -25612,7 +25607,7 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
 }
 
 .app-user-workspace .app-workspace-sidebar-profile-copy span {
-    color: rgba(0, 0, 0, 0.42);
+    color: var(--user-ink-soft);
     font-size: 11px;
 }
 
@@ -25943,7 +25938,7 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
     .app-user-workspace .app-workspace-sidebar {
         position: absolute;
         inset: 0 auto 0 0;
-        z-index: 40;
+        z-index: var(--z-modal-overlay);
         visibility: hidden;
         width: min(260px, calc(100vw - 48px)) !important;
         transform: translateX(-100%);
@@ -25987,7 +25982,6 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
 .dark .app-user-workspace .app-workspace-sidebar-nav {
     background: #1b1b1d;
 }
-.dark .app-user-workspace .app-workspace-topbar,
 .dark .app-user-workspace .creation-home,
 .dark .app-user-workspace .creation-composer,
 .dark .app-user-workspace .creation-empty-suggest .creation-hero-prompt,
@@ -26008,7 +26002,6 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
 .dark .app-user-workspace .app-workspace-sidebar-profile {
     color: #f5f5f5;
 }
-.dark .app-user-workspace .app-workspace-sidebar-profile-copy span,
 .dark .app-user-workspace .app-workspace-sidebar-profile-summary span:not(.app-workspace-sidebar-profile-avatar) {
     color: rgba(255, 255, 255, 0.46);
 }
@@ -26042,9 +26035,6 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
 
 .dark .app-user-workspace .app-workspace-sidebar-collapse-button svg {
     color: currentColor !important;
-}
-.dark .app-user-workspace .app-workspace-topbar {
-    border-bottom-color: rgba(255, 255, 255, 0.08);
 }
 .dark .app-user-workspace .creation-empty-workspace > .creation-mode-capsule {
     background: #232326;
@@ -26275,6 +26265,8 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
 
 /* 工作台积分商城与账户操作。 */
 .workspace-wallet-modal .ant-modal-container {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -26298,34 +26290,93 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
 .workspace-wallet-shell {
     display: flex;
     flex-direction: column;
-    height: min(90dvh, 680px);
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
+    overflow: auto;
+    overscroll-behavior: contain;
+    height: min(88dvh, 720px);
     color: var(--user-ink);
 }
 
-.workspace-wallet-shell[data-section="membership"] {
-    height: min(90dvh, 570px);
+@media (min-width: 721px) {
+    .workspace-wallet-shell[data-compact] {
+        height: min(88dvh, 568px);
+    }
 }
 
-.workspace-wallet-shell[data-section="unlimited"] {
-    height: min(90dvh, 400px);
+/* 只有裁剪层承载流光动画，避免在窄屏下撑大可滚动的弹窗内容。 */
+.workspace-wallet-modal .ant-modal-container::before,
+.workspace-wallet-shell::before {
+    position: absolute;
+    inset: -35%;
+    pointer-events: none;
+    content: "";
+    opacity: 0.35;
+}
+
+.workspace-wallet-modal .ant-modal-container::before {
+    z-index: 0;
+    background: radial-gradient(22% 26% at 25% 25%, rgba(124, 92, 255, 0.55), transparent 70%), radial-gradient(20% 24% at 72% 30%, rgba(56, 189, 248, 0.45), transparent 70%), radial-gradient(22% 24% at 60% 72%, rgba(236, 72, 153, 0.38), transparent 70%);
+    filter: blur(56px);
+    animation: workspace-wallet-aurora-a 14s ease-in-out infinite alternate;
+}
+
+.workspace-wallet-shell::before {
+    z-index: -1;
+    inset: 0;
+    background: radial-gradient(20% 24% at 75% 20%, rgba(168, 85, 247, 0.42), transparent 70%), radial-gradient(18% 22% at 30% 70%, rgba(34, 211, 238, 0.36), transparent 70%), radial-gradient(18% 20% at 82% 78%, rgba(251, 191, 36, 0.28), transparent 70%);
+    background-position: center;
+    background-size: 170%;
+}
+
+/* 遮罩只压住下半部分，保证商品文字可读；上半部分保留流光。 */
+.workspace-wallet-shell::after {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 0%, transparent 34%, color-mix(in srgb, var(--user-page-bg) 42%, transparent) 62%, color-mix(in srgb, var(--user-page-bg) 62%, transparent) 100%);
+    pointer-events: none;
+    content: "";
+}
+
+@keyframes workspace-wallet-aurora-a {
+    0% {
+        transform: translate3d(-10%, -6%, 0) rotate(0deg) scale(1);
+    }
+    50% {
+        transform: translate3d(8%, 6%, 0) rotate(25deg) scale(1.12);
+    }
+    100% {
+        transform: translate3d(12%, -8%, 0) rotate(50deg) scale(1.04);
+    }
+}
+
+/* 系统开启“减少动态效果”时保持静止的配色。 */
+@media (prefers-reduced-motion: reduce) {
+    .workspace-wallet-modal .ant-modal-container::before {
+        animation: none;
+    }
 }
 
 .workspace-wallet-header {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     flex-shrink: 0;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    padding: var(--space-5) var(--space-12) var(--space-4) var(--space-6);
-    background: var(--user-surface);
+    gap: var(--space-3) var(--space-6);
+    padding: 20px 56px 12px 24px;
+    background: transparent;
+    overflow-wrap: anywhere;
 }
 
 .workspace-wallet-header h2 {
-    margin: 0;
+    margin: var(--space-1) 0;
     color: var(--user-ink);
-    font-size: 25px;
-    font-weight: 690;
-    letter-spacing: -0.035em;
+    font-size: var(--fs-heading);
+    font-weight: 600;
+    letter-spacing: var(--ls-title);
+    line-height: var(--lh-heading);
 }
 
 .workspace-wallet-header p {
@@ -26335,14 +26386,34 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
     line-height: 1.6;
 }
 
+.workspace-wallet-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--user-accent);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.workspace-wallet-kicker svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+}
+
 .workspace-wallet-balance {
     display: grid;
-    min-width: 156px;
-    gap: 2px;
-    border: 1px solid color-mix(in srgb, var(--user-ink) 13%, transparent);
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: var(--space-1);
+    border: 0;
     border-radius: var(--radius-xl);
-    background: var(--user-surface-raised);
-    padding: var(--space-2) var(--space-3);
+    background: var(--user-surface-muted);
+    padding: var(--space-3) var(--space-4);
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
     box-shadow: none;
 }
 
@@ -26354,9 +26425,60 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
 
 .workspace-wallet-balance strong {
     color: var(--user-ink);
-    font-size: 24px;
-    font-weight: 720;
-    letter-spacing: -0.04em;
+    font-size: var(--fs-heading);
+    font-weight: 600;
+    letter-spacing: var(--ls-title);
+    line-height: var(--lh-heading);
+}
+
+.workspace-wallet-balance-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.workspace-wallet-balance-label svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+
+.workspace-wallet-balance-label svg:last-child {
+    margin-inline-start: auto;
+    transition: transform var(--motion-dur-base-calc) var(--motion-ease-out);
+}
+
+.workspace-wallet-balance[aria-expanded="true"] .workspace-wallet-balance-label svg {
+    transform: rotate(180deg);
+}
+
+.workspace-wallet-header .workspace-wallet-load-error,
+.workspace-wallet-credit-details {
+    grid-column: 1 / -1;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-xl);
+    font-size: var(--fs-caption);
+    background: var(--user-surface-muted);
+    color: var(--user-ink-muted);
+}
+
+.workspace-wallet-header .workspace-wallet-load-error {
+    color: var(--status-error);
+}
+
+.workspace-wallet-credit-details ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr));
+    gap: var(--space-1) var(--space-3);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.workspace-wallet-credit-details b {
+    color: var(--user-ink);
+    font-weight: 600;
 }
 
 .workspace-wallet-navigation {
@@ -26401,8 +26523,8 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
     font-weight: 620;
 }
 
-.workspace-wallet-tabs button[aria-pressed="true"],
-.workspace-wallet-actions button[aria-pressed="true"] {
+.workspace-wallet-tabs button:is([aria-pressed="true"], [aria-selected="true"]),
+.workspace-wallet-actions button:is([aria-pressed="true"], [aria-selected="true"]) {
     background: var(--user-surface-raised);
     color: var(--user-ink);
 }
@@ -26508,10 +26630,22 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
     margin: 0;
 }
 
+.workspace-wallet-panel[hidden] {
+    display: none;
+}
+
+.workspace-wallet-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: min(320px, 72dvh);
+}
+
 .workspace-wallet-content {
     display: grid;
     flex: 1;
     min-height: 0;
+    min-width: 0;
     gap: 16px;
     overflow: auto;
     margin: 16px 24px 24px;
@@ -26530,6 +26664,18 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+}
+
+.workspace-wallet-content.is-redeem {
+    align-items: center;
+    justify-items: center;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.workspace-wallet-section.is-redeem {
+    width: min(100%, 560px);
+    min-width: 0;
+    border: 0;
 }
 
 .workspace-wallet-history-scroll {
@@ -26927,11 +27073,23 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
         grid-template-columns: 1fr;
     }
     .workspace-wallet-header {
-        flex-wrap: wrap;
-        padding: var(--space-4) var(--space-10) var(--space-3) var(--space-4);
+        grid-template-columns: minmax(0, 1fr);
+        padding: var(--space-4);
+    }
+    .workspace-wallet-header > :first-child {
+        padding-inline-end: var(--space-8);
     }
     .workspace-wallet-balance {
-        min-width: 0;
+        padding: var(--space-3);
+    }
+    .workspace-wallet-tabs button {
+        flex: 1 0 auto;
+        justify-content: center;
+        padding: 0 var(--space-2);
+    }
+    .workspace-wallet-section,
+    .workspace-wallet-content.is-history {
+        padding: var(--space-3);
     }
     .workspace-wallet-navigation {
         gap: var(--space-1);
@@ -26949,7 +27107,7 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
         padding: var(--space-4);
     }
     .workspace-wallet-content {
-        margin: 16px 16px 16px;
+        margin: var(--space-4);
         padding: 0;
     }
     .workspace-wallet-products {
@@ -29134,16 +29292,12 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
 .app-user-workspace .library-page .product-collection-card,
 .app-user-workspace .library-page .drama-card {
     border: 0 !important;
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--foreground) 4%, transparent);
+    box-shadow: none;
+    transition: background-color var(--user-motion);
 }
 
-.app-user-workspace .library-page .app-table-surface:hover,
-.app-user-workspace .library-page .team-space-card:hover,
-.app-user-workspace .library-page .skill-tile:hover,
-.app-user-workspace .library-page .product-collection-card:hover,
-.app-user-workspace .library-page .drama-card:hover {
-    box-shadow: 0 14px 32px color-mix(in srgb, var(--foreground) 9%, transparent);
-    transform: translateY(-1px);
+.app-user-workspace .library-page :is(.team-space-card, .skill-tile, .product-collection-card, .drama-card):is(:hover, :focus-within) {
+    background-color: var(--workspace-panel-hover-bg);
 }
 
 .app-user-workspace .library-page [aria-busy="true"] {

@@ -140,7 +140,9 @@ function TaskDetailContent({
                     <div className="task-detail-sub">
                         <TaskStatusPill task={task} />
                         <span>{formatTaskKind(task, taskT)}</span>
-                        <span>{modelName}</span>
+                        <span className="task-detail-model" title={modelName}>
+                            {modelName}
+                        </span>
                         <RelativeTime value={task.createdAt} />
                     </div>
                 </div>

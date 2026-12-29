@@ -1099,7 +1099,7 @@ operations 的结构化配额在提交事务内实时统计账号的素材/画�
 - 续轮交接是一条**有界结构化事实帧**（`{ source: "server", kind: "run_handoff", parentRunId, status, failureReason?, submittedTaskIds?, canvasChanges?, omittedCanvasChanges?, rejectedAction?, authority }`）。上一轮状态为 `rejected` 时，`rejectedAction` 带被拒绝的工具名、审批说明（截 200 字符）、用户拒绝理由（截 300 字符）和"不要原样再次申请"的说明，让模型换方向而不是重复申请；画布改动取自上一轮真实的 `canvas_updated` 事件，最多 12 组（operation、去重后的 nodeId/title、actionCount），超出的组数只记 `omittedCanvasChanges`，不静默丢弃；帧还带 `authority` 明写"执行事实交接，不是重放写入、重复提交任务或扩大权限的授权"。帧按字节封顶（单个 nodeId 截 64 字符、整帧 8 KiB，超限按最近改动优先裁剪），失败原因沿用 `cloudAgentSafeUserMessage` 的脱敏口径，不合格退回固定说法。身份由服务端字段 `agentContextSource=continuation` 承载并要求"来源元数据 + `【运行状态】` 前缀 + JSON `source=server`/`kind=run_handoff`"三者同时成立，因此用户逐字复制帧正文也拿不到该身份；升级前落库、没有来源字段的旧散文交接只在历史裁剪与轮次计数上按"紧跟上一轮 assistant 回复 + 旧版文案前缀"识别，该判据不影响 canonical 身份。
 - 新一轮只沿用状态为 `completed` 的上一轮 Pi 会话快照，且该快照必须能修复成合法的工具调用历史。上一轮失败、取消或被拒绝时，新一轮从文本历史和 `run_handoff` 帧开始，不继承停在半批工具调用或"等待审批"占位上的会话；帧里的状态、失败原因和 `submittedTaskIds` 用来避免重复提交。
 - 每次模型请求前，服务端修复工具调用与结果的配对，不因历史形状让整轮失败。具体规则：缺结果的调用优先补服务端已保存的真实回执（只认该调用声明之后、同工具名的结果），否则补 `errorClass: approval_deferred` 的"未执行"结果；"等待审批"或"未执行"占位在服务端已有真实回执时换成回执；同一调用的重复结果只保留一份，真实结果优先于占位；找不到调用的结果改为 `orphan_tool_results` 运行状态数据消息；调用 ID 缺失或别名冲突的调用被移除。运行时历史仍无法使用时退回服务端历史。
-- `POST /agent/runs/:id/approvals/:approvalId/decision` 的 `{ decision, reason? }` 可在批准单次或批量图片/视频生成时附带 `mediaSettings: { logicalModelId? | channelId? + channelModelKey?, size, quality, imageResolution?, imageParameters?, durationSeconds?, videoGenerateAudio?, videoWatermark?, videoArkPrivateAssetUpload? }`。仅替换本次模型选择及模式对应的规格，不允许修改目标、提示词、引用、模式或快照。服务端先无收费预检，失败保留待审批状态；成功原子更新审批调用、哈希及预览，提交任务时再次校验内容、资源归属、模型能力、价格与累计预算。相同参数重复批准幂等，不同参数复用已决定审批返回 409。
+- `POST /agent/runs/:id/approvals/:approvalId/decision` 的 `{ decision, reason? }` 可在批准单次或批量图片/视频生成时附带 `mediaSettings: { logicalModelId? | channelId? + channelModelKey?, size, quality, imageResolution?, imageParameters?, durationSeconds?, videoGenerateAudio?, videoWatermark?, videoArkPrivateAssetUpload? }`。仅替换本次模型选择及模式对应的规格，不允许修改目标、提示词、引用、模式或快照。服务端在审批写事务前做无扣费试算，写入时复核审批版本和资源归属。单次生成在试算期间发生画布依赖变更会返回 409，保留待审批状态，不创建任务或订单。审批成功时原子更新调用、哈希及预览。提交任务时再次校验内容、资源归属、模型能力、价格与累计预算。相同参数重复批准幂等，不同参数复用已决定审批返回 409。
 - 审批拒绝是独立终态 `rejected`，表示本次操作未执行；不会生成 `tool_failed`、继续调用模型、写入画布、提交生成任务或扣费。拒绝后的草稿按既有草稿策略保留，用户可在下一轮说明修改方向。
 - 创建和追加消息可选择 `reasoningMode`，默认 `off`；`auto`/`deep` 为服务端行为策略与模型推理配置的选择，不等于允许暴露内部思维链。供应商能力由后端校验；声明式 Agent 渠道不支持时明确报错。推理可能增加耗时和费用。
 - Cloud Agent 与首页创造的规划请求使用自动工具选择。OpenAI Chat Completion 兼容协议会把显式 `auto` 归一化为省略 `tool_choice`，沿用协议默认的自动选择语义；显式开启思考模式时还会在首个上游请求前移除 `required` 或指定函数对象。非思考模式仍保留艺术点评、提示词优化等结构化任务的强制函数选择。若上游隐式开启思考而本地未声明，仍按 `required` → `auto` → 省略字段做兼容重试。
@@ -1542,7 +1542,9 @@ JSON 文件由制作设置页读写。导入后生成属于接收方的新 ID �
 
 失败重试会优先核对原任务、剧集版本、原文章节和任务元数据。已结算且仍绑定当前集的分镜结果可以直接恢复应用，不会因为重复点击再次创建文本任务或重复扣费。原文或资源归属已变化时保留失败状态并要求重新改编。收件箱中的错误、提示、审阅和进行中状态分别统计，`success_with_warning` 只表示全部成片已完成且仍有非阻断提示。
 
-暂停作品时，`segments/prompts` 和 `segments/generate` 只派发 `segments` 中选定剧情段的提示词或视频作业。作品保持暂停，各集保留原有的媒体放行状态。尾帧续接模式下，如果上一段的尾帧尚未就绪，所选段等待该尾帧。用户可另行选择上一段生成。
+暂停作品时，`segments/prompts` 和 `segments/generate` 只请求所选段，作品保持暂停，各集保留原有的媒体放行状态。作业的 `runWhilePaused=true` 表示暂停期间可派发，仍须满足预算及依赖条件。该操作不会额外启动排队中的参考图。逐段尾帧续接需要上一段的正片尾帧，同场续接遇换场可独立生成。用户可单独请求前一段。
+
+选段失败重试使用 `onlySelected=true` 和 `retryFailed=true`，不传 `videoModel`。服务端先核对最新作业、原任务归属与版本，优先重放已有结果或恢复原单保存。重放期间质检失败不会触发新生成。没有可恢复结果的段才重新校验提示词与模型并排队，可能产生新费用。请求中有非失败段、版本冲突，或重做前段会使同批恢复的后段过期时返回 409，整批回滚。已选新模型时应使用普通生成请求。
 
 `retry-failed` 及分类重试、`media/release`、`approve`、`rescript`、`cast/:castId/regenerate` 在作品暂停或已完成时按 `start` 的同一套校验（模型可用、预算未超）恢复制作。校验不通过返回 400，已写入的请求保留，处理后点继续即可。只改内容的操作（改镜头脚本、改设定文字）保留暂停状态。
 
@@ -1560,7 +1562,7 @@ JSON 文件由制作设置页读写。导入后生成属于接收方的新 ID �
 | `PUT /dramas/:id/episodes/:episodeId/final` | 浏览器本机导出后，用户可选择上传，再以 `{ resourceId, revision }` 登记本人的 MP4。`render` 表示待本机合成，作品可返回 `edit_final` 与目标集。`render` 或 `done` 的集可保存成片。保存原子追加历史版本、更新成片引用和资源时长、递增版本，返回更新后的集。版本冲突返回 409。已有 `composeJob` 供查看历史记录。 |
 | `POST /dramas/:id/episodes/:episodeId/segments/prompts` | `{ segments: number[] }` 让文本模型（重新）撰写这些剧情段的完整视频提示词，正在撰写的段跳过；返回 `{ queued }` |
 | `PATCH /dramas/:id/episodes/:episodeId/segments/:index` | 保存剧情段视频提示词改写 `{ videoPromptOverride }`，最多 12000 字，空串恢复为模型撰写的版本；正文里的参考图引用统一写作“参考图N”（“@参考图N”“参考图 N”保存时归一，模型撰写的提示词同样归一）。段视图 `request.unknownReferences` 列出正文里编号超出本段参考图数量的引用，此时 `request.warning` 说明原因，生成本段视频被拒绝；本段与后续已生成的段视频标记过期。也可以 `{ referenceCastIds: string[] }` 手动指定本段参考图（本作品的设定 ID，最多 20 个，顺序即“参考图N”编号，空数组表示不发参考图），或 `{ autoReferences: true }` 恢复按镜头自动取；参考图变化时模型撰写的提示词标记过期、视频过期。段视图的 `referenceMode` 为 auto/custom，`request` 附 `referenceCapacity`（本段最多发送张数，已扣除首帧并受每段上限约束）、`modelMaxImages` 与 `referenceLimited` |
-| `POST /dramas/:id/episodes/:episodeId/segments/generate` | `{ segments, videoModel?, onlySelected? }` 按剧情段生成视频，可同时换视频模型（只接受目录中的模型）。`onlySelected=true` 仅放行指定段及所需参考图。请求段缺少可用提示词或视频正在排队或生成时返回 400。样片模式下第 1 集样片确认前，其他集返回 400。尾帧续接模式从第 2 段起等待上一段最后一帧。返回 `{ queued }` |
+| `POST /dramas/:id/episodes/:episodeId/segments/generate` | `{ segments, videoModel?, onlySelected?, retryFailed? }` 按段请求视频。`onlySelected=true` 限定所选段，制作中可同时排队所需参考图。`retryFailed=true` 仅处理失败段。样片未确认时其他集返回 400，重写后须先确认本集提示词。新生成还须有可用提示词和模型，且视频未在排队或生成。返回 `{ queued }`，合计本次恢复与新入队的段数 |
 | `POST /dramas/:id/episodes/:episodeId/segments/:index/reprocess` | 段视频已生成、结果回写（如抽尾帧）失败时，只重放该段最近一次已成功的生成结果，沿用原订单。作品暂停时也可重处理该段。返回 `{ reprocessing: true }`。段视频不是 failed、没有已入库视频或最近一次作业不可重放时返回 400。段视图的 `videoReprocessable` 为 true 时可调用 |
 | `POST /dramas/:id/shots/:shotId/insert` · `DELETE /dramas/:id/shots/:shotId` | `{ position: "before" \| "after" }` 在镜头前后插入空镜头（沿用场景与出场角色、归入同一剧情段，本段合计不能超过视频模型单次上限）/ 删除镜头（剧情段唯一的镜头不能删）；本段提示词与视频标记过期 |
 | `PATCH /dramas/:id/shots/:shotId` | 修改镜头脚本：说话人、台词（≤ 500 字）、动作、景别、运镜、起幅画面、运动描述、转场、时长（1–60 秒，且本段合计不超过视频模型单次上限）；所在段的提示词改写被清空、视频标记过期；已写好的提示词标记过期，尚未写完的退回待撰写并自动按新镜头重写 |

@@ -1,7 +1,8 @@
-import { ArrowLeft, ChevronDown, ChevronUp, Download, FileAudio, FileBox, FileImage, FileVideo, FolderOpen, FolderPlus, RefreshCw, Search, Settings2, Upload } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, Download, FileAudio, FileBox, FileImage, FileVideo, FolderPlus, RefreshCw, Search, Settings2, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { App, Button, Drawer, Input, Spin, Tag, Tree, Typography } from "antd";
+import { App, Button, Input, Spin, Tag, Tree, Typography } from "antd";
 import { IconButton } from "@/components/ui/base/buttons";
+import { AppDrawer } from "@/components/ui/product/app-drawer";
 import { EmptyState } from "@/components/ui/product/empty-state";
 import type { DataNode } from "antd/es/tree";
 import { useLocation, useNavigate } from "react-router";
@@ -14,7 +15,9 @@ import type { Asset } from "@/stores/use-asset-store";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { usePluginStore } from "@/stores/use-plugin-store";
-import { CollectionGrid, ListToolbar, PageHeader, PaginationBar, WorkspacePage } from "@/components/layout/workspace-page";
+import { CollectionToolbar } from "@/components/layout/collection-toolbar";
+import { CollectionGrid, PageHeader, PaginationBar, WorkspacePage } from "@/components/layout/workspace-page";
+import { WorkspaceState } from "@/components/layout/workspace-state";
 import { AssetLibraryCard, AssetLibraryCardMedia } from "@/components/assets/asset-library-card";
 import "./eagle.css";
 export default function EagleLibraryPage() {
@@ -143,37 +146,45 @@ export default function EagleLibraryPage() {
     };
     if (hydrated && !enabled) {
         return (
-            <WorkspacePage grid className="library-page eagle-library-page">
-                <PageHeader
+            <WorkspacePage className="studio-collection-page eagle-library-page">
+                <div className="studio-band">
+                    <PageHeader
                     title={t("pluginUi.eaglePageTitle")}
                     description={t("pluginUi.eaglePageDescription", { brand: brandName })}
-                    actions={
+                        actions={
                         <Button icon={<ArrowLeft className="size-3.5" />} onClick={() => navigate(back.to, { state: back.state, replace: true })}>
                             {t("galleryBack")}
-                        </Button>
-                    }
-                />
-                <section className="mt-4 library-card-surface flex min-h-72 flex-col items-center justify-center rounded-[var(--r-xl)] px-6 py-10 text-center">
-                    <span className="grid size-14 place-items-center rounded-[var(--r-lg)] bg-[var(--workspace-accent-soft)] text-[var(--workspace-accent)]">
-                        <FolderOpen className="size-7" aria-hidden="true" />
-                    </span>
-                    <h2 className="mt-4 text-base font-semibold">{t("pluginUi.enableSourceTitle")}</h2>
-                    <p className="mt-2 max-w-md text-sm leading-6 text-foreground/55">{t("pluginUi.enableSourceDescription", { brand: brandName })}</p>
-                    <Button type="primary" className="mt-5" icon={<Settings2 className="size-4" />} onClick={() => navigate("/plugins")}>
+                            </Button>
+                        }
+                    />
+                </div>
+                <section className="collection-first-use">
+                    <WorkspaceState
+                        compact
+                        icon="assets"
+                        title={t("pluginUi.enableSourceTitle")}
+                        description={t("pluginUi.enableSourceDescription", { brand: brandName })}
+                        action={
+                            <Button type="primary" icon={<Settings2 className="size-4" />} onClick={() => navigate("/plugins")}>
                         {t("pluginUi.enableInPlugins")}
-                    </Button>
+                            </Button>
+                        }
+                    />
+                    <div className="collection-first-use-media">
+                        <img src="/skill-covers/reference-frames.webp" alt="参考素材示例，选自 Blender Foundation 的《Spring》" width="640" height="360" decoding="async" />
+                    </div>
                 </section>
             </WorkspacePage>
         );
     }
     return (
         <>
-            <WorkspacePage grid className="library-page assets-library-page canvas-library-page eagle-library-page">
+            <WorkspacePage className="studio-collection-page assets-library-page eagle-library-page">
                 <div className="studio-band">
                     <PageHeader
-                        title={t("pluginUi.eaglePageTitle")}
-                        description={t("pluginUi.eaglePageDescription", { brand: brandName })}
-                        meta={<span className="app-projects-header-meta assets-header-meta">{t(error ? "pluginUi.eagleConnectionError" : "pluginUi.eagleConnected")}</span>}
+                    title={t("pluginUi.eaglePageTitle")}
+                    description={t("pluginUi.eaglePageDescription", { brand: brandName })}
+                        meta={<span className="app-projects-header-meta assets-header-meta">{error ? t("pluginUi.eagleConnectionError") : loading || !hydrated ? t("pluginUi.readingEagleFiles") : t("pluginUi.eagleConnected")}</span>}
                         actions={
                             <div className="assets-header-actions">
                                 <div className="assets-header-action-buttons">
@@ -190,8 +201,8 @@ export default function EagleLibraryPage() {
                             </div>
                         }
                     />
-                    <ListToolbar
-                        className="library-toolbar"
+                    <CollectionToolbar
+                        label={t("pluginUi.filterLabel")}
                         active={Boolean(keyword)}
                         onReset={() => {
                             setKeyword("");
@@ -206,7 +217,8 @@ export default function EagleLibraryPage() {
                     >
                         <Input
                             allowClear
-                            className="w-full sm:w-80"
+                            onClear={() => void load(selectedFolder, "")}
+                            aria-label={t("pluginUi.searchEagle")}
                             prefix={<Search className="size-4 text-foreground/40" />}
                             value={keyword}
                             placeholder={t("pluginUi.searchEagle")}
@@ -216,21 +228,26 @@ export default function EagleLibraryPage() {
                             }}
                             onPressEnter={() => void load()}
                         />
-                    </ListToolbar>
+                    </CollectionToolbar>
+                    {progress ? (
+                        <div className="eagle-upload-progress" role="status">
+                            {progress}
+                        </div>
+                    ) : null}
                 </div>
 
                 {error ? (
-                    <div className="mt-3 flex items-start justify-between gap-3 rounded-[var(--r-lg)] bg-danger/[.08] px-4 py-3 text-sm text-danger" role="alert">
-                        <span>{error}</span>
+                    <div className="eagle-error mt-3 flex items-start justify-between gap-3 rounded-[var(--r-lg)] px-4 py-3 text-sm text-danger" role="alert">
+                        <span className="min-w-0 wrap-anywhere">{error}</span>
                         <Button size="small" icon={<RefreshCw className="size-3.5" />} onClick={() => void load()}>
                             {t("pluginUi.refresh")}
                         </Button>
                     </div>
                 ) : null}
 
-                <div className="canvas-library-frame assets-library-frame eagle-library-frame mt-4">
-                    <div className="grid min-h-0 gap-4 lg:grid-cols-[176px_minmax(0,1fr)]">
-                        <aside className="eagle-folder-sidebar thin-scrollbar flex gap-2 overflow-x-auto py-3 lg:sticky lg:top-0 lg:block lg:max-h-[calc(100vh-190px)] lg:overflow-y-auto lg:pr-3">
+                <div className="eagle-library-frame">
+                    <div className="eagle-library-layout">
+                        <aside className="eagle-folder-sidebar thin-scrollbar" aria-label={t("pluginUi.eagleFolders")}>
                             <div className="eagle-folder-sidebar-header">
                                 <span className="text-[var(--fs-label)] font-semibold">{t("pluginUi.eagleFolders")}</span>
                                 <IconButton size="sm" variant="ghost" icon={RefreshCw} aria-label={t("pluginUi.refreshEagleFolders")} loading={loading} onClick={() => void load()} />
@@ -246,56 +263,59 @@ export default function EagleLibraryPage() {
                                     <span className="sr-only">{t(foldersExpanded ? "pluginUi.collapseFolders" : "pluginUi.expandFolders")}</span>
                                 </button>
                             </div>
-                            {foldersExpanded ? (
-                                treeData.length ? (
-                                    <div id="eagle-folder-tree">
-                                        <Tree className="eagle-folder-tree" blockNode selectable selectedKeys={selectedFolder ? [selectedFolder] : []} treeData={treeData} onSelect={(keys) => handleFolderSelect(String(keys[0] || "root"))} />
-                                    </div>
+                            <div id="eagle-folder-tree" hidden={!foldersExpanded}>
+                                {treeData.length ? (
+                                    <Tree className="eagle-folder-tree" blockNode selectable selectedKeys={selectedFolder ? [selectedFolder] : []} treeData={treeData} onSelect={(keys) => handleFolderSelect(String(keys[0] || "root"))} />
                                 ) : (
                                     <div className="eagle-folder-empty">{t("pluginUi.eagleNoFolders")}</div>
-                                )
-                            ) : null}
+                                )}
+                            </div>
                             <Button className="eagle-folder-create" icon={<FolderPlus className="size-3.5" />} onClick={() => setFolderName((value) => (value ? "" : t("pluginUi.newFolder")))}>
                                 {t("pluginUi.newFolder")}
                             </Button>
                         </aside>
 
                         <section className="min-w-0">
-                            <nav aria-label={t("pluginUi.eagleFolderPath")} className="mb-3 flex min-w-0 items-center gap-1 text-xs text-foreground/48">
-                                <button type="button" className="truncate rounded px-2 py-1 hover:bg-surface-hover" onClick={() => handleFolderSelect("root")}>
+                            <div className="eagle-folder-summary">
+                                <nav aria-label={t("pluginUi.eagleFolderPath")} className="eagle-folder-path">
+                                    <button type="button" className="truncate rounded px-2 py-1 hover:bg-surface-hover" onClick={() => handleFolderSelect("root")}>
                                     {t("pluginUi.eagleRootLibrary")}
-                                </button>
-                                {folderPath.map((folder) => (
-                                    <span key={folder.id} className="contents">
-                                        <span aria-hidden="true">/</span>
-                                        <button type="button" className="truncate rounded px-2 py-1 font-medium text-foreground hover:bg-surface-hover" onClick={() => handleFolderSelect(folder.id)}>
-                                            {folder.name}
-                                        </button>
-                                    </span>
-                                ))}
-                            </nav>
+                                    </button>
+                                    {folderPath.map((folder) => (
+                                        <span key={folder.id} className="contents">
+                                            <span aria-hidden="true">/</span>
+                                            <button type="button" title={folder.name} className="truncate rounded px-2 py-1 font-medium text-foreground hover:bg-surface-hover" onClick={() => handleFolderSelect(folder.id)}>
+                                                {folder.name}
+                                            </button>
+                                        </span>
+                                    ))}
+                                </nav>
 
-                            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <h2 className="text-base font-semibold">{currentFolder?.name || t("pluginUi.allAssets")}</h2>
+                                <div className="flex flex-wrap items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <h2 className="truncate text-base font-semibold" title={currentFolder?.name}>
+                                                {currentFolder?.name || t("pluginUi.allAssets")}
+                                            </h2>
                                         <span className="app-projects-header-meta">{t("pluginUi.assetCount", { count: items.length })}</span>
+                                        </div>
+                                    <p>{currentFolder ? t("pluginUi.currentFolderManaged", { brand: brandName }) : t("pluginUi.allEagleFiles")}</p>
                                     </div>
-                                    <p className="mt-1 text-xs text-foreground/48">{currentFolder ? t("pluginUi.currentFolderManaged", { brand: brandName }) : t("pluginUi.allEagleFiles")}</p>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-2">
+                                    <div className="flex flex-wrap items-center gap-2">
                                     <Button icon={<FolderPlus className="size-3.5" />} onClick={() => setFolderName((value) => (value ? "" : t("pluginUi.newFolder")))}>
                                         {t("pluginUi.newFolder")}
-                                    </Button>
-                                    <Button
-                                        icon={<Download className="size-3.5" />}
-                                        onClick={() => {
-                                            const firstFile = visibleItems.find((item) => item.fileUrl);
-                                            if (firstFile?.fileUrl) window.open(firstFile.fileUrl, "_blank", "noopener,noreferrer");
-                                        }}
-                                    >
+                                        </Button>
+                                        <Button
+                                            icon={<Download className="size-3.5" />}
+                                            disabled={!visibleItems.some((item) => item.fileUrl)}
+                                            onClick={() => {
+                                                const firstFile = visibleItems.find((item) => item.fileUrl);
+                                                if (firstFile?.fileUrl) window.open(firstFile.fileUrl, "_blank", "noopener,noreferrer");
+                                            }}
+                                        >
                                         {t("pluginUi.downloadCurrent")}
-                                    </Button>
+                                        </Button>
+                                    </div>
                                 </div>
                             </div>
 
@@ -317,9 +337,12 @@ export default function EagleLibraryPage() {
                                 </div>
                             ) : null}
 
-                            {loading ? (
-                                <div className="library-loading-grid grid min-h-64 place-items-center">
-                                    <Spin tip={t("pluginUi.readingEagleFiles")} />
+                            {loading || !hydrated ? (
+                                <div className="eagle-empty-state" role="status">
+                                    <span className="flex items-center gap-2">
+                                        <Spin />
+                                        {t("pluginUi.readingEagleFiles")}
+                                    </span>
                                 </div>
                             ) : items.length ? (
                                 <>
@@ -339,7 +362,7 @@ export default function EagleLibraryPage() {
                                         }}
                                     />
                                 </>
-                            ) : (
+                            ) : error ? null : (
                                 <div className="eagle-empty-state">
                                     <EmptyState size="compact" title={t("pluginUi.eagleFolderEmpty")} />
                                 </div>
@@ -381,17 +404,17 @@ function EagleItemCard({ item, t, selected, onOpen }: { item: ExternalAssetItem;
                     </a>
                 ) : null}
             </AssetLibraryCardMedia>
-            <button type="button" className="block w-full px-2 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--workspace-accent)]" onClick={onOpen}>
+            <button type="button" className="eagle-card-details block w-full px-2 py-2 text-left" onClick={onOpen}>
                 <div className="flex min-w-0 items-center justify-between gap-2">
                     <h2 className="truncate text-[var(--fs-body)] font-semibold text-foreground" title={item.title}>
                         {item.title}
                     </h2>
-                    <span className="shrink-0 text-[var(--fs-tiny)] tabular-nums text-foreground/38">{formatBytes(item.bytes || 0)}</span>
+                    <span className="shrink-0 text-[var(--fs-tiny)] tabular-nums">{formatBytes(item.bytes || 0)}</span>
                 </div>
-                <div className="mt-1 truncate text-[var(--fs-label)] text-foreground/52" title={item.folderPath?.join(" / ") || t("pluginUi.eagleRoot")}>
+                <div className="mt-1 truncate text-[var(--fs-label)]" title={item.folderPath?.join(" / ") || t("pluginUi.eagleRoot")}>
                     {item.folderPath?.join(" / ") || t("pluginUi.eagleRoot")}
                 </div>
-                <div className="mt-1 flex min-w-0 items-center gap-2 text-[var(--fs-tiny)] text-foreground/38">
+                <div className="mt-1 flex min-w-0 items-center gap-2 text-[var(--fs-tiny)]">
                     <span className="truncate">{formatDimensions(item, t)}</span>
                     <span aria-hidden="true">·</span>
                     <span className="truncate">{t("pluginUi.eagleOriginalFile")}</span>
@@ -402,9 +425,9 @@ function EagleItemCard({ item, t, selected, onOpen }: { item: ExternalAssetItem;
 }
 function EagleAssetDrawer({ item, t, onClose, totalBytes }: { item: ExternalAssetItem | null; t: InterfaceTranslate; onClose: () => void; totalBytes: number }) {
     return (
-        <Drawer className="library-drawer" title={t("pluginUi.assetArchiveTitle")} open={Boolean(item)} size="large" onClose={onClose}>
+        <AppDrawer className="library-drawer eagle-asset-drawer" title={t("pluginUi.assetArchiveTitle")} open={Boolean(item)} size="large" onClose={onClose}>
             {item ? (
-                <div className="space-y-4">
+                <div className="space-y-4 wrap-anywhere">
                     <div className="asset-archive-header">
                         <span className="asset-archive-header-icon">
                             <AssetKindIcon kind={item.kind} size="size-5" />
@@ -429,7 +452,7 @@ function EagleAssetDrawer({ item, t, onClose, totalBytes }: { item: ExternalAsse
                             </Typography.Text>
                             <div className="mt-2 flex flex-wrap gap-2">
                                 {item.tags.map((tag) => (
-                                    <Tag key={tag} className="m-0">
+                                    <Tag key={tag} className="m-0 max-w-full whitespace-normal">
                                         {tag}
                                     </Tag>
                                 ))}
@@ -452,7 +475,7 @@ function EagleAssetDrawer({ item, t, onClose, totalBytes }: { item: ExternalAsse
                     ) : null}
                 </div>
             ) : null}
-        </Drawer>
+        </AppDrawer>
     );
 }
 function EagleFact({ label, value }: { label: string; value: string }) {

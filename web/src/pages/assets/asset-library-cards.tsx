@@ -8,14 +8,15 @@ import { AlertTriangle, AudioLines, Box, Clock3, Copy, Download, FileText, Folde
 import { AssetLibraryCard, AssetLibraryCardMedia } from "@/components/assets/asset-library-card";
 import { type AssetKind } from "@/stores/use-asset-store";
 import { AssetMediaPreview } from "@/components/asset-media-preview";
-import { AudioPreviewBar, CharacterAssetCover, AudioPlayButton } from "@/components/assets/asset-rich-cover";
+import { AudioPreviewBar, CharacterAssetCover } from "@/components/assets/asset-rich-cover";
+import { RelativeTime } from "@/components/ui/product/relative-time";
 import { useAudioSampleRate } from "@/hooks/use-audio-sample-rate";
 import { translate } from "@/i18n";
 import { arkCertificationBadgeKey, arkCertificationExpired, type ArkLibraryProgress } from "@/lib/ark-assets";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import { type InterfaceLocale, type InterfaceTranslate } from "@/lib/interface-locale";
 import { type LibraryAsset, assetKindIcons } from "./asset-library-format";
-import { assetKindLabel, assetProjectLabel, assetSourceLabel, assetSummary, assetSummaryDetail, formatAssetClock, formatAssetTime, assetCategoryLabel } from "./asset-library-format";
+import { assetKindLabel, assetProjectLabel, assetSourceLabel, assetSummary, assetSummaryDetail, formatAssetClock, assetCategoryLabel } from "./asset-library-format";
 
 export function formatExpirationHint(updatedAt: string, retentionDays: number, t: InterfaceTranslate) {
     if (!retentionDays || retentionDays <= 0) return t("assetsUi.permanentRetention");
@@ -78,7 +79,8 @@ export function AssetCard({
     arkProgress?: ArkLibraryProgress;
 }) {
     const { locale, t } = useInterfaceTranslation();
-    const summary = assetSummary(asset);
+    const source = assetSourceLabel(asset, t);
+    const project = assetProjectLabel(asset, t);
     const menuItems: MenuProps["items"] = isTrash
         ? [{ key: "restore", icon: <RotateCcw className="size-3.5" />, label: t("assetsUi.restoreToLibrary"), onClick: onRestore }, { type: "divider" as const }, { key: "delete", danger: true, icon: <Trash2 className="size-3.5" />, label: t("assetsUi.permanentlyDelete"), onClick: onDelete }]
         : [
@@ -102,40 +104,36 @@ export function AssetCard({
         onOpen();
     };
     return (
-        <AssetLibraryCard selected={selected}>
-            <AssetCover asset={asset} selected={selected} isTrash={isTrash} onSelect={onSelect} onOpen={handleCardClick} menuItems={menuItems} arkProgress={arkProgress} />
-            <div className="relative flex-1">
-                <button
-                    type="button"
-                    className={`asset-collection-body block w-full px-0.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--workspace-accent)] ${!isTrash && onRename ? "pr-9" : ""}`}
-                    onClick={handleCardClick}
-                >
-                    <div className="flex min-w-0 items-center justify-between gap-2">
-                        <h2 className="truncate text-[var(--fs-body)] font-semibold text-foreground" title={asset.title}>
-                            {asset.title}
-                        </h2>
-                        <span className="asset-collection-date shrink-0 tabular-nums">{formatAssetTime(asset.updatedAt)}</span>
+        <AssetLibraryCard selected={selected} className={selectionMode ? "is-selecting" : undefined}>
+            <AssetCover asset={asset} selected={selected} selectionMode={selectionMode} isTrash={isTrash} onSelect={onSelect} onOpen={handleCardClick} menuItems={menuItems} arkProgress={arkProgress} />
+            <div className="asset-card-details">
+                <button type="button" className="asset-collection-body" aria-pressed={selectionMode ? selected : undefined} onClick={handleCardClick}>
+                    <h2 className="truncate font-semibold" title={asset.title}>
+                        {asset.title}
+                    </h2>
+                    <div className="asset-card-spec">
+                        {isTrash ? (
+                            <div className="flex min-w-0 items-center gap-1 text-[var(--fs-tiny)] font-medium text-[var(--status-warning)]" title={formatExpirationDate(asset.updatedAt, retentionDays, t, locale)}>
+                                <AlertTriangle className="size-3 shrink-0" />
+                                <span className="truncate">{formatExpirationHint(asset.updatedAt, retentionDays, t)}</span>
+                            </div>
+                        ) : asset.kind === "audio" ? (
+                            <AudioAssetSummary asset={asset} />
+                        ) : (
+                            <div className="asset-collection-summary truncate tabular-nums" title={assetSummaryDetail(asset)}>
+                                {assetSummary(asset, undefined, t)}
+                            </div>
+                        )}
+                        <RelativeTime className="asset-collection-date truncate" value={asset.updatedAt} />
                     </div>
-                    {isTrash ? (
-                        <div className="mt-1 flex items-center gap-1 text-[var(--fs-tiny)] font-medium text-amber-600 dark:text-amber-400" title={formatExpirationDate(asset.updatedAt, retentionDays, t, locale)}>
-                            <AlertTriangle className="size-3 shrink-0" />
-                            <span>{formatExpirationHint(asset.updatedAt, retentionDays, t)}</span>
-                        </div>
-                    ) : asset.kind === "audio" ? (
-                        <AudioAssetSummary asset={asset} />
-                    ) : (
-                        <div className="asset-collection-summary mt-1 truncate tabular-nums" title={assetSummaryDetail(asset)}>
-                            {summary}
-                        </div>
-                    )}
-                    <div className="asset-collection-source mt-1 flex min-w-0 items-center gap-2">
-                        <span className="truncate">{asset.source || "未标注来源"}</span>
+                    <div className="asset-collection-source flex min-w-0 items-center gap-1" title={`${source} · ${project}`}>
+                        <span className="truncate">{source}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="truncate">{assetProjectLabel(asset)}</span>
+                        <span className="truncate">{project}</span>
                     </div>
                 </button>
                 {!isTrash && onRename ? (
-                    <button type="button" className="product-icon-button absolute right-1 top-1" aria-label={`修改素材名称：${asset.title}`} title="修改名称" onClick={onRename}>
+                    <button type="button" className="product-icon-button asset-card-rename" aria-label={`修改素材名称：${asset.title}`} title="修改名称" onClick={onRename}>
                         <PencilLine className="size-3.5" />
                     </button>
                 ) : null}
@@ -151,6 +149,7 @@ export function isKnownAssetKind(kind: unknown): kind is AssetKind {
 export function AssetCover({
     asset,
     selected,
+    selectionMode = false,
     isTrash = false,
     onSelect,
     onOpen,
@@ -159,6 +158,7 @@ export function AssetCover({
 }: {
     asset: LibraryAsset;
     selected: boolean;
+    selectionMode?: boolean;
     isTrash?: boolean;
     onSelect: (selected: boolean, range?: boolean) => void;
     onOpen: (event: MouseEvent<HTMLButtonElement>) => void;
@@ -177,7 +177,7 @@ export function AssetCover({
     const visualMedia = asset.kind === "image" || asset.kind === "video";
     return (
         <AssetLibraryCardMedia className={isLight ? "assets-cover is-light" : "assets-cover"}>
-            <button type="button" className="assets-cover-link" onClick={onOpen} aria-label={t("assetsUi.viewAsset", { title: asset.title })}>
+            <button type="button" className="assets-cover-link" onClick={onOpen} aria-pressed={selectionMode ? selected : undefined} aria-label={t(selectionMode ? "assetsUi.selectAsset" : "assetsUi.viewAsset", { title: asset.title })}>
                 {asset.kind === "audio" ? (
                     <AudioWaveCover asset={asset} />
                 ) : asset.kind === "entity" && (asset.category === "environment" || asset.category === "prop") ? (
@@ -219,7 +219,7 @@ export function AssetCover({
                 {isTrash ? (
                     <span className="assets-cover-badge is-category !bg-amber-500/85 !text-white">{t("assetsUi.trash")}</span>
                 ) : asset.kind === "entity" || visualMedia ? null : (
-                    <span className="assets-cover-badge is-category">{assetCategoryLabel(asset.category)}</span>
+                    <span className="assets-cover-badge is-category">{assetCategoryLabel(asset.category, t)}</span>
                 )}
                 {isTrash ? null : <ArkCoverBadge asset={asset} progress={arkProgress} />}
             </span>
@@ -234,7 +234,7 @@ export function AssetCover({
                 aria-label={t("assetsUi.selectAsset", { title: asset.title })}
             />
             <Dropdown trigger={["click"]} menu={{ items: menuItems }}>
-                <button type="button" className="assets-cover-more" aria-label={t("assetsUi.moreAssetActions")} title={t("assetsUi.moreActions")}>
+                <button type="button" className="assets-cover-more" aria-label={`${t("assetsUi.moreAssetActions")}：${asset.title}`} title={t("assetsUi.moreActions")}>
                     <MoreHorizontal className="size-4" />
                 </button>
             </Dropdown>
@@ -270,7 +270,7 @@ function AudioAssetSummary({ asset }: { asset: LibraryAsset & { kind: "audio" } 
     const sampleRate = useAudioSampleRate(asset.data.storageKey, asset.data.url);
     const summary = assetSummary(asset, sampleRate);
     return (
-        <div className="asset-collection-summary mt-1 truncate tabular-nums" title={assetSummaryDetail(asset, sampleRate)}>
+        <div className="asset-collection-summary truncate tabular-nums" title={assetSummaryDetail(asset, sampleRate)}>
             {summary}
         </div>
     );
