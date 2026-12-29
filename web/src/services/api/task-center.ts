@@ -1,4 +1,4 @@
-import { DREAMINA_SUBMIT_ERROR_MESSAGES } from "@/lib/generation-error";
+import { DREAMINA_SUBMIT_ERROR_MESSAGES, generationErrorMessage } from "@/lib/generation-error";
 import {
     deleteLocalDreaminaGenerationTask,
     listLocalDreaminaGenerationTaskPage,
@@ -8,7 +8,7 @@ import {
     type LocalDreaminaGenerationTask,
 } from "@/services/local-dreamina-generation";
 import { isLocalDreaminaTaskId, projectLocalDreaminaDiagnosticLog, projectLocalDreaminaTask, stripLocalDreaminaTaskPrefix } from "@/services/local-dreamina-task-projection";
-import { generationErrorMessage } from "@/lib/generation-error";
+
 import { isMissingVideoResult } from "@/lib/creation-message-recovery";
 import { workspaceApiPath, workspaceTeamId } from "@/lib/workspace-routes";
 import { createClientUUID } from "@/lib/client-id";
@@ -71,6 +71,7 @@ export type GenerationTask = {
     completedAt?: string;
     createdAt: string;
     updatedAt: string;
+    billingOrderId?: string;
     /** 计费摘要：冻结额与实收分列，只有已结算订单才有 chargedMicrocredits。 */
     billing?: {
         /** 下单时的冻结额（预授权），不是实际扣费；与 reservedMicrocredits 相同。 */
@@ -533,12 +534,13 @@ export function deleteGenerationTask(id: string) {
     if (isLocalDreaminaTaskId(id)) return deleteLocalDreaminaGenerationTask(stripLocalDreaminaTaskPrefix(id));
     return http.delete<void>(`/tasks/${encodeURIComponent(id)}`);
 }
-export async function listTaskLogs(id: string) {
+
+export async function listTaskLogs(id: string, options?: { signal?: AbortSignal }) {
     if (isLocalDreaminaTaskId(id)) {
         const task = await queryGenerationTask(id);
         return [projectGenerationTaskSafeLog(task)];
     }
-    const raw = await http.get<Array<{ level?: unknown; message?: unknown; payload?: unknown; createdAt?: unknown }>>(`/tasks/${encodeURIComponent(id)}/logs`);
+    const raw = await http.get<Array<{ level?: unknown; message?: unknown; payload?: unknown; createdAt?: unknown }>>(`/tasks/${encodeURIComponent(id)}/logs`, { signal: options?.signal });
     return raw.map((log, index) => projectBackendSafeTaskLog(id, log, index));
 }
 export function formatTaskLog(log: TaskLog) {

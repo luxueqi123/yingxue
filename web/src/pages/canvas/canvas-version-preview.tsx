@@ -171,7 +171,6 @@ export function CanvasVersionPreview({ preview, onReturn, onShowVersions }: { pr
                                             isFocusRelated={false}
                                             isConnectionTarget={false}
                                             showImageInfo={false}
-                                            reduceMediaEffects
                                             renderNodeContent={(node) => renderReadOnlyContent(node, t)}
                                             onMouseDown={() => setSelectedId(node.id)}
                                             onHoverStart={noAction}

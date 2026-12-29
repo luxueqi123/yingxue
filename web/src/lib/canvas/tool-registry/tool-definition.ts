@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { InterfaceLocale, InterfaceMessageKey } from "@/lib/interface-locale";
 import type { MouseEvent } from "react";
 import type { CanvasAlignmentMode } from "@/lib/canvas/canvas-layout";
+import type { CanvasArrangeMode } from "@/lib/canvas/canvas-node-arrangement";
 import type { CanvasBackgroundMode } from "@/lib/canvas-theme";
 import type { CanvasNodeData, CanvasNodeMetadata, CanvasNodeTypeId, CanvasToolMode, CanvasWorkspaceMode } from "@/types/canvas";
 /** 工具栏标识——每个工具栏有独立的注册表与偏好 */
@@ -55,7 +56,7 @@ export type ToolbarHandlers = {
     onDeleteSelected: () => void;
     // 多选工具栏
     onAlign: (mode: CanvasAlignmentMode) => void;
-    onArrange: (mode: "row" | "column" | "grid" | "flow") => void;
+    onArrange: (mode: CanvasArrangeMode) => void;
     onCreateStoryboard: () => void;
     onCreateFrame: () => void;
     onCreateReferenceGroup: () => void;

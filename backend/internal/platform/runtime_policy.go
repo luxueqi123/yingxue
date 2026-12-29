@@ -530,6 +530,3 @@ func publicRuntimePolicy(setting *model.SystemSetting, value RuntimePolicySettin
 	}
 	return result
 }
-
-func megabytes(value int64) int64 { return kernel.Megabytes(value) }
-func gigabytes(value int64) int64 { return kernel.Gigabytes(value) }

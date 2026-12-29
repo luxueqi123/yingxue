@@ -1,6 +1,6 @@
 import type { PortraitClearanceNodeState } from "@/lib/portrait-clearance/contracts";
 import type { LtvReferencePlan } from "@/lib/canvas/ltv-reference-plan";
-import type { TimelineProject } from "@/types/timeline";
+import type { TimelineProject, SrtEntry, SubtitleHighlight, SubtitleStyle } from "@/types/timeline";
 import type { CanvasColorGrade } from "@/lib/canvas/canvas-color-grade";
 import type { MediaConversionNodeState } from "@/lib/media-conversion/contracts";
 import type { AssetCategory } from "@/lib/asset-category";
@@ -8,7 +8,7 @@ import type { PortraitTextureSettings } from "@/lib/canvas/canvas-portrait-textu
 import type { StyleExecutionPlan } from "@/lib/canvas/style-profile";
 import type { ArtCritiqueNodeState } from "@/lib/art-critique/contracts";
 import type { CameraControlOptions } from "@/lib/canvas/camera-prompt-library";
-import type { SrtEntry, SubtitleHighlight, SubtitleStyle } from "@/types/timeline";
+
 import type { GenerationSpec } from "@/lib/canvas/generation-contract.generated";
 import type { GenerationTask } from "@/services/api/task-center";
 import type { ReferenceImage } from "@/types/image";
@@ -292,7 +292,12 @@ export type CanvasMediaVersionMedia = Pick<
     CanvasNodeMetadata,
     "content" | "storageKey" | "previewContent" | "mimeType" | "bytes" | "durationMs" | "hasAudio" | "waveform" | "waveformVersion" | "naturalWidth" | "naturalHeight" | "videoPreview" | "imageRotation" | "assetId"
 >;
-export type CanvasMediaVersionGeneration = Pick<CanvasNodeMetadata, "prompt" | "model" | "producedModel" | "size" | "quality" | "seconds" | "references" | "taskId" | "taskDurationMs">;
+
+export type CanvasMediaVersionGeneration = Pick<CanvasNodeMetadata, "prompt" | "model" | "producedModel" | "size" | "quality" | "seconds" | "references" | "taskId" | "taskDurationMs"> & {
+    /** 仅记录已完成的版本。null 表示普通视频，缺失时可按原任务核实。 */
+    videoDraft?: { stage: "draft_ready"; sourceTaskId: string; resolution?: string } | { stage: "final_ready" } | null;
+};
+
 export type CanvasMediaVersion = {
     id: string;
     /** 展示为 V1、V2…，按创建顺序递增。 */

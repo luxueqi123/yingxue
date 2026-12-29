@@ -5,6 +5,13 @@ import type { AuthLoginMode } from "@/services/api/auth";
 export type RedeemAllowedCapability = "" | "image" | "video";
 
 export type CreditAccount = {
+    giftAvailableMicrocredits?: number;
+    giftReservedMicrocredits?: number;
+    topupAvailableMicrocredits?: number;
+    topupReservedMicrocredits?: number;
+    legacyAvailableMicrocredits?: number;
+    legacyReservedMicrocredits?: number;
+
     userId: string;
     availableMicrocredits: number;
     reservedMicrocredits: number;
@@ -674,4 +681,47 @@ export function resolveAdminBillingOrder(id: string, input: { action: "settle" |
 }
 export function resolveAdminBillingOrders(input: { ids: string[]; action: "settle" | "refund"; note: string }) {
     return http.post<{ resolvedCount: number; failed: Array<{ id: string; message: string }> }>("/admin/billing-orders/batch-resolve", input);
+}
+
+export type GeneralCreditSourceBreakdown =
+    | {
+          status: "ready";
+          giftAvailableMicrocredits: number;
+          giftReservedMicrocredits: number;
+          topupAvailableMicrocredits: number;
+          topupReservedMicrocredits: number;
+          legacyAvailableMicrocredits: number;
+          legacyReservedMicrocredits: number;
+      }
+    | {
+          status: "unavailable";
+          reason: "missing" | "mismatch";
+      };
+
+export function resolveGeneralCreditSources(
+    account?: Pick<
+        CreditAccount,
+        "availableMicrocredits" | "reservedMicrocredits" | "giftAvailableMicrocredits" | "giftReservedMicrocredits" | "topupAvailableMicrocredits" | "topupReservedMicrocredits" | "legacyAvailableMicrocredits" | "legacyReservedMicrocredits"
+    > | null,
+): GeneralCreditSourceBreakdown {
+    if (!account) return { status: "unavailable", reason: "missing" };
+    const { availableMicrocredits, reservedMicrocredits, giftAvailableMicrocredits, giftReservedMicrocredits, topupAvailableMicrocredits, topupReservedMicrocredits, legacyAvailableMicrocredits, legacyReservedMicrocredits } = account;
+    const fields = [giftAvailableMicrocredits, giftReservedMicrocredits, topupAvailableMicrocredits, topupReservedMicrocredits, legacyAvailableMicrocredits, legacyReservedMicrocredits];
+    if (fields.some((value) => typeof value !== "number" || !Number.isFinite(value))) {
+        return { status: "unavailable", reason: "missing" };
+    }
+    const availableSum = giftAvailableMicrocredits! + topupAvailableMicrocredits! + legacyAvailableMicrocredits!;
+    const reservedSum = giftReservedMicrocredits! + topupReservedMicrocredits! + legacyReservedMicrocredits!;
+    if (availableSum !== availableMicrocredits || reservedSum !== reservedMicrocredits) {
+        return { status: "unavailable", reason: "mismatch" };
+    }
+    return {
+        status: "ready",
+        giftAvailableMicrocredits: giftAvailableMicrocredits!,
+        giftReservedMicrocredits: giftReservedMicrocredits!,
+        topupAvailableMicrocredits: topupAvailableMicrocredits!,
+        topupReservedMicrocredits: topupReservedMicrocredits!,
+        legacyAvailableMicrocredits: legacyAvailableMicrocredits!,
+        legacyReservedMicrocredits: legacyReservedMicrocredits!,
+    };
 }

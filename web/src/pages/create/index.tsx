@@ -1,3 +1,6 @@
+import { continueCreationConversationOnCanvas } from "@/services/creation-canvas-conversation";
+import { loadAssetsForUse } from "@/services/user-data-sync";
+import { saveRemoteUserDataNow } from "@/services/user-data-sync";
 import { consumeCreationLaunch } from "@/lib/creation-launch";
 import { uploadImage } from "@/services/image-storage";
 import { HomeCanvasLaunch } from "./home-canvas-launch";
@@ -6,12 +9,12 @@ import { HomeCreationModeTabs } from "./home-creation-mode-tabs";
 import "./creation-entry.css";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { workspacePath, workspaceTeamId } from "@/lib/workspace-routes";
-import { captureSkillLibraryAccess, hasSkillLibraryAccess, isSkillLibraryAccessCurrent, useSkillLibraryAccess } from "@/lib/skill-access";
+import { captureSkillLibraryAccess, isSkillLibraryAccessCurrent, useSkillLibraryAccess } from "@/lib/skill-access";
 import App from "antd/es/app";
-import Button from "antd/es/button";
+
 import Spin from "antd/es/spin";
 import { Tooltip } from "@/components/ui/base/tooltip";
-import { History, Maximize2, PenLine, Sparkles } from "lucide-react";
+import { History, Maximize2, Sparkles } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
@@ -28,10 +31,10 @@ import { audioUploadTitleFromFileName } from "@/lib/audio-upload-title";
 import { useAuthEntry } from "@/hooks/use-auth-entry";
 import { useExternalAssetSources } from "@/hooks/use-external-asset-sources";
 import { LEGACY_TEXT_THINKING_CONFIG, isThinkingLevel, resolveThinkingLevel, thinkingLevelsFor, type ThinkingLevel, type ThinkingRequest } from "@/lib/text-thinking";
-import { modelCapabilityConfigFor, videoDurationAllowed, videoDurationOptions } from "@/lib/model-capabilities";
+import { modelCapabilityConfigFor, videoDurationAllowed } from "@/lib/model-capabilities";
 import { preserveImageSettings as normalizeImageValue, mediaSettingIssues } from "@/lib/media-settings";
-import { inferVideoOperation, modelGroupReferenceLimits, resolveCompatibleModel, mergedImageCapabilityConfig, type ModelRequirements } from "@/lib/model-selection";
-import type { BackendGenerationResult } from "@/services/api/generation-task";
+import { inferVideoOperation, modelGroupReferenceLimits, resolveCompatibleModel, type ModelRequirements } from "@/lib/model-selection";
+
 import { addSkill, getSkill, type Skill } from "@/services/api/skills";
 import type { GenerationTask } from "@/services/api/task-center";
 import { loadCreationConversations, pendingCreationTaskIds, removeCreationConversationSnapshot, updateCreationConversationSnapshot } from "@/services/creation-conversation-store";
@@ -40,7 +43,7 @@ import { localForageStorageForScope } from "@/lib/localforage-storage";
 import { creationHistoryAPI } from "@/services/api/creation-history";
 import { CreationHistorySync, CREATION_HISTORY_SYNC_KEY, type HistorySyncStatus } from "@/services/creation-history-sync";
 import { creationHistoryMedia, restoreHistoryMedia } from "@/services/creation-history-media";
-import { resolveModelChannel, resolveModelRequestConfig, selectableModelsByCapability, useConfigStore, useEffectiveConfig } from "@/stores/use-config-store";
+import { resolveModelRequestConfig, selectableModelsByCapability, useConfigStore, useEffectiveConfig } from "@/stores/use-config-store";
 import { useCreationPreferencesStore } from "@/stores/use-creation-preferences-store";
 import { useAssetStore } from "@/stores/use-asset-store";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
@@ -62,24 +65,9 @@ import {
     selectedCreationReferences,
     type CreationReference,
 } from "./creation-references";
-import {
-    creationAttachmentFromAudio,
-    creationAttachmentFromDocument,
-    creationAttachmentFromImage,
-    creationAttachmentFromVideo,
-    creationAttachmentKind,
-    creationAudioAsset,
-    creationFileAccepted,
-    creationImageAsset,
-    creationMediaAspectRatio,
-    creationUploadAccept,
-    creationVideoAsset,
-    removeCreationAttachment,
-    splitCreationAttachments,
-    type CreationAttachment,
-} from "./creation-assets";
+import { creationAttachmentFromAudio, creationAttachmentFromDocument, creationAttachmentFromImage, creationAttachmentFromVideo, creationAttachmentKind, creationAudioAsset, creationFileAccepted, creationImageAsset, creationUploadAccept, creationVideoAsset, removeCreationAttachment, splitCreationAttachments, type CreationAttachment } from "./creation-assets";
 import { creationLibraryDisabledReason, creationLibrarySelectionToAttachments } from "./creation-library";
-import { defaultCreationMode, modeLabels, type CreationConversation, type CreationMessage, type CreationMode, type CreationRetryContext, type CreationSettings, type CreationShotRailEntry, type CreationStatus } from "./creation-types";
+import { defaultCreationMode, modeLabels, type CreationConversation, type CreationMessage, type CreationMode, type CreationRetryContext, type CreationShotRailEntry } from "./creation-types";
 import {
     attachCreationTaskContexts,
     completedCreationGenerationTask,
@@ -1840,10 +1828,9 @@ export default function CreatePage({ embedded = false, focused = false, seed }: 
     const requestLogin = () => openAuth({ preferDialog: true });
     const openHistory = () => setHistoryOpen(true);
     const openLibrary = () => { if (!useUserStore.getState().user) requestLogin(); else setLibraryOpen(true); };
-    const creationShortcuts = <CreationEmptySuggest illustrated={embedded}
+    const creationShortcuts = <CreationEmptySuggest studio={embedded} onRequireLogin={requestLogin}
         onStartPrompt={(nextMode, prompt) => { setAgentMode(false); selectMode(nextMode); setPrompt(prompt); window.requestAnimationFrame(() => composerFocusRef.current?.focus()); }}
         onOpenLibrary={() => { setAgentMode(false); selectMode("image"); openLibrary(); }}
-        onOpenSkills={() => { if (!userId) { requestLogin(); return; } setAgentMode(false); setSkillPickerOpen(true); }}
     />;
     const creationModeTabs = <HomeCreationModeTabs mode={mode} agentActive={agentMode} onAgentSelect={workspaceTeamId ? undefined : () => setAgentMode(true)} onModeChange={(next) => { setAgentMode(false); selectMode(next); }} />;
     const composerProps = {

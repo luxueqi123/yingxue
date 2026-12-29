@@ -5,6 +5,7 @@ import { getLoadedInterfaceLocale } from "@/lib/interface-locale";
 import { getLoadedNativeLocale } from "./locale-catalogs";
 import { DEFAULT_LOCALE, type AppLocale } from "./locales";
 import { personalAppearanceMessages } from "./personal-appearance-messages";
+import { workspaceAppearanceMessages } from "./workspace-appearance-messages";
 import { personalAvatarMessages } from "./personal-avatar-messages";
 import { communityWorkMessages } from "./community-work-messages";
 import { creatorCommerceMessages } from "./creator-commerce-messages";
@@ -18,6 +19,7 @@ function messages(locale: AppLocale) {
         ...getLoadedNativeLocale(locale),
         personalAppearance: personalAppearanceMessages[locale],
         personalAvatar: personalAvatarMessages[locale],
+        workspaceAppearance: workspaceAppearanceMessages[locale],
         communityWorks: communityWorkMessages[locale],
         creator: creatorCommerceMessages(locale),
         browserDepth: browserDepthMessages(locale),

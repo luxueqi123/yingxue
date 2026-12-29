@@ -191,7 +191,7 @@ func TestOfficialRuncrateChatProfile(t *testing.T) {
 	}
 }
 
-func TestOfficialUberLLMChatProfile(t *testing.T) {
+func TestOfficialMartLLMChatProfile(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", "..", "plugin-packages", "uberllm-chat.yingce-plugin"))
 	if err != nil {
 		t.Fatal(err)
@@ -201,8 +201,8 @@ func TestOfficialUberLLMChatProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	provider := pkg.Manifest.Contributes.Providers[0]
-	if provider.ID != "uberllm-chat" || provider.BaseURL != "https://api.uberllm.dev" || provider.Auth.Type != "bearer" {
-		t.Fatalf("UberLLM provider metadata = %#v", provider)
+	if provider.ID != "uberllm-chat" || provider.Label != "MartLLM Chat" || provider.BaseURL != "https://api.martllm.com" || provider.Auth.Type != "bearer" {
+		t.Fatalf("MartLLM provider metadata = %#v", provider)
 	}
 
 	adapter := officialPackageAdapter(t, "uberllm-chat.yingce-plugin", "uberllm-chat")
@@ -215,14 +215,14 @@ func TestOfficialUberLLMChatProfile(t *testing.T) {
 	}
 	body := manifestTestBody(t, spec)
 	if spec.Method != "POST" || spec.Path != "/v1/chat/completions" || body["model"] != "deepseek/deepseek-v4-flash" {
-		t.Fatalf("UberLLM request = %#v, body = %#v", spec, body)
+		t.Fatalf("MartLLM request = %#v, body = %#v", spec, body)
 	}
-	result, err := adapter.ParseCreate(context.Background(), []byte(`{"choices":[{"message":{"content":"uberllm ok"}}],"usage":{"total_tokens":3}}`))
+	result, err := adapter.ParseCreate(context.Background(), []byte(`{"choices":[{"message":{"content":"martllm ok"}}],"usage":{"total_tokens":3}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Status != StatusSucceeded || result.Result == nil || result.Result.Text != "uberllm ok" {
-		t.Fatalf("UberLLM response = %#v", result)
+	if result.Status != StatusSucceeded || result.Result == nil || result.Result.Text != "martllm ok" {
+		t.Fatalf("MartLLM response = %#v", result)
 	}
 }
 
@@ -293,6 +293,91 @@ func TestOfficialWorldRouterChatProfile(t *testing.T) {
 	}
 	if result.Status != StatusSucceeded || result.Result == nil || result.Result.Text != "worldrouter ok" {
 		t.Fatalf("WorldRouter response = %#v", result)
+	}
+}
+
+func TestResponsesProfileReadsMessageParts(t *testing.T) {
+	adapter := officialPackageAdapter(t, "openai-responses.yingce-plugin", "openai-response")
+	body := []byte(`{"output":[
+		{"type":"reasoning","summary":[{"type":"summary_text","text":"summary"}]},
+		{"type":"message","content":[{"type":"output_text","text":"hello"},{"type":"output_text","text":" world"}]},
+		{"type":"function_call","call_id":"call-1","name":"inspect","arguments":"{}"}
+	]}`)
+	created, err := adapter.ParseCreate(context.Background(), body)
+	if err != nil || created.Result == nil || created.Result.Text != "hello world" || created.Result.Reasoning != "summary" {
+		t.Errorf("create response = %#v, err = %v", created.Result, err)
+	}
+	agent, err := adapter.(AgentAdapter).ParseAgent(context.Background(), body)
+	if err != nil || agent.Text != "hello world" || agent.Reasoning != "summary" || len(agent.ToolCalls) != 1 {
+		t.Errorf("agent response = %#v, err = %v", agent, err)
+	}
+	refusal := []byte(`{"output":[{"type":"reasoning","summary":[{"text":"summary"}]},{"type":"message","content":[{"type":"refusal","refusal":"declined"}]}]}`)
+	created, err = adapter.ParseCreate(context.Background(), refusal)
+	if err != nil || created.Result != nil {
+		t.Fatalf("reasoning alone must not turn a refusal into a text result: %#v, %v", created.Result, err)
+	}
+}
+
+func TestOfficialXinduResponsesProfile(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "plugin-packages", "xindu-responses.yingce-plugin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg, err := ParsePluginPackage(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := pkg.Manifest.Contributes.Providers[0]
+	if pkg.Manifest.Metadata.ID != "xindu-responses" || provider.ID != "xindu" || provider.Label != "Xindu" || provider.BaseURL != "https://xindu.xyz/v1" || provider.Auth.Type != "bearer" || provider.Auth.Field != "apiKey" {
+		t.Fatalf("Xindu provider metadata = %#v, manifest = %#v", provider, pkg.Manifest.Metadata)
+	}
+
+	adapter := officialPackageAdapter(t, "xindu-responses.yingce-plugin", "xindu")
+	spec, err := adapter.BuildCreate(context.Background(), RequestContext{Request: GenerationRequest{
+		Model:    "gpt-6.3-astra",
+		Messages: []Message{{Role: "user", Content: "hello"}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := manifestTestBody(t, spec)
+	if spec.Method != "POST" || spec.Path != "/responses" || body["model"] != "gpt-6.3-astra" {
+		t.Fatalf("Xindu request = %#v, body = %#v", spec, body)
+	}
+	result, err := adapter.ParseCreate(context.Background(), []byte(`{"output":[{"type":"message","content":[{"type":"output_text","text":"xindu ok"}]}],"usage":{"total_tokens":3}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != StatusSucceeded || result.Result == nil || result.Result.Text != "xindu ok" {
+		t.Fatalf("Xindu response = %#v", result)
+	}
+
+	agent, ok := adapter.(AgentAdapter)
+	if !ok {
+		t.Fatal("Xindu adapter does not implement AgentAdapter")
+	}
+	agentSpec, err := agent.BuildAgent(context.Background(), AgentRequestContext{
+		Model: "gpt-6.3-astra",
+		Request: map[string]any{"responses": map[string]any{
+			"input":       []any{map[string]any{"role": "user", "content": "inspect"}},
+			"tools":       []any{map[string]any{"type": "function", "name": "canvas_get_state"}},
+			"tool_choice": "required",
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	agentBody := manifestTestBody(t, agentSpec)
+	if agentSpec.Method != "POST" || agentSpec.Path != "/responses" || agentBody["model"] != "gpt-6.3-astra" ||
+		firstPathValue(agentBody, "input.0.content") != "inspect" || firstPathValue(agentBody, "tools.0.name") != "canvas_get_state" {
+		t.Fatalf("Xindu agent request = %#v, body = %#v", agentSpec, agentBody)
+	}
+	agentResult, err := agent.ParseAgent(context.Background(), []byte(`{"output":[{"type":"function_call","call_id":"call-xindu","name":"canvas_get_state","arguments":"{\"scope\":\"all\"}"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(agentResult.ToolCalls) != 1 || agentResult.ToolCalls[0].ID != "call-xindu" || agentResult.ToolCalls[0].Name != "canvas_get_state" || agentResult.ToolCalls[0].Arguments != `{"scope":"all"}` {
+		t.Fatalf("Xindu agent response = %#v", agentResult)
 	}
 }
 
@@ -1128,7 +1213,7 @@ func TestOfficialGeminiImagePrefersQualityOverVideoResolution(t *testing.T) {
 func TestOfficialGeminiImageLayeredGenerationContract(t *testing.T) {
 	adapter := officialPackageAdapter(t, "google-gemini-image.yingce-plugin", "gemini-image")
 	request := GenerationRequest{
-		Model:       "gemini-nano-banana-3",
+		Model:       "configured-image-alias",
 		Prompt:      "layered poster",
 		AspectRatio: "16:9",
 		Quality:     "2k",
@@ -1137,6 +1222,9 @@ func TestOfficialGeminiImageLayeredGenerationContract(t *testing.T) {
 	create, err := adapter.BuildCreate(context.Background(), RequestContext{Request: request})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if create.Path != "/v1beta/models/configured-image-alias:generateContent" || create.Headers["Api-Revision"] != "" {
+		t.Fatalf("default path for an arbitrary model ID = %q", create.Path)
 	}
 	body := manifestTestBody(t, create)
 	generationConfig, _ := body["generationConfig"].(map[string]any)
@@ -1160,6 +1248,107 @@ func TestOfficialGeminiImageLayeredGenerationContract(t *testing.T) {
 	ordinaryImage, _ := ordinaryGeneration["imageConfig"].(map[string]any)
 	if ordinaryImage["imageOutputOptions"] != nil || ordinaryGeneration["thinkingConfig"] != nil {
 		t.Fatalf("ordinary request received layering options: %#v", ordinaryGeneration)
+	}
+}
+
+func TestOfficialGeminiImageUsesInteractionsCapabilityForAnyModelID(t *testing.T) {
+	adapter := officialPackageAdapter(t, "google-gemini-image.yingce-plugin", "gemini-image")
+	request := GenerationRequest{
+		Model:           "custom-gateway/image-alias",
+		Capability:      CapabilityImage,
+		Images:          []MediaReference{{DataURL: "data:image/png;base64,QUJD"}},
+		ImageParameters: map[string]any{"size": "16:9", "imageResolution": "2k"},
+		Prompt:          "layered poster",
+		AspectRatio:     "16:9",
+		Quality:         "2k",
+		Operation:       "layered_generation",
+		Extra:           map[string]any{"imageInteractions": true},
+	}
+	create, err := adapter.BuildCreate(context.Background(), RequestContext{Request: request})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if create.Path != "/v1beta/interactions" || create.Headers["Api-Revision"] != "2026-05-20" {
+		t.Fatalf("Interactions path = %q, revision = %q", create.Path, create.Headers["Api-Revision"])
+	}
+	body := manifestTestBody(t, create)
+	if body["model"] != request.Model {
+		t.Fatalf("model = %#v, want %q", body["model"], request.Model)
+	}
+	format, _ := body["response_format"].(map[string]any)
+	if format["type"] != "image" || format["mime_type"] != "image/png" || format["aspect_ratio"] != "16:9" {
+		t.Fatalf("response_format = %#v", format)
+	}
+	input, _ := body["input"].([]any)
+	if len(input) != 2 || input[0].(map[string]any)["data"] != "QUJD" || input[1].(map[string]any)["text"] != request.Prompt {
+		t.Fatalf("input = %#v", input)
+	}
+	config, _ := body["generation_config"].(map[string]any)
+	if config["thinking_level"] != "high" || body["thinking_level"] != nil || body["generationConfig"] != nil {
+		t.Fatalf("invalid Interactions generation config: %#v", body)
+	}
+	requestAware, ok := adapter.(RequestAwareCreateParser)
+	if !ok {
+		t.Fatal("Gemini manifest adapter does not expose request-aware response parsing")
+	}
+	created, err := requestAware.ParseCreateWithRequest(context.Background(), request, []byte(`{
+		"status":"completed",
+		"steps":[
+			{"type":"user_input","content":[{"type":"image","data":"QUJD"}]},
+			{"type":"thought","content":[{"type":"image","data":"SElE"}]},
+			{"type":"model_output","content":[{"type":"image","data":"TEhJ","mime_type":"image/png"},{"type":"text","text":"done"}]},
+			{"type":"model_output","content":[{"type":"image","data":"REVG","mime_type":"image/png"},{"type":"image","data":"R0hJ","mime_type":"image/png"}]}
+		]
+	}`))
+	if err != nil || created.Result == nil {
+		t.Fatalf("ParseCreateWithRequest() = %#v, %v", created, err)
+	}
+	if len(created.Result.Images) != 3 {
+		t.Fatalf("Interactions images = %#v", created.Result.Images)
+	}
+	for i, data := range []string{"TEhJ", "REVG", "R0hJ"} {
+		if created.Result.Images[i].DataURL != "data:image/png;base64,"+data {
+			t.Fatalf("Interactions image %d = %#v", i, created.Result.Images[i])
+		}
+	}
+	if created.Result.Text != "done" {
+		t.Fatalf("Interactions text = %q", created.Result.Text)
+	}
+	request.Extra["imageInteractions"] = false
+	standard, err := adapter.BuildCreate(context.Background(), RequestContext{Request: request})
+	if err != nil || standard.Path != "/v1beta/models/custom-gateway/image-alias:generateContent" || standard.Headers["Api-Revision"] != "" {
+		t.Fatalf("same model with Interactions disabled: path = %q, err = %v", standard.Path, err)
+	}
+}
+
+func TestOfficialGeminiImageInteractionsPrefersSupportedQualityAndFallsBackToResolution(t *testing.T) {
+	adapter := officialPackageAdapter(t, "google-gemini-image.yingce-plugin", "gemini-image")
+	base := GenerationRequest{
+		Model:  "gateway-image-alias",
+		Prompt: "layered poster",
+		Extra:  map[string]any{"imageInteractions": true},
+	}
+	for _, test := range []struct {
+		name, quality, resolution, wantSize string
+	}{
+		{name: "quality", quality: "2k", resolution: "4k", wantSize: "2K"},
+		{name: "resolution fallback", quality: "auto", resolution: "4k", wantSize: "4K"},
+		{name: "unsupported quality falls back", quality: "720", resolution: "1k", wantSize: "1K"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request := base
+			request.Quality = test.quality
+			request.Resolution = test.resolution
+			create, err := adapter.BuildCreate(context.Background(), RequestContext{Request: request})
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := manifestTestBody(t, create)
+			responseFormat, _ := body["response_format"].(map[string]any)
+			if responseFormat["image_size"] != test.wantSize {
+				t.Fatalf("image_size = %#v, want %q", responseFormat["image_size"], test.wantSize)
+			}
+		})
 	}
 }
 
@@ -1282,5 +1471,119 @@ func TestOfficialArkSeedreamParsesB64JSONAsDataURL(t *testing.T) {
 				t.Fatalf("DataURL = %q, want jpeg data URL from b64_json + output_format", dataURL)
 			}
 		})
+	}
+}
+
+func TestOfficialSeedanceV2GatewayContract(t *testing.T) {
+	adapter := officialPackageAdapter(t, "seedance-v2-gateway.yingce-plugin", "seedance-v2-gateway")
+
+	// 1. Standard full-modal reference request + poll response parsing.
+	create, err := adapter.BuildCreate(context.Background(), RequestContext{Request: GenerationRequest{
+		Model:       "doubao-seedance-2-0-fast-260128-max",
+		Capability:  CapabilityVideo,
+		Prompt:      "镜头推进，@Image1 中的主角转身",
+		Duration:    8,
+		AspectRatio: "16:9",
+		Resolution:  "720p",
+		Images:      []MediaReference{{URL: "https://cdn.example.com/a.png", Role: "reference_image"}},
+		Videos:      []MediaReference{{URL: "https://cdn.example.com/b.mp4", Role: "reference_video"}},
+		Audios:      []MediaReference{{URL: "https://cdn.example.com/c.mp3", Role: "reference_voice"}},
+	}})
+	if err != nil {
+		t.Fatalf("BuildCreate reference request failed: %v", err)
+	}
+	if create.Method != "POST" || create.Path != "/v2/video/generate" {
+		t.Fatalf("create = %s %s", create.Method, create.Path)
+	}
+	body := manifestTestBody(t, create)
+	if body["model"] != "doubao-seedance-2-0-fast-260128-max" || body["ratio"] != "16:9" || body["resolution"] != "720p" {
+		t.Fatalf("unexpected body: %#v", body)
+	}
+	content, ok := body["content"].([]any)
+	if !ok || len(content) != 4 {
+		t.Fatalf("content = %#v, want 4 items", body["content"])
+	}
+
+	// 2. First/last frame forces adaptive ratio and rejects mixing with omitted-role reference images.
+	frameCreate, err := adapter.BuildCreate(context.Background(), RequestContext{Request: GenerationRequest{
+		Model:       "doubao-seedance-2-0-fast-260128-max",
+		Capability:  CapabilityVideo,
+		Prompt:      "起幅到落幅",
+		Duration:    5,
+		AspectRatio: "16:9",
+		Images: []MediaReference{
+			{URL: "https://cdn.example.com/first.png", Role: "first_frame"},
+			{URL: "https://cdn.example.com/last.png", Role: "last_frame"},
+		},
+	}})
+	if err != nil {
+		t.Fatalf("BuildCreate first/last frame failed: %v", err)
+	}
+	if manifestTestBody(t, frameCreate)["ratio"] != "adaptive" {
+		t.Fatalf("first/last frame ratio = %#v, want adaptive", manifestTestBody(t, frameCreate)["ratio"])
+	}
+	if _, err := adapter.BuildCreate(context.Background(), RequestContext{Request: GenerationRequest{
+		Model:      "doubao-seedance-2-0-fast-260128-max",
+		Capability: CapabilityVideo,
+		Prompt:     "混合非法",
+		Duration:   5,
+		Images: []MediaReference{
+			{URL: "https://cdn.example.com/first.png", Role: "first_frame"},
+			{URL: "https://cdn.example.com/ref.png"},
+		},
+	}}); err == nil {
+		t.Fatal("expected error when mixing first_frame with default-role reference image")
+	}
+
+	// 3. Seedance 2.0 rejects audio-only; Seedance 2.5 supports audio-only and draft_task upgrade.
+	if _, err := adapter.BuildCreate(context.Background(), RequestContext{Request: GenerationRequest{
+		Model:      "doubao-seedance-2-0-fast-260128-max",
+		Capability: CapabilityVideo,
+		Prompt:     "纯音频",
+		Duration:   5,
+		Audios:     []MediaReference{{URL: "https://cdn.example.com/a.mp3", Role: "reference_audio"}},
+	}}); err == nil {
+		t.Fatal("expected Seedance 2.0 audio-only request to fail")
+	}
+	draftUpgrade, err := adapter.BuildCreate(context.Background(), RequestContext{Request: GenerationRequest{
+		Model:      "doubao-seedance-2-5-260628-max",
+		Capability: CapabilityVideo,
+		Resolution: "1080p",
+		ProviderOptions: map[string]map[string]any{
+			"seedance-v2-gateway": {"draft_task_id": "draft-123"},
+		},
+	}})
+	if err != nil {
+		t.Fatalf("BuildCreate draft upgrade failed: %v", err)
+	}
+	draftBody := manifestTestBody(t, draftUpgrade)
+	if draftBody["resolution"] != "1080p" || draftBody["duration"] != nil || draftBody["ratio"] != nil {
+		t.Fatalf("unexpected draft upgrade body: %#v", draftBody)
+	}
+
+	// 4. Poll path, succeeded output & top-level error message parsing.
+	pollCtx := PollContext{TaskID: "task-99"}
+	poll, err := adapter.BuildPoll(context.Background(), pollCtx)
+	if err != nil || poll.Method != "GET" || poll.Path != "/v2/video/tasks/task-99" {
+		t.Fatalf("BuildPoll() = %#v, %v", poll, err)
+	}
+	polled, err := adapter.ParsePoll(context.Background(), pollCtx, []byte(`{
+		"task": {
+			"id": "task-99",
+			"status": "succeeded",
+			"metadata": {
+				"content": {
+					"video_url": "https://cdn.example.com/out.mp4",
+					"last_frame_url": "https://cdn.example.com/last.png"
+				}
+			}
+		}
+	}`))
+	if err != nil || polled.Status != StatusSucceeded || polled.Result == nil || len(polled.Result.Videos) != 1 || polled.Result.Videos[0].URL != "https://cdn.example.com/out.mp4" || !polled.Result.Videos[0].Ephemeral {
+		t.Fatalf("ParsePoll succeeded = %#v, %v", polled, err)
+	}
+	failed, err := adapter.ParseCreate(context.Background(), []byte(`{"error":{"code":"invalid_request","message":"gateway rejected model"}}`))
+	if err != nil || failed.Status != StatusFailed || failed.Message != "gateway rejected model" {
+		t.Fatalf("ParseCreate error = %#v, %v", failed, err)
 	}
 }

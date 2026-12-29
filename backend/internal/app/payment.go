@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -21,7 +22,8 @@ import (
 )
 
 const (
-	maxTopupCreditsMicrocredits = int64(1_000_000_000) * CreditScale
+	maxActivePaymentOrdersPerUser = 5
+	maxTopupCreditsMicrocredits   = int64(1_000_000_000) * CreditScale
 )
 
 type PaymentProviderView struct {
@@ -271,7 +273,7 @@ func (s *Service) CreatePaymentOrder(ctx context.Context, actor *model.User, req
 	if template != nil {
 		order.TemplateTaskID = template.Task.ID
 	}
-	order, created, err := s.repo.ReservePurchase(order, template)
+	order, created, err := s.reservePaymentOrder(ctx, actor.ID, order, template)
 	if errors.Is(err, repository.ErrPurchaseIdentity) {
 		return nil, NewAppError(http.StatusConflict, err.Error())
 	}
@@ -311,6 +313,45 @@ func (s *Service) CreatePaymentOrder(ctx context.Context, actor *model.User, req
 	}
 	result := paymentOrderView(*order)
 	return &result, nil
+}
+
+const (
+	paymentOrderCreateLockTTL  = 30 * time.Second
+	paymentOrderCreateLockWait = 10 * time.Second
+)
+
+// reservePaymentOrder 在用户级下单租约内检查未付订单上限并建单。计数与建单必须
+// 落在同一段串行化区间，否则同一用户的并发请求会同时通过事务外的计数检查而超限。
+// 租约不可用时按软上限降级：记录日志后仍执行原有计数检查，不阻断下单入口。
+func (s *Service) reservePaymentOrder(ctx context.Context, userID string, order *model.PaymentOrder, template *repository.TemplateTaskSnapshot) (*model.PaymentOrder, bool, error) {
+	unlock := s.lockPaymentOrderCreation(ctx, userID)
+	defer unlock()
+	activeCount, err := s.repo.ActivePaymentOrderCount(userID)
+	if err != nil {
+		return nil, false, err
+	}
+	if activeCount >= maxActivePaymentOrdersPerUser {
+		return nil, false, NewAppError(http.StatusConflict, "未支付订单过多，请先完成或关闭已有订单")
+	}
+	return s.repo.ReservePurchase(order, template)
+}
+
+// lockPaymentOrderCreation 按用户串行化下单；多实例经 coordinator 协调，单实例或无
+// Redis 时退化为进程内租约。拿不到租约只降级为无锁，不把锁故障变成下单失败。
+func (s *Service) lockPaymentOrderCreation(ctx context.Context, userID string) func() {
+	if s.coordinator == nil {
+		return func() {}
+	}
+	lockCtx, cancel := context.WithTimeout(ctx, paymentOrderCreateLockWait)
+	defer cancel()
+	release, err := s.coordinator.AcquireWithWait(lockCtx, "payment-order-create:"+userID, 1, paymentOrderCreateLockTTL)
+	if err != nil {
+		if !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled) {
+			log.Printf("payment order create lock failed: user_id=%s error_type=%T", userID, err)
+		}
+		return func() {}
+	}
+	return release
 }
 
 // resolvePaymentMethod 校验用户选择的支付方式属于渠道当前启用的方式。只有一种方式时自动选中；
@@ -571,7 +612,9 @@ func (s *Service) AcceptPaymentNotification(ctx context.Context, providerID, con
 	// Keep the callback path fast but try once immediately. A durable inbox row
 	// remains for the worker if the credit transaction cannot complete now.
 	if err := s.processPaymentNotification(inbox); err != nil {
-		_ = s.repo.RetryPaymentNotification(inbox.ID, safePaymentError(err), time.Now().Add(5*time.Second))
+		if retryErr := s.repo.RetryPaymentNotification(inbox.ID, safePaymentError(err), time.Now().Add(5*time.Second)); retryErr != nil {
+			log.Printf("payment notification retry schedule failed: notification_id=%s error_type=%T", inbox.ID, retryErr)
+		}
 	}
 	return nil
 }
@@ -595,8 +638,16 @@ func (s *Service) processPaymentNotification(notification *model.PaymentNotifica
 			return err
 		}
 	} else if !result.Paid {
-		return errors.New("支付通知不是成功状态")
-	} else if _, err := s.applyPaymentResult(notification.ProviderID, result.Result); err != nil {
+		updated, applyErr := s.applyPaymentResult(notification.ProviderID, result.Result)
+		if applyErr != nil {
+			return applyErr
+		}
+		if !result.Closed && result.ProviderStatus != "" && updated != nil {
+			if recordErr := s.repo.RecordPaymentQuery(updated.ID, result.ProviderStatus); recordErr != nil {
+				return recordErr
+			}
+		}
+	} else if _, err := s.applyPaymentResultWithReferral(notification.ProviderID, result.Result, true); err != nil {
 		return err
 	}
 	return s.repo.CompletePaymentNotification(notification.ID)
@@ -631,13 +682,21 @@ func (s *Service) queryCurrentPaymentOrder(ctx context.Context, order *model.Pay
 	request.CaptureApproved = request.ProviderOrderID != "" && order.Status == model.PaymentOrderPending && time.Now().Before(order.ExpiresAt)
 	result, err := provider.QueryOrder(ctx, values, request)
 	if errors.Is(err, payment.ErrOrderNotFound) {
-		_ = s.repo.RecordPaymentQuery(order.ID, "NOT_FOUND")
+		if recordErr := s.repo.RecordPaymentQuery(order.ID, "NOT_FOUND"); recordErr != nil {
+			return recordErr
+
+		}
 		if order.ProviderOrderID != "" {
 			return WrapAppError(http.StatusBadGateway, "支付渠道未找到已绑定的订单", err)
 		}
 		return nil
 	}
 	if err != nil {
+		// 记录本次查单尝试时间（保留原 provider_status），让失败订单进入 30s 退避，
+		// 避免同一批持续失败的订单占满每批名额。归属内最小缓解，游标退避另见跨包请求。
+		if recordErr := s.repo.RecordPaymentQuery(order.ID, order.ProviderStatus); recordErr != nil {
+			log.Printf("payment order query backoff write failed: order_id=%s error_type=%T", order.ID, recordErr)
+		}
 		return WrapAppError(http.StatusBadGateway, "支付渠道查单失败，请稍后重试", err)
 	}
 	if strings.TrimSpace(result.MerchantOrderNo) != order.MerchantOrderNo || result.ProviderOrderID != order.ProviderOrderID {
@@ -730,6 +789,10 @@ func (s *Service) closePaymentOrderWithSnapshots(ctx context.Context, order *mod
 }
 
 func (s *Service) applyPaymentResult(providerID string, result payment.Result) (*model.PaymentOrder, error) {
+	return s.applyPaymentResultWithReferral(providerID, result, false)
+}
+
+func (s *Service) applyPaymentResultWithReferral(providerID string, result payment.Result, strictReferral bool) (*model.PaymentOrder, error) {
 	order, err := s.repo.PaymentOrderByMerchant(providerID, result.MerchantOrderNo)
 	if err != nil {
 		return nil, err
@@ -750,7 +813,15 @@ func (s *Service) applyPaymentResult(providerID string, result payment.Result) (
 		}
 		if err == nil {
 			// 不只看 granted：已入账订单的重复通知也会补发此前失败的返佣，唯一约束保证不重复。
-			s.grantReferralCommission(completed)
+			referralErr := s.tryGrantReferralCommission(completed)
+			if referralErr != nil {
+				if strictReferral {
+					// 通知路径严格向上返回错误，让支付通知保持可重试由 worker 补发（D3）。
+					return completed, referralErr
+				}
+				// 主动查询/关单路径权益已入账，返佣失败不掩盖入账结果（对账与后续通知会补发）。
+				log.Printf("payment referral commission deferred: payment_order_id=%s error_type=%T", completed.ID, referralErr)
+			}
 		}
 		return completed, err
 	}

@@ -23,6 +23,7 @@ export const CanvasFrameNode = React.memo(function CanvasFrameNode({
     childNodes,
     scale,
     isSelected,
+    isDimmed = false,
     isDropTarget,
     onMouseDown,
     onResize,
@@ -41,6 +42,7 @@ export const CanvasFrameNode = React.memo(function CanvasFrameNode({
     renderLOD?: CanvasNodeRenderLOD;
     scale: number;
     isSelected: boolean;
+    isDimmed?: boolean;
     isDropTarget: boolean;
     onMouseDown: (event: ReactMouseEvent, nodeId: string) => void;
     onResize: (nodeId: string, width: number, height: number, position?: Position) => void;
@@ -162,13 +164,14 @@ export const CanvasFrameNode = React.memo(function CanvasFrameNode({
     return (
         <div
             data-node-id={data.id}
+            data-canvas-dimmed={isDimmed || undefined}
             data-node-lod={fullDetail ? "full" : renderLOD}
             data-agent-enter={entranceDelay === null ? undefined : "true"}
             data-frame-color={frameColor || undefined}
             role={folder && collapsed ? "group" : undefined}
             tabIndex={folder && collapsed ? 0 : undefined}
             aria-label={folder && collapsed ? t("canvasB.frameNode.folderAriaLabel", { title: data.title, count: childNodes.length }) : undefined}
-            className={`absolute z-0 select-none${folder && collapsed ? " canvas-folder-node" : ""} ${dragOffset ? "cursor-grabbing" : "cursor-default"}`}
+            className={`canvas-frame-node absolute z-0 select-none${folder && collapsed ? " canvas-folder-node" : ""} ${dragOffset ? "cursor-grabbing" : "cursor-default"}`}
             style={
                 {
                     transform: `translate(${data.position.x + (dragOffset?.x || 0)}px, ${data.position.y + (dragOffset?.y || 0)}px)`,

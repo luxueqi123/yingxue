@@ -311,8 +311,17 @@ func (r *Repository) CloudAgentIDsWaitingApprovalForCanvas(userID, canvasID stri
 }
 
 func (r *Repository) CloudAgentRoots() ([]model.Task, error) {
+	return r.CloudAgentRootsAfter("")
+}
+
+// CloudAgentRootsAfter 用 id 游标分页补建执行记录，避免持续失败的根任务长期占满前 50 行。
+func (r *Repository) CloudAgentRootsAfter(afterID string) ([]model.Task, error) {
 	var tasks []model.Task
-	err := r.db.Where("operation = ? AND agent_execution_ready = false AND id NOT IN (SELECT id FROM cloud_agent_executions)", "cloud_agent").Order("created_at").Limit(50).Find(&tasks).Error
+	query := r.db.Where("operation = ? AND agent_execution_ready = false AND id NOT IN (SELECT id FROM cloud_agent_executions)", "cloud_agent")
+	if afterID != "" {
+		query = query.Where("id > ?", afterID)
+	}
+	err := query.Order("id").Limit(50).Find(&tasks).Error
 	return tasks, err
 }
 
@@ -335,10 +344,6 @@ func (r *Repository) ActiveCloudAgentsAfter(after string, limit int) ([]model.Cl
 		return nil
 	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	return runs, err
-}
-
-func (r *Repository) ActiveCloudAgents() ([]model.CloudAgentExecution, error) {
-	return r.ActiveCloudAgentsAfter("", 50)
 }
 
 // Do not load the transcript, tasks and bills for an unchanged SSE subscription.
@@ -367,23 +372,37 @@ func (r *Repository) RecentCloudAgentEventsForUser(userID string, runLimit int) 
 		return nil, nil
 	}
 	var records []model.CloudAgentEventRecord
+	if err := r.db.Where("user_id = ? AND run_id IN ?", userID, runIDs).Find(&records).Error; err != nil {
+		return nil, err
+	}
+	hotRunIDs := make(map[string]bool, len(runIDs))
+	for _, record := range records {
+		hotRunIDs[record.RunID] = true
+	}
+	missingRunIDs := make([]string, 0)
 	for _, runID := range runIDs {
-		var runRecords []model.CloudAgentEventRecord
-		if err := r.db.Where("user_id = ? AND run_id = ?", userID, runID).
-			Order("created_at, sequence").Find(&runRecords).Error; err != nil {
-			return nil, err
+		if !hotRunIDs[runID] {
+			missingRunIDs = append(missingRunIDs, runID)
 		}
-		if len(runRecords) == 0 {
-			payload, archiveErr := r.cloudAgentHistoryArchive(userID, runID)
-			if cloudAgentHistoryArchiveUnavailable(archiveErr) {
-				continue
-			}
-			if archiveErr != nil {
+	}
+	if len(missingRunIDs) > 0 {
+		var archives []model.CloudAgentHistoryArchive
+		if archiveErr := r.db.Where("user_id = ? AND run_id IN ?", userID, missingRunIDs).Find(&archives).Error; archiveErr != nil {
+			if !cloudAgentHistoryArchiveUnavailable(archiveErr) {
 				return nil, archiveErr
 			}
-			runRecords = payload.Events
+		} else {
+			for i := range archives {
+				payload, decodeErr := decodeCloudAgentHistoryArchive(&archives[i])
+				if decodeErr != nil {
+					if cloudAgentHistoryArchiveUnavailable(decodeErr) {
+						continue
+					}
+					return nil, decodeErr
+				}
+				records = append(records, payload.Events...)
+			}
 		}
-		records = append(records, runRecords...)
 	}
 	sort.SliceStable(records, func(left, right int) bool {
 		if records[left].CreatedAt.Equal(records[right].CreatedAt) {
@@ -395,6 +414,31 @@ func (r *Repository) RecentCloudAgentEventsForUser(userID string, runLimit int) 
 		return records[left].CreatedAt.Before(records[right].CreatedAt)
 	})
 	return records, nil
+}
+
+// TasksForUserIDs 一次 IN 查询返回当前用户的指定任务，避免逐个 TaskForUser 产生 N+1。
+func (r *Repository) TasksForUserIDs(userID string, ids []string) (map[string]*model.Task, error) {
+	result := make(map[string]*model.Task, len(ids))
+	unique := make([]string, 0, len(ids))
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		unique = append(unique, id)
+	}
+	if len(unique) == 0 {
+		return result, nil
+	}
+	var tasks []model.Task
+	if err := r.db.Where("user_id = ? AND id IN ?", userID, unique).Find(&tasks).Error; err != nil {
+		return nil, err
+	}
+	for i := range tasks {
+		result[tasks[i].ID] = &tasks[i]
+	}
+	return result, nil
 }
 
 // Lock before reading: checkpoints, canvas writes and task reservations commit together.

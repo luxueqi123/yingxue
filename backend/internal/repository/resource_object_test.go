@@ -54,6 +54,11 @@ func objectTestRepository(t *testing.T) *Repository {
 	if err := db.AutoMigrate(&model.Resource{}, &model.ResourceObject{}, &model.ResourceObjectPin{}, &model.StorageLocation{}); err != nil {
 		t.Fatal(err)
 	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sqlDB.Close() })
 	return New(db)
 }
 
@@ -330,7 +335,7 @@ func TestResourceObjectPlaybackScanUsesAuthoritativeState(t *testing.T) {
 	if err := r.SaveResourcePlayback(source); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.ResetStuckPlaybackTranscodes(); err != nil {
+	if err := r.ResetStuckPlaybackTranscodes(time.Now().Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	pending, err := r.PlaybackPendingVideos(20)
@@ -357,7 +362,7 @@ func TestResourceObjectPlaybackScanUsesAuthoritativeState(t *testing.T) {
 	if err := r.db.Model(&model.ResourceObject{}).Where("id = ?", source.ObjectID).Update("playback_status", model.PlaybackStatusProcessing).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := r.ResetStuckPlaybackTranscodes(); err != nil {
+	if err := r.ResetStuckPlaybackTranscodes(time.Now().Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	pending, err = r.PlaybackPendingVideos(20)
@@ -368,6 +373,24 @@ func TestResourceObjectPlaybackScanUsesAuthoritativeState(t *testing.T) {
 		if resource.PlaybackStatus != "" {
 			t.Fatalf("回填投影仍保留旧状态：%#v", resource)
 		}
+	}
+}
+
+func TestResetStuckPlaybackTranscodesLeavesFreshProcessingForOtherInstances(t *testing.T) {
+	r := objectTestRepository(t)
+	fresh := &model.Resource{ID: "fresh-processing", UserID: "alice", Provider: "local", ObjectKey: "fresh.mp4", Kind: "video", Status: model.ResourceStatusReady, PlaybackStatus: model.PlaybackStatusProcessing}
+	if err := r.CreateResource(fresh); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.ResetStuckPlaybackTranscodes(time.Now().Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := r.Resource(fresh.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.PlaybackStatus != model.PlaybackStatusProcessing {
+		t.Fatalf("fresh processing row was reset by another instance: %q", stored.PlaybackStatus)
 	}
 }
 

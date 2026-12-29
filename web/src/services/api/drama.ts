@@ -141,6 +141,15 @@ export type DramaSettings = {
     chaptersPerEpisode?: number;
     /** 剧情段视频衔接方式；缺省按尾帧续接。 */
     videoContinuity?: DramaVideoContinuity;
+    /** P1 稳定性与容灾：主模型抽风/限流时自动切换健康备用模型。 */
+    autoFallbackModel?: boolean;
+    /** P1 稳定性与容灾：画面/视频触发内容安全审核时自动合规润色重试。 */
+    autoSafeRewrite?: boolean;
+    /** P2 视觉一致性：主角参考图失败时不静默降级为纯文字生视频。 */
+    strictCastReferences?: boolean;
+    /** P2 成片质感：新场景开场段优先生成高清起幅关键帧，再交图生视频驱动动作。 */
+    keyframeFirst?: boolean;
+    fallbackModels?: Partial<Record<DramaCapability, DramaModelChoice>>;
 };
 
 /**
@@ -187,12 +196,14 @@ export type DramaWorkflowStep = {
 export type DramaWorkflowSnapshot = {
     phase: "setup" | "writing" | "review" | "media" | "final" | "blocked" | string;
     phaseLabel: string;
+    outcome?: "in_progress" | "succeeded" | "success_with_warning" | "partial" | "failed" | string;
     progress: number;
     completedEpisodes: number;
     totalEpisodes: number;
     runningJobs: number;
     queuedJobs: number;
     failedItems: number;
+    warningItems?: number;
     reviewItems: number;
     awaitingMediaCount: number;
     steps: DramaWorkflowStep[];
@@ -241,6 +252,7 @@ export type DramaEpisodeRow = {
     stage: DramaEpisodeStage;
     sourceFormat: DramaSourceFormat;
     error: string;
+    warning?: string;
     shotCount: number;
     durationMs: number;
     approved: boolean;
@@ -256,7 +268,7 @@ export type DramaEpisodeRow = {
 
 export type DramaInboxItem = {
     id: string;
-    kind: "media_ready" | "review" | "episode_error" | "paused" | "cast_failed" | "segment_failed";
+    kind: "media_ready" | "review" | "episode_error" | "episode_warning" | "paused" | "cast_failed" | "segment_failed";
     severity: "info" | "warning" | "error";
     title: string;
     detail: string;
@@ -324,6 +336,7 @@ export type DramaEpisode = {
     novelDialogueMode?: DramaNovelDialogueMode;
     stage: DramaEpisodeStage;
     error: string;
+    warning?: string;
     shotCount: number;
     durationMs: number;
     approved: boolean;

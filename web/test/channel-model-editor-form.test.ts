@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { defaultModelCapabilityConfig } from "../src/lib/model-capabilities";
-import type { ModelProtocolDefinition } from "../src/lib/model-protocols";
+import { definitionForRelease, type ModelProtocolDefinition } from "../src/lib/model-protocols";
 import {
     changeChannelModelCapability,
     changeChannelModelProtocol,
@@ -12,7 +12,8 @@ import {
     validateChannelModelProtocol,
 } from "../src/pages/admin/components/channel-model-editor-form";
 import { defaultPriceTier, skuSelectorFromForm } from "../src/pages/admin/components/channel-model-price-tier-form";
-import type { ChannelModel, ChannelModelPriceTier } from "../src/services/api/wallet";
+import { ChannelModel } from "../src/services/api/admin-channels";
+import { ChannelModelPriceTier } from "../src/services/api/admin-pricing";
 import { projectImageParameters, resolveImageParameters, type ImageParameter } from "../src/lib/image-parameters";
 
 const definition = (value: string, capability: ModelProtocolDefinition["capability"], enabled = true): ModelProtocolDefinition => ({ value, capability, enabled, label: value, create: "POST /test", contentType: "application/json", media: "url" });
@@ -132,6 +133,15 @@ describe("channel model editor drafts", () => {
         expect(second.priceTiers[0].unitPrice).toBe(0);
         expect(second.modelKey).toBe("");
         expect(second.tags).toEqual([]);
+    });
+    test("图片协议切换版本时只使用所选版本的 Interactions 声明", async () => {
+        const manifest = await Bun.file(new URL("../../plugin-packages/google-gemini-image/manifest.json", import.meta.url)).json();
+        const provider = manifest.contributes.providers[0];
+        const previous = { pluginId: manifest.id, version: "2.1.1", create: provider.create.path, sha256: "a".repeat(64), current: false };
+        const current = { ...previous, version: manifest.version, sha256: "b".repeat(64), current: true, parameters: provider.parameters };
+        const family = { ...definition(provider.id, "image"), parameters: provider.parameters, releases: [previous, current] };
+        expect(definitionForRelease(family, current.sha256)?.parameters).toContainEqual(expect.objectContaining({ name: "extra.imageInteractions", type: "boolean" }));
+        expect(definitionForRelease(family, previous.sha256)?.parameters).toBeUndefined();
     });
     test("未绑定的旧模型预选当前发行版，显式绑定不因缺失或升级被替换", () => {
         const family = definition("autodl-comfyui", "video");

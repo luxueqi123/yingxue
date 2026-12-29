@@ -3,7 +3,7 @@ import { Coins, FileText, Image as ImageIcon, Video, type LucideIcon } from "luc
 import { CONTENT_MODERATION_ERROR_CODE, generationErrorMessage, isContentModerationError } from "@/lib/generation-error";
 import { taskBillingDisplay, taskBillingLabel } from "@/lib/generation-task-billing";
 import { generationTaskStatusLabel, isGenerationTaskSubmissionUncertain, mediaDeliverySummary } from "@/lib/generation-task-display";
-import { type GenerationTask, type TaskStatus } from "@/services/api/task-center";
+import type { GenerationTask } from "@/services/api/task-center";
 import { type InterfaceTranslate } from "@/lib/interface-locale";
 import { modelDisplayName, type AiConfig } from "@/stores/use-config-store";
 import { RelativeTime } from "@/components/ui/product/relative-time";
@@ -57,9 +57,9 @@ export function isTaskActive(task: GenerationTask) {
     return task.status === "queued" || task.status === "running";
 }
 
-/** 内容审核失败的任务按原输入重试仍会失败，界面上不提供自动重试。 */
+/** 音色创建可能已在上游生效，需要回到音色库核对。 */
 export function isTaskRetryBlocked(task: GenerationTask) {
-    return isGenerationTaskSubmissionUncertain(task) || task.errorCode === CONTENT_MODERATION_ERROR_CODE || isContentModerationError(task.error);
+    return task.type === "voice_profile" || isGenerationTaskSubmissionUncertain(task) || task.errorCode === CONTENT_MODERATION_ERROR_CODE || isContentModerationError(task.error);
 }
 
 export type TaskTone = "running" | "queued" | "success" | "failed" | "cancelled";

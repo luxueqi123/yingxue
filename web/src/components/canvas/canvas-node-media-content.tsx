@@ -1,3 +1,4 @@
+import { CANVAS_BATCH_PREVIEW_LIMIT } from "@/lib/canvas/canvas-node-lod";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 // 画布节点的媒体内容：图片、视频、音频的预览、懒加载与失活占位。
 //
@@ -16,12 +17,12 @@ import { VideoPlayer } from "@/components/video-player";
 import { CanvasSubtitleOverlay } from "./canvas-subtitle-overlay";
 import { type CanvasNodeData, CanvasNodeType } from "@/types/canvas";
 import { CanvasAudioPlayer } from "./canvas-audio-player";
-import { buildLibTVImagePreviewUrl, buildLibTVVideoSourceUrl, isLibTVImagePreview } from "@/lib/canvas/libtv-import";
+import { buildLibTVImagePreviewUrl, buildLibTVVideoSourceUrl } from "@/lib/canvas/libtv-import";
 import { bindCanvasVideoHoverPreview } from "@/lib/canvas/canvas-video-hover-preview";
 import { resolveVideoMediaUrl } from "@/services/file-storage";
 import { hydrateCanvasVideoPreview } from "@/services/canvas-video-preview";
 import { type CanvasTheme } from "@/lib/canvas-theme";
-import { fitImageMaterialNodeSize, fitImageNodeSize, fitVideoNodeToSource, fitNodeSize } from "@/lib/canvas/canvas-node-size";
+import { fitImageMaterialNodeSize, fitImageNodeSize, fitVideoNodeToSource } from "@/lib/canvas/canvas-node-size";
 import { getActiveUserScope } from "@/lib/user-scope";
 import { isCanvasImageActive, prepareCanvasImage, subscribeCanvasImageActivity } from "@/services/canvas-image-loader";
 import { useCachedResourceUrl } from "@/hooks/use-cached-resource-url";
@@ -57,6 +58,7 @@ export function ImageNodeContent(props: CanvasNodeContentProps) {
     if (!hasImage) return <EmptyImageContent {...props} />;
     return (
         <ImageContent
+            renderLOD={props.renderLOD}
             batchPreviewNodes={props.batchPreviewNodes}
             node={props.node}
             theme={props.theme}
@@ -74,10 +76,14 @@ export function EmptyImageContent({ node, theme, isBatchRoot, batchCount, batchP
     const { t } = useInterfaceTranslation();
     const isCharacterReference = node.metadata?.workflowKind === "character" && node.metadata?.characterView === "multi";
     const content = (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-3" style={{ color: theme.node.placeholder }}>
-            <div className="flex size-14 items-center justify-center rounded-[var(--r-lg)]" style={{ background: theme.toolbar.activeBg }}>
-                <ImageIcon className="size-6 opacity-30" />
-            </div>
+        <div className="canvas-node-empty-image flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center" data-state="empty" style={{ color: theme.node.muted }}>
+            {isCharacterReference ? (
+                <div className="flex size-14 items-center justify-center rounded-[var(--r-lg)]" style={{ background: theme.toolbar.activeBg }}>
+                    <ImageIcon className="size-6 opacity-30" />
+                </div>
+            ) : (
+                <ImageIcon className="canvas-node-empty-image-icon" strokeWidth={1} aria-hidden="true" />
+            )}
             {isCharacterReference ? (
                 <div className="max-w-[80%] text-center">
                     <div className="truncate text-xs font-medium" title={node.metadata?.characterName || node.title} style={{ color: theme.node.muted }}>
@@ -515,6 +521,7 @@ export function EmptyMediaContent({ icon, label, color }: { icon: ReactNode; lab
 }
 
 export function ImageContent({
+    renderLOD = "full",
     node,
     theme,
     isBatchRoot,
@@ -524,31 +531,29 @@ export function ImageContent({
     batchOpening,
     batchRecovering,
     onToggleBatch,
-}: Pick<CanvasNodeContentProps, "node" | "theme" | "isBatchRoot" | "batchCount" | "batchPreviewNodes" | "batchExpanded" | "batchOpening" | "batchRecovering" | "onToggleBatch">) {
+}: Pick<CanvasNodeContentProps, "renderLOD" | "node" | "theme" | "isBatchRoot" | "batchCount" | "batchPreviewNodes" | "batchExpanded" | "batchOpening" | "batchRecovering" | "onToggleBatch">) {
     const imageContainerRef = useRef<HTMLDivElement>(null);
-    const nearViewport = useNearViewport(imageContainerRef);
-    const { url, loading, failed, originalWidth, originalHeight } = useNodeResourceUrl(node, nearViewport, "thumbnail");
-    const importedFromLibTV = node.metadata?.importSource?.provider === "libtv"
-        || isLibTVImagePreview(node.metadata?.content, node.metadata?.previewContent);
+    const nearViewport = useNearViewport(imageContainerRef, renderLOD !== "shell");
+    const resourceVariant = renderLOD === "full" && (node.metadata?.imageLayer || node.metadata?.imageLayerGroup) ? "original" : "thumbnail";
+    const { url, loading, failed: accessFailed, originalWidth, originalHeight, actualVariant } = useNodeResourceUrl(node, nearViewport, resourceVariant);
+    const importedFromLibTV = node.metadata?.importSource?.provider === "libtv";
     const { updateMediaNode } = useCanvasNodeActions();
     const measuredSizeRef = useRef<{ width: number; height: number } | null>(null);
 
     /**
-     * 让节点跟随图片真实比例。
-     *
-     * 上传接口的 width/height 是可选的（services/api/resources.ts），拿不到时节点会落到
-     * 默认的横向比例，竖图就被放进一个宽盒子、两侧留黑。这里在图片解码后量真实尺寸并校正。
-     *
-     * 判据是「用户有没有手动定过尺寸」，**不是**「有没有量过尺寸」——后者会让所有已经
-     * 存过 naturalWidth 的旧节点永远得不到修正（第一版就是这么写的，所以没生效）。
-     * 手动拉过（manualSize）或自由比例（freeResize）的节点只补记尺寸、不动宽高。
+     * 图片解码后只补记原图真实尺寸，不重算节点显示大小：
+     * 节点尺寸以保存值为准，刷新/重开不能改变用户排好的布局（图在框内 object-contain）。
+     * 仅当节点尺寸缺失/异常时，才按原图比例给兜底尺寸。
      */
-    const fitToImage = (element: HTMLImageElement, sourceSize?: { width?: number; height?: number }) => {
+    const fitToImage = (element: HTMLImageElement, sourceSize?: { width?: number; height?: number; allowDecodedFallback?: boolean }) => {
         // LibTV 已提供原图尺寸和节点尺寸；960px 缩略图不能反向覆盖这些数据。
         if (importedFromLibTV) return;
-        const naturalWidth = sourceSize?.width || element.naturalWidth;
-        const naturalHeight = sourceSize?.height || element.naturalHeight;
-        if (!naturalWidth || !naturalHeight) return;
+        let { width: naturalWidth = 0, height: naturalHeight = 0 } = sourceSize ?? {};
+        if (!(naturalWidth > 0 && naturalHeight > 0) && sourceSize?.allowDecodedFallback) {
+            naturalWidth = element.naturalWidth;
+            naturalHeight = element.naturalHeight;
+        }
+        if (!(naturalWidth > 0 && naturalHeight > 0)) return;
         if (measuredSizeRef.current?.width === naturalWidth && measuredSizeRef.current.height === naturalHeight) return;
         measuredSizeRef.current = { width: naturalWidth, height: naturalHeight };
         updateMediaNode?.(node.id, (current) => {
@@ -557,32 +562,41 @@ export function ImageContent({
             if (current.metadata?.freeResize || current.metadata?.manualSize || current.metadata?.locked) {
                 return needsMetadata ? { ...current, metadata: { ...metadata, naturalWidth, naturalHeight } } : current;
             }
+            const needsFallbackSize = !(current.width > 0 && current.height > 0);
+            if (!needsMetadata && !needsFallbackSize) return current;
             const materialPreview = metadata?.imageLayerMaterial || (metadata?.isBatchRoot && batchPreviewNodes?.some((child) => child.metadata?.imageLayerMaterial));
-            const size = materialPreview ? fitImageMaterialNodeSize(naturalWidth, naturalHeight) : fitImageNodeSize(naturalWidth, naturalHeight);
-            const needsResize = Math.abs(size.width - current.width) >= 1 || Math.abs(size.height - current.height) >= 1;
-            if (!needsMetadata && !needsResize) return current;
+            const size = needsFallbackSize ? (materialPreview ? fitImageMaterialNodeSize(naturalWidth, naturalHeight) : fitImageNodeSize(naturalWidth, naturalHeight)) : null;
             return {
                 ...current,
-                ...(needsResize ? size : {}),
+                ...(size || {}),
                 metadata: needsMetadata ? { ...metadata, naturalWidth, naturalHeight } : metadata,
             };
         });
     };
 
     return (
-        <BatchFrame batchPreviewNodes={batchPreviewNodes} batchCount={isBatchRoot ? batchCount : 0} batchExpanded={batchExpanded} batchOpening={batchOpening} batchRecovering={batchRecovering} theme={theme} onToggleBatch={onToggleBatch}>
-            <div ref={imageContainerRef} className="relative h-full w-full overflow-hidden rounded-[var(--node-radius)]">
+        <BatchFrame
+            batchPreviewNodes={renderLOD === "full" ? batchPreviewNodes : undefined}
+            batchCount={isBatchRoot && renderLOD === "full" ? batchCount : 0}
+            batchExpanded={batchExpanded}
+            batchOpening={batchOpening}
+            batchRecovering={batchRecovering}
+            theme={theme}
+            onToggleBatch={onToggleBatch}
+        >
+            <div ref={imageContainerRef} className="relative h-full w-full overflow-hidden rounded-[inherit]">
                 <RetainedCanvasImage
                     identity={`${getActiveUserScope()}:${node.id}:${node.metadata?.storageKey || node.metadata?.content || "empty"}`}
                     src={url}
                     storageKey={node.metadata?.storageKey}
                     fallbackSrc={node.metadata?.content || ""}
                     originalSize={{ width: originalWidth, height: originalHeight }}
+                    actualVariant={actualVariant ?? resourceVariant}
                     alt={node.title}
                     fitToImage={fitToImage}
                     className={`pointer-events-none block h-full w-full select-none ${node.metadata?.freeResize ? "object-fill" : "object-contain"}`}
                     loading={loading}
-                    accessFailed={failed}
+                    accessFailed={accessFailed}
                     theme={theme}
                 />
             </div>
@@ -599,6 +613,7 @@ export function RetainedCanvasImage({
     storageKey,
     fallbackSrc,
     originalSize,
+    actualVariant,
     alt,
     fitToImage,
     className,
@@ -611,8 +626,9 @@ export function RetainedCanvasImage({
     storageKey?: string;
     fallbackSrc: string;
     originalSize: { width?: number; height?: number };
+    actualVariant?: "original" | "playback" | "thumbnail";
     alt?: string;
-    fitToImage: (image: HTMLImageElement, size?: { width?: number; height?: number }) => void;
+    fitToImage: (image: HTMLImageElement, size?: { width?: number; height?: number; allowDecodedFallback?: boolean }) => void;
     className: string;
     loading: boolean;
     /** 访问地址换取失败且没有回退地址。 */
@@ -633,8 +649,8 @@ export function RetainedCanvasImage({
     displayedRef.current = displayed;
     const originalWidth = originalSize.width;
     const originalHeight = originalSize.height;
-    const currentRef = useRef({ identity, src, storageKey, fallbackSrc, originalSize, fitToImage });
-    currentRef.current = { identity, src, storageKey, fallbackSrc, originalSize, fitToImage };
+    const currentRef = useRef({ identity, src, storageKey, fallbackSrc, originalSize, actualVariant, fitToImage });
+    currentRef.current = { identity, src, storageKey, fallbackSrc, originalSize, actualVariant, fitToImage };
     const currentDisplayedSrc = displayed?.identity === identity ? displayed.src : "";
     const retryCount = retry.identity === identity ? retry.count : 0;
 
@@ -654,7 +670,7 @@ export function RetainedCanvasImage({
         const slowTimer = window.setTimeout(() => setSlowIdentity(identity), IMAGE_SLOW_HINT_MS);
         const isCurrent = () => !controller.signal.aborted && currentRef.current.identity === identity && currentRef.current.src === target.src;
         const isAbort = (error: unknown) => controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError");
-        const show = (image: HTMLImageElement, url: string, size: { width?: number; height?: number }) => {
+        const show = (image: HTMLImageElement, url: string, size: { width?: number; height?: number; allowDecodedFallback?: boolean }) => {
             currentRef.current.fitToImage(image, size);
             setDisplayed({ identity, src: url });
         };
@@ -667,7 +683,7 @@ export function RetainedCanvasImage({
                 if (target.src && retryCount === 0) {
                     try {
                         const candidate = await attempt(target.src);
-                        if (isCurrent()) show(candidate, target.src, target.originalSize);
+                        if (isCurrent()) show(candidate, target.src, { ...target.originalSize, allowDecodedFallback: !resourceKey || target.actualVariant === "original" });
                         return;
                     } catch (error) {
                         if (isAbort(error)) return;
@@ -676,7 +692,7 @@ export function RetainedCanvasImage({
                 }
                 if (!resourceKey) {
                     const candidate = await attempt(target.src);
-                    if (isCurrent()) show(candidate, target.src, target.originalSize);
+                    if (isCurrent()) show(candidate, target.src, { ...target.originalSize, allowDecodedFallback: true });
                     return;
                 }
                 // 失败最常见的原因是缓存的签名地址过期或被 CDN 拒绝：强制重新签发原图地址再试一次，
@@ -685,7 +701,7 @@ export function RetainedCanvasImage({
                 const originalURL = resolveResourceAccessURL(access.url);
                 if (!originalURL) throw new Error("资源访问地址为空");
                 const original = await attempt(originalURL);
-                if (isCurrent()) show(original, originalURL, { width: access.originalWidth, height: access.originalHeight });
+                if (isCurrent()) show(original, originalURL, { width: access.originalWidth, height: access.originalHeight, allowDecodedFallback: access.actualVariant === "original" });
             } catch (error) {
                 if (isAbort(error) || !isCurrent()) return;
                 // 已显示过同一资源时保留旧画面；首次加载失败才进入可重试的失败态。
@@ -703,7 +719,7 @@ export function RetainedCanvasImage({
             window.clearTimeout(slowTimer);
             controller.abort();
         };
-    }, [identity, originalHeight, originalWidth, retryCount, src, storageKey]);
+    }, [actualVariant, identity, originalHeight, originalWidth, retryCount, src, storageKey]);
 
     const failed = !currentDisplayedSrc && !preparing && (failedIdentity === identity || (accessFailed && !loading));
     const surfaceStyle = { "--canvas-gen-ink": theme.node.text, "--canvas-gen-surface": theme.node.fill, "--canvas-image-muted": theme.node.muted } as CSSProperties;
@@ -785,7 +801,11 @@ export function useNodeResourceUrl(node: CanvasNodeData, eager: boolean, variant
     const initialUrl = sessionBlobUrl || (eager && !isRemoteResource && isLazyVisual && isHttpUrl ? fallback : isRemoteResource || isLazyVisual ? "" : fallback);
     const scope = getActiveUserScope();
     const identity = `${scope}:${node.id}:${storageKey || fallback}`;
-    const [resolved, setResolved] = useState<{ identity: string; url: string; loading: boolean; failed?: boolean; originalWidth?: number; originalHeight?: number }>(() => ({ identity, url: initialUrl, loading: !initialUrl && isRemoteResource && eager }));
+    const [resolved, setResolved] = useState<{ identity: string; url: string; loading: boolean; failed?: boolean; originalWidth?: number; originalHeight?: number; actualVariant?: "original" | "playback" | "thumbnail" }>(() => ({
+        identity,
+        url: initialUrl,
+        loading: !initialUrl && isRemoteResource && eager,
+    }));
     const current = resolved.identity === identity ? resolved : { identity, url: initialUrl, loading: !initialUrl && isRemoteResource && eager };
 
     useEffect(() => {
@@ -799,14 +819,23 @@ export function useNodeResourceUrl(node: CanvasNodeData, eager: boolean, variant
         }
         const localUrl = sessionBlobUrl;
         if (localUrl) {
-            setResolved({ identity, url: localUrl, loading: false });
+            setResolved({ identity, url: localUrl, loading: false, actualVariant: "original" });
             return;
         }
         let cancelled = false;
         setResolved({ identity, url: "", loading: true });
         void getResourceAccess(storageKey, "display", variant)
             .then((access) => {
-                if (!cancelled) setResolved({ identity, url: resolveResourceAccessURL(access.url), loading: false, originalWidth: access.originalWidth, originalHeight: access.originalHeight });
+                if (!cancelled) {
+                    setResolved({
+                        identity,
+                        url: resolveResourceAccessURL(access.url),
+                        loading: false,
+                        originalWidth: access.originalWidth,
+                        originalHeight: access.originalHeight,
+                        actualVariant: access.actualVariant,
+                    });
+                }
             })
             .catch(() => {
                 // 没有可用的回退地址时标记失败，节点显示「加载失败 + 重新加载」，而不是一块无提示的空白。
@@ -817,8 +846,7 @@ export function useNodeResourceUrl(node: CanvasNodeData, eager: boolean, variant
         };
     }, [eager, fallback, identity, isLazyVisual, isRemoteResource, storageKey, variant, sessionBlobUrl]);
 
-    const isThumbnail = variant === "thumbnail";
-    return { url: current.url, loading: current.loading, failed: Boolean(current.failed), originalWidth: isThumbnail ? current.originalWidth : undefined, originalHeight: isThumbnail ? current.originalHeight : undefined };
+    return { url: current.url, loading: current.loading, failed: Boolean(current.failed), originalWidth: current.originalWidth, originalHeight: current.originalHeight, actualVariant: current.actualVariant };
 }
 
 export function useNearViewport(ref: RefObject<Element | null>, enabled = true) {
@@ -891,17 +919,16 @@ export function BatchFrame({
         >
             {isBatchRoot ? (
                 <div className="pointer-events-none absolute inset-0 overflow-visible">
-                    {Array.from({ length: Math.min(batchCount - 1, 5) }).map((_, index) => (
+                    {Array.from({ length: Math.min(batchCount - 1, CANVAS_BATCH_PREVIEW_LIMIT) }).map((_, index) => (
                         <div
                             key={index}
-                            className="absolute rounded-[var(--r-lg)] transition-all duration-300 group-hover/batch:translate-x-2"
+                            className="absolute overflow-hidden rounded-[var(--node-radius)] motion-safe:transition-[transform,opacity] duration-200"
                             style={{
                                 inset: 0,
                                 background: theme.node.panel,
                                 boxShadow: `inset 0 0 0 1px ${theme.node.stroke}`,
                                 opacity: batchExpanded && !batchOpening ? 0.34 : 1,
-                                transform:
-                                    batchOpening || batchRecovering ? `translate(${54 + index * 22}px, ${20 + index * 12}px) rotate(${8 + index * 5}deg) scale(.98)` : `translate(${34 + index * 18}px, ${14 + index * 10}px) rotate(${6 + index * 4}deg)`,
+                                transform: batchOpening || batchRecovering ? `translate(${34 + index * 14}px, ${14 + index * 8}px) rotate(${6 + index * 4}deg)` : `translate(${2.4 * (index + 1)}%, ${3 * (index + 1)}%) rotate(${2 * (index + 1)}deg)`,
                                 zIndex: -index - 1,
                             }}
                         >

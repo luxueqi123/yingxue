@@ -246,6 +246,7 @@ type Metadata struct {
 	// Auth 是插件声明的鉴权方式，只包含字段名和请求头写法，不含任何密钥值。
 	Auth        ManifestAuth            `json:"-"`
 	InputImages *ImageInputRequirements `json:"-"`
+	Voices      *ManifestVoices         `json:"-"`
 }
 
 // Manifest is the single plugin contract. A plugin may contribute providers,
@@ -431,6 +432,7 @@ type ManifestProvider struct {
 	FinalizeDraft           *ManifestOperation              `json:"finalizeDraft,omitempty"`
 	Receipt                 *ManifestReceipt                `json:"receipt,omitempty"`
 	Upload                  *ManifestUpload                 `json:"upload,omitempty"`
+	Voices                  *ManifestVoices                 `json:"voices,omitempty"`
 	Agent                   *ManifestOperation              `json:"agent,omitempty"`
 	Poll                    *ManifestOperation              `json:"poll,omitempty"`
 	Cancel                  *ManifestOperation              `json:"cancel,omitempty"`

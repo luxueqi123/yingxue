@@ -21,6 +21,7 @@ import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
 import { useTranslation } from "react-i18next";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import type { CanvasNodeTypeId, CanvasToolMode, CanvasWorkspaceMode } from "@/types/canvas";
+import { useCanvasViewToolShortcuts } from "./canvas-view-tool-shortcuts";
 import "./canvas-bottom-toolbar.css";
 
 export function CanvasToolbar({
@@ -115,6 +116,8 @@ export function CanvasToolbar({
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [panelX, setPanelX] = useState("50%");
     const [prefs, setPrefs] = useState<ToolbarPrefs | null>(() => readToolbarPrefs("main"));
+    // V = 移动、H = 抓手；输入框、按钮、页签与可见浮层获得焦点时不触发。
+    useCanvasViewToolShortcuts({ canvasTool, onToolChange });
 
     useEffect(() => {
         if (panel) bringToFront();
@@ -270,7 +273,7 @@ export function CanvasToolbar({
             onPointerDownCapture={bringToFront}
             onFocusCapture={bringToFront}
         >
-            <AnimatePresence>{panel === "add" ? <AddNodeMenu x={panelX} theme={theme} commands={createCommands} /> : null}</AnimatePresence>
+            <AnimatePresence>{panel === "add" ? <AddNodeMenu x={panelX} theme={theme} commands={createCommands} returnFocusTo={panelAnchor.current} onDismiss={() => setPanel(null)} /> : null}</AnimatePresence>
 
             {/* canvas-zoom-controls 按底部同排规则（canvasBottomRowLayout）写入 --canvas-main-toolbar-shift。 */}
             <FloatingDock
@@ -349,7 +352,7 @@ export function CanvasToolbar({
     );
 }
 
-function AddNodeMenu({ x, theme, commands }: { x: string; theme: CanvasTheme; commands: CanvasCreateCommand[] }) {
+function AddNodeMenu({ x, theme, commands, returnFocusTo, onDismiss }: { x: string; theme: CanvasTheme; commands: CanvasCreateCommand[]; returnFocusTo: HTMLElement | null; onDismiss: () => void }) {
     return (
         <motion.div
             initial={{ opacity: 0 }}
@@ -371,7 +374,7 @@ function AddNodeMenu({ x, theme, commands }: { x: string; theme: CanvasTheme; co
                 style={{ maxHeight: "calc(100dvh - var(--canvas-inset-y) - var(--canvas-dock-popover-offset) - 12px)", background: theme.spatial.elevated, borderColor: theme.toolbar.border, color: theme.node.text }}
                 onWheel={(event) => event.stopPropagation()}
             >
-                <CanvasCreateMenu commands={commands} />
+                <CanvasCreateMenu commands={commands} returnFocusTo={returnFocusTo} onDismiss={onDismiss} />
             </SpotlightSurface>
         </motion.div>
     );

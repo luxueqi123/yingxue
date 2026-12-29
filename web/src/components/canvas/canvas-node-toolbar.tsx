@@ -1,19 +1,20 @@
-import { subscribeCanvasNodeDragPreview } from "@/lib/canvas/canvas-live-viewport";
-import { type Position } from "@/types/canvas";
+import { subscribeCanvasNodeDragPreview, subscribeCanvasGraphicsViewportPreview } from "@/lib/canvas/canvas-live-viewport";
+import { type Position, CanvasNodeType, type CanvasNodeData, type CanvasNodeMetadata, type CanvasWorkspaceMode, type ViewportTransform } from "@/types/canvas";
 import { useCanvasNodeResizeMotion } from "./canvas-node-resize-motion";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { App, Button, Input, Modal, Tag, Tooltip } from "antd";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject, type CSSProperties } from "react";
+import { App, Button, Input, Modal, Tag, Tooltip, type MenuProps } from "antd";
 import { CanvasAnchoredDropdown as Dropdown } from "./canvas-anchored-dropdown";
-import type { MenuProps } from "antd";
+
 import { Camera, Check, ChevronDown, ChevronRight, Ellipsis, Palette, Plus, SlidersHorizontal, Wrench } from "lucide-react";
 
-import { canvasDockStyle } from "@/lib/canvas/canvas-aceternity-style";
-import { avoidCanvasNodePanels, canvasNodePanelBounds, canvasOverlayBounds, canvasToolbarLayoutLevel, observeCanvasOverlayBounds, subscribeCanvasNodePanelBounds } from "@/lib/canvas/canvas-overlay-layout";
+import { CANVAS_THUMBNAIL_WIDTH } from "@/lib/canvas/canvas-node-lod";
+import { canvasNodeTitleScale } from "@/lib/canvas/canvas-node-presentation";
+import { canvasNodePanelBounds, canvasOverlayBounds, canvasToolbarLayoutLevel, observeCanvasOverlayBounds, placeCanvasNodeToolbar, subscribeCanvasNodePanelBounds } from "@/lib/canvas/canvas-overlay-layout";
 import { ASSET_ASSIGNABLE_CATEGORY_OPTIONS } from "@/lib/asset-category";
 import { canvasThemes } from "@/lib/canvas-theme";
 import { resolveNodeToolbarPlacement, resolveToolbarTools, type NodeToolbarGroup, type ToolContext, type ToolbarHandlers } from "@/lib/canvas/tool-registry";
-import { subscribeCanvasGraphicsViewportPreview } from "@/lib/canvas/canvas-live-viewport";
+
 import { canvasNodeAssetCategory } from "@/lib/canvas/canvas-node-asset";
 import type { ImageSplitParams } from "@/lib/canvas/canvas-image-data";
 import { formatBytes, getDataUrlByteSize } from "@/lib/image-utils";
@@ -23,18 +24,21 @@ import { producedModelLabel } from "@/lib/canvas/produced-model";
 import { nodeGenerationPrompt } from "@/lib/canvas/generation-contract";
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
 import { useEffectiveConfig } from "@/stores/use-config-store";
-import { CanvasNodeType, type CanvasNodeData, type CanvasNodeMetadata, type CanvasWorkspaceMode, type ViewportTransform } from "@/types/canvas";
+
 import { buildImageToolbarTools } from "./canvas-image-toolbar-tools";
 import { CanvasGridSplitPicker } from "./canvas-grid-split-picker";
 import { CanvasNineGridPicker } from "./canvas-nine-grid-picker";
 import { CanvasToolMenuOption, CanvasToolMenuSurface } from "./canvas-tool-menu";
 
+import { useCanvasToolMenu } from "./use-canvas-tool-menu";
+
 type CanvasNodeToolbarProps = {
     node: CanvasNodeData | null;
     viewport: ViewportTransform;
     containerRef: RefObject<HTMLDivElement | null>;
-    onKeep: (nodeId: string) => void;
-    onLeave: () => void;
+    /** 只读画布按悬停显示，编辑画布由单选状态控制。 */
+    onKeep?: (nodeId: string) => void;
+    onLeave?: () => void;
     onInfo: (node: CanvasNodeData) => void;
     onEditText: (node: CanvasNodeData) => void;
     onDecreaseFont: (node: CanvasNodeData) => void;
@@ -172,7 +176,11 @@ export function CanvasNodeToolbar({
     const { locale, t } = useInterfaceTranslation();
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
     const [containerWidth, setContainerWidth] = useState(1000);
-    const [layoutLevel, setLayoutLevel] = useState(0);
+    // 小图即使在宽屏上也只展开常用工具，按提交后的缩放比例切档。
+    const imageWidth = node?.type === CanvasNodeType.Image ? node.width * viewport.k : Infinity;
+    const minimumLevel = imageWidth < CANVAS_THUMBNAIL_WIDTH ? 2 : imageWidth < 320 ? 1 : 0;
+    const [fitLevel, setFitLevel] = useState(0);
+    const layoutLevel = Math.max(minimumLevel, fitLevel);
     const measuredToolbarWidths = useRef<number[]>([0, 0, 0]);
     const [anchor, setAnchor] = useState<{ left: number; top: number } | null>(null);
     const toolbarRef = useRef<HTMLDivElement>(null);
@@ -180,13 +188,18 @@ export function CanvasNodeToolbar({
     const copyText = useCopyText();
     const themeName = useActiveTheme();
     const theme = canvasThemes[themeName];
+    const darkTheme = themeName === "dark";
     const simpleMode = workspaceMode === "simple";
     const resizeMotion = useCanvasNodeResizeMotion();
 
     useEffect(() => {
+        setOpenMenuId(null);
+    }, [node?.id]);
+
+    useLayoutEffect(() => {
         measuredToolbarWidths.current = [0, 0, 0];
-        setLayoutLevel(0);
-    }, [node?.id, workspaceMode]);
+        setFitLevel(0);
+    }, [node?.id, workspaceMode, minimumLevel]);
 
     useEffect(() => {
         setOpenMenuId(null);
@@ -204,14 +217,15 @@ export function CanvasNodeToolbar({
             return;
         }
         let disposed = false;
-        let queued = false;
         let liveViewport = viewport;
         let liveDragOffset: Position | null = null;
         let containerRect = container.getBoundingClientRect();
         let availableBounds = canvasOverlayBounds(containerRect);
-        let toolbarWidth = toolbarRef.current?.offsetWidth || 0;
-        let toolbarHeight = toolbarRef.current?.offsetHeight || 44;
-        const update = () => {
+        let toolbarSize = { width: 0, height: 0 };
+        let titleHeight = 0;
+        let titleGap = 0;
+        const update = (nextViewport?: ViewportTransform) => {
+            if (nextViewport) liveViewport = nextViewport;
             // 视口预览帧已经修改了世界层 transform；直接用节点世界坐标计算，
             // 避免随后读取 getBoundingClientRect() 强制同步布局。
             const scale = Math.max(liveViewport.k, 0.05);
@@ -221,40 +235,50 @@ export function CanvasNodeToolbar({
             const nodeLeft = liveViewport.x + (visualNode.position.x + offsetX) * scale;
             const nodeTop = liveViewport.y + (visualNode.position.y + offsetY) * scale;
             const nodeWidth = visualNode.width * scale;
-            const preferredLeft = nodeLeft + nodeWidth / 2;
-            const halfToolbar = toolbarWidth / 2;
-            const preferredAnchorLeft = Math.min(Math.max(preferredLeft, availableBounds.left + halfToolbar), Math.max(availableBounds.left + halfToolbar, availableBounds.right - halfToolbar));
-            const above = nodeTop - 30;
-            const preferredAnchorTop = Math.max(availableBounds.top + toolbarHeight, Math.min(above, availableBounds.bottom));
-            // 面板在定位时发布矩形；这里不读取 DOM，可在实时平移和尺寸收敛后继续避让。
-            const { left, top } = avoidCanvasNodePanels({ left: preferredAnchorLeft, top: preferredAnchorTop }, { width: toolbarWidth, height: toolbarHeight }, availableBounds, canvasNodePanelBounds(container));
-            if (toolbarRef.current) {
-                toolbarRef.current.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+            const nodeHeight = visualNode.height * scale;
+            // 标题以左下角为缩放原点，只有行高参与补偿。用实时倍率换算上缘，翻到下方时仍以图片底边为准。
+            const titleTop = nodeTop - (titleGap + titleHeight * canvasNodeTitleScale(scale)) * scale;
+            const nodeBounds = { left: nodeLeft, top: titleTop, right: nodeLeft + nodeWidth, bottom: nodeTop + nodeHeight };
+            const panels = canvasNodePanelBounds(container);
+            const gap = titleHeight ? 4 : undefined;
+            // 贴近画布上沿时，下方的提示词面板可能把工具条推回图片。两者之间放不下工具条时一并避让。
+            if (gap && titleTop - gap - toolbarSize.height < availableBounds.top) {
+                for (const [index, panel] of panels.entries()) {
+                    if (panel.top >= nodeBounds.bottom && panel.top < nodeBounds.bottom + gap + toolbarSize.height && panel.left < nodeBounds.right && panel.right > nodeBounds.left) {
+                        panels[index] = { ...panel, top: titleTop };
+                    }
+                }
+            }
+            const placement = placeCanvasNodeToolbar(nodeBounds, toolbarSize, availableBounds, panels, gap);
+            const root = toolbarRef.current;
+            if (root) {
+                const transform = `translate3d(${placement.left}px, ${placement.top}px, 0)`;
+                if (root.style.transform !== transform) root.style.transform = transform;
+                if (root.dataset.placement !== placement.placement) root.dataset.placement = placement.placement;
                 return;
             }
-            setAnchor((current) => (current?.left === left && current.top === top ? current : { left, top }));
-        };
-        const scheduleUpdate = (nextViewport?: ViewportTransform) => {
-            if (nextViewport) liveViewport = nextViewport;
-            if (queued || disposed) return;
-            queued = true;
-            queueMicrotask(() => {
-                queued = false;
-                if (!disposed) update();
-            });
+            setAnchor((current) => (current?.left === placement.left && current.top === placement.top ? current : { left: placement.left, top: placement.top }));
         };
         const measure = () => {
+            if (disposed) return;
             containerRect = container.getBoundingClientRect();
-            toolbarWidth = toolbarRef.current?.offsetWidth || 0;
-            toolbarHeight = toolbarRef.current?.offsetHeight || 44;
+            const title = node.type === CanvasNodeType.Image ? element.querySelector<HTMLElement>(":scope > .canvas-node-external-header") : null;
+            titleHeight = title?.offsetHeight ?? 0;
+            titleGap = title ? Math.max(0, -title.offsetTop - titleHeight) : 0;
+            const measuredRoot = toolbarRef.current?.getBoundingClientRect();
+            if (measuredRoot && measuredRoot.width > 0 && measuredRoot.height > 0) {
+                toolbarSize = { width: measuredRoot.width, height: measuredRoot.height };
+            }
             const availableWidth = Math.max(0, availableBounds.right - availableBounds.left);
             const dock = toolbarRef.current?.firstElementChild as HTMLElement | null;
             if (dock) {
                 measuredToolbarWidths.current[layoutLevel] = dock.scrollWidth;
-                setLayoutLevel(canvasToolbarLayoutLevel(availableWidth, measuredToolbarWidths.current, layoutLevel));
+                const widths = measuredToolbarWidths.current;
+                const nextLevel = widths[minimumLevel] ? canvasToolbarLayoutLevel(availableWidth, widths, layoutLevel) : minimumLevel;
+                setFitLevel((current) => (current === nextLevel ? current : nextLevel));
             }
-            setContainerWidth(availableWidth);
-            scheduleUpdate();
+            setContainerWidth((current) => (current === availableWidth ? current : availableWidth));
+            update();
         };
         measure();
         const resizeObserver = new ResizeObserver(measure);
@@ -265,25 +289,25 @@ export function CanvasNodeToolbar({
             availableBounds = bounds;
             measure();
         });
-        const unsubscribePanels = subscribeCanvasNodePanelBounds(container, () => scheduleUpdate());
-        const unsubscribeViewport = subscribeCanvasGraphicsViewportPreview(container, scheduleUpdate);
-        const unsubscribeResize = resizeMotion?.subscribeNode(node.id, () => scheduleUpdate());
+        const unsubscribeViewport = subscribeCanvasGraphicsViewportPreview(container, (nextViewport) => update(nextViewport));
+        const unsubscribePanels = subscribeCanvasNodePanelBounds(container, () => update(liveViewport));
+        const unsubscribeResize = resizeMotion?.subscribeNode(node.id, () => update(liveViewport));
         const unsubscribeDrag = subscribeCanvasNodeDragPreview(container, (preview) => {
             liveDragOffset = preview?.nodeIds.has(node.id) ? { x: preview.x, y: preview.y } : null;
-            scheduleUpdate();
+            update(liveViewport);
         });
         window.addEventListener("resize", measure);
         return () => {
             disposed = true;
             resizeObserver.disconnect();
             stopBounds();
-            unsubscribePanels();
             unsubscribeViewport();
+            unsubscribePanels();
             unsubscribeResize?.();
             unsubscribeDrag();
             window.removeEventListener("resize", measure);
         };
-    }, [anchor === null, containerRef, layoutLevel, node, resizeMotion, viewport.k, viewport.x, viewport.y]);
+    }, [anchor === null, containerRef, containerWidth, layoutLevel, minimumLevel, node, resizeMotion, viewport.k, viewport.x, viewport.y]);
 
     if (!node || !anchor) return null;
 
@@ -429,27 +453,65 @@ export function CanvasNodeToolbar({
     const processMenuLabel = compact ? t("canvasFocusTools") : t(`nodeTools.${isVideo ? "videoTools" : isImage ? "imageTools" : isAudio ? "audioTools" : "textTools"}`);
     const handleMenuOpenChange = (menuId: string, open: boolean) => {
         setOpenMenuId((current) => (open ? menuId : current === menuId ? null : current));
-        if (open) onKeep(node.id);
-        else if (!toolbarRef.current?.contains(document.activeElement)) onLeave();
+        if (open) onKeep?.(node.id);
+        else if (!toolbarRef.current?.contains(document.activeElement)) onLeave?.();
     };
-    const dockStyle = canvasDockStyle(theme, theme.node.text);
+    const toolbarBg = isImage ? (darkTheme ? "#222222" : "#ffffff") : darkTheme ? "rgba(31, 31, 31, .75)" : "rgba(255, 255, 255, .8)";
+    const toolbarHoverBg = isImage ? toolbarBg : darkTheme ? "rgba(31, 31, 31, .9)" : "rgba(255, 255, 255, .94)";
+    const toolbarBorder = darkTheme ? "rgba(255, 255, 255, .12)" : "rgba(17, 17, 17, .08)";
+    const toolbarInk = darkTheme ? "#ffffff" : "#262626";
+    const toolbarItemHover = darkTheme ? "rgba(255, 255, 255, .1)" : "rgba(0, 0, 0, .06)";
+    const toolbarDanger = darkTheme ? "#f87171" : "#ef4444";
+    const dockStyle = {
+        background: "var(--canvas-node-toolbar-bg)",
+        borderColor: toolbarBorder,
+        color: toolbarInk,
+        "--dock-command-bg": toolbarBg,
+        "--dock-command-hover": toolbarItemHover,
+        "--dock-command-active": toolbarItemHover,
+        "--dock-command-active-text": toolbarInk,
+        "--dock-command-danger": toolbarDanger,
+        "--dock-tooltip-bg": theme.spatial.elevated,
+        "--dock-tooltip-border": theme.toolbar.border,
+    } as CSSProperties;
 
     return (
         <div
             ref={toolbarRef}
-            className="canvas-node-toolbar absolute z-[var(--z-node-toolbar)] -translate-x-1/2 -translate-y-full"
-            style={{ left: 0, top: 0, transform: `translate3d(${anchor.left}px, ${anchor.top}px, 0)`, width: "max-content", maxWidth: "calc(100% - 20px)", color: theme.node.text }}
-            onMouseEnter={() => onKeep(node.id)}
+            data-popover-anchor-container
+            data-canvas-color-theme={themeName}
+            data-image-toolbar={isImage || undefined}
+            className="canvas-node-toolbar canvas-node-fidelity absolute z-[var(--z-node-toolbar)] -translate-x-1/2 -translate-y-full"
+            style={
+                {
+                    left: 0,
+                    top: 0,
+                    transform: `translate3d(${anchor.left}px, ${anchor.top}px, 0)`,
+                    width: "max-content",
+                    maxWidth: containerWidth,
+                    color: toolbarInk,
+                    "--node-toolbar-bg-base": toolbarBg,
+                    "--node-toolbar-bg-hover": toolbarHoverBg,
+                    "--canvas-node-toolbar-hover-bg": toolbarHoverBg,
+                    "--canvas-node-toolbar-border": toolbarBorder,
+                    "--canvas-node-toolbar-ink": toolbarInk,
+                    "--canvas-node-toolbar-item-hover": toolbarItemHover,
+                    "--canvas-node-toolbar-danger": toolbarDanger,
+                    "--canvas-node-toolbar-focus": theme.node.activeStroke,
+                } as CSSProperties
+            }
+            onMouseEnter={() => onKeep?.(node.id)}
             onMouseLeave={() => {
-                if (!openMenuId) onLeave();
+                if (!openMenuId) onLeave?.();
             }}
             onMouseDown={(event) => event.stopPropagation()}
             onPointerDown={(event) => event.stopPropagation()}
             data-canvas-no-zoom
+            data-canvas-node-toolbar
             onKeyDown={(event) => event.stopPropagation()}
-            onFocus={() => onKeep(node.id)}
+            onFocus={() => onKeep?.(node.id)}
             onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget) && !openMenuId) onLeave();
+                if (!event.currentTarget.contains(event.relatedTarget) && !openMenuId) onLeave?.();
             }}
         >
             <div
@@ -487,17 +549,7 @@ export function CanvasNodeToolbar({
                     <NodeDockToolButton key={tool.id} tool={tool} iconOnly />
                 ))}
                 {moreTools.length ? (
-                    <NodeDockMenuButton
-                        mediaMenu={isImage || isVideo}
-                        menuId="more"
-                        label={t("timelineMore")}
-                        icon={<Ellipsis className="size-3.5" />}
-                        tools={moreTools}
-                        openMenuId={openMenuId}
-                        onOpenChange={handleMenuOpenChange}
-                        placement="topRight"
-                        iconOnly
-                    />
+                    <NodeDockMenuButton mediaMenu={isImage || isVideo} menuId="more" label="更多" icon={<Ellipsis className="size-3.5" />} tools={moreTools} openMenuId={openMenuId} onOpenChange={handleMenuOpenChange} placement="bottomRight" iconOnly />
                 ) : null}
             </div>
         </div>
@@ -538,7 +590,7 @@ function NodeDockMenuButton({
     openMenuId,
     onOpenChange,
     mediaMenu,
-    placement = "top",
+    placement = "bottom",
     iconOnly = false,
     split,
 }: {
@@ -549,15 +601,14 @@ function NodeDockMenuButton({
     openMenuId: string | null;
     onOpenChange: (menuId: string, open: boolean) => void;
     mediaMenu: boolean;
-    placement?: "top" | "topRight";
+    placement?: "bottom" | "bottomRight";
     iconOnly?: boolean;
     split?: { node: CanvasNodeData; onSplit: (node: CanvasNodeData, params: ImageSplitParams) => void };
 }) {
     const { t } = useInterfaceTranslation();
     const dangerSection = t("nodeTools.danger");
     const open = openMenuId === menuId;
-    const triggerRef = useRef<HTMLButtonElement>(null);
-    const menuRef = useRef<HTMLDivElement>(null);
+    const { triggerRef, menuRef, toolbarProps } = useCanvasToolMenu(open);
     const keyboardOpen = useRef(false);
     const [inspectedId, setInspectedId] = useState<string>();
     const [splitPanelOpen, setSplitPanelOpen] = useState(false);
@@ -674,11 +725,7 @@ function NodeDockMenuButton({
             open={open}
             trigger={["click"]}
             placement={placement}
-            autoAdjustOverflow
-            // rc-trigger preserves the placement offset while shifting. Use measured
-            // padding for the gap so either flipped placement stays inside the viewport.
-            align={{ offset: [0, 0], overflow: { adjustX: true, adjustY: true, shiftX: true, shiftY: true } }}
-            styles={{ root: { paddingBlock: 12 } }}
+            {...toolbarProps}
             onOpenChange={(nextOpen, info) => {
                 if (info.source === "trigger") onOpenChange(menuId, nextOpen);
             }}

@@ -2,7 +2,6 @@ package handler
 
 import (
 	"fmt"
-
 	"strconv"
 
 	"infinite-canvas/backend/internal/service"
@@ -17,6 +16,9 @@ func RegisterProjectRoutes(r *gin.RouterGroup, svc *service.Service) {
 	registerProjectAssetRoutes(r, svc)
 	registerProjectWorkflowRoutes(r, svc)
 }
+
+// maxPageSize 是列表分页上限：超过时直接报错，避免服务层静默降级掩盖客户端协议问题。
+const maxPageSize = 100
 
 // parsePositiveQueryInt 解析列表查询里的正整数。分页和筛选查询名统一用 camelCase：page、pageSize、projectId、folderId、mediaType、unitId。
 func parsePositiveQueryInt(value string, fallback int) (int, error) {
@@ -42,10 +44,14 @@ func parsePaginationQuery(c *gin.Context, fallbackPageSize int) (int, int, error
 	if err != nil {
 		return 0, 0, fmt.Errorf("pageSize: %w", err)
 	}
+	if pageSize > maxPageSize {
+		return 0, 0, fmt.Errorf("pageSize: must not exceed %d", maxPageSize)
+	}
 	return page, pageSize, nil
 }
 
 func RegisterLibraryRoutes(r *gin.RouterGroup, svc *service.Service) {
+	registerVoiceLibraryRoutes(r, svc)
 	RegisterStyleProfileRoutes(r, svc)
 	r.GET("/voice-profiles", func(c *gin.Context) {
 		user, err := currentUser(c, svc)

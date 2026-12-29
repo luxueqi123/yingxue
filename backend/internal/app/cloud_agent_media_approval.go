@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -58,7 +59,7 @@ func (s *Service) updateCloudAgentMediaApproval(repo *repository.Repository, run
 	if err != nil {
 		return err
 	}
-	task, preparation, err := s.prepareCloudAgentEditedMedia(run, state, &req, plan)
+	task, preparation, err := s.prepareCloudAgentEditedMedia(repo, run, state, &req, plan)
 	if err != nil {
 		return err
 	}
@@ -132,14 +133,14 @@ func applyCloudAgentMediaApprovalSettings(args *cloudAgentMediaArgs, settings Cl
 	return nil
 }
 
-func (s *Service) prepareCloudAgentEditedMedia(run *model.CloudAgentExecution, state *cloudAgentRuntime, req *CreateTaskRequest, plan *cloudAgentMediaPlan) (*model.Task, *creationTaskPreparation, error) {
+func (s *Service) prepareCloudAgentEditedMedia(repo *repository.Repository, run *model.CloudAgentExecution, state *cloudAgentRuntime, req *CreateTaskRequest, plan *cloudAgentMediaPlan) (*model.Task, *creationTaskPreparation, error) {
 	// Dry admission uses the same model, ownership and option checks as task
 	// submission, without reserving credits or creating a generation task.
-	// DecideCloudAgentApproval already holds storageMu for this mutation.
 	preparation := &creationTaskPreparation{}
 	req.creationPrepare = preparation
-	req.callerHoldsStorageMu = true
-	task, err := s.CreateTask(run.UserID, *req)
+	dryRun := *req
+	dryRun.approvalTx = repo
+	task, err := s.CreateTask(run.UserID, dryRun)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -212,7 +213,7 @@ func (s *Service) updateCloudAgentMediaBatchApproval(repo *repository.Repository
 		if err != nil {
 			return err
 		}
-		task, preparation, err := s.prepareCloudAgentEditedMedia(run, state, &req, plan)
+		task, preparation, err := s.prepareCloudAgentEditedMedia(repo, run, state, &req, plan)
 		if err != nil {
 			return err
 		}
@@ -339,7 +340,7 @@ func validateCloudAgentResolvedMediaOptions(requested, resolvedInput map[string]
 			values, _ = raw.(map[string]any)
 		}
 		for name, value := range values {
-			if resolvedOptions[name] != value {
+			if !reflect.DeepEqual(resolvedOptions[name], value) {
 				return creationConflict("模型解析后的图片参数与审批内容不同")
 			}
 		}
@@ -353,8 +354,8 @@ func validateCloudAgentResolvedMediaOptions(requested, resolvedInput map[string]
 		if key == "size" && stringValue(resolvedInput["mode"]) == "image" && requestedValue != "" && strings.EqualFold(requestedValue, stringValue(resolvedConfig[key])) {
 			continue
 		}
-		// 比例按预设换成像素（16:9 → 1824x1024）是同一个画幅，不是改了规格；审批卡展示的就是
-		// 解析后的像素值。反方向（像素换回比例）会丢掉像素档位，仍按不一致处理。
+		// 比例与像素在同一画幅内的合法换算（16:9 → 1824x1024 或 1024x1024 → 1:1）不是改了规格；
+		// 模型自身已接受并归一化为同一画幅，不应误判为规格不一致强迫 Agent 额外重试一轮。
 		if key == "size" && (cloudAgentMediaSizeSameFrame(requestedValue, stringValue(resolvedOptions[key])) || cloudAgentMediaSizeSameFrame(requestedValue, stringValue(resolvedConfig[key]))) {
 			continue
 		}
@@ -382,11 +383,11 @@ func validateCloudAgentResolvedMediaOptions(requested, resolvedInput map[string]
 // 预设像素按 16/32 取整（16:9 → 1824x1024 约差 0.2%）；常见比例之间至少差 6%。
 const cloudAgentMediaSizeFrameTolerance = 0.02
 
-// cloudAgentMediaSizeSameFrame 判断申请的比例是否被换算成了同一画幅的像素尺寸。
-// 只认"比例 → 像素"：两边都是比例或都是像素时不放行，那是真的换了规格。
+// cloudAgentMediaSizeSameFrame 判断比例与像素写法是否表示同一画幅（允许比例→像素与像素→比例）。
+// 两边都是比例或都是像素时仍严格比对，避免把 16:9 与 9:16 或 1024x1024 与 512x512 混为一谈。
 func cloudAgentMediaSizeSameFrame(requested, resolved string) bool {
 	requested, resolved = strings.TrimSpace(requested), strings.TrimSpace(resolved)
-	if requested == "" || resolved == "" || !strings.Contains(requested, ":") || strings.Contains(resolved, ":") {
+	if requested == "" || resolved == "" || strings.Contains(requested, ":") == strings.Contains(resolved, ":") {
 		return false
 	}
 	left, leftOK := cloudAgentMediaFrameRatio(requested)

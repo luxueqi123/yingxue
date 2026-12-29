@@ -19,7 +19,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"gorm.io/gorm"
 	"infinite-canvas/backend/internal/kernel"
 	"infinite-canvas/backend/internal/model"
 )
@@ -540,8 +539,4 @@ func shortCommit(value string) string {
 		return value
 	}
 	return value[:12]
-}
-
-func isSkillPackageNotFound(err error) bool {
-	return errors.Is(err, gorm.ErrRecordNotFound) || errors.Is(err, os.ErrNotExist)
 }

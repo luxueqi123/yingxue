@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 
 import { VerificationFields } from "@/components/auth/verification-fields";
 import { assertActiveAuthSession, type AuthView } from "@/lib/auth-entry";
-import { getAuthSession, githubLoginURL, googleLoginURL, linuxDOLoginURL, login, oidcLoginURL, type AuthSettings } from "@/services/api/auth";
+import { getAuthSession, githubLoginURL, googleLoginURL, linuxDOLoginURL, login, oidcLoginURL, type AuthSettings, register } from "@/services/api/auth";
 import { emptyVerification, loginVerification, verificationMethods, type VerificationMethod } from "@/services/api/verification";
 import { AuthAgreementDialog, AuthNotice, AuthTabs, LinuxDOIcon, authTabId, authTabPanelId, useAuthAgreement } from "./auth-form-parts";
 
@@ -68,10 +68,10 @@ export function AuthLoginForm({ settings, settingsFailed, onReloadSettings, next
         if (submitting || captcha.busy || !checkAgreement()) return;
         setSubmitting(true);
         try {
-            if (method === "password") await captcha.run((proof) => login({ username: username.trim(), password, ...proof }));
+            if (method === "password") await captcha.run((proof) => login({ username: username.trim(), password, ...proof, acceptedTerms: agreementAccepted }));
             else {
                 if (!verification.ticket) throw new Error(t("auth.login.needCode"));
-                await captcha.run((proof) => loginVerification({ ...verification, ...proof }));
+                await captcha.run((proof) => loginVerification({ ...verification, ...proof, acceptedTerms: agreementAccepted }));
             }
             const { applyUserSession } = await import("@/lib/user-session");
             const session = await getAuthSession();

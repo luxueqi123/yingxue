@@ -138,7 +138,7 @@ func (a manifestAdapter) BuildCreate(_ context.Context, c RequestContext) (Reque
 	if err != nil {
 		return RequestSpec{}, err
 	}
-	return completeCommonImageRequest(spec, operationSpec, request)
+	return completeCommonImageRequest(spec, operationSpec, request, a.manifest.Metadata.ImageParameters)
 }
 
 func (a manifestAdapter) BuildAgent(_ context.Context, c AgentRequestContext) (RequestSpec, error) {
@@ -160,6 +160,12 @@ func (a manifestAdapter) ParseAgent(_ context.Context, body []byte) (AgentResult
 	normalizeTextWireResponse(payload, a.manifest.Metadata.TextWire)
 	response := a.manifest.AgentResponse
 	result := AgentResult{Text: firstPathValue(payload, response.TextPaths...), Reasoning: firstPathValue(payload, response.ReasoningPaths...)}
+	if result.Text == "" && a.manifest.Metadata.AgentWire == TextWireResponses {
+		result.Text = ResponsesOutputText(payload)
+	}
+	if result.Reasoning == "" && a.manifest.Metadata.AgentWire == TextWireResponses {
+		result.Reasoning = ResponsesOutputReasoning(payload)
+	}
 	if response.ToolCallsPath == "" {
 		return result, nil
 	}

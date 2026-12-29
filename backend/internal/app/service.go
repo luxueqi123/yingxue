@@ -26,6 +26,8 @@ import (
 	"infinite-canvas/backend/internal/sms"
 	"infinite-canvas/backend/internal/tools"
 	"infinite-canvas/backend/internal/workbench"
+
+	"gorm.io/gorm"
 )
 
 type Service struct {
@@ -52,6 +54,7 @@ type Service struct {
 	characterTaskMu          sync.Mutex
 	activeCancels            map[string]context.CancelFunc
 	pendingStorage           map[string]int64
+	taskStorageUsageCache    map[string]taskStorageUsageEntry
 	coordinator              *platform.Coordinator
 	platform                 *platform.Service
 	taskBillingCoordinator   *taskBillingCoordinator
@@ -89,6 +92,7 @@ type Service struct {
 	sms                      *sms.Service
 	canvas                   *canvas.Service
 	canvasRealtime           *canvas.RealtimeHub
+	bridge                   *bridgeHub
 
 	poseLibrary     *poselibrary.Service
 	inspirationFeed *inspirations.Service
@@ -116,8 +120,7 @@ type Service struct {
 	providerCatalog          *providercatalog.Source
 	userGroups               userGroupState
 	modelAvailabilityMu      sync.RWMutex
-	modelAvailabilityCache   map[publicModelAvailabilityKey]*PublicModelAvailability
-	modelAvailabilityAt      time.Time
+	modelAvailabilityCache   *publicModelAvailabilitySnapshot
 	adminModelHealthMu       sync.Mutex
 	adminModelHealthCache    *AdminChannelModelHealthReport
 	// dramaTaskHook 只在测试中替换短剧调度的任务提交，生产路径始终走 CreateTask 准入。
@@ -154,7 +157,8 @@ type CreateTaskRequest struct {
 	workbenchKind         string
 	creationPrepare       *creationTaskPreparation
 	admission             *taskAdmission
-	SessionID             string         `json:"sessionId"`
+	SessionID             string `json:"sessionId"`
+	approvalTx            *repository.Repository
 	ProjectID             string         `json:"projectId"`
 	Type                  string         `json:"type"`
 	Operation             string         `json:"operation"`
@@ -252,7 +256,8 @@ func (s *Service) StartWorker() {
 	s.startConsumptionReportWorker()
 	s.startFeishuFeedbackWorker()
 	s.startDatabaseBackupWorker()
-	go s.syncAgentSessionLimit()
+	s.startBridgeWorker(ctx)
+	s.runWorkerTask(s.syncAgentSessionLimit)
 	s.runWorkerLoop(func(ctx context.Context) {
 		ticker := time.NewTicker(3 * time.Second)
 		defer ticker.Stop()
@@ -345,7 +350,7 @@ func (s *Service) TasksWithOptions(userID string, options TaskListOptions) ([]Ta
 	if err != nil {
 		return nil, err
 	}
-	orders, err := s.repo.BillingOrdersByTaskIDs(userID, taskBillingTaskIDs(tasks))
+	orders, err := s.repo.BillingOrdersByIDs(taskBillingOrderIDs(tasks))
 	if err != nil {
 		return nil, err
 	}
@@ -361,26 +366,40 @@ func (s *Service) TasksWithOptions(userID string, options TaskListOptions) ([]Ta
 	if err != nil {
 		return nil, err
 	}
-	for index := range tasks {
-		if strings.TrimSpace(tasks[index].ProviderRequestID) != "" {
-			continue
+	summaries := make([]TaskSummary, 0, len(tasks))
+	for _, task := range tasks {
+		summary := taskSummaryForOutput(task)
+		if order, ok := orders[task.BillingOrderID]; ok && order.TaskID == task.ID && taskOrderInScope(userID, order) {
+			summary.Billing = taskBillingSummary(order)
+			if strings.TrimSpace(summary.ProviderRequestID) == "" {
+				summary.ProviderRequestID = strings.TrimSpace(order.ProviderRequestID)
+			}
 		}
-		if order, ok := orders[tasks[index].ID]; ok && strings.TrimSpace(order.ProviderRequestID) != "" {
-			tasks[index].ProviderRequestID = strings.TrimSpace(order.ProviderRequestID)
-			continue
+		if strings.TrimSpace(summary.ProviderRequestID) == "" {
+			summary.ProviderRequestID = providerRequestIDs[task.ID]
 		}
-		tasks[index].ProviderRequestID = providerRequestIDs[tasks[index].ID]
+		summaries = append(summaries, summary)
 	}
-	return taskSummariesForOutputWithBilling(tasks, orders), nil
+	return summaries, nil
 }
 
-func (s *Service) Task(userID string, id string) (*model.Task, error) {
-	task, err := s.repo.TaskForUser(userID, id)
+func (s *Service) Task(userID string, id string) (*TaskDetail, error) {
+	task, order, err := s.repo.TaskWithBillingForUser(userID, id)
 	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, kernel.WrapAppError(404, "任务不存在", err)
+		}
 		return nil, err
 	}
-	s.hydrateTaskProviderRequestID(task)
-	return taskForOutput(*task), nil
+	var billing *TaskBillingSummary
+	if order != nil && taskOrderInScope(userID, *order) {
+		billing = taskBillingSummary(*order)
+		if strings.TrimSpace(task.ProviderRequestID) == "" {
+			task.ProviderRequestID = strings.TrimSpace(order.ProviderRequestID)
+		}
+	}
+	s.hydrateTaskProviderRequestIDFromLog(task)
+	return &TaskDetail{Task: taskForOutput(*task), Billing: billing}, nil
 }
 
 func (s *Service) hydrateTaskProviderRequestID(task *model.Task) {
@@ -392,6 +411,10 @@ func (s *Service) hydrateTaskProviderRequestID(task *model.Task) {
 			task.ProviderRequestID = strings.TrimSpace(order.ProviderRequestID)
 		}
 	}
+	s.hydrateTaskProviderRequestIDFromLog(task)
+}
+
+func (s *Service) hydrateTaskProviderRequestIDFromLog(task *model.Task) {
 	if task.ProviderRequestID == "" {
 		if providerRequestID, err := s.repo.LatestProviderRequestIDForTask(task.ID); err == nil {
 			task.ProviderRequestID = providerRequestID
@@ -552,17 +575,6 @@ func connectOp(from string, to string) map[string]any {
 
 func ptr[T any](value T) *T {
 	return kernel.Ptr(value)
-}
-
-func shortTitle(value string, max int) string {
-	title := strings.TrimSpace(value)
-	if title == "" {
-		title = "影视分镜"
-	}
-	if len([]rune(title)) > max {
-		return string([]rune(title)[:max]) + "..."
-	}
-	return title
 }
 
 func defaultString(value string, fallback string) string {

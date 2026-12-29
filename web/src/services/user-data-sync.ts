@@ -1,25 +1,13 @@
 import { canvasPromptAssetMentionIds } from "@/lib/canvas/canvas-resource-references";
 import { CanvasSyncPendingError, createSyncSingleFlight, waitForCanvasSync } from "@/lib/canvas/sync-recovery";
-import { canvasOperationValue, canvasOperationValueEqual, diffCanvasObject } from "@/lib/canvas/canvas-operations";
-import type { CanvasOperation } from "@/services/api/user-data";
+import { canvasOperationValue, canvasOperationValueEqual, diffCanvasObject, buildCanvasOperations } from "@/lib/canvas/canvas-operations";
+import { type CanvasOperation, applyRemoteCanvasOperations, deleteRemoteAssets, deleteRemoteCanvasProject, getRemoteAsset, getRemoteAssetsByIds, getRemoteCanvasProject, getRemoteUserDataSnapshot, listRemoteAssetsPage, restoreRemoteCanvasHistory, upsertRemoteAsset, upsertRemoteCanvasProject, type CanvasOperationsRequest } from "@/services/api/user-data";
 import { canonicalize } from "json-canonicalize";
 import { resourceFileUrl, resourceIdFromStorageKey } from "@/services/api/resources";
-import {
-    applyRemoteCanvasOperations,
-    deleteRemoteAssets,
-    deleteRemoteCanvasProject,
-    getRemoteAsset,
-    getRemoteAssetsByIds,
-    getRemoteCanvasProject,
-    getRemoteUserDataSnapshot,
-    listRemoteAssetsPage,
-    restoreRemoteCanvasHistory,
-    upsertRemoteAsset,
-    upsertRemoteCanvasProject,
-} from "@/services/api/user-data";
-import type { CanvasOperationsRequest } from "@/services/api/user-data";
+
+
 const SERVER_OPTIONAL_OPERATION_FIELDS = new Set<string>(["projectId", "starterMode", "appearance", "timeline", "agentDraft"]);
-import { buildCanvasOperations } from "@/lib/canvas/canvas-operations";
+
 import { fenceRejectedTaskTimestampMutation, repairLegacyTaskIdFence } from "@/lib/canvas/canvas-task-mutation";
 import { submitCanvasMutationBatches } from "./canvas-mutation-batches";
 import { canvasEditLeases } from "./canvas-edit-leases";
@@ -36,10 +24,10 @@ import { preserveCanvasSyncDraft, readCanvasSyncDrafts } from "@/services/canvas
 import { appQueryClient } from "@/lib/query-client";
 import { parseAssetRecordList } from "@/lib/asset-record";
 import { assetForRemoteSync } from "@/lib/asset-remote-sync";
-import type { Asset } from "@/stores/use-asset-store";
-import { flushAssetStorePersistence, getGenerationAssetDefaults, useAssetStore } from "@/stores/use-asset-store";
-import type { CanvasProject } from "@/stores/canvas/use-canvas-store";
-import { acceptRemoteCanvasProject, flushCanvasStorePersistence, useCanvasStore } from "@/stores/canvas/use-canvas-store";
+import { type Asset, flushAssetStorePersistence, getGenerationAssetDefaults, useAssetStore } from "@/stores/use-asset-store";
+
+import { type CanvasProject, acceptRemoteCanvasProject, flushCanvasStorePersistence, useCanvasStore } from "@/stores/canvas/use-canvas-store";
+
 import { useSyncProgressStore } from "@/stores/use-sync-progress-store";
 import { useCanvasHistoryStore } from "@/stores/canvas/use-canvas-history-store";
 import { repairMissingCanvasAssets, repairMissingCanvasVideoPreviews, collectCanvasMediaAssetIds, rebindInconsistentCanvasAssets, type CanvasAssetRebindResult } from "@/services/canvas-asset-repair";

@@ -17,6 +17,7 @@ import (
 
 	"infinite-canvas/backend/internal/kernel"
 	"infinite-canvas/backend/internal/model"
+	"infinite-canvas/backend/internal/repository"
 )
 
 const githubSettingKey = "github_oauth"
@@ -198,6 +199,9 @@ func (s *Service) CompleteGitHubLogin(ctx context.Context, stateValue, browserTo
 	if err != nil {
 		return nil, err
 	}
+	if err := s.requireAcceptedAgreement(state.AcceptedTerms); err != nil {
+		return nil, err
+	}
 	setting, err := s.readGitHubSetting()
 	if err != nil {
 		return nil, err
@@ -226,9 +230,6 @@ func (s *Service) CompleteGitHubLogin(ctx context.Context, stateValue, browserTo
 	loginLogUser(event, user)
 	if user.Status != model.UserStatusActive {
 		return nil, kernel.Forbidden("该账号已被禁用")
-	}
-	if err := s.host.EnsureSignupBonus(user.ID); err != nil {
-		return nil, err
 	}
 	now := time.Now()
 	if err := s.repo.UpdateUserLoginTime(user.ID, now); err != nil {
@@ -354,7 +355,12 @@ func (s *Service) createGitHubUser(profile *githubProfile, acceptedTerms bool) (
 	username := "github_" + subject
 	user := &model.User{ID: kernel.NewID(), Username: username, Email: profile.Email, EmailVerifiedAt: &now, DisplayName: NormalizeDisplayName(profile.Name, profile.Login), Role: model.UserRoleUser, Status: model.UserStatusActive}
 	identity := &model.UserIdentity{ID: kernel.NewID(), UserID: user.ID, Provider: "github", Subject: subject, ProviderUsername: profile.Login, AvatarURL: profile.AvatarURL}
-	if err := s.repo.CreateOAuthUser(user, identity); err != nil {
+	if err := s.repo.Transaction(func(txRepo *repository.Repository) error {
+		if err := txRepo.CreateOAuthUser(user, identity); err != nil {
+			return err
+		}
+		return s.host.EnsureSignupBonus(txRepo, user.ID)
+	}); err != nil {
 		return nil, err
 	}
 	return user, nil

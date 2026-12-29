@@ -59,15 +59,20 @@ func validStorageGrantSize(bytes int64, days int) error {
 
 // storedFileLimit is the only source for file-capacity admissions.
 func (s *Service) storedFileLimit(userID string, policy RuntimePolicySetting) (int64, error) {
+	return storedFileLimit(s.repo, userID, policy)
+}
+
+// storedFileLimit 统一计算基础容量和当前事务可见的扩容额度。
+func storedFileLimit(repo *repository.Repository, userID string, policy RuntimePolicySetting) (int64, error) {
 	base := gigabytes(policy.Resource.StoredFileGB)
-	benefits, err := s.repo.MembershipBenefits(userID, time.Now().UTC())
+	benefits, err := repo.MembershipBenefits(userID, time.Now().UTC())
 	if err != nil {
 		return 0, err
 	}
 	if benefits != nil {
 		base = max(base, benefits.StorageBytes)
 	}
-	purchased, _, err := s.repo.UserStorageGrantSummary(userID, time.Now())
+	purchased, _, err := repo.UserStorageGrantSummary(userID, time.Now())
 	if err != nil {
 		return 0, err
 	}

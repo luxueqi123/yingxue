@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"infinite-canvas/backend/internal/prompts"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -122,7 +123,7 @@ func parseAgentStoryboardPlan(raw string) (agentStoryboardPlan, error) {
 }
 
 func parseAgentStoryboardPlanWithLimit(raw string, shotLimit int) (agentStoryboardPlan, error) {
-	jsonText, err := extractJSONText(raw)
+	jsonText, err := prompts.ExtractJSONText(raw)
 	if err != nil {
 		return agentStoryboardPlan{}, err
 	}
@@ -738,8 +739,8 @@ func storyboardPromptCompactor(shot agentStoryboardShot) func(string, int) strin
 }
 
 func buildStoryboardImagePrompt(projectStyle string, styleGuide string, shot agentStoryboardShot) string {
-	definition, _ := promptDefinition(promptOperationStoryboardFirstFrame)
-	prompt, _ := renderPromptTemplate(definition, definition.DefaultContent, storyboardImagePromptValues(projectStyle, styleGuide, shot))
+	definition, _ := prompts.PromptDefinition(promptOperationStoryboardFirstFrame)
+	prompt, _ := prompts.RenderPromptTemplate(definition, definition.DefaultContent, storyboardImagePromptValues(projectStyle, styleGuide, shot))
 	return prompt
 }
 
@@ -778,8 +779,8 @@ func storyboardCharacterPromptPrefix(shot agentStoryboardShot) string {
 }
 
 func buildStoryboardVideoPrompt(projectStyle string, styleGuide string, shot agentStoryboardShot) string {
-	definition, _ := promptDefinition(promptOperationStoryboardVideo)
-	prompt, _ := renderPromptTemplate(definition, definition.DefaultContent, storyboardVideoPromptValues(projectStyle, styleGuide, shot))
+	definition, _ := prompts.PromptDefinition(promptOperationStoryboardVideo)
+	prompt, _ := prompts.RenderPromptTemplate(definition, definition.DefaultContent, storyboardVideoPromptValues(projectStyle, styleGuide, shot))
 	return prompt
 }
 

@@ -21,8 +21,8 @@ type sessionUploadCoordinator struct {
 	dataDir       string
 	runtimePolicy func() (RuntimePolicySetting, error)
 	reserveQuota  func(userID string, size int64) (string, error)
-	releaseQuota  func(userID string, day string, size int64)
-	commitQuota   func(userID string, size int64)
+	releaseQuota  func(userID string, reservationID string, size int64)
+	commitQuota   func(userID string, size int64, reservationIDs ...string)
 }
 
 type sessionUploadRepository interface {
@@ -62,14 +62,14 @@ func (c *sessionUploadCoordinator) Store(userID string, sessionID string, header
 	if header == nil || header.Size > maxBytes {
 		return nil, BadAuthRequest(fmt.Sprintf("会话文件不能超过 %dMB", policy.Resource.SessionUploadMB))
 	}
-	day, err := c.reserveQuota(userID, header.Size)
+	reservationID, err := c.reserveQuota(userID, header.Size)
 	if err != nil {
 		return nil, err
 	}
 	reserved := true
 	defer func() {
 		if reserved {
-			c.releaseQuota(userID, day, header.Size)
+			c.releaseQuota(userID, reservationID, header.Size)
 		}
 	}()
 
@@ -123,7 +123,7 @@ func (c *sessionUploadCoordinator) Store(userID string, sessionID string, header
 		_ = os.Remove(path)
 		return nil, err
 	}
-	c.commitQuota(userID, header.Size)
+	c.commitQuota(userID, header.Size, reservationID)
 	reserved = false
 	return &item, nil
 }

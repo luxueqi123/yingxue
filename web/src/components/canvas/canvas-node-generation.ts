@@ -1,4 +1,4 @@
-import { isCharacterEntityAsset } from "@/lib/canvas/canvas-resource-references";
+import { isCharacterEntityAsset, buildCanvasResourceInputResolver, getContextResourceNodes, getMentionResourceNodes, buildOrderedCanvasResourceReferences } from "@/lib/canvas/canvas-resource-references";
 import { createCanvasReferenceLabeler } from "@/lib/canvas/canvas-reference-slots";
 import type { AiTextMessage } from "@/services/api/image";
 import { assertLtvConnectedReferenceOrder, resolveLtvRuntimeReferences, resolveLtvRuntimeTexts } from "@/lib/canvas/ltv-runtime-references";
@@ -7,8 +7,8 @@ import { seedanceReferenceLabel } from "@/lib/seedance-video";
 import type { ReferenceImage } from "@/types/image";
 import type { ReferenceAudio, ReferenceVideo } from "@/types/media";
 import { CanvasNodeType, type CanvasConnection, type CanvasGenerationMode, type CanvasNodeData } from "@/types/canvas";
-import { getGenerationResourceNodes, getContextResourceNodes, getMentionResourceNodes } from "@/lib/canvas/canvas-resource-references";
-import { canvasNodeVideoPreviewReference, canvasVideoAssetPreviewUrl } from "@/lib/canvas/canvas-media-preview";
+
+import { canvasVideoAssetPreviewUrl, canvasNodeVideoPreviewReference } from "@/lib/canvas/canvas-media-preview";
 import { isNeutralColorGrade, resolveCanvasColorGradeReference } from "@/lib/canvas/canvas-color-grade";
 import { getNodeGenerationMode, getNodeResourceKind } from "@/lib/canvas/node-registry";
 import { mediaConversionSourceFingerprint } from "@/lib/media-conversion/contracts";
@@ -27,7 +27,7 @@ import { resourceIdFromStorageKey } from "@/services/api/resources";
 import { loadOfficialCharacterForGeneration } from "@/lib/canvas/official-character-generation";
 import { applyCharacterOutfitDefinition, resolveActiveCharacterOutfit } from "@/components/canvas/character-outfits";
 import { canvasAudioVoiceBindings, compileCanvasAudioVoiceBindings } from "@/lib/canvas/canvas-audio-voice-bindings";
-import { buildOrderedCanvasResourceReferences } from "@/lib/canvas/canvas-resource-references";
+
 
 export type CharacterGenerationReference = {
     nodeId: string;
@@ -389,8 +389,8 @@ function hasMentionBoundary(value: string, index: number) {
     return !char || !/[A-Za-z0-9_-]/.test(char);
 }
 
-export function buildNodeGenerationInputs(nodeId: string, nodes: CanvasNodeData[], connections: CanvasConnection[]): NodeGenerationInput[] {
-    return buildGenerationInputs(getGenerationResourceNodes(nodeId, nodes, connections), nodes, connections);
+export function buildNodeGenerationInputs(nodeId: string, nodes: CanvasNodeData[], connections: CanvasConnection[], resolve = buildCanvasResourceInputResolver(nodes, connections)): NodeGenerationInput[] {
+    return buildGenerationInputs(resolve(nodeId), nodes, connections);
 }
 
 function buildNodeMentionGenerationInputs(nodeId: string, nodes: CanvasNodeData[], connections: CanvasConnection[]): NodeGenerationInput[] {

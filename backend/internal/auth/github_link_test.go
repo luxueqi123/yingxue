@@ -68,7 +68,7 @@ func TestGitHubBindingPreservesAccountAndEnablesExistingAccountLogin(t *testing.
 	if _, err := svc.BeginGitHubBinding(user, cookie); err == nil {
 		t.Fatal("already linked account allowed another binding")
 	}
-	login, err := svc.BeginGitHubLogin("/home", false)
+	login, err := svc.BeginGitHubLogin("/home", true)
 	if err != nil {
 		t.Fatal(err)
 	}

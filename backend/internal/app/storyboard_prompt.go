@@ -92,5 +92,5 @@ func defaultStoryboardPromptTemplate() string {
 // 保留为纯函数，供分镜校验测试验证受保护契约不会被模板或用户定制覆盖。
 func storyboardCinematicQualityContract(shotDuration int, shotCount int) string {
 	values := storyboardPromptValues("", "", nil, storyboardProjectStyle{}, nil, shotDuration, shotCount)
-	return defaultStoryboardPromptTemplate() + "\n\n" + storyboardExecutionContract(values["单镜头时长规则"], values["镜头数量规则"])
+	return defaultStoryboardPromptTemplate() + "\n\n" + prompts.StoryboardExecutionContract(values["单镜头时长规则"], values["镜头数量规则"])
 }

@@ -380,7 +380,7 @@ type InboxGroup = {
     items: DramaInboxItem[];
 };
 
-const KIND_ORDER: DramaInboxItem["kind"][] = ["paused", "media_ready", "review", "episode_error", "cast_failed", "segment_failed"];
+const KIND_ORDER: DramaInboxItem["kind"][] = ["paused", "media_ready", "review", "episode_warning", "episode_error", "cast_failed", "segment_failed"];
 const MEDIA_LABEL: Record<NonNullable<DramaInboxItem["media"]>, string> = { prompt: "提示词", video: "视频" };
 
 /** 同类、同原因的问题折叠成一组：12 个角色同样的失败只占一张卡。 */
@@ -399,6 +399,7 @@ function groupInbox(items: DramaInboxItem[], t: InterfaceTranslate): InboxGroup[
         if (group.kind === "paused") group.title = t("coverageUi.035");
         else if (group.kind === "media_ready") group.title = first.title;
         else if (group.kind === "review") group.title = count > 1 ? t("dramaUi.episodesReview", { count }) : first.title;
+        else if (group.kind === "episode_warning") group.title = first.title;
         else if (group.kind === "episode_error") group.title = count > 1 ? t("dramaUi.episodesError", { count }) : first.title;
         else if (group.kind === "cast_failed") group.title = t("dramaUi.castReferenceError", { count, kind: t(CAST_KIND_LABEL[first.castKind || "character"]) });
         else group.title = t("dramaUi.segmentMediaError", { count, kind: t(first.media === "prompt" ? "workflowUi.prompt" : "contextVideo") });
@@ -410,6 +411,7 @@ const GROUP_ICON: Record<DramaInboxItem["kind"], ReactNode> = {
     paused: <PauseCircle className="size-[18px]" />,
     media_ready: <Sparkles className="size-[18px]" />,
     review: <CheckCheck className="size-[18px]" />,
+    episode_warning: <ScrollText className="size-[18px]" />,
     episode_error: <ScrollText className="size-[18px]" />,
     cast_failed: <UserRound className="size-[18px]" />,
     segment_failed: <Film className="size-[18px]" />,

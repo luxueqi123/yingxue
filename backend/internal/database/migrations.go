@@ -13,7 +13,7 @@ import (
 	"gorm.io/gorm"
 )
 
-const CurrentSchemaVersion int64 = 141
+const CurrentSchemaVersion int64 = 148
 
 const baselineSchemaChecksum = "sha256:open-ai-canvas-schema-v1-20260830"
 const schemaMigrationAppliedAtIndexChecksum = "sha256:schema-migrations-applied-at-index-v2-20260830"
@@ -532,6 +532,46 @@ var schemaMigrations = []migration{
 	{version: 141, name: "database_backup_jobs", checksum: "sha256:database-backup-jobs-v126", apply: func(tx *gorm.DB) error {
 		return tx.AutoMigrate(&model.DatabaseBackup{})
 	}},
+	{version: 142, name: "drama_episode_warnings", checksum: "sha256:drama-episode-warnings-v127", apply: addColumnsMigration(&model.DramaEpisode{}, "Warning")},
+	{version: 143, name: "yingce_bridge_local_execution", checksum: "sha256:yingce-bridge-local-execution-v128", apply: func(tx *gorm.DB) error {
+		return tx.AutoMigrate(
+			&model.BridgeDevice{},
+			&model.BridgePairingSession{},
+			&model.BridgeCapabilitySnapshot{},
+			&model.BridgeJob{},
+			&model.BridgeJobAttempt{},
+			&model.BridgeControlOutbox{},
+			&model.BridgeJobEvent{},
+		)
+	}},
+	{version: 144, name: "yingce_bridge_m2_orchestration", checksum: "sha256:yingce-bridge-m2-orchestration-v129", apply: func(tx *gorm.DB) error {
+		if err := ensureColumns(tx, &model.BridgeDevice{}, "RolesJSON", "TagsJSON", "Description", "MaxConcurrency"); err != nil {
+			return err
+		}
+		if err := ensureColumns(tx, &model.BridgeJob{}, "ProgressPct", "ProgressMessage", "InputArtifactsJSON", "OutputArtifactsJSON"); err != nil {
+			return err
+		}
+		return tx.AutoMigrate(&model.BridgeArtifact{}, &model.BridgeSessionGrant{})
+	}},
+	{version: 145, name: "upload_reservation_cross_limit", checksum: "sha256:upload-reservation-cross-limit-v131-20261223", apply: func(tx *gorm.DB) error {
+		if !tx.Migrator().HasTable(&model.UploadReservation{}) {
+			if err := tx.AutoMigrate(&model.UploadReservation{}); err != nil {
+				return err
+			}
+		} else {
+			for _, field := range []string{"Kind", "AllowCrossLimit"} {
+				if !tx.Migrator().HasColumn(&model.UploadReservation{}, field) {
+					if err := tx.Migrator().AddColumn(&model.UploadReservation{}, field); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		return tx.AutoMigrate(&model.UploadStorageLock{})
+	}},
+	{version: 146, name: "credit_source_buckets", checksum: "sha256:credit-source-buckets-v132", apply: migrateCreditSourceBuckets},
+	{version: 147, name: "resource_objects_backfill", checksum: "sha256:resource-objects-backfill-v133", apply: migrateResourceObjects},
+	{version: 148, name: "user_appearances", checksum: "sha256:user-appearances-v134", apply: func(tx *gorm.DB) error { return tx.AutoMigrate(&model.UserAppearance{}) }},
 }
 
 func migratePaymentReconciliationBillImport(tx *gorm.DB) error {
@@ -950,6 +990,8 @@ var yingceSchemaMigrations = []migration{
 	}},
 	{version: 4, name: "official_recommendation_consent", checksum: "sha256:official-recommendation-consent-v64-20261031", apply: func(tx *gorm.DB) error { return tx.AutoMigrate(&model.OfficialAssetRecommendation{}) }},
 	{version: 5, name: "membership_cards", checksum: "sha256:yingce-membership-cards-v1", apply: migrateMembershipCards},
+	{version: 6, name: "media_parse_logs", checksum: "sha256:yingce-media-parse-logs-v1", apply: func(tx *gorm.DB) error { return tx.AutoMigrate(&model.MediaParseLog{}) }},
+	{version: 7, name: "voice_provider_bindings", checksum: "sha256:yingce-voice-provider-bindings-v1", apply: func(tx *gorm.DB) error { return tx.AutoMigrate(&model.VoiceProviderBinding{}) }},
 }
 
 // migrateDramaCastVoiceLooks 为短剧设定补角色声音（声音库条目与样本音频）和造型（所属角色、造型名、默认适用章节）。
@@ -1920,4 +1962,62 @@ func migrateDramaSegmentRevision(tx *gorm.DB) error {
 		return err
 	}
 	return tx.Model(&model.DramaJob{}).Where("status IN ?", []string{"queued", "running"}).Updates(map[string]any{"status": "canceled", "error": "任务合同升级，原任务保留，需人工核对", "finished_at": time.Now()}).Error
+}
+
+func ensureColumns(tx *gorm.DB, entity any, fields ...string) error {
+	for _, field := range fields {
+		if !tx.Migrator().HasColumn(entity, field) {
+			if err := tx.Migrator().AddColumn(entity, field); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func addColumnsMigration(entity any, fields ...string) func(*gorm.DB) error {
+	return func(tx *gorm.DB) error { return ensureColumns(tx, entity, fields...) }
+}
+
+func migrateCreditSourceBuckets(tx *gorm.DB) error {
+	for _, change := range []struct {
+		entity any
+		fields []string
+	}{
+		{&model.CreditAccount{}, []string{
+			"GiftAvailableMicrocredits", "GiftReservedMicrocredits",
+			"TopupAvailableMicrocredits", "TopupReservedMicrocredits",
+			"LegacyAvailableMicrocredits", "LegacyReservedMicrocredits",
+		}},
+		{&model.BillingOrder{}, []string{
+			"GiftReservedMicrocredits", "TopupReservedMicrocredits", "LegacyReservedMicrocredits",
+		}},
+	} {
+		for _, field := range change.fields {
+			if !tx.Migrator().HasColumn(change.entity, field) {
+				if err := tx.Migrator().AddColumn(change.entity, field); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	// 旧账户余额无法从账本反推真实来源：整体迁入 legacy 池，可用与冻结总额保持不变；
+	// 已经写入分桶的账户不重复覆盖。
+	if err := tx.Model(&model.CreditAccount{}).
+		Where("gift_available_microcredits = 0 AND topup_available_microcredits = 0 AND legacy_available_microcredits = 0 AND gift_reserved_microcredits = 0 AND topup_reserved_microcredits = 0 AND legacy_reserved_microcredits = 0").
+		UpdateColumns(map[string]any{
+			"legacy_available_microcredits": gorm.Expr("available_microcredits"),
+			"legacy_reserved_microcredits":  gorm.Expr("reserved_microcredits"),
+		}).Error; err != nil {
+		return err
+	}
+	// 未结订单仍持有预留：把通用预留整体标为 legacy，后续结算、补扣或退款沿用旧的先扣通用池语义。
+	reservedTotal := "(CASE WHEN reserved_amount_microcredits > 0 THEN reserved_amount_microcredits ELSE amount_microcredits END)"
+	generalReserved := "(" + reservedTotal + " - image_reserved_microcredits - video_reserved_microcredits)"
+	return tx.Model(&model.BillingOrder{}).
+		Where("status IN ?", []model.BillingStatus{model.BillingStatusReserved, model.BillingStatusRunning, model.BillingStatusUncertain}).
+		Where("gift_reserved_microcredits = 0 AND topup_reserved_microcredits = 0 AND legacy_reserved_microcredits = 0").
+		UpdateColumns(map[string]any{
+			"legacy_reserved_microcredits": gorm.Expr("CASE WHEN " + generalReserved + " > 0 THEN " + generalReserved + " ELSE 0 END"),
+		}).Error
 }

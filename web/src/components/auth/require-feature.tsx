@@ -1,3 +1,4 @@
+import { refreshFeatureAvailability } from "@/lib/user-session";
 import type { InterfaceMessageKey } from "@/lib/interface-locale";
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import { useEffect, useState, type ReactNode } from "react";
@@ -9,9 +10,9 @@ import { WorkspaceErrorState, WorkspaceLoadingState, WorkspaceState } from "@/co
 import { useUserStore } from "@/stores/use-user-store";
 import { recordDiagnosticEvent } from "@/services/diagnostics/client-diagnostics";
 
-type FeatureKey = "shortDramaEnabled" | "taskCenterEnabled" | "creditsEnabled" | "teamsEnabled" | "frontendModelsEnabled" | "pluginCenterEnabled" | "imageWorkbenchEnabled" | "videoWorkbenchEnabled";
+type FeatureKey = "shortDramaEnabled" | "taskCenterEnabled" | "creditsEnabled" | "teamsEnabled" | "frontendModelsEnabled" | "pluginCenterEnabled" | "imageWorkbenchEnabled" | "videoWorkbenchEnabled" | "localBridgeEnabled";
 
-const featureNames: Record<FeatureKey, InterfaceMessageKey | "团队空间"> = {
+const featureNames: Record<FeatureKey, InterfaceMessageKey | "团队空间" | "本地连接"> = {
     shortDramaEnabled: "projects",
     taskCenterEnabled: "uiCompletion.taskCenter",
     creditsEnabled: "wallet",
@@ -20,6 +21,7 @@ const featureNames: Record<FeatureKey, InterfaceMessageKey | "团队空间"> = {
     pluginCenterEnabled: "plugins",
     imageWorkbenchEnabled: "canvasUi.generateImageShort",
     videoWorkbenchEnabled: "createVideo",
+    localBridgeEnabled: "本地连接",
 };
 
 export function RequireFeature({ feature, children }: { feature: FeatureKey; children: ReactNode }) {

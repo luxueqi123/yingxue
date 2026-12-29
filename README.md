@@ -41,6 +41,7 @@
 | <img src="assets/bbkingBra.jpg" alt="bbkingBra API" width="160"> | 商业 | bbkingBra API | 以稳定算力，承载漫剧每一段故事 | [newapi.bobby707.xyz](https://newapi.bobby707.xyz) |
 | <img src="assets/Yuxi.jpg" alt="Yuxi AI" width="160"> | 商业 | Yuxi AI | 面向个人创作者、漫剧工作室、企业，提供稳定 Seedance 等视频模型 API，做漫剧创作者高性价比的视频供应方。 | [yuxibox.xyz](https://yuxibox.xyz) |
 | <img src="assets/yingxi-ai.svg" alt="应汐 AI" width="160"> | 企业 | 应汐 AI | 运营主体为宁波应汐网络科技有限公司，面向个人创作者、漫剧工作室与开发者，提供文本、图片及视频模型 API，服务于 AI 绘图、分镜设计与视频创作。 | [yingxi.org](https://yingxi.org) |
+| <img src="assets/routerbox.png" alt="算力魔方" width="160"> | 商业 | 算力魔方 | 视频生成最低1分1秒，文本/生图模型源头，价格超低！ | [api.routerbox.cc](https://api.routerbox.cc) |
 
 --------
 
@@ -283,7 +284,7 @@ Issue 反馈、技术讨论和产品升级建议可以在微信交流群中沟�
 
 映雪是独立维护的二次开发项目，基于 [`ddcat-ai/open-ai-canvas`](https://github.com/ddcat-ai/open-ai-canvas) 继续开发；相关早期画布实现来源于 [`basketikun/infinite-canvas`](https://github.com/basketikun/infinite-canvas)。
 
-项目遵循 [MIT License](LICENSE)。原项目作者与贡献者的版权和署名按许可证要求保留，具体见 [`LICENSE`](LICENSE) 与 [`NOTICE`](NOTICE)。
+项目采用 [MIT + No Capture License (MITNC-1.1)](LICENSE)（`LicenseRef-MITNC-1.1`）。原项目作者与贡献者的版权和署名按许可证要求保留，具体见 [`LICENSE`](LICENSE) 与 [`NOTICE`](NOTICE)。
 
 上游项目的赞助商与贡献者致谢一并保留在下方。
 

@@ -321,8 +321,10 @@ func TestPurgeConfirmedAssetRejectsTaskReferences(t *testing.T) {
 		}
 	}
 
-	if err := svc.PurgeUserAsset("user-1", asset.ID); err == nil {
-		t.Fatal("purge must reject a running task reference")
+	// AGENTS 第 4 节 / D4：彻底删除也必须拦截进行中的任务引用并返回引用来源，保留素材与物理对象。
+	err := svc.PurgeUserAsset("user-1", asset.ID)
+	if err == nil || !strings.Contains(err.Error(), "任务") {
+		t.Fatalf("PurgeUserAsset() error = %v, want task reference rejection", err)
 	}
 	for _, check := range []struct {
 		model any
@@ -340,6 +342,20 @@ func TestPurgeConfirmedAssetRejectsTaskReferences(t *testing.T) {
 		if count != check.want {
 			t.Fatalf("%T count=%d, want %d", check.model, count, check.want)
 		}
+	}
+
+	// 解除任务引用后彻底删除成功，物理对象经 Outbox 清理。
+	if err := db.Model(&model.Task{}).Where("id = ?", task.ID).Updates(map[string]any{"input_json": "{}", "result_json": "{}"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.PurgeUserAsset("user-1", asset.ID); err != nil {
+		t.Fatalf("PurgeUserAsset after unlink error = %v", err)
+	}
+	var assetCount, jobCount int64
+	db.Model(&model.Asset{}).Count(&assetCount)
+	db.Model(&model.ResourceDeletionJob{}).Count(&jobCount)
+	if assetCount != 0 || jobCount != 1 {
+		t.Fatalf("after unlink asset=%d jobs=%d, want asset=0 jobs=1", assetCount, jobCount)
 	}
 }
 
@@ -375,7 +391,7 @@ func TestResourceDeletionWorkerRemovesObjectAndCompletesOutbox(t *testing.T) {
 	}
 }
 
-func TestExpiredArchivedAssetCleanupKeepsReferencedAsset(t *testing.T) {
+func TestExpiredArchivedAssetCleanupKeepsReferencedAndDeletesDetached(t *testing.T) {
 	svc, db, _ := newResourceDeletionTestService(t)
 	old := time.Now().Add(-45 * 24 * time.Hour)
 	resource := model.Resource{
@@ -397,19 +413,25 @@ func TestExpiredArchivedAssetCleanupKeepsReferencedAsset(t *testing.T) {
 		}
 	}
 
+	// AGENTS 第 4 节 / D4：回收站自动清理遇到仍被实时画布引用的素材必须保留并跳过。
 	svc.cleanupExpiredArchivedAssets()
 	var assetCount, resourceCount, jobCount int64
-	if err := db.Model(&model.Asset{}).Where("id = ?", asset.ID).Count(&assetCount).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Model(&model.Resource{}).Where("id = ?", resource.ID).Count(&resourceCount).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Model(&model.ResourceDeletionJob{}).Where("resource_id = ?", resource.ID).Count(&jobCount).Error; err != nil {
-		t.Fatal(err)
-	}
+	db.Model(&model.Asset{}).Where("id = ?", asset.ID).Count(&assetCount)
+	db.Model(&model.Resource{}).Where("id = ?", resource.ID).Count(&resourceCount)
+	db.Model(&model.ResourceDeletionJob{}).Where("resource_id = ?", resource.ID).Count(&jobCount)
 	if assetCount != 1 || resourceCount != 1 || jobCount != 0 {
-		t.Fatalf("referenced archived asset must be retained: asset=%d resource=%d jobs=%d", assetCount, resourceCount, jobCount)
+		t.Fatalf("referenced archived asset should be retained: asset=%d resource=%d jobs=%d", assetCount, resourceCount, jobCount)
+	}
+
+	if err := db.Delete(&canvas).Error; err != nil {
+		t.Fatal(err)
+	}
+	svc.cleanupExpiredArchivedAssets()
+	db.Model(&model.Asset{}).Where("id = ?", asset.ID).Count(&assetCount)
+	db.Model(&model.Resource{}).Where("id = ?", resource.ID).Count(&resourceCount)
+	db.Model(&model.ResourceDeletionJob{}).Where("resource_id = ?", resource.ID).Count(&jobCount)
+	if assetCount != 0 || resourceCount != 0 || jobCount != 1 {
+		t.Fatalf("detached archived asset was not deleted through outbox: asset=%d resource=%d jobs=%d", assetCount, resourceCount, jobCount)
 	}
 }
 
@@ -544,84 +566,4 @@ func newResourceDeletionTestService(t *testing.T) (*Service, *gorm.DB, string) {
 	svc := New(repository.New(db), dataDir)
 	startDeletionTestWorkers(t, svc)
 	return svc, db, dataDir
-}
-func TestPurgeConfirmedAssetPreservesTaskReferences(t *testing.T) {
-	svc, db, _ := newResourceDeletionTestService(t)
-	payload := `{"url":"/api/resources/purge-confirmed-resource/file"}`
-	resource := model.Resource{
-		ID: "purge-confirmed-resource", UserID: "user-1", Provider: "unsupported-test-provider",
-		ObjectKey: "purge-confirmed.png", Status: model.ResourceStatusReady,
-	}
-	asset := model.Asset{
-		ID: "purge-confirmed-asset", UserID: "user-1", Title: "本地已在回收站的素材",
-		Status: model.AssetVersionStatusConfirmed, PayloadJSON: payload,
-	}
-	task := model.Task{
-		ID: "purge-confirmed-task", UserID: "user-1", Prompt: "将图片拆分为可独立编辑的图层",
-		Status: model.TaskStatusRunning, InputJSON: payload, ResultJSON: payload,
-	}
-	for _, item := range []any{&resource, &asset, &task} {
-		if err := db.Create(item).Error; err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	if err := svc.PurgeUserAsset("user-1", asset.ID); err == nil || !strings.Contains(err.Error(), "任务") {
-		t.Fatalf("PurgeUserAsset() must identify the referencing task: %v", err)
-	}
-	for _, check := range []struct {
-		model any
-		want  int64
-	}{
-		{&model.Asset{}, 1},
-		{&model.Resource{}, 1},
-		{&model.ResourceDeletionJob{}, 0},
-		{&model.Task{}, 1},
-	} {
-		var count int64
-		if err := db.Model(check.model).Count(&count).Error; err != nil {
-			t.Fatal(err)
-		}
-		if count != check.want {
-			t.Fatalf("%T count=%d, want %d", check.model, count, check.want)
-		}
-	}
-}
-
-func TestExpiredArchivedAssetCleanupPreservesReferencedAsset(t *testing.T) {
-	svc, db, _ := newResourceDeletionTestService(t)
-	old := time.Now().Add(-45 * 24 * time.Hour)
-	resource := model.Resource{
-		ID: "resource-expired-archive", UserID: "user-1", Provider: "unsupported-test-provider",
-		ObjectKey: "users/user-1/image/expired.png", Status: model.ResourceStatusReady,
-	}
-	asset := model.Asset{
-		ID: "asset-expired-archive", UserID: "user-1", Title: "过期回收站素材",
-		Status: model.AssetVersionStatusArchived, PayloadJSON: `{"data":{"storageKey":"resource:resource-expired-archive"}}`,
-		CreatedAt: old, UpdatedAt: old,
-	}
-	canvas := model.CanvasProject{
-		ID: "canvas-expired-archive", UserID: "user-1", Title: "仍引用回收站素材的画布",
-		PayloadJSON: `{"nodes":[{"data":{"storageKey":"resource:resource-expired-archive"}}]}`,
-	}
-	for _, item := range []any{&resource, &asset, &canvas} {
-		if err := db.Create(item).Error; err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	svc.cleanupExpiredArchivedAssets()
-	var assetCount, resourceCount, jobCount int64
-	if err := db.Model(&model.Asset{}).Where("id = ?", asset.ID).Count(&assetCount).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Model(&model.Resource{}).Where("id = ?", resource.ID).Count(&resourceCount).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Model(&model.ResourceDeletionJob{}).Where("resource_id = ?", resource.ID).Count(&jobCount).Error; err != nil {
-		t.Fatal(err)
-	}
-	if assetCount != 1 || resourceCount != 1 || jobCount != 0 {
-		t.Fatalf("referenced archived asset must remain available: asset=%d resource=%d jobs=%d", assetCount, resourceCount, jobCount)
-	}
 }

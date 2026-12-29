@@ -14,6 +14,7 @@ type phoneTestDelivery struct {
 	code, purpose string
 	sent          int
 	fail          bool
+	delivered     chan string
 }
 
 func (*phoneTestDelivery) Available(string) (bool, error) { return true, nil }
@@ -22,6 +23,9 @@ func (d *phoneTestDelivery) SendCode(_ context.Context, purpose, _, code string)
 	d.code, d.purpose = code, purpose
 	if d.fail {
 		return errors.New("test provider unavailable")
+	}
+	if d.delivered != nil {
+		d.delivered <- code
 	}
 	return nil
 }
@@ -69,7 +73,7 @@ func TestPhoneRegistrationWithAccountAndPassword(t *testing.T) {
 	}
 	subject := ""
 	for _, account := range []string{"film-maker", "FILM-MAKER", "13800138000", "+8613800138000", " +8613800138000 "} {
-		login, err := svc.Login(LoginRequest{Username: account, Password: req.Password})
+		login, err := svc.Login(LoginRequest{AcceptedTerms: true, Username: account, Password: req.Password})
 		if err != nil || login.User.ID != result.User.ID || login.Session == "" {
 			t.Fatalf("password login failed for alias %q: %v", account, err)
 		}
@@ -127,7 +131,7 @@ func TestPhoneRegistrationRejectsIncompleteOrMismatchedInputs(t *testing.T) {
 func TestPhoneRegistrationCannotBeCompletedThroughLogin(t *testing.T) {
 	svc, _, delivery, _ := newPhoneRegistrationTest(t)
 	req := verifiedAccountRequest(t, svc, delivery)
-	if _, err := svc.LoginVerification(VerificationConfirm{Ticket: req.Ticket, SMSCode: req.SMSCode}); err == nil {
+	if _, err := svc.LoginVerification(VerificationConfirm{AcceptedTerms: true, Ticket: req.Ticket, SMSCode: req.SMSCode}); err == nil {
 		t.Fatal("login accepted a registration ticket")
 	}
 	if _, err := svc.Register(req); err != nil {
@@ -174,10 +178,10 @@ func TestPhoneLoginNeverCreatesAccount(t *testing.T) {
 	if delivery.sent != 0 {
 		t.Fatal("unknown number received a login code")
 	}
-	if _, err := svc.LoginVerification(VerificationConfirm{Ticket: ticket.Ticket, SMSCode: "123456"}); err == nil {
+	if _, err := svc.LoginVerification(VerificationConfirm{AcceptedTerms: true, Ticket: ticket.Ticket, SMSCode: "123456"}); err == nil {
 		t.Fatal("unknown phone logged in")
 	}
-	if _, err := svc.Login(LoginRequest{Username: "13800138000", Password: "test-password-42"}); err == nil {
+	if _, err := svc.Login(LoginRequest{AcceptedTerms: true, Username: "13800138000", Password: "test-password-42"}); err == nil {
 		t.Fatal("unknown account logged in")
 	}
 	count, _ := svc.repo.UserCount()
@@ -204,7 +208,7 @@ func TestPhonePasswordLoginRejectsUnverifiedDisabledAndWrongPassword(t *testing.
 			if name == "wrong password" {
 				req.Password = "incorrect-password"
 			}
-			if _, err := svc.Login(LoginRequest{Username: "13800138000", Password: req.Password}); err == nil {
+			if _, err := svc.Login(LoginRequest{AcceptedTerms: true, Username: "13800138000", Password: req.Password}); err == nil {
 				t.Fatal("invalid phone login succeeded")
 			}
 		})
@@ -219,11 +223,18 @@ func TestPhoneLoginRetainsExistingPasswordlessAccounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	db.Model(&model.SystemSetting{}).Where("key = ?", registrationSettingKey).Update("value_json", `{"enabled":false}`)
+	delivery.delivered = make(chan string, 1)
 	ticket, err := svc.StartVerification(context.Background(), nil, VerificationRequest{Purpose: "login", Method: "sms", Phone: existing.Phone})
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := svc.LoginVerification(VerificationConfirm{Ticket: ticket.Ticket, SMSCode: delivery.code})
+	var code string
+	select {
+	case code = <-delivery.delivered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("login verification was not delivered")
+	}
+	result, err := svc.LoginVerification(VerificationConfirm{AcceptedTerms: true, Ticket: ticket.Ticket, SMSCode: code})
 	if err != nil || result.User.ID != existing.ID || len(host.userIDs) != 0 {
 		t.Fatal("existing phone-only account lost SMS login", err)
 	}

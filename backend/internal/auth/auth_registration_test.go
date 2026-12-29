@@ -5,20 +5,34 @@ import (
 	"errors"
 	"gorm.io/gorm"
 	"infinite-canvas/backend/internal/model"
+	"infinite-canvas/backend/internal/repository"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
+
+type brandHost struct {
+	nopHost
+	name string
+}
+
+func (h brandHost) BrandName() string {
+	if strings.TrimSpace(h.name) == "" {
+		return DefaultBrandName
+	}
+	return h.name
+}
 
 type signupBonusSpyHost struct {
 	Host
 	userIDs []string
 }
 
-func (h *signupBonusSpyHost) EnsureSignupBonus(userID string) error {
+func (h *signupBonusSpyHost) EnsureSignupBonus(_ *repository.Repository, userID string) error {
 	h.userIDs = append(h.userIDs, userID)
 	return nil
 }
@@ -73,6 +87,28 @@ func TestRegisterAcceptedTermsCreatesFirstAdmin(t *testing.T) {
 		t.Fatalf("signup bonus calls = %v, want [%s]", bonusHost.userIDs, result.User.ID)
 	}
 }
+
+type signupBonusFailHost struct{ Host }
+
+func (signupBonusFailHost) EnsureSignupBonus(*repository.Repository, string) error {
+	return errors.New("signup bonus write failed")
+}
+
+func TestRegisterRollsBackUserWhenSignupBonusFails(t *testing.T) {
+	svc, db := newRegistrationTestService(t)
+	svc.host = signupBonusFailHost{Host: svc.host}
+	if _, err := svc.Register(RegisterRequest{Username: "rolled-back", Password: "password", AcceptedTerms: true}); err == nil {
+		t.Fatal("Register() error = nil, want signup bonus failure")
+	}
+	var count int64
+	if err := db.Model(&model.User{}).Count(&count).Error; err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("user count = %d, want rollback to 0", count)
+	}
+}
+
 func TestPasswordLoginDoesNotEnsureSignupBonus(t *testing.T) {
 	svc, db := newRegistrationTestService(t)
 	hash, err := HashPassword("strong-password")
@@ -85,7 +121,7 @@ func TestPasswordLoginDoesNotEnsureSignupBonus(t *testing.T) {
 	}
 	bonusHost := &signupBonusSpyHost{Host: svc.host}
 	svc.host = bonusHost
-	if _, err := svc.Login(LoginRequest{Username: user.Username, Password: "strong-password"}); err != nil {
+	if _, err := svc.Login(LoginRequest{Username: user.Username, Password: "strong-password", AcceptedTerms: true}); err != nil {
 		t.Fatal(err)
 	}
 	if len(bonusHost.userIDs) != 0 {
@@ -328,8 +364,9 @@ func TestLinuxDORegistrationAgreement(t *testing.T) {
 	}{
 		{name: "new user without agreement", registration: true, wantError: "请先同意映雪服务协议"},
 		{name: "new user with agreement", accepted: true, registration: true, wantBonus: 1},
-		{name: "existing user without agreement", existing: true, registration: true},
-		{name: "existing user with registration closed", existing: true},
+		{name: "existing user without agreement", existing: true, registration: true, wantError: "请先同意映雪服务协议"},
+		{name: "existing user with agreement", existing: true, accepted: true, registration: true},
+		{name: "existing user with registration closed", existing: true, accepted: true},
 		{name: "agreement does not bypass registration closure", accepted: true, wantError: "管理员未开放新用户注册"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -373,23 +410,49 @@ func TestLinuxDORegistrationAgreement(t *testing.T) {
 				t.Fatalf("saved consent = %v, err=%v", saved.AcceptedTerms, err)
 			}
 			result, err := svc.CompleteLinuxDOLogin(stateValue, "test-code", "")
-			wantUsers, wantRecords := int64(2), int64(1)
+			var event model.LoginLog
+			if logErr := db.First(&event).Error; logErr != nil {
+				t.Fatal(logErr)
+			}
+			if event.Method != "linuxdo" || event.Event != "login" {
+				t.Fatalf("OAuth log: %#v", event)
+			}
+			if tc.wantError == "" && event.Result != "success" {
+				t.Fatalf("OAuth success log: %#v", event)
+			}
+			if tc.wantError != "" && event.Result != "failed" {
+				t.Fatalf("OAuth failure log: %#v", event)
+			}
+			if !tc.existing && tc.wantError == "" && event.Source != "registration" {
+				t.Fatalf("OAuth registration source: %q", event.Source)
+			}
+			wantUsers, wantIdentity, wantCredits, wantSessions := int64(2), int64(1), int64(1), int64(1)
 			if tc.wantError != "" {
 				var authErr *AuthError
 				if !errors.As(err, &authErr) || authErr.Message != tc.wantError {
 					t.Fatalf("CompleteLinuxDOLogin() error = %v", err)
 				}
-				wantUsers, wantRecords = 1, 0
+				wantUsers, wantIdentity, wantCredits, wantSessions = 1, 0, 0, 0
+				if tc.existing {
+					wantUsers, wantIdentity, wantCredits = 2, 1, 1
+				}
 			} else if err != nil || result == nil || result.Session.Session == "" || result.Next != "/create" {
 				t.Fatalf("CompleteLinuxDOLogin() result=%#v err=%v", result, err)
 			}
 			if count, err := svc.repo.UserCount(); err != nil || count != wantUsers {
 				t.Fatalf("user count=%d want=%d err=%v", count, wantUsers, err)
 			}
-			for _, entity := range []any{&model.UserIdentity{}, &model.CreditAccount{}, &model.AuthSession{}} {
+			for _, check := range []struct {
+				entity any
+				want   int64
+			}{
+				{&model.UserIdentity{}, wantIdentity},
+				{&model.CreditAccount{}, wantCredits},
+				{&model.AuthSession{}, wantSessions},
+			} {
 				var count int64
-				if err := db.Model(entity).Count(&count).Error; err != nil || count != wantRecords {
-					t.Fatalf("%T count=%d want=%d err=%v", entity, count, wantRecords, err)
+				if err := db.Model(check.entity).Count(&count).Error; err != nil || count != check.want {
+					t.Fatalf("%T count=%d want=%d err=%v", check.entity, count, check.want, err)
 				}
 			}
 			if len(bonusHost.userIDs) != tc.wantBonus {

@@ -20,7 +20,8 @@ const cancellablePreSubmissionStages = new Set(["queued", "等待队列调度", 
  * 任务可能已经产生上游费用；所有画布入口必须共用这条规则，避免
  * 活动面板、详情弹窗和任务列表出现不一致。
  */
-export function canCancelGenerationTask(task: GenerationTaskDisplayTarget) {
+export function canCancelGenerationTask(task: GenerationTaskDisplayTarget & { type?: string }) {
+    if (task.type === "voice_profile") return task.status === "queued";
     if (task.provider === "dreamina-cli") return false;
     if (task.status !== "queued" && task.status !== "running") return false;
     if (task.providerRequestId || task.providerCancelStatus || task.mediaStage) return false;
@@ -297,6 +298,7 @@ export const taskTypeLabel: Record<string, string> = {
 };
 
 export function formatTaskKind(task: GenerationTask, t?: InterfaceTranslate) {
+    if (task.type === "voice_profile") return task.operation === "voice_clone" ? "声音克隆" : "音色设计";
     const typeKey = taskTypeMessageKey[task.type];
     const typeLabel = typeKey ? taskText(t, typeKey, taskTypeLabel[task.type] || interfaceTranslator("zh-CN")(typeKey)) : taskTypeLabel[task.type];
     const operationKey = task.operation ? operationMessageKey[task.operation] : undefined;

@@ -2,22 +2,22 @@ import { lazy, Suspense, type ReactNode, useDeferredValue, useMemo } from "react
 import { createBrowserRouter, Navigate, Outlet, redirectDocument, useLocation, useMatches, useOutlet, type RouteObject } from "react-router";
 import { lazyAdminPage } from "@/pages/admin/admin-page-loader";
 
-import { loadAssetsPage, loadCanvasPage, loadCanvasProjectPage, loadCreatePage, loadDramaCreatePage, loadDramaListPage, loadDramaStudioPage, loadHomePage, loadProjectDetailPage, loadProjectsPage, loadWalletPage } from "@/lib/workspace-route-modules";
+import { workspaceRoutePages } from "@/lib/workspace-route-modules";
 import { AuthDialogHost } from "@/components/auth/auth-dialog-host";
 import { AuthSessionHydrator } from "@/components/auth/auth-session-hydrator";
 import { RequireAuth } from "@/components/auth/require-auth";
 import { RequireSkillAdmin } from "@/components/auth/require-skill-admin";
 // 功能开关守卫包在页面 Suspense 之外，懒加载会让整个工作区退回全屏加载页；体积很小，直接静态引入。
 import { RequireFeature } from "@/components/auth/require-feature";
-import { FullScreenLoader, WorkspaceRouteLoader } from "@/components/ui/aceternity/full-screen-loader";
+
 import { StudioOpening } from "@/pages/projects/studio/studio-opening";
-import { workspaceRoutePages } from "@/lib/workspace-route-modules";
+
 const AuthScene = lazy(() => import("@/pages/auth/auth-scene").then((module) => ({ default: module.AuthScene })));
 const RouteErrorContent = lazy(() => import("@/pages/route-error"));
 import { isGuestWorkspacePath } from "@/lib/guest-workspace";
 import { isIsolatedDevRepro } from "@/lib/dev-repro";
 import { teamIdFromPath } from "@/lib/team-query-keys";
-import { workspacePagePath, workspaceTeamId } from "@/lib/workspace-routes";
+import { workspaceTeamId } from "@/lib/workspace-routes";
 import { startContentToolboxCatalog, startVideoTemplateCatalog } from "@/pages/workbench/creator-catalog-query";
 
 function RouteErrorPage() {
@@ -69,7 +69,6 @@ const CreatorByokPage = lazy(() => import("@/pages/settings/creator-byok-page"))
 const LogsPage = lazyAdminPage(() => import("@/pages/admin/logs/logs-page"));
 const LoginLogsPage = lazyAdminPage(() => import("@/pages/admin/login-logs/login-logs-page"));
 const EmailLogsPage = lazyAdminPage(() => import("@/pages/admin/email-logs/email-logs-page"));
-const RedemptionCodesPage = lazyAdminPage(() => import("@/pages/admin/redemption-codes/redemption-codes-page"));
 const RuntimePolicySettingsPage = lazyAdminPage(() => import("@/pages/admin/settings/runtime-policy-settings-page"));
 const AppearanceSettingsPage = lazyAdminPage(() => import("@/pages/admin/settings/appearance-settings-page"));
 const DrawingEngineSettingsPage = lazyAdminPage(() => import("@/pages/admin/settings/drawing-engine-settings-page"));
@@ -100,6 +99,7 @@ const ArkPortraitResultPage = lazy(() => import("@/pages/ark-portrait-result"));
 const CreatePage = workspaceRoutePages.create;
 const EcommercePage = workspaceRoutePages.ecommerce;
 const ImageWorkbenchPage = workspaceRoutePages.imageWorkbench;
+const MediaParsePage = workspaceRoutePages.mediaParse;
 const VideoWorkbenchPage = workspaceRoutePages.videoWorkbench;
 const CreativeToolPage = workspaceRoutePages.creativeTool;
 const HomePage = workspaceRoutePages.home;
@@ -109,6 +109,8 @@ const SkillsPage = workspaceRoutePages.skills;
 const SkillWorkbenchPage = workspaceRoutePages.skillWorkbench;
 const PluginsPage = workspaceRoutePages.plugins;
 const EagleLibraryPage = workspaceRoutePages.eagleLibrary;
+const BridgePage = workspaceRoutePages.bridge;
+const BridgePairPage = workspaceRoutePages.bridgePair;
 const TasksPage = workspaceRoutePages.tasks;
 const ProjectsPage = workspaceRoutePages.projects;
 const ProjectDetailPage = workspaceRoutePages.projectDetail;
@@ -230,6 +232,7 @@ const routes: RouteObject[] = [
             { path: "/mcp", element: deferred(<CreatorAccessPage />) },
             { path: "/api-keys", element: <RequireAuth>{deferred(<CreatorByokPage />)}</RequireAuth> },
             { path: "/ecommerce", element: <RequireAuth>{deferred(<EcommercePage />)}</RequireAuth> },
+            { path: "/toolbox/media-parse", element: <RequireAuth>{deferred(<MediaParsePage />)}</RequireAuth> },
             {
                 path: "/toolbox/image",
                 element: (
@@ -300,6 +303,22 @@ const routes: RouteObject[] = [
                 element: (
                     <RequireAuth>
                         <RequireFeature feature="pluginCenterEnabled">{deferred(<EagleLibraryPage />)}</RequireFeature>
+                    </RequireAuth>
+                ),
+            },
+            {
+                path: "/bridge",
+                element: (
+                    <RequireAuth>
+                        <RequireFeature feature="localBridgeEnabled">{deferred(<BridgePage />)}</RequireFeature>
+                    </RequireAuth>
+                ),
+            },
+            {
+                path: "/bridge/pair",
+                element: (
+                    <RequireAuth>
+                        <RequireFeature feature="localBridgeEnabled">{deferred(<BridgePairPage />)}</RequireFeature>
                     </RequireAuth>
                 ),
             },
@@ -479,7 +498,7 @@ const routes: RouteObject[] = [
                     { path: "agent-lessons", element: <AgentLessonsPage /> },
                     { path: "resources", element: <StorageResourcesPage /> },
                     { path: "credit-operations", element: <CreditOperationsPage /> },
-                    { path: "redemption-codes", element: <RedemptionCodesPage /> },
+                    { path: "redemption-codes", element: <AdminPaymentsPage /> },
                     { path: "referral", element: <AdminReferralPage /> },
                     { path: "logs", element: <LogsPage /> },
                     { path: "settings", element: <Navigate to="runtime-policy" replace /> },

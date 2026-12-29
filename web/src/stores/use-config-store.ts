@@ -7,28 +7,15 @@ import { projectDesktopLocalChannelRuntime } from "@/lib/desktop-local-channel";
 import { scopedLocalStorage } from "@/lib/user-scope";
 import { modelProtocolCapability, normalizeModelProtocol, type ModelProtocol, type TextWire } from "@/lib/model-protocols";
 import { normalizeVideoDuration, normalizeVideoResolution } from "@/lib/video-generation-options";
-import { workflowFieldRole, workflowFieldSafeToOverride, workflowVideoFieldsFromJson, type ModelCapabilityConfig } from "@/lib/model-capabilities";
+import type { ModelCapabilityConfig } from "@/lib/model-capabilities";
 import { useLocalDreaminaModelStore } from "@/stores/use-local-dreamina-model-store";
 import { useUserStore } from "@/stores/use-user-store";
 import type { DreaminaLocalModel } from "@/services/local-dreamina-model-catalog";
 import { workspaceTeamId } from "@/lib/workspace-routes";
 import type { CapabilitySpec, PublicChannelModelAvailability, PublicLogicalModelPriceTier } from "@/services/api/logical-models";
 import { type WorkflowFieldMapping, normalizeRunningHubCapability, normalizeRunningHubWorkflowKind, normalizeSavedWorkflowFields, mergeWorkflowFieldMappings, normalizeWorkflowFieldMappings } from "./config-workflow-fields";
-import {
-    decodeChannelModel,
-    modelOptionName,
-    modelOptionsFromChannels,
-    normalizeModelOptionValue,
-    CHANNEL_MODEL_SEPARATOR,
-    uniqueModelOptions,
-    encodeChannelModel,
-    hasSystemModelPrice,
-    isChannelModelValue,
-    modelDisplayName,
-    modelIcon,
-    modelOptionLabel,
-} from "./config-model-options";
-import { normalizeRawModelName } from "./config-model-options";
+import { decodeChannelModel, modelOptionName, modelOptionsFromChannels, normalizeModelOptionValue, CHANNEL_MODEL_SEPARATOR, uniqueModelOptions, encodeChannelModel, hasSystemModelPrice, isChannelModelValue, modelDisplayName, modelIcon, modelOptionLabel, normalizeRawModelName } from "./config-model-options";
+
 export { CHANNEL_MODEL_SEPARATOR, normalizeRawModelName, uniqueModelOptions } from "./config-model-options";
 export { mergeWorkflowFieldMappings, normalizeRunningHubCapability, normalizeRunningHubWorkflowKind, normalizeWorkflowFieldMappings, type WorkflowFieldMapping } from "./config-workflow-fields";
 export { decodeChannelModel, encodeChannelModel, hasSystemModelPrice, isChannelModelValue, modelDisplayName, modelIcon, modelOptionLabel, modelOptionName, modelOptionsFromChannels, normalizeModelOptionValue } from "./config-model-options";
@@ -404,11 +391,15 @@ export function configuredModelMatchesCapability(config: AiConfig, model: string
     if (!normalized) return false;
     return selectableModelsByCapability(config, capability).includes(normalized);
 }
+
+// RunningHub 四要素就绪判断；配置门禁与普通媒体节点的工作流回退共用同一语义。
+export function isRunningHubConfigReady(config: AiConfig) {
+    const key = config.runningHub.apiKey;
+    return Boolean(config.runningHub.enabled && config.runningHub.baseUrl.trim() && key.trim() && config.runningHub.workflowId.trim());
+}
+
 export function isAiConfigReady(config: AiConfig, model: string) {
-    if (config.taskWorkflowProvider === "runninghub") {
-        const key = config.runningHub.apiKey;
-        return Boolean(config.runningHub.enabled && config.runningHub.baseUrl.trim() && key.trim() && config.runningHub.workflowId.trim());
-    }
+    if (config.taskWorkflowProvider === "runninghub") return isRunningHubConfigReady(config);
     if (config.taskWorkflowProvider === "comfyui") {
         return Boolean(config.comfyBridge.enabled && config.comfyBridge.bridgeId.trim() && config.comfyBridge.workflowId.trim());
     }
@@ -688,19 +679,14 @@ export function createModelChannel(channel?: Partial<ModelChannel>): ModelChanne
 export function resolveModelChannel(config: AiConfig, value: string) {
     const decoded = decodeChannelModel(value);
     const model = decoded?.model || value;
-    const matched = decoded ? config.channels.find((channel) => channel.id === decoded.channelId) : config.channels.find((channel) => channel.models.includes(model));
-    return (
-        matched ||
-        config.channels[0] ||
-        createModelChannel({
-            id: "default",
-            name: "默认渠道",
-            baseUrl: config.baseUrl,
-            apiKey: config.apiKey,
-            apiFormat: config.apiFormat,
-            models: config.models.map(modelOptionName),
-        })
-    );
+    if (decoded) {
+        const matched = config.channels.find((channel) => channel.id === decoded.channelId);
+        if (matched) return matched;
+        // 显式绑定了 channelId 的模型不能回落到其它渠道，否则会把请求和计费发到错误的上游。
+        return createModelChannel({ id: decoded.channelId, name: "渠道已删除", apiKey: "", models: [model] });
+    }
+    const matched = config.channels.find((channel) => channel.models.includes(model));
+    return matched || config.channels[0] || createModelChannel({ id: "default", name: "默认渠道", baseUrl: config.baseUrl, apiKey: config.apiKey, apiFormat: config.apiFormat, models: config.models.map(modelOptionName) });
 }
 export function logicalModelIDForConfig(config: AiConfig) {
     const channel = resolveModelChannel(config, config.model);

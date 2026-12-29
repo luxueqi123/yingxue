@@ -130,8 +130,10 @@ func run(ctx context.Context) error {
 	} else {
 		slog.Info("industry taxonomy ready", "shipped", report.Shipped, "inserted", report.Inserted, "installed", report.AlreadyInstalled)
 	}
+	// 旧存储迁移按失败关闭设计：解析或写入失败时不能写入完成标记，也不能继续对外
+	// 提供仍带 data: 内联媒体的旧数据，因此这里直接拒绝启动而不是降级运行。
 	if summary, err := svc.MigrateLegacyStorage(); err != nil {
-		slog.Warn("storage migration skipped after error", "error", err)
+		return fmt.Errorf("存储迁移失败，拒绝启动：%w", err)
 	} else if summary.Backup != "" {
 		slog.Info("storage migration completed", "tasks", summary.Tasks, "assets", summary.Assets, "projects", summary.Projects, "backup", summary.Backup)
 	}
@@ -171,7 +173,7 @@ func run(ctx context.Context) error {
 		activate := func() {
 			go svc.RunMembershipWorker(workerContext)
 			svc.StartWorker()
-			go svc.BackfillPlaybackTranscodes()
+			svc.BackfillPlaybackTranscodes(workerContext)
 			go svc.BackfillVideoResourceDimensions(workerContext)
 		}
 		if activationFile := strings.TrimSpace(os.Getenv("CANVAS_WORKER_ACTIVATION_FILE")); activationFile != "" {
@@ -307,6 +309,11 @@ func cors() (gin.HandlerFunc, error) {
 	if err != nil {
 		return nil, err
 	}
+	if policy.allowAny {
+		// 通配配置无法与凭证鉴权共存：回显任意 Origin 并允许携带 Cookie，等于把登录态交给任意站点。
+		// 这里保留通配的只读放开，但绝不下发 Access-Control-Allow-Credentials。
+		slog.Warn("CANVAS_CORS_ORIGINS 配置为 *：响应会回显任意 Origin 且不下发 Access-Control-Allow-Credentials；需要携带登录 Cookie 的前端必须改为明确的 Origin 列表")
+	}
 	return func(c *gin.Context) {
 		if isPublicCacheableResourceCORSRequest(c) {
 			// 匿名只读媒体签名接口不依赖 Cookie 鉴权；固定输出 ACAO:* 并省略 Vary: Origin，
@@ -320,7 +327,11 @@ func cors() (gin.HandlerFunc, error) {
 			}
 			if origin != "" {
 				c.Header("Access-Control-Allow-Origin", origin)
-				c.Header("Access-Control-Allow-Credentials", "true")
+				// 凭证必须随具体 Origin 一并收紧：allowAny 时下发 Allow-Credentials 会让任意站点
+				// 用受害者 Cookie 读取响应，因此通配配置下只保留匿名读取。
+				if !policy.allowAny {
+					c.Header("Access-Control-Allow-Credentials", "true")
+				}
 				c.Header("Vary", "Origin, Access-Control-Request-Method, Access-Control-Request-Headers")
 			}
 		}

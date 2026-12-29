@@ -6,10 +6,24 @@ import { nanoid } from "nanoid";
 
 import { NODE_DEFAULT_SIZE } from "@/constant/canvas";
 import { FOLDER_COLLAPSED_HEIGHT, FOLDER_COLLAPSED_WIDTH, FRAME_HEADER_HEIGHT, getFrameChildIds, getFrameChildren, isFrameNode } from "@/lib/canvas/canvas-frame";
-import { alignCanvasNodes, layoutCanvasAuto, layoutCanvasFlow, layoutCanvasNodes, nextCanvasVersionLabel, spreadCanvasNodes, type CanvasAlignmentMode } from "@/lib/canvas/canvas-layout";
+import { alignCanvasNodes, nextCanvasVersionLabel, spreadCanvasNodes, type CanvasAlignmentMode } from "@/lib/canvas/canvas-layout";
+import { arrangeCanvasGraphWithChildren, arrangeCanvasNodes, type CanvasArrangeMode, type ArrangementGraphRect } from "@/lib/canvas/canvas-node-arrangement";
 import { applyCanvasConnectionPromptSync } from "@/lib/canvas/canvas-resource-references";
 import { createCanvasNode, isHiddenBatchChild, removeCanvasNodes } from "@/lib/canvas/canvas-project-domain";
 import { isolateCopiedNodeMetadata, nextCopiedNodeTitle } from "@/lib/canvas/canvas-node-copy";
+import { resolveCanvasPasteOffset } from "@/lib/canvas/canvas-paste-placement";
+import { resolveCanvasPasteFeedback } from "@/lib/canvas/canvas-paste-feedback";
+import { pulseCanvasNodes } from "@/lib/canvas/canvas-node-pulse";
+import {
+    CANVAS_NODES_CLIPBOARD_CUSTOM_TYPE,
+    CANVAS_NODES_CLIPBOARD_PREFIX,
+    CANVAS_NODES_JSON_CLIPBOARD_PREFIX,
+    canvasNodesClipboardHtml,
+    canvasNodesClipboardMarker,
+    canvasNodesClipboardPlainText,
+    extractCanvasNodesMarker,
+} from "@/lib/canvas/canvas-node-clipboard";
+import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { createCanvasImageEditCopy } from "@/lib/canvas/canvas-image-edit-copy";
 import { copyImageLayerSources } from "@/lib/canvas/canvas-image-layers";
 import { adoptMediaVersion, createNodeFromMediaVersion, mediaVersionAdoptBlock, removeMediaVersion } from "@/lib/canvas/canvas-media-versions";
@@ -26,8 +40,6 @@ type CanvasClipboard = {
     connections: CanvasConnection[];
 };
 
-const CANVAS_NODES_CLIPBOARD_PREFIX = "open-ai-canvas-nodes:";
-const CANVAS_NODES_JSON_CLIPBOARD_PREFIX = "open-ai-canvas-nodes-json:";
 const CANVAS_NODES_CLIPBOARD_STORAGE_KEY = "open-ai-canvas:nodes-clipboard";
 
 type UseCanvasNodeOperationsOptions = {
@@ -37,6 +49,8 @@ type UseCanvasNodeOperationsOptions = {
     connectionsRef: { current: CanvasConnection[] };
     selectedNodeIdsRef: { current: Set<string> };
     getCanvasCenter: () => Position;
+    /** 鼠标在画布上的当前位置（画布坐标）；不在画布上时返回 null，粘贴回退到画布中心。 */
+    getPasteAnchor?: () => Position | null;
     setNodes: Dispatch<SetStateAction<CanvasNodeData[]>>;
     setConnections: Dispatch<SetStateAction<CanvasConnection[]>>;
     setSelectedNodeIds: Dispatch<SetStateAction<Set<string>>>;
@@ -44,6 +58,12 @@ type UseCanvasNodeOperationsOptions = {
     setContextMenu: Dispatch<SetStateAction<ContextMenuState | null>>;
     setDialogNodeId: Dispatch<SetStateAction<string | null>>;
     onNodesDeleted: (removedIds: Set<string>, nextNodes: CanvasNodeData[], removedNodes: CanvasNodeData[]) => void;
+    /** 入口守卫：只读、锁定、标记模式、已有确认框等由页面给出，返回 false 时不求解。 */
+    canAutoArrange?: () => boolean;
+    /** 在写入新坐标前落一份历史快照（例如 commitHistoryNow），使撤销回到整理前。 */
+    commitArrangeSnapshot?: () => void;
+    /** 整理或还原后的下一帧取景；页面用 arrangeViewportForBounds 计算并以 300ms 应用。 */
+    requestArrangeViewport?: (nodes: CanvasNodeData[]) => void;
 };
 
 export function useCanvasNodeOperations({
@@ -53,6 +73,7 @@ export function useCanvasNodeOperations({
     connectionsRef,
     selectedNodeIdsRef,
     getCanvasCenter,
+    getPasteAnchor,
     setNodes,
     setConnections,
     setSelectedNodeIds,
@@ -60,6 +81,9 @@ export function useCanvasNodeOperations({
     setContextMenu,
     setDialogNodeId,
     onNodesDeleted,
+    canAutoArrange,
+    commitArrangeSnapshot,
+    requestArrangeViewport,
 }: UseCanvasNodeOperationsOptions) {
     const { message } = App.useApp();
     const effectiveConfig = useEffectiveConfig();
@@ -71,6 +95,31 @@ export function useCanvasNodeOperations({
     const markerWriteSequenceRef = useRef(0);
     const internalMarkerWriteRef = useRef(false);
     const [hasCopiedNodes, setHasCopiedNodes] = useState(false);
+    const projectIdRef = useRef(projectId);
+    projectIdRef.current = projectId;
+    const arrangePreviewRef = useRef<{ projectId: string; previousPositions: Map<string, Position> } | null>(null);
+    const arrangeFrameRef = useRef<number | null>(null);
+    const [hasArrangePreview, setHasArrangePreview] = useState(false);
+
+    const cancelArrangeFrame = useCallback(() => {
+        if (arrangeFrameRef.current === null) return;
+        cancelAnimationFrame(arrangeFrameRef.current);
+        arrangeFrameRef.current = null;
+    }, []);
+
+    const clearArrangePreview = useCallback(() => {
+        if (!arrangePreviewRef.current) return;
+        arrangePreviewRef.current = null;
+        setHasArrangePreview(false);
+    }, []);
+
+    // 切换画布后，旧画布的整理还原记录与待执行的取景一并失效。
+    useEffect(() => {
+        clearArrangePreview();
+        cancelArrangeFrame();
+    }, [projectId, cancelArrangeFrame, clearArrangePreview]);
+
+    useEffect(() => cancelArrangeFrame, [cancelArrangeFrame]);
 
     const releaseCopiedNodesPastePriority = useCallback(() => {
         if (internalMarkerWriteRef.current) return;
@@ -240,10 +289,14 @@ export function useCanvasNodeOperations({
     }, [commitNodes, message, nodesRef, selectNodes, selectedNodeIdsRef]);
 
     const arrangeSelectedNodes = useCallback(
-        (mode: "row" | "column" | "grid" | "flow") => {
+        (mode: CanvasArrangeMode) => {
             const selected = nodesRef.current.filter((node) => selectedNodeIdsRef.current.has(node.id) && !node.metadata?.locked && !isFrameNode(node));
             if (selected.length < 2) return;
-            const positions = mode === "flow" ? layoutCanvasFlow(selected, connectionsRef.current) : layoutCanvasNodes(selected, mode);
+            const positions = arrangeCanvasNodes(
+                selected.map((node) => ({ id: node.id, position: node.position, width: node.width, height: node.height })),
+                connectionsRef.current.map((connection) => ({ source: connection.fromNodeId, target: connection.toNodeId })),
+                mode,
+            );
             commitNodes(nodesRef.current.map((node) => (positions.has(node.id) ? { ...node, position: positions.get(node.id)! } : node)));
             message.success(mode === "flow" ? translate("canvasPage.nodeOps.arrangedByFlow") : translate("canvasPage.nodeOps.arrangedSelection"));
         },
@@ -251,23 +304,88 @@ export function useCanvasNodeOperations({
     );
 
     const autoArrangeCanvasNodes = useCallback(() => {
-        const currentNodes = nodesRef.current;
-        const selectedIds = selectedNodeIdsRef.current;
-        const hasSelection = selectedIds.size > 0;
-        const candidates = currentNodes.filter((node) => {
-            if (node.metadata?.locked || isFrameNode(node) || isHiddenBatchChild(node, currentNodes)) return false;
-            if (hasSelection) return selectedIds.has(node.id);
-            return !node.parentId;
-        });
-        if (candidates.length < 2) {
-            message.info(hasSelection ? translate("canvasPage.nodeOps.selectTwoArrangeable") : translate("canvasPage.nodeOps.canvasNeedsTwo"));
+        // 左下「整理」始终整理全画布：只取没有 parentId 的顶层节点，与当前选区无关。
+        if (arrangePreviewRef.current || (canAutoArrange && !canAutoArrange())) return;
+        const sourceNodes = nodesRef.current;
+        const sourceById = new Map(sourceNodes.map((node) => [node.id, node]));
+        const candidates = sourceNodes.filter((node) => !node.parentId && !node.metadata?.batchRootId && !node.metadata?.locked && !isHiddenBatchChild(node, sourceNodes));
+        if (candidates.length <= 1) {
+            message.info(translate("canvasPage.nodeOps.canvasNeedsTwo"));
             return;
         }
+        const instance = projectIdRef.current;
+        // 只把可整理的顶层根交给分层求解；父链后代与批次子项由纯函数按根位移一起带出。
+        const candidateIds = new Set(candidates.map((node) => node.id));
+        const graphNodes: ArrangementGraphRect[] = [];
+        for (const node of sourceNodes) {
+            const batchRootId = node.metadata?.batchRootId;
+            const attachedToCandidate = !node.parentId && batchRootId && candidateIds.has(batchRootId);
+            const isVisibleDescendant = Boolean(node.parentId) && !isHiddenBatchChild(node, sourceNodes);
+            if (!candidateIds.has(node.id) && !attachedToCandidate && !isVisibleDescendant) continue;
+            graphNodes.push({ id: node.id, parentId: node.parentId, batchRootId, position: node.position, width: node.width, height: node.height });
+        }
+        const positions = arrangeCanvasGraphWithChildren(
+            graphNodes,
+            connectionsRef.current.map((connection) => ({ source: connection.fromNodeId, target: connection.toNodeId })),
+        );
+        if (!positions.size) return;
+        // O(n)：一次遍历收集旧位置并生成新位置，子项与根节点使用同一个位移。
+        const previousPositions = new Map<string, Position>();
+        for (const node of sourceNodes) {
+            const next = positions.get(node.id);
+            if (!next || (next.x === node.position.x && next.y === node.position.y)) continue;
+            previousPositions.set(node.id, { ...node.position });
+        }
+        if (!previousPositions.size) return;
+        const nextNodes = sourceNodes.map((node) => {
+            const position = positions.get(node.id);
+            return position && previousPositions.has(node.id) ? { ...node, position: { ...position } } : node;
+        });
+        // 先落旧坐标的历史快照，再更新位置；确认条只保留临时记录，不改历史。
+        commitArrangeSnapshot?.();
+        commitNodes(nextNodes);
+        arrangePreviewRef.current = { projectId: instance, previousPositions };
+        setHasArrangePreview(true);
+        cancelArrangeFrame();
+        const frame = requestAnimationFrame(() => {
+            if (arrangeFrameRef.current === frame) arrangeFrameRef.current = null;
+            if (projectIdRef.current !== instance) return;
+            requestArrangeViewport?.(nextNodes);
+        });
+        arrangeFrameRef.current = frame;
+    }, [canAutoArrange, cancelArrangeFrame, commitArrangeSnapshot, commitNodes, connectionsRef, message, nodesRef, requestArrangeViewport]);
 
-        const positions = layoutCanvasAuto(candidates, connectionsRef.current);
-        commitNodes(currentNodes.map((node) => (positions.has(node.id) ? { ...node, position: positions.get(node.id)! } : node)));
-        message.success(hasSelection ? "已按媒体分类整理选中节点" : "已按媒体分类整理画布");
-    }, [commitNodes, connectionsRef, message, nodesRef, selectedNodeIdsRef]);
+    /** 确认条的「保留」、Escape 与 close-press：只丢弃临时还原记录。 */
+    const keepArrangePreview = useCallback(() => {
+        clearArrangePreview();
+    }, [clearArrangePreview]);
+
+    /** 确认条的「还原」：回写整理前的坐标，落快照并重新取景。 */
+    const restoreArrangePreview = useCallback(() => {
+        const preview = arrangePreviewRef.current;
+        arrangePreviewRef.current = null;
+        setHasArrangePreview(false);
+        if (!preview || preview.projectId !== projectIdRef.current) return;
+        const currentNodes = nodesRef.current;
+        let changed = false;
+        const restoredNodes = currentNodes.map((node) => {
+            const previous = preview.previousPositions.get(node.id);
+            if (!previous || (node.position.x === previous.x && node.position.y === previous.y)) return node;
+            changed = true;
+            return { ...node, position: { ...previous } };
+        });
+        if (!changed) return;
+        commitArrangeSnapshot?.();
+        commitNodes(restoredNodes);
+        cancelArrangeFrame();
+        const instance = projectIdRef.current;
+        const frame = requestAnimationFrame(() => {
+            if (arrangeFrameRef.current === frame) arrangeFrameRef.current = null;
+            if (projectIdRef.current !== instance) return;
+            requestArrangeViewport?.(restoredNodes);
+        });
+        arrangeFrameRef.current = frame;
+    }, [cancelArrangeFrame, commitArrangeSnapshot, commitNodes, nodesRef, requestArrangeViewport]);
 
     const spreadSelectedNodes = useCallback(() => {
         const currentNodes = nodesRef.current;
@@ -431,19 +549,24 @@ export function useCanvasNodeOperations({
         [commitConnections, commitNodes, connectionsRef, nodesRef, onNodesDeleted, selectNodes],
     );
 
-    const deleteConnection = useCallback(
-        (connectionId: string) => {
+    const deleteConnections = useCallback(
+        (ids: ReadonlySet<string>) => {
+            if (!ids.size) return;
             const previousNodes = nodesRef.current;
             const previousConnections = connectionsRef.current;
-            const nextConnections = previousConnections.filter((item) => item.id !== connectionId);
-            const nextNodes = applyCanvasConnectionPromptSync(previousNodes, previousConnections, previousNodes, nextConnections);
-            if (nextNodes !== previousNodes) commitNodes(nextNodes);
-            commitConnections(nextConnections);
-            setSelectedConnectionId((current) => (current === connectionId ? null : current));
-            setContextMenu((current) => (current?.type === "connection" && current.connectionId === connectionId ? null : current));
+            const nextConnections = previousConnections.filter((item) => !ids.has(item.id));
+            // 一次删除只重算一次引用，避免中间结果反复改写同一个提示词。
+            if (nextConnections.length !== previousConnections.length) {
+                const nextNodes = applyCanvasConnectionPromptSync(previousNodes, previousConnections, previousNodes, nextConnections);
+                if (nextNodes !== previousNodes) commitNodes(nextNodes);
+                commitConnections(nextConnections);
+            }
+            setSelectedConnectionId((current) => (current !== null && ids.has(current) ? null : current));
+            setContextMenu((current) => (current?.type === "connection" && ids.has(current.connectionId) ? null : current));
         },
         [commitConnections, commitNodes, connectionsRef, nodesRef, setContextMenu, setSelectedConnectionId],
     );
+    const deleteConnection = useCallback((id: string) => deleteConnections(new Set([id])), [deleteConnections]);
 
     const duplicateNode = useCallback(
         (nodeId: string, duplicateMode: "variant" | "copy" | "linked-copy" = "variant") => {
@@ -624,25 +747,46 @@ export function useCanvasNodeOperations({
                 // 大型媒体节点可能超过浏览器存储配额，当前页面内仍可正常粘贴。
             }
             setHasCopiedNodes(true);
+            // 纯文本写品牌提示句（粘到文本框不暴露内部标记），节点标记走自定义格式与 text/html 注释。
             // 写入完成前或写入失败时优先内部节点，避免快速粘贴读到系统残留图片。
-            const marker = `${CANVAS_NODES_CLIPBOARD_PREFIX}${Date.now()}:${copiedNodes.length}`;
+            const marker = canvasNodesClipboardMarker(copiedNodes.length);
+            const plainText = canvasNodesClipboardPlainText(useAppearanceStore.getState().appearance.brandName);
             const sequence = markerWriteSequenceRef.current + 1;
             markerWriteSequenceRef.current = sequence;
             markerWritePendingRef.current = true;
             preferCopiedNodesRef.current = true;
-            try {
-                internalMarkerWriteRef.current = true;
-                copyToClipboard(marker, { format: "text/plain" });
-                internalMarkerWriteRef.current = false;
+            const finishWrite = () => {
                 if (markerWriteSequenceRef.current !== sequence) return;
                 markerWritePendingRef.current = false;
                 preferCopiedNodesRef.current = true;
-            } catch {
-                internalMarkerWriteRef.current = false;
-                if (markerWriteSequenceRef.current !== sequence) return;
-                markerWritePendingRef.current = false;
-                preferCopiedNodesRef.current = true;
-            }
+            };
+            void (async () => {
+                try {
+                    if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+                        await navigator.clipboard.write([
+                            new ClipboardItem({
+                                "text/plain": new Blob([plainText], { type: "text/plain" }),
+                                "text/html": new Blob([canvasNodesClipboardHtml(marker, plainText)], { type: "text/html" }),
+                                [CANVAS_NODES_CLIPBOARD_CUSTOM_TYPE]: new Blob([marker], { type: CANVAS_NODES_CLIPBOARD_CUSTOM_TYPE }),
+                            }),
+                        ]);
+                    } else {
+                        internalMarkerWriteRef.current = true;
+                        copyToClipboard(plainText, { format: "text/plain" });
+                        internalMarkerWriteRef.current = false;
+                    }
+                } catch {
+                    try {
+                        internalMarkerWriteRef.current = true;
+                        copyToClipboard(plainText, { format: "text/plain" });
+                    } catch {
+                        // 剪贴板不可用时当前页面内仍可粘贴。
+                    } finally {
+                        internalMarkerWriteRef.current = false;
+                    }
+                }
+                finishWrite();
+            })();
         },
         [connectionsRef, nodesRef],
     );
@@ -655,18 +799,29 @@ export function useCanvasNodeOperations({
         (position?: Position) => {
             const clipboard = clipboardRef.current;
             if (!clipboard?.nodes.length) return false;
-            const center = position || getCanvasCenter();
-            const bounds = clipboard.nodes.reduce(
-                (current, node) => ({
-                    left: Math.min(current.left, node.position.x),
-                    top: Math.min(current.top, node.position.y),
-                    right: Math.max(current.right, node.position.x + node.width),
-                    bottom: Math.max(current.bottom, node.position.y + node.height),
-                }),
-                { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity },
-            );
-            const dx = center.x - (bounds.left + bounds.right) / 2;
-            const dy = center.y - (bounds.top + bounds.bottom) / 2;
+            // 有明确落点（右键菜单处）或鼠标在画布上时，整组左上角落在该处，
+            // 与已有节点重叠则就近找空位（右→下→右下…）；否则回退原行为：整组中心对齐画布中心。
+            const anchor = position || getPasteAnchor?.() || null;
+            let dx: number;
+            let dy: number;
+            if (anchor) {
+                const offset = resolveCanvasPasteOffset(clipboard.nodes, nodesRef.current, anchor);
+                dx = offset.x;
+                dy = offset.y;
+            } else {
+                const center = getCanvasCenter();
+                const bounds = clipboard.nodes.reduce(
+                    (current, node) => ({
+                        left: Math.min(current.left, node.position.x),
+                        top: Math.min(current.top, node.position.y),
+                        right: Math.max(current.right, node.position.x + node.width),
+                        bottom: Math.max(current.bottom, node.position.y + node.height),
+                    }),
+                    { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity },
+                );
+                dx = center.x - (bounds.left + bounds.right) / 2;
+                dy = center.y - (bounds.top + bounds.bottom) / 2;
+            }
             const idMap = new Map(clipboard.nodes.map((node, index) => [node.id, `${node.type}-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`]));
             const copiedSourceIds = new Set(clipboard.nodes.map((node) => node.id));
             const reservedTitles = new Set(nodesRef.current.map((node) => node.title));
@@ -713,22 +868,31 @@ export function useCanvasNodeOperations({
                     const sourceNode = sourceByTargetId.get(targetNode.id);
                     if (sourceNode) cloneDrawingForNode(sourceNode, targetNode, translate("canvasPage.nodeOps.drawingPasteFailed"));
                 });
-            const topLevelIds = new Set(nextNodes.filter((node) => !node.parentId).map((node) => node.id));
-            selectNodes(topLevelIds);
+            // 粘贴反馈：新节点自动选中并高亮闪一下，提示「已粘贴」，不自动打开编辑窗口；
+            // 单个节点（含文本）保持原有参数面板行为，整组只提示+高亮整组。
+            const feedback = resolveCanvasPasteFeedback(nextNodes);
+            selectNodes(new Set(feedback.highlightIds));
             setContextMenu(null);
-            const primaryNode = nextNodes.find((node) => !node.parentId);
-            setDialogNodeId(primaryNode && !isFrameNode(primaryNode) && primaryNode.type !== CanvasNodeType.Drawing && primaryNode.type !== CanvasNodeType.Script ? primaryNode.id : null);
+            if (nextNodes.length === 1) {
+                const primaryNode = nextNodes[0];
+                setDialogNodeId(!primaryNode.parentId && !isFrameNode(primaryNode) && primaryNode.type !== CanvasNodeType.Drawing && primaryNode.type !== CanvasNodeType.Script ? primaryNode.id : null);
+            } else {
+                setDialogNodeId(null);
+            }
+            pulseCanvasNodes(feedback.highlightIds);
+            message.success(feedback.toast);
             return true;
         },
-        [cloneDrawingForNode, commitConnections, commitNodes, connectionsRef, getCanvasCenter, nodesRef, selectNodes, setContextMenu, setDialogNodeId],
+        [cloneDrawingForNode, commitConnections, commitNodes, connectionsRef, getCanvasCenter, getPasteAnchor, message, nodesRef, selectNodes, setContextMenu, setDialogNodeId],
     );
 
     const restoreCopiedNodesFromText = useCallback((value: string) => {
-        const isMarker = value.startsWith(CANVAS_NODES_CLIPBOARD_PREFIX);
-        const isLegacyJSON = value.startsWith(CANVAS_NODES_JSON_CLIPBOARD_PREFIX);
+        const marker = extractCanvasNodesMarker({ custom: value, html: value, plain: value }) || value;
+        const isMarker = marker.startsWith(CANVAS_NODES_CLIPBOARD_PREFIX);
+        const isLegacyJSON = marker.startsWith(CANVAS_NODES_JSON_CLIPBOARD_PREFIX);
         if (!isMarker && !isLegacyJSON) return false;
         try {
-            const serialized = isLegacyJSON ? value.slice(CANVAS_NODES_JSON_CLIPBOARD_PREFIX.length) : sessionStorage.getItem(CANVAS_NODES_CLIPBOARD_STORAGE_KEY);
+            const serialized = isLegacyJSON ? marker.slice(CANVAS_NODES_JSON_CLIPBOARD_PREFIX.length) : sessionStorage.getItem(CANVAS_NODES_CLIPBOARD_STORAGE_KEY);
             if (!serialized) return false;
             const parsed = JSON.parse(serialized) as Partial<CanvasClipboard>;
             if (!parsed.nodes?.length) return false;
@@ -745,6 +909,9 @@ export function useCanvasNodeOperations({
     return {
         alignSelectedNodes,
         autoArrangeCanvasNodes,
+        hasArrangePreview,
+        keepArrangePreview,
+        restoreArrangePreview,
         arrangeSelectedNodes,
         spreadSelectedNodes,
         copyNodesToClipboard,
@@ -755,6 +922,7 @@ export function useCanvasNodeOperations({
         createReferenceGroup,
         createStoryboardGroup,
         deleteConnection,
+        deleteConnections,
         deleteNodes,
         duplicateNode,
         hasCopiedNodes,

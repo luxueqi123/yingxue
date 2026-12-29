@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"infinite-canvas/backend/internal/prompts"
 	"strings"
 )
 
@@ -123,7 +124,7 @@ func parseStoryboardPlanForInput(raw string, input agentStoryboardInput, options
 	if err != nil || !input.ImportedStoryboard {
 		return plan, err
 	}
-	text, err := extractJSONText(raw)
+	text, err := prompts.ExtractJSONText(raw)
 	if err != nil {
 		return plan, err
 	}

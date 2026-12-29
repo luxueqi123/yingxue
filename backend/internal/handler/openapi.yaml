@@ -56,6 +56,28 @@ tags:
   - name: discover
     description: 发现广场公开浏览、点赞、模板复刻与管理员上架管理
 paths:
+  /user-data/appearance:
+    parameters:
+      - { $ref: '#/components/parameters/ExpectedHistoryUser' }
+    get:
+      tags: [resources]
+      summary: 读取当前账号的日夜背景与助手选择
+      responses:
+        '200': { description: 'data 为 UserAppearance，未自定义的背景字段为空字符串，助手选择可省略' }
+        '401': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [resources]
+      summary: 保存个人外观，返回当前账号更新后的完整选择
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserAppearancePatch' }
+      responses:
+        '200': { $ref: '#/components/responses/Envelope' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /admin/settings/database-backup:
     get:
       tags: [admin]
@@ -380,6 +402,14 @@ paths:
   /teams/{teamId}:
     parameters: [{ $ref: '#/components/parameters/TeamID' }]
     get: { tags: [teams], summary: 获取自己有权访问的团队, responses: { '200': { description: 团队摘要 } } }
+    delete: { tags: [teams], summary: 所有者解散公司、独立团队或小组（软删除，级联解散下属小组并退回可用积分）, responses: { '200': { description: data 含 deleted、disbandedTeamIds 和 refundedMicrocredits }, '403': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } } }
+  /teams/{teamId}/transfer-ownership:
+    parameters: [{ $ref: '#/components/parameters/TeamID' }]
+    post:
+      tags: [teams]
+      summary: 公司或独立团队所有者将所有权转让给其他活跃普通成员（同步转移下属小组所有权，原所有者降为普通成员）
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [membershipId], properties: { membershipId: { type: string, minLength: 1, maxLength: 36 } } } } } }
+      responses: { '200': { description: data 为原所有者降级后的团队摘要 }, '403': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } }
   /teams/{teamId}/members:
     parameters: [{ $ref: '#/components/parameters/TeamID' }]
     get: { tags: [teams], summary: 读取团队成员的公开标识与角色, responses: { '200': { description: 活跃成员清单 } } }
@@ -3292,9 +3322,50 @@ paths:
                                   description:
                                     type: string
                                     maxLength: 500
-                                    default: ''
-        '401':
-          $ref: '#/components/responses/Error'
+                                    default: ""
+                                  availability:
+                                    type: object
+                                    description: |
+                                      该渠道模型最近 10 次已记录的 request_kind=create 调用结果，窗口沿用目录的 7 个 UTC 自然日；不代表最终生成任务成功率，也不改变 available 的当前路由结论。
+                                      recentResults 为兼容字段（左旧右新）；recentRuns 额外携带 seq，客户端应将当前分组真实成员去重后按 seq 合并，取全组最新 10 条。
+                                      seq 是同一响应快照内跨渠道模型单调递增的序号，同一时间戳由服务端按内部日志 ID 确定性打破平局；不返回用户、日志 ID、请求内容或密钥。
+                                    properties:
+                                      rate24h:
+                                        type: number
+                                        nullable: true
+                                      sampleCount24h:
+                                        type: integer
+                                      trend7d:
+                                        type: array
+                                        items:
+                                          type: object
+                                      recentResults:
+                                        type: array
+                                        items:
+                                          type: boolean
+                                      recentRuns:
+                                        type: array
+                                        items:
+                                          type: object
+                                          required: [success, seq]
+                                          properties:
+                                            success:
+                                              type: boolean
+                                            seq:
+                                              type: integer
+                                              format: int64
+                                      dataState:
+                                        type: string
+                                        enum: [ready, insufficient, no_data]
+                                      computedAt:
+                                        type: string
+                                        format: date-time
+                                      dataThrough:
+                                        type: string
+                                        format: date-time
+                                        nullable: true
+        "401":
+          $ref: "#/components/responses/Error"
   /model-catalog/quote:
     post:
       tags:
@@ -3681,7 +3752,7 @@ paths:
     get:
       tags: [meta]
       summary: 登录用户读取功能开放状态
-      responses: { '200': { description: data.features 包括布尔值 teamsEnabled（默认 false）和 creditsEnabled } }
+      responses: { '200': { description: data.features 包括布尔值 teamsEnabled（默认 false）、localBridgeEnabled（默认 false）和 creditsEnabled } }
   /admin/settings/features:
     get:
       tags: [admin]
@@ -3690,8 +3761,195 @@ paths:
     patch:
       tags: [admin]
       summary: 管理员修改功能开关并记录审计，未提交的字段保持原值
-      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { teamsEnabled: { type: boolean, default: false }, creditsEnabled: { type: boolean }, welcomeEnabled: { type: boolean }, homeHallMode: { type: string, enum: [inspirations, discover, both], default: inspirations } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { teamsEnabled: { type: boolean, default: false }, localBridgeEnabled: { type: boolean, default: false }, creditsEnabled: { type: boolean }, welcomeEnabled: { type: boolean }, homeHallMode: { type: string, enum: [inspirations, discover, both], default: inspirations } } } } } }
       responses: { '200': { description: data.features 为保存后的完整设置，homeHallMode 为 inspirations、discover 或 both }, '403': { $ref: '#/components/responses/Error' } }
+  /bridge/download/skill.md:
+    get:
+      tags: [bridge]
+      security: []
+      summary: 下载供本地 Agent 使用的 yingce-bridge SKILL.md 教程文档
+      responses: { '200': { description: text/markdown } }
+  /bridge/releases/latest:
+    get:
+      tags: [bridge]
+      summary: 读取 yingce-bridge 最新客户端安装包与校验清单（需 localBridgeEnabled）
+      responses: { '200': { $ref: '#/components/responses/Envelope' }, '403': { $ref: '#/components/responses/Error' } }
+  /bridge/device-authorizations:
+    post:
+      tags: [bridge]
+      security: []
+      summary: 设备端创建短期配对会话（RFC 8628 风格，按 IP 限流）
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/device-authorizations/preview:
+    get:
+      tags: [bridge]
+      summary: 已登录用户预览待确认配对设备信息与 Ed25519 指纹
+      parameters: [{ in: query, name: code, required: true, schema: { type: string } }]
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/device-authorizations/approve:
+    post:
+      tags: [bridge]
+      summary: 已登录用户批准或拒绝绑定设备
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/device-authorizations/token:
+    post:
+      tags: [bridge]
+      security: []
+      summary: 设备端以 Ed25519 签名兑换一次性设备凭证
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/device-tokens/refresh:
+    post:
+      tags: [bridge]
+      security: []
+      summary: 设备端轮换短期访问凭证（检测到复用立即撤销设备）
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/devices:
+    get:
+      tags: [bridge]
+      summary: 列出当前账号绑定的本地设备与脱敏能力摘要
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/devices/{id}:
+    get:
+      tags: [bridge]
+      summary: 获取单台绑定设备详情
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+    patch:
+      tags: [bridge]
+      summary: 重命名设备或暂停/恢复接单
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+    delete:
+      tags: [bridge]
+      summary: 撤销设备并立即断开 WSS 连接
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/jobs:
+    get:
+      tags: [bridge]
+      summary: 列出当前账号的本地执行任务
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+    post:
+      tags: [bridge]
+      summary: 向指定在线设备派发结构化任务（probe/MCP/受控Shell/预设）
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/jobs/{id}:
+    get:
+      tags: [bridge]
+      summary: 读取任务四维状态与截断日志尾部
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/jobs/{id}/events:
+    get:
+      tags: [bridge]
+      summary: 按递增游标分页读取任务审计事件
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: query, name: after, schema: { type: integer, minimum: 0 } }
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/jobs/{id}/cancel:
+    post:
+      tags: [bridge]
+      summary: 持久保存取消意图并向设备下发定向取消
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/jobs/{id}/reconcile:
+    post:
+      tags: [bridge]
+      summary: 人工核对 outcome_unknown 或 reconciling 状态任务
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/artifacts:
+    get:
+      tags: [bridge]
+      summary: 列出当前账号的跨设备产物中转记录
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/artifacts/upload-intent:
+    post:
+      tags: [bridge]
+      summary: 为设备创建短期产物上传槽位
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/artifacts/{id}/download:
+    get:
+      tags: [bridge]
+      summary: 当前账号下载跨设备产物
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Artifact binary } }
+  /bridge/artifacts/{id}/grant-download:
+    post:
+      tags: [bridge]
+      summary: 为目标设备签发短期产物下载 URL
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/artifacts/{id}:
+    delete:
+      tags: [bridge]
+      summary: 删除当前账号的跨设备产物及文件
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/v1/artifacts/{id}/upload:
+    put:
+      tags: [bridge]
+      security: []
+      summary: 设备端使用短期 upload token 流式上传产物（校验 SHA-256）
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/v1/artifacts/{id}/download:
+    get:
+      tags: [bridge]
+      security: []
+      summary: 目标设备使用 HMAC 签名短期 URL 下载产物
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { description: Artifact binary } }
+  /bridge/session-grants:
+    get:
+      tags: [bridge]
+      summary: 列出当前账号的会话批授权令牌
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+    post:
+      tags: [bridge]
+      summary: 创建剧目/会话级跨设备批授权令牌
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/session-grants/{id}:
+    delete:
+      tags: [bridge]
+      summary: 撤销会话批授权令牌
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/v1/connect:
+    get:
+      tags: [bridge]
+      security: []
+      summary: 设备端 Ed25519 签名的出站 WSS 控制通道
+      responses: { '101': { description: WebSocket Upgrade } }
+  /bridge/v1/mcp/canvases:
+    get:
+      tags: [bridge]
+      summary: 双向 MCP 代理：使用设备凭证列出当前账号画布摘要
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/v1/mcp/canvases/{id}:
+    get:
+      tags: [bridge]
+      summary: 双向 MCP 代理：读取指定画布摘要与 revision
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/v1/mcp/canvases/{id}/ops:
+    post:
+      tags: [bridge]
+      summary: 双向 MCP 代理：带 revision 乐观锁批量修改画布
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/v1/mcp/assets:
+    get:
+      tags: [bridge]
+      summary: 双向 MCP 代理：列出当前账号素材元数据摘要
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
+  /bridge/v1/mcp/tasks/{id}:
+    get:
+      tags: [bridge]
+      summary: 双向 MCP 代理：查询在线任务状态
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { '200': { $ref: '#/components/responses/Envelope' } }
   /public/home-hall:
     get:
       tags: [meta]
@@ -6253,21 +6511,21 @@ paths:
       - auth
       security: []
       summary: 登录并设置会话 Cookie
+      description: "每次主动密码登录都必须提交布尔值 acceptedTerms: true；缺省、false、null 或非布尔类型在创建会话前返回 400。"
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required:
-              - username
-              - password
+              required: [username, password, acceptedTerms]
               properties:
                 username:
                   type: string
                   description: 账号、已验证手机号（支持 +86）或邮箱
                 password:
                   type: string
+                acceptedTerms: { type: boolean, description: 必须为 true；缺省、false、null 或非布尔类型均拒绝登录 }
                 autoRegister:
                   type: boolean
                   description: 一体表单提交；账号不存在且允许注册时返回 404 account_not_registered
@@ -6413,7 +6671,7 @@ paths:
       tags: [auth]
       security: []
       summary: 使用短信或邮箱验证码登录
-      description: 验证当前人机验证证明后，原子消费验证码票据并创建登录会话；不得重用发送验证码时的证明。
+      description: "验证当前人机验证证明后，原子消费验证码票据并创建登录会话；不得重用发送验证码时的证明。每次主动验证码登录同样必须提交 acceptedTerms: true。"
       requestBody:
         required: true
         content:
@@ -6422,11 +6680,12 @@ paths:
               allOf:
                 - { $ref: "#/components/schemas/CaptchaProof" }
                 - type: object
-                  required: [ticket]
+                  required: [ticket, acceptedTerms]
                   properties:
                     ticket: { type: string }
                     emailCode: { type: string }
                     smsCode: { type: string }
+                    acceptedTerms: { type: boolean, description: 必须为 true；缺省、false、null 或非布尔类型均拒绝登录 }
       responses:
         "200": { $ref: "#/components/responses/Envelope" }
         "400": { $ref: "#/components/responses/Error" }
@@ -6504,9 +6763,10 @@ paths:
       tags: [auth]
       security: []
       summary: 发起微信网站应用登录
+      description: 主动登录（新账号和已绑定账号）要求 acceptedTerms=true；标志写入服务端一次性 state，回调不从 query 读取。绑定与重新核验入口不接受该要求。
       parameters:
         - { name: next, in: query, schema: { type: string } }
-        - { name: acceptedTerms, in: query, schema: { type: boolean } }
+        - { name: acceptedTerms, in: query, schema: { type: boolean, description: 主动登录必须为 true；绑定与重新核验忽略 } }
       responses:
         "302": { description: 写入十分钟有效的 Secure HttpOnly 状态 Cookie，跳转微信官方授权页 }
         "403": { $ref: "#/components/responses/Error" }
@@ -6516,7 +6776,7 @@ paths:
       tags: [auth]
       security: []
       summary: 处理微信授权回调
-      description: 同时验证浏览器 Cookie 与一次性 state；已有身份登录，新身份进入注册补全。绑定和重新核验检查原账号与原会话。Token 不进入浏览器或重定向 URL。
+      description: 同时验证浏览器 Cookie 与一次性 state；已有身份登录和新身份注册补全都要求发起授权时的 state 已记录同意。绑定和重新核验检查原账号与原会话，不要求协议字段。Token 不进入浏览器或重定向 URL。
       parameters:
         - { name: state, in: query, required: true, schema: { type: string } }
         - { name: code, in: query, required: true, schema: { type: string } }
@@ -6591,9 +6851,10 @@ paths:
       tags: [auth]
       security: []
       summary: 发起 OIDC 登录
+      description: 主动登录（新账号和已绑定账号）要求 acceptedTerms=true；标志保存在一次性 OAuth state，回调不从 query 读取。
       parameters:
         - { name: next, in: query, schema: { type: string } }
-        - { name: acceptedTerms, in: query, schema: { type: boolean } }
+        - { name: acceptedTerms, in: query, schema: { type: boolean, description: 主动登录必须为 true } }
       responses:
         '302':
           description: 设置一次性状态 Cookie 并重定向到 OIDC 提供方
@@ -6665,7 +6926,7 @@ paths:
       tags:
       - resources
       summary: 批量签发当前用户资源访问描述
-      description: 每项独立返回访问描述或错误。请求 thumbnail 时按 actualVariant 区分缩略图和原件，thumbnail_processing 或 thumbnail_queue_full 表示可在 refreshAt 后复查。
+      description: 每项独立返回访问描述或错误。请求 thumbnail 时按 actualVariant 区分缩略图和原件，thumbnail_processing 或 thumbnail_queue_full 表示可在 refreshAt 后复查。access.originalWidth/originalHeight 是原图持久化的可信宽高，无论 requestedVariant 是 original 还是 thumbnail 都表示原图尺寸；图片尺寸未知时省略，客户端不能用缩略图的 naturalWidth/naturalHeight 或默认值写入原图尺寸。
       requestBody:
         required: true
         content:
@@ -6697,12 +6958,12 @@ paths:
                     - playback
                     default: original
       responses:
-        '200':
-          $ref: '#/components/responses/Envelope'
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
+        "200":
+          $ref: "#/components/responses/ResourceAccessList"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
   /resources/{id}/file:
     servers: *workspaceContentServers
     get:
@@ -6757,6 +7018,93 @@ paths:
         '401': {description: 需要登录}
         '403': {description: 工作台功能关闭}
         '404': {description: 工具类型不符、未发布或不支持内容工具箱}
+  /public/media-parse:
+    get:
+      tags: [workbench]
+      security: []
+      summary: 素材解析开关、首页入口、实际单价与可见平台
+      responses:
+        '200': { description: 'data 包含 enabled、home、priceMicrocredits、platforms，不返回连接配置。Cache-Control 为 no-store' }
+        '500': { $ref: '#/components/responses/Error' }
+  /workbench/media-parse:
+    post:
+      tags: [workbench]
+      summary: 登录后按次解析公开分享链接
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, submission, priceMicrocredits]
+              properties:
+                text: { type: string, maxLength: 2048, description: 包含单条分享链接的文案 }
+                submission: { type: string, pattern: '^[a-zA-Z0-9_-]{16,64}$', description: 每次用户主动提交生成的新标识 }
+                priceMicrocredits: { type: integer, format: int64, minimum: 0, description: 用户确认的单价 }
+      responses:
+        '200': { description: 'data 含 platform、title、description、author、authorId、items、可选 subtitles、preview 和 chargedMicrocredits。items 包含 kind、url、可选 liveUrl。直链仅返回给当前请求。' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '402': { description: 通用积分不足 }
+        '403': { description: 工具或平台未开放 }
+        '409': { description: 单价变更或请求标识已受理 }
+        '429': { description: 超过使用限制 }
+        '502': { description: 解析失败，未扣积分 }
+        '503': { $ref: '#/components/responses/Error' }
+  /admin/workbench/media-parse:
+    get:
+      tags: [workbench, admin]
+      summary: 管理员读取素材解析配置和全部平台
+      responses:
+        '200': { description: 'data 包含 settings、platforms、hasKey、creditsEnabled，不回传密钥' }
+        '403': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [workbench, admin]
+      summary: 完整保存服务地址、单价、限额、平台和密钥
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [settings]
+              properties:
+                settings: { type: object, description: 对应 GET 返回的 settings，含全部平台规则 }
+                apiKey: { type: string, writeOnly: true, description: 留空保留原密钥 }
+                clearKey: { type: boolean, description: 清除原密钥 }
+      responses:
+        '200': { description: 已保存 }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /admin/workbench/media-parse/test:
+    post:
+      tags: [workbench, admin]
+      summary: 访问解析服务的健康检查，不发送密钥
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint]
+              properties:
+                endpoint: { type: string, format: uri }
+      responses:
+        '200': { description: 健康检查通过 }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /admin/workbench/media-parse/logs:
+    get:
+      tags: [workbench, admin]
+      summary: 管理员查询今日全站统计及解析明细
+      parameters:
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: user, schema: { type: string } }
+        - { in: query, name: platform, schema: { type: string } }
+        - { in: query, name: status, schema: { type: string, enum: [pending, success, failed] } }
+      responses:
+        '200': { description: 'data 包含 today、succeeded、credits、total、items，每页 20 条' }
+        '403': { $ref: '#/components/responses/Error' }
   /workbench/tools:
     get:
       tags:
@@ -6967,10 +7315,82 @@ paths:
           - image
           - video
       responses:
-        '200':
-          $ref: '#/components/responses/Envelope'
-        '403':
-          $ref: '#/components/responses/Error'
+        "200":
+          $ref: "#/components/responses/Envelope"
+        "403":
+          $ref: "#/components/responses/Error"
+  /voice-profiles/library:
+    get:
+      tags: [models]
+      summary: 获取个人音色、系统音色和当前渠道的创建能力与单价
+      description: 使用 logicalModelId 或 channelId 与 model 组合。不支持音色管理时不返回 targetId。
+      parameters:
+        - { in: query, name: logicalModelId, schema: { type: string } }
+        - { in: query, name: channelId, schema: { type: string } }
+        - { in: query, name: model, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Envelope' }
+        '400': { $ref: '#/components/responses/Error' }
+  /voice-profiles/sync:
+    post:
+      tags: [models]
+      summary: 核对本人已有音色的激活状态并返回最新音色库
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VoiceTarget' }
+      responses:
+        '200': { $ref: '#/components/responses/Envelope' }
+        '400': { $ref: '#/components/responses/Error' }
+  /voice-profiles/rates:
+    put:
+      tags: [models]
+      summary: 管理员设置渠道模型的音色创建价格，单位为微积分
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/VoiceTarget' }
+                - type: object
+                  required: [rates]
+                  properties:
+                    rates:
+                      type: object
+                      properties:
+                        design: { type: integer, format: int64, minimum: 0, nullable: true }
+                        clone: { type: integer, format: int64, minimum: 0, nullable: true }
+      responses:
+        '200': { $ref: '#/components/responses/Envelope' }
+        '403': { $ref: '#/components/responses/Error' }
+  /voice-profiles/operations:
+    post:
+      tags: [models, tasks]
+      summary: 提交设计或克隆，返回 data.taskId
+      description: design 要求 description。clone 要求本人音频 resourceId 和 consent 为 true。通过任务接口查询结果 voiceProfileId 与可选 previewError。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/VoiceTarget' }
+                - type: object
+                  required: [submissionId, action, name, previewText, maxChargeMicrocredits]
+                  properties:
+                    submissionId: { type: string, minLength: 16, maxLength: 100 }
+                    action: { type: string, enum: [clone, design] }
+                    name: { type: string, maxLength: 160 }
+                    previewText: { type: string }
+                    maxChargeMicrocredits: { type: integer, format: int64, minimum: 0 }
+                    description: { type: string }
+                    resourceId: { type: string }
+                    consent: { type: boolean }
+      responses:
+        '200': { $ref: '#/components/responses/Envelope' }
+        '400': { $ref: '#/components/responses/Error' }
   /tasks:
     servers: *workspaceContentServers
     get:
@@ -7734,6 +8154,97 @@ paths:
         '400': { description: 价格、赠分或权益无效 }
         '403': { description: 需要管理员权限 }
         '409': { description: 当前版本已变化，刷新后重试 }
+  /admin/storage/s3-migration/candidates:
+    get:
+      tags: [admin]
+      summary: 扫描历史平台 S3 资源绑定
+      description: |
+        仅管理员，只读。目标固定为当前启用且通过连接测试的平台 S3 位置，按 object ID 升序游标分页。
+        不读取或请求旧桶，不列举目标桶，不接受 Endpoint、Bucket、AccessKey 或 ObjectKey 参数。
+        每项返回 eligible 与跳过原因；totals 统计全部待迁移物理对象、就绪资源与字节数。
+        响应不返回 Endpoint、Bucket、ObjectKey 或任何访问凭据。
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: 上一次响应返回的 nextCursor（64 位十六进制对象 ID）
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        "200":
+          description: 成功信封 data 为 AdminS3MigrationScanPage
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/AdminS3MigrationScanPage" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /admin/storage/s3-migration/verify:
+    post:
+      tags: [admin]
+      summary: 只读验证历史 S3 对象在当前目标桶中存在
+      description: |
+        仅管理员。对当前页候选逐个 GET 精确对象键并关闭响应正文；不列举桶、不下载完整内容、不写数据库。
+        有受信任来源 SHA-256 且目标返回 x-amz-checksum-sha256 时严格比较；否则只确认可读且大小一致，
+        标记 verification=size_only、contentVerified=false、requiresConfirmation=true，不能宣称内容校验通过。
+        ETag 和对象自定义元数据不会被当作 SHA-256。404、403、超时和其他不可用分别返回稳定结果。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminS3MigrationVerifyRequest" }
+      responses:
+        "200":
+          description: 成功信封 data 为 AdminS3MigrationVerifyPage；needsConfirmation 列出仅大小一致的 object ID；响应不返回 Endpoint、Bucket、ObjectKey 或凭据
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/AdminS3MigrationVerifyPage" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /admin/storage/s3-migration/switch:
+    post:
+      tags: [admin]
+      summary: 切换历史 S3 对象的平台绑定
+      description: |
+        仅管理员。不复制、不覆盖、不删除对象，只把已复制到当前平台 S3 的物理对象绑定切到目标位置。
+        每个对象重新验证后，在独立短事务内 CAS 来源快照与目标位置，再同步更新共享该 object_id 的全部资源。
+        size_only 默认跳过并列入 needsConfirmation；confirmSizeOnly=true 才允许切换且内容未验证。
+        目标位置在探测期间变化时返回 targetChanged=true，已切换项保留，其余列为 target_changed，需要重新扫描。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminS3MigrationSwitchRequest" }
+      responses:
+        "200":
+          description: 成功信封 data 为 AdminS3MigrationSwitchResult；逐个报告 switched 或 skipped 原因；响应不返回 Endpoint、Bucket、ObjectKey 或凭据
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/AdminS3MigrationSwitchResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
 components:
   requestBodies:
     TeamTransfer:
@@ -7982,6 +8493,67 @@ components:
         refreshAt: { type: string, format: date-time }
         revision: { type: string }
         fallbackReason: { type: string }
+    UserAppearancePatch:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      description: 日夜各选一个资源、纯色或内置预设字段，传空字符串恢复默认。资源必须属于当前账号并已就绪。
+      properties:
+        backgroundResourceId: { type: string, maxLength: 36 }
+        darkBackgroundResourceId: { type: string, maxLength: 36 }
+        backgroundColor: { type: string, pattern: '^(|#[0-9A-Fa-f]{6})$' }
+        darkBackgroundColor: { type: string, pattern: '^(|#[0-9A-Fa-f]{6})$' }
+        backgroundPresetId: { type: string, pattern: '^[1-7]?$' }
+        darkBackgroundPresetId: { type: string, pattern: '^[1-7]?$' }
+        nightBackgroundDimmed: { type: boolean }
+        assistantAvatar:
+          type: object
+          required: [choice]
+          additionalProperties: false
+          properties:
+            choice: { type: string, enum: [site, classic, orb, 'preset:bluefox', 'preset:orangecat', 'preset:robot', 'preset:whitefox', custom] }
+            customAvatar:
+              type: object
+              required: [type, resourceId]
+              additionalProperties: false
+              properties:
+                type: { type: string, enum: [image, live2d, bundle] }
+                resourceId: { type: string, maxLength: 36 }
+                entry: { type: string, description: Live2D 包的模型入口 }
+                clipStates: { type: object, additionalProperties: { type: string } }
+    VoiceTarget:
+      type: object
+      required: [selection, targetId]
+      properties:
+        targetId: { type: string, description: 从音色库获得的目标渠道模型标识 }
+        selection:
+          oneOf:
+            - type: object
+              required: [logicalModelId]
+              properties:
+                logicalModelId: { type: string }
+            - type: object
+              required: [channelId, model]
+              properties:
+                channelId: { type: string }
+                model: { type: string }
+    ResourceAccess:
+      type: object
+      description: 资源访问描述。originalWidth/originalHeight 是原图持久化的可信宽高，只有图片资源且原图宽高都已知时出现；未知时省略，不随 requestedVariant 变化，也不得由缩略图尺寸或默认值补齐。
+      required: [resourceId, requestedVariant, actualVariant, url, delivery, issuedAt, refreshAt, revision]
+      properties:
+        resourceId: { type: string }
+        requestedVariant: { type: string, enum: [original, playback, thumbnail] }
+        actualVariant: { type: string, enum: [original, playback, thumbnail] }
+        url: { type: string }
+        delivery: { type: string, enum: [cdn, origin, platform-local, platform-proxy] }
+        issuedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time, nullable: true }
+        refreshAt: { type: string, format: date-time }
+        revision: { type: string }
+        fallbackReason: { type: string }
+        originalWidth: { type: integer, minimum: 1, description: 原图宽度（像素），仅图片资源且原图尺寸已知时返回 }
+        originalHeight: { type: integer, minimum: 1, description: 原图高度（像素），与 originalWidth 同时出现 }
     PublicCaptchaConfig:
       type: object
       required: [provider]
@@ -9851,6 +10423,163 @@ components:
                 - provider_request_failed
                 - model_catalog_mismatch
                 - invalid_model_selection
+    AdminS3MigrationTarget:
+      type: object
+      description: 当前启用、已通过连接测试的平台 S3 位置；由服务端解析，响应不返回 Endpoint、Bucket、对象键或凭据。
+      required: [storageLocationId, provider, region]
+      properties:
+        storageLocationId: { type: string }
+        provider: { type: string, enum: [s3] }
+        region: { type: string }
+        testedAt: { type: string, format: date-time, nullable: true }
+    AdminS3MigrationTotals:
+      type: object
+      required: [objectCount, readyResourceCount, bytes]
+      properties:
+        objectCount: { type: integer, format: int64, description: 待迁移物理对象数 }
+        readyResourceCount: { type: integer, format: int64, description: 引用这些对象的 ready 资源数 }
+        bytes: { type: integer, format: int64 }
+    AdminS3MigrationObject:
+      type: object
+      description: 待迁移物理对象摘要；响应不返回 Endpoint、Bucket、ObjectKey 或凭据。
+      required: [objectId, provider, size, resourceCount, eligible]
+      properties:
+        objectId: { type: string, description: 物理对象 ID，sha256(provider + endpoint + bucket + objectKey) }
+        provider: { type: string }
+        storageSettingId: { type: string }
+        kind: { type: string }
+        mimeType: { type: string }
+        size: { type: integer, format: int64 }
+        resourceCount: { type: integer, description: 共享该物理对象的业务资源数 }
+        eligible: { type: boolean }
+        reason:
+          type: string
+          description: 不可迁移或跳过原因，稳定机器可读值
+          enum:
+            - already_target
+            - source_not_ready
+            - source_key_missing
+            - source_local
+            - source_not_s3
+            - source_personal_storage
+            - source_ownership_unknown
+            - no_ready_resources
+            - resource_not_ready
+            - export_pinned
+            - deletion_pending
+            - thumbnail_busy
+            - playback_busy
+            - object_not_found
+            - confirmation_required
+            - target_changed
+            - source_changed
+            - source_busy
+            - target_object_conflict
+        message: { type: string, description: 面向管理员的说明；不包含密钥、签名 URL 或请求头 }
+    AdminS3MigrationScanPage:
+      type: object
+      required: [target, items, hasMore, totals]
+      properties:
+        target: { $ref: "#/components/schemas/AdminS3MigrationTarget" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AdminS3MigrationObject" }
+        nextCursor: { type: string, description: 下一页游标；不透明，按原值回传 }
+        hasMore: { type: boolean }
+        totals: { $ref: "#/components/schemas/AdminS3MigrationTotals" }
+    AdminS3MigrationVerifyRequest:
+      type: object
+      description: 只接受游标、页大小和可选的目标位置一致性期望；不接受 Endpoint、Bucket、凭据或对象键。
+      properties:
+        cursor: { type: string, description: 默认从头开始 }
+        limit: { type: integer, minimum: 1, maximum: 50, default: 20 }
+        targetStorageLocationId:
+          type: string
+          description: 可选。与当前平台目标位置不一致时返回 409，防止旧页面写入错误目标。
+    AdminS3MigrationVerifyItem:
+      allOf:
+        - { $ref: "#/components/schemas/AdminS3MigrationObject" }
+        - type: object
+          required: [verification, readable, sizeMatched, contentVerified, requiresConfirmation]
+          properties:
+            verification:
+              type: string
+              enum: [sha256_match, size_only, size_only_confirmed, size_mismatch, hash_mismatch, not_found, forbidden, timeout, unavailable, skipped]
+            readable: { type: boolean }
+            sizeMatched: { type: boolean }
+            contentVerified: { type: boolean, description: 仅 sha256_match 为 true；size_only 永远为 false }
+            requiresConfirmation: { type: boolean, description: size_only 时为 true }
+            detail: { type: string, description: 不会把大小一致描述为内容校验通过 }
+    AdminS3MigrationVerifyCounts:
+      type: object
+      required: [contentVerified, sizeOnly, failed, skipped]
+      properties:
+        contentVerified: { type: integer }
+        sizeOnly: { type: integer }
+        failed: { type: integer }
+        skipped: { type: integer }
+    AdminS3MigrationVerifyPage:
+      type: object
+      required: [target, items, hasMore, needsConfirmation, counts]
+      properties:
+        target: { $ref: "#/components/schemas/AdminS3MigrationTarget" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AdminS3MigrationVerifyItem" }
+        nextCursor: { type: string }
+        hasMore: { type: boolean }
+        needsConfirmation:
+          type: array
+          description: 仅大小一致、需要显式 confirmSizeOnly 才可切换的对象 ID
+          items: { type: string }
+        counts: { $ref: "#/components/schemas/AdminS3MigrationVerifyCounts" }
+    AdminS3MigrationSwitchRequest:
+      type: object
+      required: [targetStorageLocationId, objectIds]
+      properties:
+        targetStorageLocationId:
+          type: string
+          description: 页面扫描时的目标位置；与当前平台目标不一致时返回 409。
+        objectIds:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { type: string, description: 64 位十六进制物理对象 ID }
+        confirmSizeOnly:
+          type: boolean
+          default: false
+          description: 仅对已确认大小一致、无受信任 SHA-256 的对象生效；不表示内容已验证。
+    AdminS3MigrationSwitchItem:
+      type: object
+      description: 单个对象的切换或跳过结果；只返回对象 ID、目标对象 ID 与资源 ID 等标识，不返回 Endpoint、Bucket 或 ObjectKey。
+      required: [objectId]
+      properties:
+        objectId: { type: string }
+        size: { type: integer, format: int64 }
+        resourceCount: { type: integer }
+        targetObjectId: { type: string }
+        resourceIds: { type: array, items: { type: string } }
+        verification: { type: string }
+        reason: { type: string, description: 与 AdminS3MigrationObject.reason 相同的稳定值 }
+        message: { type: string }
+    AdminS3MigrationSwitchResult:
+      type: object
+      description: 切换结果；响应不返回 Endpoint、Bucket、ObjectKey 或凭据，只保留目标位置 ID、对象/资源 ID、大小、资源数、验证与跳过原因等字段。
+      required: [target, switched, skipped, needsConfirmation, targetChanged]
+      properties:
+        target: { $ref: "#/components/schemas/AdminS3MigrationTarget" }
+        switched:
+          type: array
+          items: { $ref: "#/components/schemas/AdminS3MigrationSwitchItem" }
+        skipped:
+          type: array
+          items: { $ref: "#/components/schemas/AdminS3MigrationSwitchItem" }
+        needsConfirmation:
+          type: array
+          items: { type: string }
+        targetChanged:
+          type: boolean
+          description: 探测期间平台目标变化；已切换项保留，其余标记 target_changed，需要重新扫描
   responses:
     CommunityWorkPrivate:
       description: 投稿私有详情，位于信封 data
@@ -10033,6 +10762,35 @@ components:
                     required: [deleted]
                     properties:
                       deleted: { type: boolean, enum: [true] }
+    ResourceAccessList:
+      description: 批量资源访问描述；每项独立返回 access 或 error
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/Envelope" }
+              - type: object
+                required: [data]
+                properties:
+                  code: { type: integer, enum: [0] }
+                  data:
+                    type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required: [resourceId]
+                          properties:
+                            resourceId: { type: string }
+                            access: { $ref: "#/components/schemas/ResourceAccess" }
+                            error:
+                              type: object
+                              properties:
+                                code: { type: integer }
+                                reason: { type: string }
+                                msg: { type: string }
     ModelQuote:
       description: 当前参数对应的费用报价，位于信封 data.quote
       content:

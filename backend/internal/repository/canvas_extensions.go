@@ -20,11 +20,6 @@ func (r *Repository) Canvas(userID, canvasID string) (model.Canvas, error) {
 	return canvas, nil
 }
 
-// GetCanvas is the explicit repository name used by Agent policy builders.
-func (r *Repository) GetCanvas(userID, canvasID string) (model.Canvas, error) {
-	return r.Canvas(userID, canvasID)
-}
-
 func (r *Repository) CanvasNodes(userID, canvasID string) ([]model.CanvasNode, error) {
 	var nodes []model.CanvasNode
 	err := r.db.Where("canvas_id IN (SELECT id FROM canvases WHERE user_id = ? AND id = ?)", userID, canvasID).
@@ -245,32 +240,6 @@ func (r *Repository) DeleteCanvasRelationship(userID, canvasID, from, to, relTyp
 	return nil
 }
 
-// CreateApproval 创建审批
-func (r *Repository) CreateApproval(approval *model.Approval) error {
-	return r.db.Create(approval).Error
-}
-
-// GetApproval 获取审批
-func (r *Repository) GetApproval(approvalID string) (*model.Approval, error) {
-	var approval model.Approval
-	err := r.db.Where("id = ?", approvalID).First(&approval).Error
-	if err != nil {
-		return nil, err
-	}
-	return &approval, nil
-}
-
-// UpdateApprovalDecision 更新审批决策
-func (r *Repository) UpdateApprovalDecision(approvalID, decision string) error {
-	return r.db.Model(&model.Approval{}).
-		Where("id = ?", approvalID).
-		Updates(map[string]interface{}{
-			"status":   "completed",
-			"decision": decision,
-		}).Error
-}
-
-// generateNodeID 生成节点 ID（简化实现）
 func generateNodeID() string {
 	return fmt.Sprintf("node_%d", time.Now().UnixNano())
 }

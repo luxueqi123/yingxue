@@ -24,13 +24,13 @@ func TestPasswordLoginDoesNotRegisterUnknownAccount(t *testing.T) {
 	svc, db := newRegistrationTestService(t)
 	seedRegistrationSetting(t, db, `{"enabled":true}`)
 
-	_, err := svc.Login(LoginRequest{Username: "member@example.com", Password: "password"})
+	_, err := svc.Login(LoginRequest{Username: "member@example.com", Password: "password", AcceptedTerms: true})
 	var appErr *kernel.AppError
 	if !errors.As(err, &appErr) || appErr.Status != 401 || appErr.Reason == kernel.ReasonAccountNotRegistered {
 		t.Fatalf("Login() error = %#v", err)
 	}
 	// 未声明一体表单的旧客户端保持原有提示。
-	_, err = svc.Login(LoginRequest{Username: "member@example.com", Password: "password"})
+	_, err = svc.Login(LoginRequest{Username: "member@example.com", Password: "password", AcceptedTerms: true})
 	if !errors.As(err, &appErr) || appErr.Status != 401 {
 		t.Fatalf("Login() without autoRegister error = %#v", err)
 	}
@@ -39,7 +39,7 @@ func TestPasswordLoginDoesNotRegisterUnknownAccount(t *testing.T) {
 func TestPasswordLoginKeepsGenericErrorWhenRegistrationClosed(t *testing.T) {
 	svc, db := newRegistrationTestService(t)
 	seedRegistrationSetting(t, db, `{"enabled":false}`)
-	_, err := svc.Login(LoginRequest{Username: "new-member", Password: "password"})
+	_, err := svc.Login(LoginRequest{Username: "new-member", Password: "password", AcceptedTerms: true})
 	var appErr *kernel.AppError
 	if !errors.As(err, &appErr) || appErr.Status != 401 || appErr.Reason == kernel.ReasonAccountNotRegistered {
 		t.Fatalf("Login() error = %#v", err)

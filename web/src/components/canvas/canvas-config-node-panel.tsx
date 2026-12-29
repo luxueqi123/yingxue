@@ -1,29 +1,18 @@
 import type { InterfaceTranslate } from "@/lib/interface-locale";
+
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
 import { Button, Input, InputNumber, Segmented, Slider } from "antd";
 import { Tooltip } from "@/components/ui/base/tooltip";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, Dice5, Image as ImageIcon, LoaderCircle, MessageSquare, Music2, Play, Video, Workflow as WorkflowIcon, AppWindow, SlidersHorizontal } from "lucide-react";
 import { Switch } from "@/components/ui/base/switch";
-import {
-    configuredModelMatchesCapability,
-    defaultConfig,
-    modelOptionName,
-    normalizeRunningHubCapability,
-    resolveModelChannel,
-    useEffectiveConfig,
-    type AiConfig,
-    type RunningHubCapability,
-    type RunningHubWorkflow,
-    type RunningHubWorkflowKind,
-} from "@/stores/use-config-store";
+import { configuredModelMatchesCapability, defaultConfig, normalizeRunningHubCapability, useEffectiveConfig, type AiConfig, type RunningHubCapability, type RunningHubWorkflow, type RunningHubWorkflowKind } from "@/stores/use-config-store";
 import { canvasThemes } from "@/lib/canvas-theme";
 import { normalizeVideoDuration, normalizeVideoResolution } from "@/lib/video-generation-options";
 import {
     defaultModelCapabilityConfig,
     modelCapabilityConfigFor,
     normalizeImageValue,
-    normalizeVideoValue,
     workflowFieldChoiceValues,
     workflowFieldCurrentValue,
     workflowFieldIsRatioChoices,
@@ -40,14 +29,13 @@ import {
     workflowVideoFieldsFromJson,
     type WorkflowVideoFieldLike,
 } from "@/lib/model-capabilities";
-import { defaultImageParamsForModel, modelCompatibilityError, modelRequestOptions, resolveCompatibleModel, resolveModelGenerationDefaults, type ModelRequirements } from "@/lib/model-selection";
+import { modelRequestOptions, resolveCompatibleModel, resolveModelGenerationDefaults, type ModelRequirements } from "@/lib/model-selection";
 import { resolveCanvasWorkflowProvider } from "@/lib/canvas/canvas-workflow";
 import { canonicalGenerationMetadata, nodeGenerationPrompt } from "@/lib/canvas/generation-contract";
-import type { CanvasAudioSettingKey } from "./canvas-audio-settings-popover";
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
 import { workflowProviderPluginEnabled } from "@/lib/plugins/builtin/workflows";
 import { usePluginStore } from "@/stores/use-plugin-store";
-import type { CanvasGenerationMode, CanvasNodeData, CanvasNodeMetadata, CanvasVideoEditOperation, CanvasWorkspaceMode } from "@/types/canvas";
+import type { CanvasGenerationMode, CanvasNodeData, CanvasNodeMetadata, CanvasWorkspaceMode, CanvasVideoEditOperation } from "@/types/canvas";
 import { Select } from "@/components/ui/base/select";
 import { mediaSettingIssues, resolvedMediaConfig } from "@/lib/media-settings";
 type CanvasConfigNodePanelProps = {
@@ -67,51 +55,7 @@ type WorkflowSelectOption = {
     title?: string;
     options?: WorkflowSelectOption[];
 };
-const videoOperationOptions: Array<{
-    label: string;
-    value: CanvasVideoEditOperation;
-}> = [
-    {
-        label: "文生视频",
-        value: "text_to_video",
-    },
-    {
-        label: "图生视频",
-        value: "image_to_video",
-    },
-    {
-        label: "全模态参考",
-        value: "reference_to_video",
-    },
-    {
-        label: "视频续写",
-        value: "extend",
-    },
-    {
-        label: "局部修改",
-        value: "inpaint",
-    },
-    {
-        label: "元素替换",
-        value: "replace_element",
-    },
-    {
-        label: "运镜调整",
-        value: "camera_motion",
-    },
-    {
-        label: "风格迁移",
-        value: "style_transfer",
-    },
-    {
-        label: "音频生视频",
-        value: "audio_to_video",
-    },
-    {
-        label: "版本对比",
-        value: "compare_versions",
-    },
-];
+
 function capabilityLabel(capability: RunningHubCapability, t: InterfaceTranslate) {
     return t(capability === "video" ? "previewAssetVideo" : capability === "audio" ? "previewAssetAudio" : "previewAssetImage");
 }
@@ -382,6 +326,7 @@ export function CanvasConfigNodePanel({ node, isRunning, inputSummary, onConfigC
                     <div data-canvas-no-zoom className="grid min-w-0 cursor-default items-center gap-3" onMouseDown={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
                         {workflowProvider === "runninghub" ? (
                             <Select<string, WorkflowSelectOption>
+                                placement="bottomLeft"
                                 className="canvas-compact-control !h-9 w-full"
                                 value={selectedRunningHubWorkflow ? runningHubWorkflowEntryKey(selectedRunningHubWorkflow) : undefined}
                                 title={
@@ -420,7 +365,7 @@ export function CanvasConfigNodePanel({ node, isRunning, inputSummary, onConfigC
             {dynamicWorkflowFields.length ? <WorkflowParameterControls fields={dynamicWorkflowFields} node={node} theme={theme} onConfigChange={onConfigChange} /> : null}
 
             {capabilityError ? (
-                <div className="rounded-lg px-3 py-2 text-[var(--fs-tiny)]" style={{ background: theme.accent.danger + "18", color: theme.accent.danger }}>
+                <div className="rounded-lg px-3 py-2 text-[var(--fs-tiny)]" style={{ background: "color-mix(in srgb, var(--status-error) 12%, transparent)", color: "var(--status-error)" }}>
                     {capabilityError}
                 </div>
             ) : null}
@@ -531,6 +476,7 @@ export function WorkflowParameterControls({
                           </div>
                       ) : fieldType === "SELECT" || selectOptions.length ? (
                           <Select
+                              placement="bottomLeft"
                               status={valueError ? "error" : undefined}
                               size="small"
                               className="w-full"
@@ -603,7 +549,6 @@ export function firstWorkflowParameterError(fields: WorkflowVideoFieldLike[], va
         const randomKey = workflowFieldRandomKey(field);
         const randomEnabled = typeof values[randomKey] === "boolean" ? values[randomKey] === true : field.randomEnabled === true;
         if (randomEnabled) continue;
-        const key = workflowFieldKey(field);
         const value = workflowFieldCurrentValue(field, values) ?? "";
         const error = workflowFieldValueError(field, value);
         if (error) return `${field.label || field.fieldName}：${error}`;
@@ -655,7 +600,8 @@ function WorkflowSelectedLabel({ kind, label }: { kind: "app" | "workflow"; labe
         </span>
     );
 }
-function buildNodeConfig(globalConfig: AiConfig, node: CanvasNodeData, mode: CanvasGenerationMode, requirements: ModelRequirements): AiConfig {
+
+export function buildNodeConfig(globalConfig: AiConfig, node: CanvasNodeData, mode: CanvasGenerationMode, requirements: ModelRequirements): AiConfig {
     node = { ...node, metadata: canonicalGenerationMetadata(node, mode) };
     const workflowProvider = mode === "text" ? "model" : resolveCanvasWorkflowProvider(node.metadata);
     if (workflowProvider === "model") return buildModelNodeConfig(globalConfig, node, mode, requirements);
@@ -678,7 +624,10 @@ function buildNodeConfig(globalConfig: AiConfig, node: CanvasNodeData, mode: Can
     const imageProfile = mode === "image" ? capabilityProfile.image! : undefined;
     const workflowParameters = node.metadata?.workflowParameters || {};
     const workflowOutputSize = workflowOutputSizeValue(selectedWorkflowFields, workflowParameters);
-    const workflowParameter = (source: string) => (workflowParameters[`source:${source}`] === undefined ? "" : String(workflowParameters[`source:${source}`]));
+    const workflowParameter = (source: string) => {
+        const value = workflowParameters[`source:${source}`];
+        return value === undefined || value === null ? undefined : String(value);
+    };
     const normalizedImage = imageProfile
         ? normalizeImageValue(imageProfile, {
               size: workflowOutputSize || node.metadata?.size || globalConfig.size || defaultConfig.size,
@@ -811,23 +760,4 @@ function buildModelNodeConfig(globalConfig: AiConfig, node: CanvasNodeData, mode
         count: generationDefaults.count || String(node.metadata?.count || (mode === "image" ? globalConfig.canvasImageCount || globalConfig.count : globalConfig.count) || defaultConfig.count),
     };
     return resolvedMediaConfig(result, mode);
-}
-function videoConfigPatch(key: keyof AiConfig, value: string) {
-    if (key === "videoSeconds")
-        return {
-            seconds: value,
-        };
-    if (key === "videoGenerateAudio") return { generateAudio: value };
-    if (key === "videoWatermark") return { watermark: value };
-    if (key === "videoArkPrivateAssetUpload") return { arkPrivateAssetUpload: value };
-    return { [key]: value };
-}
-function audioConfigPatch(key: CanvasAudioSettingKey, value: string) {
-    if (key === "audioVoice") return { audioVoice: value };
-    if (key === "audioFormat") return { audioFormat: value };
-    if (key === "audioSpeed") return { audioSpeed: value };
-    if (key === "audioLanguage") return { audioLanguage: value };
-    if (key === "audioDialect") return { audioDialect: value };
-    if (key === "audioInstructions") return { audioInstructions: value };
-    return { [key]: value };
 }

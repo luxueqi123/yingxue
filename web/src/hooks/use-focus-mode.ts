@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 const FOCUS_MODE_KEY = "canvas-focus-mode-v2";
-const SMALL_SCREEN_BREAKPOINT = 1024;
+// 与画布触屏布局共用 768px 分界，平板横向和窄桌面仍能操作左轨与底栏。
+const SMALL_SCREEN_BREAKPOINT = 768;
 
 // 默认策略：小屏自动沉浸，宽屏由用户偏好决定。
 // 用户手动切换后以持久化偏好为准，窗口缩放不再覆盖用户选择。

@@ -16,6 +16,7 @@ import (
 
 	"infinite-canvas/backend/internal/kernel"
 	"infinite-canvas/backend/internal/model"
+	"infinite-canvas/backend/internal/repository"
 )
 
 const googleSettingKey = "google_oauth"
@@ -200,6 +201,9 @@ func (s *Service) CompleteGoogleLogin(ctx context.Context, stateValue, browserTo
 	if err != nil {
 		return nil, err
 	}
+	if err := s.requireAcceptedAgreement(state.AcceptedTerms); err != nil {
+		return nil, err
+	}
 	setting, err := s.readGoogleSetting()
 	if err != nil {
 		return nil, err
@@ -233,9 +237,6 @@ func (s *Service) CompleteGoogleLogin(ctx context.Context, stateValue, browserTo
 	loginLogUser(event, user)
 	if user.Status != model.UserStatusActive {
 		return nil, kernel.Forbidden("该账号已被禁用")
-	}
-	if err := s.host.EnsureSignupBonus(user.ID); err != nil {
-		return nil, err
 	}
 	now := time.Now()
 	if err := s.repo.UpdateUserLoginTime(user.ID, now); err != nil {
@@ -324,7 +325,12 @@ func (s *Service) createGoogleUser(profile *googleProfile, acceptedTerms bool) (
 	username := "google_" + HashToken(profile.Subject)[:24]
 	user := &model.User{ID: kernel.NewID(), Username: username, Email: email, EmailVerifiedAt: &now, DisplayName: NormalizeDisplayName(profile.Name, username), Role: model.UserRoleUser, Status: model.UserStatusActive}
 	identity := &model.UserIdentity{ID: kernel.NewID(), UserID: user.ID, Provider: "google", Subject: profile.Subject, ProviderUsername: email, AvatarURL: profile.Picture}
-	if err := s.repo.CreateOAuthUser(user, identity); err != nil {
+	if err := s.repo.Transaction(func(txRepo *repository.Repository) error {
+		if err := txRepo.CreateOAuthUser(user, identity); err != nil {
+			return err
+		}
+		return s.host.EnsureSignupBonus(txRepo, user.ID)
+	}); err != nil {
 		return nil, err
 	}
 	return user, nil

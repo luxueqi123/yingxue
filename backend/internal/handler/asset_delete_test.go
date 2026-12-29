@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -107,7 +108,8 @@ func TestAssetBatchDeleteHTTP(t *testing.T) {
 	}
 	assertAssets(1)
 
-	// 被运行任务引用的素材必须保留；单项和批量入口都不能绕过引用保护。
+	// DELETE /assets/:id 与批量删除共用同一个删除契约（AGENTS.md 第 4 节，维护者决定 D4）：
+	// 素材仍被任务引用时拒绝删除并返回引用来源，素材与任务记录都保留。
 	resource := model.Resource{ID: "single-resource", UserID: "batch-user", Provider: "unsupported-test-provider", ObjectKey: "single.png"}
 	payload := `{"url":"/api/resources/single-resource/file"}`
 	for _, record := range []any{
@@ -119,7 +121,7 @@ func TestAssetBatchDeleteHTTP(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if w := call(http.MethodDelete, "/api/assets/single", "", true); w.Code != http.StatusBadRequest {
+	if w := call(http.MethodDelete, "/api/assets/single", "", true); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "running-task") {
 		t.Fatalf("single referenced delete: %d %s", w.Code, w.Body.String())
 	}
 	if w := call(http.MethodPost, path, `["single"]`, true); w.Code != http.StatusBadRequest {

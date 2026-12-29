@@ -1,15 +1,19 @@
 import { useSkillLibraryAccess } from "@/lib/skill-access";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Button, Checkbox, Input } from "antd";
-import { ArrowLeft, BookMarked, Check, ChevronRight, Cpu, Gauge, LockKeyhole, Search, ShieldCheck, Sparkles, Wrench, Blocks, CirclePlay, X } from "lucide-react";
+import { ArrowLeft, BookMarked, Check, ChevronRight, Cpu, Gauge, LockKeyhole, Search, ShieldCheck, Sparkles, UserRound, Wrench, Blocks, CirclePlay, X } from "lucide-react";
 
+import { AGENT_AVATAR_PRESETS } from "@/lib/canvas/agent-appearance";
 import { ModelPicker } from "@/components/model-picker";
 import { ThinkingLevelSlider } from "@/components/thinking-level-slider";
 import { modelCapabilityConfigFor } from "@/lib/model-capabilities";
 import { LEGACY_TEXT_THINKING_CONFIG, resolveThinkingLevel, thinkingLevelsFor } from "@/lib/text-thinking";
 import { Switch } from "@/components/ui/base/switch";
 import type { CanvasTheme } from "@/lib/canvas-theme";
-import AgentMemoryPane from "@/pages/settings/agent-memory-pane";
+import AgentMemoryPane from "@/components/settings/agent-memory-pane";
+import { PersonalAvatarDialog, usePersonalAssistantControl } from "@/components/settings/personal-assistant-control";
+import { usePersonalAppearancePreferences } from "@/stores/use-appearance-preferences-store";
+import { useUserStore } from "@/stores/use-user-store";
 import type { AgentPermissionMode, AgentProfileLayer, AgentProfileScope, AgentProfileView, AgentReasoningMode } from "@/services/api/agent";
 import type { Skill, SkillAgentMode } from "@/services/api/skills";
 import type { AiConfig } from "@/stores/use-config-store";
@@ -20,7 +24,7 @@ const MCPManager = lazy(() => import("@/components/mcp/mcp-manager"));
 export const AGENT_PINNED_SKILL_LIMIT = 8;
 
 export type AgentContextKey = "canvas" | "resources" | "generation_history" | "skills" | "project";
-export type SettingsSection = "home" | "profile" | "memories" | "skills" | "mcp" | "context" | "budget";
+export type SettingsSection = "home" | "profile" | "memories" | "skills" | "mcp" | "context" | "budget" | "appearance";
 export type AgentMCPSettingsTab = "connections" | "market";
 
 type AgentSettingsProps = {
@@ -75,7 +79,7 @@ type AgentSettingsProps = {
 const permissionOptions: Array<{ value: AgentPermissionMode; label: string; short: string; description: string; icon: typeof ShieldCheck; color: string }> = [
     { value: "read_only", label: "只读", short: "只读", description: "只分析和建议", icon: LockKeyhole, color: "var(--status-loading)" },
     { value: "request_approval", label: "请求审批", short: "审批", description: "写入和生成前确认", icon: ShieldCheck, color: "var(--status-warning)" },
-    { value: "auto", label: "自动执行", short: "自动", description: "预算内执行已授权工具", icon: CirclePlay, color: "var(--status-success)" },
+    { value: "auto", label: "自动执行", short: "自动", description: "自动执行画布编辑；收费媒体生成仍需确认", icon: CirclePlay, color: "var(--status-success)" },
 ];
 
 const contextOptions: Array<{ value: AgentContextKey; label: string; description: string }> = [{ value: "canvas", label: "画布节点目录", description: "每次请求只带节点 id、类型和标题；正文按页读取，不含媒体或未同步修改" }];
@@ -118,6 +122,7 @@ export function CanvasCloudAgentSettings(props: AgentSettingsProps) {
             {section === "mcp" ? <McpWorkspace tab={mcpTab} onTabChange={setMcpTab} /> : null}
             {section === "context" ? <ContextWorkspace props={props} theme={theme} /> : null}
             {section === "budget" ? <BudgetWorkspace props={props} theme={theme} /> : null}
+            {section === "appearance" ? <AppearanceWorkspace theme={theme} /> : null}
         </div>
     );
 }
@@ -125,6 +130,8 @@ export function CanvasCloudAgentSettings(props: AgentSettingsProps) {
 function SettingsHome({ props, theme, onOpen }: { props: AgentSettingsProps; theme: CanvasTheme; onOpen: (section: SettingsSection) => void }) {
     const canUseSkills = useSkillLibraryAccess();
     const thinking = modelCapabilityConfigFor(props.config, props.selectedModel).text?.thinking || LEGACY_TEXT_THINKING_CONFIG;
+    const prefs = usePersonalAppearancePreferences();
+    const avatarSummary = prefs.avatar === "site" ? "跟随站点" : prefs.avatar === "classic" ? "默认小人" : prefs.avatar === "orb" ? "动态球" : prefs.avatar.startsWith("preset:") ? "内置卡通形象" : "自定义形象";
     return (
         <div className="canvas-agent-settings-scroll thin-scrollbar min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
             <section>
@@ -178,6 +185,12 @@ function SettingsHome({ props, theme, onOpen }: { props: AgentSettingsProps; the
                 <p className="mt-2 text-xs leading-5" style={{ color: theme.node.muted }}>
                     默认逐项审批。自动模式可修改已授权的画布内容；图片、视频始终先创建草稿，再经独立审批才提交生成任务。
                 </p>
+            </section>
+            <section>
+                <SettingLabel label="助手形象" hint="仅影响你的界面" />
+                <div className="space-y-1">
+                    <SettingRow theme={theme} icon={<UserRound className="size-4" />} title="Agent 小人" summary={`${avatarSummary} · 可切换默认、动态球、内置卡通或自定义`} onClick={() => onOpen("appearance")} />
+                </div>
             </section>
             <section>
                 <SettingLabel label="能力与范围" />
@@ -397,7 +410,7 @@ function ProfileWorkspace({ props, theme }: { props: AgentSettingsProps; theme: 
                 </Button>
             </div>
             {error ? (
-                <div className="mt-3 rounded-lg px-3 py-2 text-xs" style={{ background: "#d66b6b1f", color: "#d66b6b" }}>
+                <div className="mt-3 rounded-lg px-3 py-2 text-xs" style={{ background: "color-mix(in srgb, var(--status-error) 12%, transparent)", color: "var(--status-error)" }}>
                     {error}
                 </div>
             ) : null}
@@ -426,7 +439,7 @@ function scopeLabel(scope: AgentProfileScope) {
 
 function ProfileError({ message, onRetry, theme }: { message: string; onRetry: () => Promise<void>; theme: CanvasTheme }) {
     return (
-        <div className="mt-3 rounded-lg px-3 py-2 text-xs" style={{ background: "#d6a24a1f", color: theme.node.text }}>
+        <div className="mt-3 rounded-lg px-3 py-2 text-xs" style={{ background: "color-mix(in srgb, var(--status-warning) 12%, transparent)", color: theme.node.text }}>
             <div>{message}</div>
             <button type="button" className="mt-2 underline" onClick={() => void onRetry()}>
                 重新读取
@@ -544,6 +557,103 @@ function ContextWorkspace({ props, theme }: { props: AgentSettingsProps; theme: 
     );
 }
 
+function AppearanceWorkspace({ theme }: { theme: CanvasTheme }) {
+    const userId = useUserStore((state) => state.user?.id);
+    const { preferences: prefs, open: avatarDialogOpen, setOpen: setAvatarDialogOpen, choose, applyCustom, disabled, query } = usePersonalAssistantControl(userId);
+    const options: Array<{ value: "site" | "classic" | "orb" | "custom"; title: string; description: string }> = [
+        { value: "site", title: "跟随站点", description: "使用后台配置的站点 Agent 形象" },
+        { value: "classic", title: "默认小人", description: "内置的 3D 小人，带完整状态动画" },
+        { value: "orb", title: "动态球", description: "轻量的主题动态球，占用最低" },
+        { value: "custom", title: "自定义", description: "上传图片、动画包或 Live2D 模型" },
+    ];
+    return (
+        <div className="canvas-agent-settings-scroll thin-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+            <p className="text-xs leading-5" style={{ color: theme.node.muted }}>
+                只改变你看到的 Agent 形象，不影响其他成员。站点形象由管理员在「站点及外观」统一配置。
+            </p>
+            <div>
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide" style={{ color: theme.node.muted }}>
+                    内置卡通形象
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {AGENT_AVATAR_PRESETS.map((preset) => {
+                        const value = `preset:${preset.id}` as const;
+                        const active = prefs.avatar === value;
+                        return (
+                            <button
+                                key={preset.id}
+                                type="button"
+                                className="relative flex min-h-32 flex-col items-center gap-2 rounded-xl p-2 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/30"
+                                style={{ background: theme.node.fill, color: theme.node.text, boxShadow: active ? `inset 0 0 0 2px ${preset.accent}` : "none" }}
+                                disabled={disabled}
+                                onClick={() => choose(value)}
+                                aria-pressed={active}
+                            >
+                                <img src={preset.image} alt="" className="size-20 object-contain" draggable={false} />
+                                <span className="text-xs font-semibold">{preset.label}</span>
+                                <span className="line-clamp-1 text-[10px]" style={{ color: theme.node.muted }}>
+                                    {preset.description}
+                                </span>
+                                {active ? <Check className="absolute right-2 top-2 size-3.5" style={{ color: preset.accent }} /> : null}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+                {options.map((option) => {
+                    const active = prefs.avatar === option.value;
+                    return (
+                        <button
+                            key={option.value}
+                            type="button"
+                            className="relative flex min-h-20 flex-col gap-2 rounded-xl p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/30"
+                            style={{ background: theme.node.fill, color: theme.node.text, boxShadow: active ? `inset 0 0 0 1px ${theme.accent.primary}` : "none" }}
+                            disabled={disabled}
+                            onClick={() => choose(option.value)}
+                            aria-pressed={active}
+                        >
+                            <span className="flex w-full items-center gap-2 text-xs font-semibold">
+                                <UserRound className="size-4 shrink-0" style={{ color: active ? theme.accent.primary : theme.node.muted }} />
+                                <span>{option.title}</span>
+                                {active ? <Check className="ml-auto size-3.5 shrink-0" style={{ color: theme.accent.primary }} /> : null}
+                            </span>
+                            <span className="text-[var(--fs-label)] leading-4" style={{ color: theme.node.muted }}>
+                                {option.description}
+                            </span>
+                            {option.value === "custom" && prefs.customAvatar ? (
+                                <span className="text-[var(--fs-micro)]" style={{ color: theme.accent.primary }}>
+                                    已上传 · 点击切换
+                                </span>
+                            ) : null}
+                        </button>
+                    );
+                })}
+            </div>
+            <div className="flex flex-wrap gap-2">
+                {query.isError ? (
+                    <Button title={query.error.message} onClick={() => void query.refetch()}>
+                        重新读取
+                    </Button>
+                ) : null}
+                <Button onClick={() => setAvatarDialogOpen(true)} disabled={disabled}>
+                    {prefs.customAvatar ? "更换自定义形象" : "上传自定义形象"}
+                </Button>
+                {prefs.avatar === "custom" ? (
+                    <Button disabled={disabled} onClick={() => choose("site")}>
+                        恢复跟随站点
+                    </Button>
+                ) : null}
+            </div>
+            {avatarDialogOpen && userId ? (
+                <Suspense fallback={null}>
+                    <PersonalAvatarDialog key={userId} userId={userId} onApply={applyCustom} onClose={() => setAvatarDialogOpen(false)} />
+                </Suspense>
+            ) : null}
+        </div>
+    );
+}
+
 function BudgetWorkspace({ props, theme }: { props: AgentSettingsProps; theme: CanvasTheme }) {
     return (
         <div className="thin-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
@@ -607,7 +717,7 @@ function BudgetInput({ label, hint, value, onChange, theme }: { label: string; h
     );
 }
 function sectionTitle(section: SettingsSection) {
-    return section === "profile" ? "长期偏好" : section === "memories" ? "个人记忆" : section === "skills" ? "Skills" : section === "mcp" ? "MCP 与工具" : section === "context" ? "上下文" : "预算";
+    return section === "profile" ? "长期偏好" : section === "memories" ? "个人记忆" : section === "skills" ? "Skills" : section === "mcp" ? "MCP 与工具" : section === "context" ? "上下文" : section === "appearance" ? "助手形象" : "预算";
 }
 function sectionSubtitle(section: SettingsSection) {
     return section === "profile"
@@ -620,7 +730,9 @@ function sectionSubtitle(section: SettingsSection) {
               ? "安装 MCP、配置参数并授权工具"
               : section === "context"
                 ? "控制 Agent 能读取的范围"
-                : "控制本轮积分与生成消耗";
+                : section === "appearance"
+                  ? "只改变你看到的助手形象"
+                  : "控制本轮积分与生成消耗";
 }
 
 export function agentPermissionLabel(mode: AgentPermissionMode) {

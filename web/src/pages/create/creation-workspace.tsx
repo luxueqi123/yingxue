@@ -1,15 +1,15 @@
 import { ImageSizePicker } from "@/components/image-size-picker";
 import { workspaceTeamId } from "@/lib/workspace-routes";
 import { ImageParameterFields } from "@/components/image-parameter-fields";
-import { imageResolutionUsesQuality, imageSizePresets } from "@/lib/image-size-presets";
+import { imageResolutionUsesQuality } from "@/lib/image-size-presets";
 import { createPortal } from "react-dom";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type ComponentRef, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 import Button from "antd/es/button";
 import Popover from "antd/es/popover";
 import { useWorkspaceTopBarMount } from "@/components/layout/workspace-top-bar-extension";
 import { Tooltip } from "@/components/ui/base/tooltip";
-import { Reorder, LayoutGroup, motion, useReducedMotion } from "motion/react";
-import type { Transition } from "motion/react";
+import { Reorder, LayoutGroup, motion, useReducedMotion, type Transition } from "motion/react";
+
 import { type ThinkingLevel, type ThinkingRequest } from "@/lib/text-thinking";
 import { ThinkingLevelSlider } from "@/components/thinking-level-slider";
 import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clock3, Film, History, Image as ImageIcon, LoaderCircle, Maximize2, MessageSquareText, Minimize2, Paperclip, Plus, SlidersHorizontal, Trash2, Waves, X, Orbit, PenLine } from "lucide-react";
@@ -29,8 +29,8 @@ import { ASSET_CATEGORY_LABELS } from "@/lib/asset-category";
 import { formatShotOrdinal } from "@/lib/shot-label";
 import { buildImageResolutionOptions, formatImageResolutionSize, supportsImageResolutionPresets } from "@/lib/image-resolution-tiers";
 import { videoDurationOptions, type ImageCapabilityConfig, type VideoCapabilityConfig } from "@/lib/model-capabilities";
-import { preserveVideoSettings as normalizeVideoValue } from "@/lib/media-settings";
-import { mediaSettingIssues } from "@/lib/media-settings";
+import { preserveVideoSettings as normalizeVideoValue, mediaSettingIssues } from "@/lib/media-settings";
+
 import { MediaSettingsNotice } from "@/components/media-settings-notice";
 import { mergedImageCapabilityConfig, type ModelRequirements } from "@/lib/model-selection";
 import { imageQualityDescription, imageQualityLabel } from "@/lib/image-quality";

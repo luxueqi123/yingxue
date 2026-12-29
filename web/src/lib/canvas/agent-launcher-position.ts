@@ -4,12 +4,16 @@ export type AgentLauncherGesture = { x: number; y: number; start: AgentLauncherP
 
 export const AGENT_LAUNCHER_POSITION_KEY = "canvas:agent-launcher-position:v1";
 export const AGENT_LAUNCHER_SIZE = 76;
-const MARGIN = 20; // Includes the label below the orb.
-const LAUNCHER_LABEL_CLEARANCE = 40;
-const AGENT_LAUNCHER_COMPACT_VIEWPORT_WIDTH = 768;
-/** 大形象沿用外观设置，只在超出视口时按原比例缩小。 */
-export function resolveAgentLauncherAvatarHeight(preferred: number, aspectRatio: number, viewport: AgentLauncherViewport) {
-    return Math.max(40, Math.min(preferred, viewport.height - 60, (viewport.width - 40) / aspectRatio));
+const MARGIN = 20;
+export const AGENT_LAUNCHER_LABEL_CLEARANCE = 40;
+/** 画布编辑器以外的页面和窄屏上，大形象会压住页面右下角的按钮，高度封顶到这个值。 */
+export const AGENT_LAUNCHER_COMPACT_AVATAR_HEIGHT = 120;
+export const AGENT_LAUNCHER_COMPACT_VIEWPORT_WIDTH = 768;
+
+/** 大形象（Live2D / 动画包）的入口高度：受外观设置、视口和宽高比约束，离开画布编辑器或窄屏时再封顶。 */
+export function resolveAgentLauncherAvatarHeight(preferred: number, aspectRatio: number, viewport: AgentLauncherViewport, inCanvasEditor: boolean) {
+    const compact = !inCanvasEditor || viewport.width < AGENT_LAUNCHER_COMPACT_VIEWPORT_WIDTH;
+    return Math.max(40, Math.min(preferred, viewport.height - 60, (viewport.width - 40) / aspectRatio, compact ? AGENT_LAUNCHER_COMPACT_AVATAR_HEIGHT : Infinity));
 }
 
 export function clampAgentLauncherPosition(position: AgentLauncherPosition, viewport: AgentLauncherViewport, size = { width: AGENT_LAUNCHER_SIZE, height: AGENT_LAUNCHER_SIZE }): AgentLauncherPosition {
@@ -32,7 +36,7 @@ export function restoreAgentLauncherPosition(raw: string | null, viewport: Agent
     }
     const footerClearance = viewport.width < AGENT_LAUNCHER_COMPACT_VIEWPORT_WIDTH ? 144 : 80;
     const canvasClearance = viewport.width < AGENT_LAUNCHER_COMPACT_VIEWPORT_WIDTH ? Math.min(144, Math.max(MARGIN, (viewport.height - (size?.height ?? AGENT_LAUNCHER_SIZE)) / 2)) : MARGIN;
-    return clampAgentLauncherPosition({ right: MARGIN, bottom: inCanvasEditor ? canvasClearance : footerClearance + LAUNCHER_LABEL_CLEARANCE }, viewport, size);
+    return clampAgentLauncherPosition({ right: MARGIN, bottom: inCanvasEditor ? canvasClearance : footerClearance + AGENT_LAUNCHER_LABEL_CLEARANCE }, viewport, size);
 }
 
 export function moveAgentLauncher(gesture: AgentLauncherGesture, x: number, y: number, viewport: AgentLauncherViewport, size?: AgentLauncherViewport) {

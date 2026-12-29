@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import ConfigProvider from "antd/es/config-provider";
 import { AppWorkspaceShell } from "@/components/layout/app-top-nav";
@@ -64,6 +64,7 @@ export default function UserLayout({ children }: { children: ReactNode }) {
             document.removeEventListener("visibilitychange", refresh);
         };
     }, [userId, adminWorkspace]);
+    // 画布自己为停靠栏留位，外层工作区保持全宽，避免裁掉顶栏右侧的操作。
     const agentDock = useAgentPanelDock();
     const agentDocked = Boolean(userId) && !productWorkspace && !adminWorkspace && agentDock.active;
     useWorkspaceButtonFeedback(productWorkspace);
@@ -116,7 +117,7 @@ export default function UserLayout({ children }: { children: ReactNode }) {
             ) : (
                 <div
                     className={cn("app-user-workspace h-dvh overflow-hidden text-foreground", spatialWorkbench && "app-spatial-workspace", productWorkspace && "app-product-workspace")}
-                    style={agentDocked ? { paddingRight: agentDock.width } : undefined}
+                    style={agentDocked ? ({ "--agent-dock-width": `${agentDock.width}px` } as CSSProperties) : undefined}
                     data-agent-docked={agentDocked || undefined}
                 >
                     <AppWorkspaceShell>{children}</AppWorkspaceShell>

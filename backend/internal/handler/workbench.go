@@ -13,6 +13,7 @@ import (
 )
 
 func RegisterWorkbenchRoutes(r *gin.RouterGroup, svc *service.Service) {
+	registerMediaParseRoutes(r, svc)
 	r.GET("/public/video-template-rankings", func(c *gin.Context) {
 		ranks, err := svc.PublicVideoTemplateRankings(c.Request.Context())
 		if err != nil {

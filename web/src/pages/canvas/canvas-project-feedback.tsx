@@ -2,9 +2,10 @@ import { translate } from "@/i18n";
 import { useTranslation } from "react-i18next";
 import { motion } from "motion/react";
 import { CheckCircle2, CloudUpload, Eye, LoaderCircle, RotateCcw, TriangleAlert, X } from "lucide-react";
+import type { MergeVideoProgress } from "@/lib/canvas/canvas-video-merge";
 
 import type { GenerationTask } from "@/services/api/task-center";
-import type { MergeVideoProgress } from "@/lib/canvas/canvas-video-merge";
+
 import { canvasThemes } from "@/lib/canvas-theme";
 import type { CanvasOperationChange } from "./use-canvas-operation-history";
 import { aceternityMotion } from "@/lib/aceternity-motion";
@@ -71,17 +72,6 @@ export function CanvasUploadStatusToast({ status, theme }: { status: CanvasUploa
             </div>
             <span className="sr-only">{t("canvasPage.feedback.processingStep", { step: status.step, total: status.total })}</span>
         </motion.div>
-    );
-}
-
-export function TaskDetailItem({ label, value }: { label: string; value: string }) {
-    return (
-        <div className="min-w-0">
-            <div className="text-[var(--fs-tiny)] opacity-50">{label}</div>
-            <div className="mt-1 truncate text-xs font-medium" title={value}>
-                {value}
-            </div>
-        </div>
     );
 }
 

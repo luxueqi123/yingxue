@@ -19,6 +19,7 @@ export const workspaceRoutePages = {
     create: preloadableLazy(() => import("@/pages/create")),
     ecommerce: preloadableLazy(() => import("@/pages/ecommerce")),
     imageWorkbench: preloadableLazy(() => import("@/pages/workbench/image-workbench-route")),
+    mediaParse: preloadableLazy(() => import("@/pages/workbench/media-parse-page")),
     videoWorkbench: preloadableLazy(() => import("@/pages/workbench/video-workbench-page")),
     projects: preloadableLazy(() => import("@/pages/projects")),
     projectDetail: preloadableLazy(() => import("@/pages/projects/detail")),
@@ -29,6 +30,8 @@ export const workspaceRoutePages = {
     skillWorkbench: preloadableLazy(() => import("@/pages/skills/skill-workbench-route")),
     plugins: preloadableLazy(() => import("@/pages/plugins")),
     eagleLibrary: preloadableLazy(() => import("@/pages/plugins/eagle")),
+    bridge: preloadableLazy(() => import("@/pages/bridge")),
+    bridgePair: preloadableLazy(() => import("@/pages/bridge/pair")),
     tasks: preloadableLazy(() => import("@/pages/tasks")),
     settings: preloadableLazy(() => import("@/pages/settings")),
     referral: preloadableLazy(() => import("@/pages/referral")),
@@ -50,6 +53,7 @@ home: "home", studio: "studio", prompts: "prompts", wallet: "wallet", dramas: "d
     tasks: "tasks",
     skills: "skills",
     plugins: "plugins",
+    bridge: "bridge",
     settings: "settings",
     referral: "referral",
     blog: "guide",
@@ -108,6 +112,7 @@ export function preloadWorkspaceRoute(pathnameOrSlug: string) {
     }
     if (slug === "toolbox" && segments[1]) {
         if (segments[1] === "image") warm("imageWorkbench");
+        if (segments[1] === "media-parse") warm("mediaParse");
         if (segments[1] === "video") warm("videoWorkbench");
         return;
     }

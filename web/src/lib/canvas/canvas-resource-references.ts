@@ -1,13 +1,12 @@
-
 import { createCanvasReferenceLabeler } from "@/lib/canvas/canvas-reference-slots";
 import { detachRemovedBatchCellConnections } from "./canvas-batch-references";
-import { imageReferenceLabel } from "@/lib/image-reference-prompt";
+
 import { normalizeCharacterImageMentions } from "@/lib/canvas/canvas-character-reference";
 import { canvasNodeVideoPreviewUrl, canvasVideoAssetPreviewUrl } from "@/lib/canvas/canvas-media-preview";
 import { nodeGenerationPrompt } from "@/lib/canvas/generation-contract";
 import { writeCanvasNodePrompt } from "@/lib/canvas/canvas-node-prompt";
 import { getNodeResourceKind } from "@/lib/canvas/node-registry";
-import { seedanceReferenceLabel } from "@/lib/seedance-video";
+
 import type { Skill } from "@/services/api/skills";
 import type { Asset, AssetCategory } from "@/stores/use-asset-store";
 import { CanvasNodeType, type CanvasConnection, type CanvasNodeData, type CanvasNodeTypeId } from "@/types/canvas";
@@ -30,6 +29,9 @@ export type CanvasResourceReference = {
     drawingRevision?: number;
     text?: string;
     active: boolean;
+    /** 源节点尚无内容（未生成/生成中）：仍展示为参考，不计入生成输入。 */
+    pendingGeneration?: boolean;
+    generationState?: "ungenerated" | "generating";
     sourceType?: CanvasNodeTypeId;
     skill?: Skill;
     assetId?: string;
@@ -47,48 +49,48 @@ export type CanvasResourceReference = {
     toolIcon?: string;
 };
 export function canvasSkillMentionToken(skillId: string) {
-  return `@[skill:${skillId}]`;
+    return `@[skill:${skillId}]`;
 }
 export function canvasToolMentionToken(toolId: number, label: string, type: string, icon: string) {
-  return `@[tool:${type}:${toolId}:${encodeURIComponent(label)}:${icon}]`;
+    return `@[tool:${type}:${toolId}:${encodeURIComponent(label)}:${icon}]`;
 }
 const TOOL_REF_PATTERN = /@\[tool:(\w+):(\d+):([^:\]]+):([^\]]+)\]/g;
 function decodeToolMentionLabel(label: string) {
-  try {
-    return decodeURIComponent(label);
-  } catch {
-    // Keep readable text for malformed imported labels.
-    return label;
-  }
+    try {
+        return decodeURIComponent(label);
+    } catch {
+        // Keep readable text for malformed imported labels.
+        return label;
+    }
 }
 
 /** 从文本中解析所有 @[tool:type:ID:label:icon] 令牌，返回去重的工具引用。 */
 export function parseToolMentionTokens(text: string): {
-  type: string;
-  toolId: number;
-  label: string;
-  icon: string;
-}[] {
-  const results: {
     type: string;
     toolId: number;
     label: string;
     icon: string;
-  }[] = [];
-  const seen = new Set<string>();
-  for (const match of text.matchAll(TOOL_REF_PATTERN)) {
-    const toolId = Number(match[2]);
-    const identity = `${match[1]}:${toolId}`;
-    if (seen.has(identity)) continue;
-    seen.add(identity);
-    results.push({
-      type: match[1],
-      toolId,
-      label: decodeToolMentionLabel(match[3]),
-      icon: match[4]
-    });
-  }
-  return results;
+}[] {
+    const results: {
+        type: string;
+        toolId: number;
+        label: string;
+        icon: string;
+    }[] = [];
+    const seen = new Set<string>();
+    for (const match of text.matchAll(TOOL_REF_PATTERN)) {
+        const toolId = Number(match[2]);
+        const identity = `${match[1]}:${toolId}`;
+        if (seen.has(identity)) continue;
+        seen.add(identity);
+        results.push({
+            type: match[1],
+            toolId,
+            label: decodeToolMentionLabel(match[3]),
+            icon: match[4],
+        });
+    }
+    return results;
 }
 
 /**
@@ -96,21 +98,29 @@ export function parseToolMentionTokens(text: string): {
  * 提交生成仍使用原提示词。
  */
 export function canvasPromptSummaryText(prompt: string) {
-  return prompt.replace(TOOL_REF_PATTERN, (_token, _type: string, _id: string, label: string) => ` ${decodeToolMentionLabel(label)} `).replace(/@\[(?:node|asset|skill|attachment):[^\]]*\]/gu, " ").replace(/\s+/gu, " ").trim();
+    return prompt
+        .replace(TOOL_REF_PATTERN, (_token, _type: string, _id: string, label: string) => ` ${decodeToolMentionLabel(label)} `)
+        .replace(/@\[(?:node|asset|skill|attachment):[^\]]*\]/gu, " ")
+        .replace(/\s+/gu, " ")
+        .trim();
 }
 export function removeToolMentions(prompt: string, type: string) {
-  return prompt.replace(new RegExp(`@\\[tool:${escapeRegExp(type)}:\\d+:[^\\]]*\\]`, "gu"), "").trim();
+    return prompt.replace(new RegExp(`@\\[tool:${escapeRegExp(type)}:\\d+:[^\\]]*\\]`, "gu"), "").trim();
 }
-export function applyToolMention(prompt: string, tool: {
-  id: number;
-  type: string;
-  label: string;
-}, icon = "Wrench") {
-  const reference = buildToolMentionReference(tool.id, tool.label, tool.type, icon);
-  const replaced = overwriteSameTypeToolMention(prompt, reference);
-  if (replaced != null) return replaced;
-  if (parseToolMentionTokens(prompt).some(item => item.type === tool.type && item.toolId === tool.id)) return prompt;
-  return [prompt.trim(), reference.mentionToken].filter(Boolean).join(" ");
+export function applyToolMention(
+    prompt: string,
+    tool: {
+        id: number;
+        type: string;
+        label: string;
+    },
+    icon = "Wrench",
+) {
+    const reference = buildToolMentionReference(tool.id, tool.label, tool.type, icon);
+    const replaced = overwriteSameTypeToolMention(prompt, reference);
+    if (replaced != null) return replaced;
+    if (parseToolMentionTokens(prompt).some((item) => item.type === tool.type && item.toolId === tool.id)) return prompt;
+    return [prompt.trim(), reference.mentionToken].filter(Boolean).join(" ");
 }
 export function canvasNodeMentionToken(nodeId: string) {
     return `@[node:${nodeId}]`;
@@ -132,25 +142,25 @@ const UNIQUE_TOOL_MENTION_TYPES = new Set(["style", "nine_grid", "effect"]);
  * 没有同类型旧标签时返回 null，由调用方走普通插入。
  */
 export function overwriteSameTypeToolMention(prompt: string, reference: CanvasResourceReference): string | null {
-  if (reference.kind !== "tool" || reference.toolId == null) return null;
-  const toolType = reference.toolType ?? "nine_grid";
-  if (!UNIQUE_TOOL_MENTION_TYPES.has(toolType)) return null;
-  const token = canvasResourceMentionToken(reference);
-  const pattern = new RegExp(`@\\[tool:${escapeRegExp(toolType)}:\\d+:[^\\]]*\\]`, "gu");
-  const segments = prompt.split(pattern);
-  if (segments.length === 1) return null;
-  let result = `${segments[0]}${token}${segments[1]}`;
-  for (let index = 2; index < segments.length; index += 1) {
-    result += segments[index].replace(/^\s/, "");
-  }
-  return result;
+    if (reference.kind !== "tool" || reference.toolId == null) return null;
+    const toolType = reference.toolType ?? "nine_grid";
+    if (!UNIQUE_TOOL_MENTION_TYPES.has(toolType)) return null;
+    const token = canvasResourceMentionToken(reference);
+    const pattern = new RegExp(`@\\[tool:${escapeRegExp(toolType)}:\\d+:[^\\]]*\\]`, "gu");
+    const segments = prompt.split(pattern);
+    if (segments.length === 1) return null;
+    let result = `${segments[0]}${token}${segments[1]}`;
+    for (let index = 2; index < segments.length; index += 1) {
+        result += segments[index].replace(/^\s/, "");
+    }
+    return result;
 }
 export function canvasResourceMentionToken(reference: CanvasResourceReference) {
-  if (reference.mentionToken) return reference.mentionToken;
-  if (reference.kind === "skill" && reference.skill?.skillId) return canvasSkillMentionToken(reference.skill.skillId);
-  if (reference.kind === "tool" && reference.toolId != null) return canvasToolMentionToken(reference.toolId, reference.label, reference.toolType ?? "nine_grid", reference.toolIcon ?? "Grid3x3");
-  if (reference.assetId) return `@[asset:${reference.assetId}]`;
-  return `@${reference.label}`;
+    if (reference.mentionToken) return reference.mentionToken;
+    if (reference.kind === "skill" && reference.skill?.skillId) return canvasSkillMentionToken(reference.skill.skillId);
+    if (reference.kind === "tool" && reference.toolId != null) return canvasToolMentionToken(reference.toolId, reference.label, reference.toolType ?? "nine_grid", reference.toolIcon ?? "Grid3x3");
+    if (reference.assetId) return `@[asset:${reference.assetId}]`;
+    return `@${reference.label}`;
 }
 export function normalizeCanvasNodeMentionTokens(prompt: string, references: CanvasResourceReference[]) {
     const normalized = references.reduce((value, reference) => {
@@ -167,96 +177,110 @@ export function normalizeCanvasNodeMentionTokens(prompt: string, references: Can
 
 /** 将提示词内已连接素材的名称替换为对应引用；同名的每处指代都会保留为独立引用。 */
 export function autoMentionCanvasResourceReferences(prompt: string, references: CanvasResourceReference[]) {
-  const referenceByName = new Map<string, CanvasResourceReference | null>();
-  references.filter(reference => reference.active && !reference.assetId && reference.kind !== "skill" && reference.kind !== "tool").forEach((reference, index) => {
-    canvasResourceMentionNames(reference, index, true).forEach(name => {
-      if (!referenceByName.has(name)) {
-        referenceByName.set(name, reference);
-        return;
-      }
-      if (referenceByName.get(name)?.id !== reference.id) referenceByName.set(name, null);
-    });
-  });
-  const names = [...referenceByName].filter(([, reference]) => Boolean(reference)).map(([name]) => name).sort((left, right) => right.length - left.length);
-  if (!names.length) return prompt;
-  const matcher = new RegExp(`(^|[^A-Za-z0-9_@])(${names.map(escapeRegExp).join("|")})(?![A-Za-z0-9_])`, "gu");
-  return prompt.split(/(@\[[^\]]+\]|@[^\s@,.;:!?，。；：！？、)\]}】）]+)/gu).map(part => {
-    if (part.startsWith("@")) return part;
-    return part.replace(matcher, (match, prefix: string, name: string, offset: number, source: string) => {
-      const nextCharacter = source[offset + match.length];
-      if (/^\d+$/u.test(name) && (prefix && !/[\s,.!?;:，。！？；：、)\]}】）]/u.test(prefix) || nextCharacter && !/[\s,.!?;:，。！？；：、)\]}】）]/u.test(nextCharacter))) return match;
-      const separator = needsAutoMentionSeparator(nextCharacter) ? " " : "";
-      return `${prefix}${canvasResourceMentionToken(referenceByName.get(name)!)}${separator}`;
-    });
-  }).join("");
+    const referenceByName = new Map<string, CanvasResourceReference | null>();
+    references
+        .filter((reference) => reference.active && !reference.assetId && reference.kind !== "skill" && reference.kind !== "tool")
+        .forEach((reference, index) => {
+            canvasResourceMentionNames(reference, index, true).forEach((name) => {
+                if (!referenceByName.has(name)) {
+                    referenceByName.set(name, reference);
+                    return;
+                }
+                if (referenceByName.get(name)?.id !== reference.id) referenceByName.set(name, null);
+            });
+        });
+    const names = [...referenceByName]
+        .filter(([, reference]) => Boolean(reference))
+        .map(([name]) => name)
+        .sort((left, right) => right.length - left.length);
+    if (!names.length) return prompt;
+    const matcher = new RegExp(`(^|[^A-Za-z0-9_@])(${names.map(escapeRegExp).join("|")})(?![A-Za-z0-9_])`, "gu");
+    return prompt
+        .split(/(@\[[^\]]+\]|@[^\s@,.;:!?，。；：！？、)\]}】）]+)/gu)
+        .map((part) => {
+            if (part.startsWith("@")) return part;
+            return part.replace(matcher, (match, prefix: string, name: string, offset: number, source: string) => {
+                const nextCharacter = source[offset + match.length];
+                if (/^\d+$/u.test(name) && ((prefix && !/[\s,.!?;:，。！？；：、)\]}】）]/u.test(prefix)) || (nextCharacter && !/[\s,.!?;:，。！？；：、)\]}】）]/u.test(nextCharacter)))) return match;
+                const separator = needsAutoMentionSeparator(nextCharacter) ? " " : "";
+                return `${prefix}${canvasResourceMentionToken(referenceByName.get(name)!)}${separator}`;
+            });
+        })
+        .join("");
 }
 export type CanvasResourceAutoLinkMatch = {
-  reference: CanvasResourceReference;
-  start: number;
-  end: number;
-  query: string;
+    reference: CanvasResourceReference;
+    start: number;
+    end: number;
+    query: string;
 };
 export function findCanvasResourceAutoLinkMatch(prompt: string, cursor: number, references: CanvasResourceReference[]): CanvasResourceAutoLinkMatch | null {
-  if (cursor <= 0 || cursor > prompt.length) return null;
-  const prefix = prompt.slice(0, cursor);
-  if (/@(?:\[[^\]]*|[^\s@,.;:!?，。；：！？、)\]}】）]*)$/u.test(prefix)) return null;
-  const aliases = new Map<string, CanvasResourceReference | null>();
-  references.filter(reference => reference.active && !reference.assetId && reference.kind !== "skill" && reference.kind !== "tool").forEach((reference, index) => {
-    canvasResourceMentionNames(reference, index, true).forEach(name => {
-      if (!aliases.has(name)) aliases.set(name, reference);else if (aliases.get(name)?.id !== reference.id) aliases.set(name, null);
-    });
-  });
-  const candidates = [...aliases].filter(([, reference]) => Boolean(reference)).map(([name, reference]) => ({
-    name,
-    reference: reference!,
-    isBareOrder: /^\d+$/u.test(name)
-  })).sort((left, right) => right.name.length - left.name.length);
-  for (const candidate of candidates) {
-    if (!prefix.endsWith(candidate.name)) continue;
-    const start = cursor - candidate.name.length;
-    const previous = prompt[start - 1];
-    const next = prompt[cursor];
-    if (previous === "@") continue;
-    if (next && /[A-Za-z0-9_]/u.test(next)) continue;
-    if (candidate.isBareOrder && previous && !/[\s,.!?;:，。！？；：、)\]}】）]/u.test(previous)) continue;
-    if (candidate.isBareOrder && next && !/[\s,.!?;:，。！？；：、)\]}】）]/u.test(next)) continue;
-    if (/^[A-Za-z0-9_]+$/u.test(candidate.name) && previous && /[A-Za-z0-9_]/u.test(previous)) continue;
-    return {
-      reference: candidate.reference,
-      start,
-      end: cursor,
-      query: candidate.name
-    };
-  }
-  return null;
+    if (cursor <= 0 || cursor > prompt.length) return null;
+    const prefix = prompt.slice(0, cursor);
+    if (/@(?:\[[^\]]*|[^\s@,.;:!?，。；：！？、)\]}】）]*)$/u.test(prefix)) return null;
+    const aliases = new Map<string, CanvasResourceReference | null>();
+    references
+        .filter((reference) => reference.active && !reference.assetId && reference.kind !== "skill" && reference.kind !== "tool")
+        .forEach((reference, index) => {
+            canvasResourceMentionNames(reference, index, true).forEach((name) => {
+                if (!aliases.has(name)) aliases.set(name, reference);
+                else if (aliases.get(name)?.id !== reference.id) aliases.set(name, null);
+            });
+        });
+    const candidates = [...aliases]
+        .filter(([, reference]) => Boolean(reference))
+        .map(([name, reference]) => ({
+            name,
+            reference: reference!,
+            isBareOrder: /^\d+$/u.test(name),
+        }))
+        .sort((left, right) => right.name.length - left.name.length);
+    for (const candidate of candidates) {
+        if (!prefix.endsWith(candidate.name)) continue;
+        const start = cursor - candidate.name.length;
+        const previous = prompt[start - 1];
+        const next = prompt[cursor];
+        if (previous === "@") continue;
+        if (next && /[A-Za-z0-9_]/u.test(next)) continue;
+        if (candidate.isBareOrder && previous && !/[\s,.!?;:，。！？；：、)\]}】）]/u.test(previous)) continue;
+        if (candidate.isBareOrder && next && !/[\s,.!?;:，。！？；：、)\]}】）]/u.test(next)) continue;
+        if (/^[A-Za-z0-9_]+$/u.test(candidate.name) && previous && /[A-Za-z0-9_]/u.test(previous)) continue;
+        return {
+            reference: candidate.reference,
+            start,
+            end: cursor,
+            query: candidate.name,
+        };
+    }
+    return null;
 }
 function canvasResourceMentionNames(reference: CanvasResourceReference, index: number, includeBareNumber: boolean) {
-  const names = new Set([reference.label.trim(), reference.title.trim()].filter(Boolean));
-  const order = index + 1;
-  names.add(`图片${order}`);
-  names.add(`图${order}`);
-  names.add(`image${order}`);
-  names.add(`image ${order}`);
-  const imageLabelMatch = /^图片(\d+)$/u.exec(reference.label.trim());
-  if (imageLabelMatch) {
-    names.add(`图${imageLabelMatch[1]}`);
-    names.add(`image${imageLabelMatch[1]}`);
-    names.add(`image ${imageLabelMatch[1]}`);
-  }
-  if (includeBareNumber) names.add(String(order));
-  return names;
+    const names = new Set([reference.label.trim(), reference.title.trim()].filter(Boolean));
+    const order = index + 1;
+    names.add(`图片${order}`);
+    names.add(`图${order}`);
+    names.add(`image${order}`);
+    names.add(`image ${order}`);
+    const imageLabelMatch = /^图片(\d+)$/u.exec(reference.label.trim());
+    if (imageLabelMatch) {
+        names.add(`图${imageLabelMatch[1]}`);
+        names.add(`image${imageLabelMatch[1]}`);
+        names.add(`image ${imageLabelMatch[1]}`);
+    }
+    if (includeBareNumber) names.add(String(order));
+    return names;
 }
 function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 function needsAutoMentionSeparator(nextCharacter: string | undefined) {
-  return Boolean(nextCharacter && !/[\s,.!?;:，。！？；：、)\]}】）]/u.test(nextCharacter));
+    return Boolean(nextCharacter && !/[\s,.!?;:，。！？；：、)\]}】）]/u.test(nextCharacter));
 }
 const CANVAS_RESOURCE_MENTION_BOUNDARY = /(?:$|\s|[,.!?;:，。！？；：、)\]}】）])/;
 function canvasResourceReferenceMentionTokens(reference: CanvasResourceReference) {
-  const tokens = [canvasResourceMentionToken(reference), `@${reference.label}`];
-  if (reference.nodeId && !reference.assetId && reference.kind !== "skill" && reference.kind !== "tool") tokens.push(canvasNodeMentionToken(reference.nodeId));
-  return [...new Set(tokens.filter(Boolean))];
+    const tokens = [canvasResourceMentionToken(reference), `@${reference.label}`];
+    if (reference.nodeId && !reference.assetId && reference.kind !== "skill" && reference.kind !== "tool") tokens.push(canvasNodeMentionToken(reference.nodeId));
+    return [...new Set(tokens.filter(Boolean))];
 }
 function removeCanvasResourceReferenceTokens(prompt: string, references: CanvasResourceReference[]) {
     return compactRemovedCanvasMentionPrompt(
@@ -270,17 +294,17 @@ function removeCanvasResourceReferenceTokens(prompt: string, references: CanvasR
     );
 }
 function rewriteCanvasPromptAfterReferenceChange(prompt: string, previousReferences: CanvasResourceReference[], nextReferences: CanvasResourceReference[]) {
-  const previousCanvasReferences = canvasNodeBoundReferences(previousReferences);
-  const nextCanvasReferences = canvasNodeBoundReferences(nextReferences);
-  if (!previousCanvasReferences.length || !canvasReferenceIdentityChanged(previousCanvasReferences, nextCanvasReferences)) return prompt;
-  const nextByNodeId = new Map(nextCanvasReferences.map(reference => [reference.nodeId, reference]));
-  let value = prompt;
-  previousCanvasReferences.forEach(reference => {
-    const nodeToken = canvasNodeMentionToken(reference.nodeId);
-    canvasResourceReferenceMentionTokens(reference).forEach(token => {
-      if (token !== nodeToken) value = replaceCanvasMentionToken(value, token, nodeToken);
+    const previousCanvasReferences = canvasNodeBoundReferences(previousReferences);
+    const nextCanvasReferences = canvasNodeBoundReferences(nextReferences);
+    if (!previousCanvasReferences.length || !canvasReferenceIdentityChanged(previousCanvasReferences, nextCanvasReferences)) return prompt;
+    const nextByNodeId = new Map(nextCanvasReferences.map((reference) => [reference.nodeId, reference]));
+    let value = prompt;
+    previousCanvasReferences.forEach((reference) => {
+        const nodeToken = canvasNodeMentionToken(reference.nodeId);
+        canvasResourceReferenceMentionTokens(reference).forEach((token) => {
+            if (token !== nodeToken) value = replaceCanvasMentionToken(value, token, nodeToken);
+        });
     });
-  });
     previousCanvasReferences
         .filter((reference) => !nextByNodeId.has(reference.nodeId))
         .forEach((reference) => {
@@ -304,15 +328,15 @@ export function applyCanvasConnectionPromptSync(previousNodes: CanvasNodeData[],
     return changed ? mapped : nextNodes;
 }
 function canvasNodeBoundReferences(references: CanvasResourceReference[]) {
-  return references.filter(reference => reference.nodeId && !reference.assetId && reference.kind !== "skill" && reference.kind !== "tool");
+    return references.filter((reference) => reference.nodeId && !reference.assetId && reference.kind !== "skill" && reference.kind !== "tool");
 }
 function canvasReferenceIdentityChanged(previousReferences: CanvasResourceReference[], nextReferences: CanvasResourceReference[]) {
-  if (previousReferences.length !== nextReferences.length) return true;
-  const nextLabelByNodeId = new Map(nextReferences.map(reference => [reference.nodeId, reference.label]));
-  return previousReferences.some(reference => nextLabelByNodeId.get(reference.nodeId) !== reference.label);
+    if (previousReferences.length !== nextReferences.length) return true;
+    const nextLabelByNodeId = new Map(nextReferences.map((reference) => [reference.nodeId, reference.label]));
+    return previousReferences.some((reference) => nextLabelByNodeId.get(reference.nodeId) !== reference.label);
 }
 function removeCanvasMentionToken(value: string, token: string) {
-  return replaceCanvasMentionToken(value, token, "");
+    return replaceCanvasMentionToken(value, token, "");
 }
 export function replaceCanvasMentionToken(value: string, token: string, replacement: string) {
     if (!token) return value;
@@ -345,7 +369,12 @@ export function replaceCanvasReferenceMentions(prompt: string, oldReference: { l
     return result;
 }
 function compactRemovedCanvasMentionPrompt(value: string) {
-  return value.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").replace(/^[ \t]+|[ \t]+$/g, "").replace(/^\n+|\n+$/g, "");
+    return value
+        .replace(/[ \t]+\n/g, "\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .replace(/[ \t]{2,}/g, " ")
+        .replace(/^[ \t]+|[ \t]+$/g, "")
+        .replace(/^\n+|\n+$/g, "");
 }
 export function buildAssetMentionReferences(assets: Asset[]): CanvasResourceReference[] {
     return assets.flatMap((asset): CanvasResourceReference[] => {
@@ -372,12 +401,13 @@ export function buildAssetMentionReferences(assets: Asset[]): CanvasResourceRefe
         ];
     });
 }
-export function buildCanvasResourceReferences(nodes: CanvasNodeData[], connections: CanvasConnection[], contextNodeId?: string | null, targetNodes?: CanvasNodeData[]) {
-  const contextNodes = contextNodeId ? getMentionResourceNodes(contextNodeId, nodes, connections) : [];
-  const sourceNodes = targetNodes ? uniqueCanvasNodes([...targetNodes, ...contextNodes]) : nodes;
-  const globalReferences = labelResourceNodes(sourceNodes.filter(isResourceNode), false);
-  const activeByNodeId = new Map(labelResourceNodes(contextNodes, true).map(reference => [reference.nodeId, reference]));
-  return globalReferences.map(reference => activeByNodeId.get(reference.nodeId) || reference);
+
+export function buildCanvasResourceReferences(nodes: CanvasNodeData[], connections: CanvasConnection[], contextNodeId?: string | null, targetNodes?: CanvasNodeData[], resolve?: ReturnType<typeof buildCanvasResourceInputResolver>) {
+    const contextNodes = contextNodeId ? (resolve ?? buildCanvasResourceInputResolver(nodes, connections))(contextNodeId, true) : [];
+    const sourceNodes = targetNodes ? uniqueCanvasNodes([...targetNodes, ...contextNodes]) : nodes;
+    const globalReferences = labelResourceNodes(sourceNodes.filter(isResourceNode), false);
+    const activeByNodeId = new Map(labelResourceNodes(contextNodes, true).map((reference) => [reference.nodeId, reference]));
+    return globalReferences.map((reference) => activeByNodeId.get(reference.nodeId) || reference);
 }
 
 /** Agent 的 @ 菜单覆盖整个画布，而不是只覆盖可作为生成输入的资源节点。 */
@@ -411,89 +441,92 @@ export function buildCanvasAgentMentionReferences(nodes: CanvasNodeData[]): Canv
     });
 }
 function uniqueCanvasNodes(nodes: CanvasNodeData[]) {
-  const seen = new Set<string>();
-  return nodes.filter(node => {
-    if (seen.has(node.id)) return false;
-    seen.add(node.id);
-    return true;
-  });
+    const seen = new Set<string>();
+    return nodes.filter((node) => {
+        if (seen.has(node.id)) return false;
+        seen.add(node.id);
+        return true;
+    });
 }
 export function buildNodeMentionReferences(node: CanvasNodeData, nodes: CanvasNodeData[], connections: CanvasConnection[]) {
-  return labelResourceNodes(getMentionResourceNodes(node.id, nodes, connections), true);
+    return labelResourceNodes(getMentionResourceNodes(node.id, nodes, connections), true);
 }
-export function buildCanvasNodeMentionReferenceMap(nodes: CanvasNodeData[], connections: CanvasConnection[], targetNodes: CanvasNodeData[] = nodes) {
-  const resolve = buildCanvasResourceInputResolver(nodes, connections);
-  return new Map(targetNodes.map(node => [node.id, labelResourceNodes(resolve(node.id), true)]));
+
+export function buildCanvasNodeMentionReferenceMap(nodes: CanvasNodeData[], connections: CanvasConnection[], targetNodes: CanvasNodeData[] = nodes, resolve = buildCanvasResourceInputResolver(nodes, connections)) {
+    return new Map(targetNodes.map((node) => [node.id, labelResourceNodes(resolve(node.id), true)]));
 }
 
 /** 批次关系属于分组，不是媒体输入；展示与提交共用这一份输入顺序解析。 */
-function buildCanvasResourceInputResolver(nodes: CanvasNodeData[], connections: CanvasConnection[]) {
-  const nodeById = new Map(nodes.map(node => [node.id, node]));
-  const resourceInputsByTargetId = new Map<string, CanvasNodeData[]>();
-  const configTargetBySourceId = new Map<string, string>();
-  for (const connection of connections) {
-    const source = nodeById.get(connection.fromNodeId);
-    const target = nodeById.get(connection.toNodeId);
-    if (!source || !target) continue;
-    if (isResourceNode(source) && target.metadata?.batchRootId !== source.id) {
-      const inputs = resourceInputsByTargetId.get(target.id) || [];
-      inputs.push(source);
-      resourceInputsByTargetId.set(target.id, inputs);
+export function buildCanvasResourceInputResolver(nodes: CanvasNodeData[], connections: CanvasConnection[]) {
+    const nodeById = new Map(nodes.map((node) => [node.id, node]));
+    const resourceInputsByTargetId = new Map<string, CanvasNodeData[]>();
+    const configTargetBySourceId = new Map<string, string>();
+    for (const connection of connections) {
+        const source = nodeById.get(connection.fromNodeId);
+        const target = nodeById.get(connection.toNodeId);
+        if (!source || !target) continue;
+        if (isResourceNode(source) && target.metadata?.batchRootId !== source.id) {
+            const inputs = resourceInputsByTargetId.get(target.id) || [];
+            inputs.push(source);
+            resourceInputsByTargetId.set(target.id, inputs);
+        }
+        if (target.type === CanvasNodeType.Config && !configTargetBySourceId.has(source.id)) {
+            configTargetBySourceId.set(source.id, target.id);
+        }
     }
-    if (target.type === CanvasNodeType.Config && !configTargetBySourceId.has(source.id)) {
-      configTargetBySourceId.set(source.id, target.id);
-    }
-  }
-  return function resolve(nodeId: string, includeSelf = false, visited = new Set<string>()): CanvasNodeData[] {
-    if (visited.has(nodeId)) return [];
-    visited.add(nodeId);
-    const node = nodeById.get(nodeId);
-    if (!node) return [];
-    const configTargetId = configTargetBySourceId.get(nodeId);
-    const configInputs = configTargetId ? (resourceInputsByTargetId.get(configTargetId) || []).filter(input => input.id !== nodeId) : [];
-    const ownInputs = (resourceInputsByTargetId.get(nodeId) || []).filter(input => input.id !== nodeId);
-    if (configInputs.length) return uniqueCanvasNodes(configInputs);
-    if (ownInputs.length) return uniqueCanvasNodes(ownInputs);
-    const batchRoot = node.metadata?.batchRootId ? nodeById.get(node.metadata.batchRootId) : undefined;
-    if (batchRoot?.metadata?.isBatchRoot) return resolve(batchRoot.id, false, visited);
-    return includeSelf && isResourceNode(node) ? [node] : [];
-  };
+    return function resolve(nodeId: string, includeSelf = false, visited = new Set<string>()): CanvasNodeData[] {
+        if (visited.has(nodeId)) return [];
+        visited.add(nodeId);
+        const node = nodeById.get(nodeId);
+        if (!node) return [];
+        const configTargetId = configTargetBySourceId.get(nodeId);
+        const configInputs = configTargetId ? (resourceInputsByTargetId.get(configTargetId) || []).filter((input) => input.id !== nodeId) : [];
+        const ownInputs = (resourceInputsByTargetId.get(nodeId) || []).filter((input) => input.id !== nodeId);
+        if (configInputs.length) return uniqueCanvasNodes(configInputs);
+        if (ownInputs.length) return uniqueCanvasNodes(ownInputs);
+        const batchRoot = node.metadata?.batchRootId ? nodeById.get(node.metadata.batchRootId) : undefined;
+        if (batchRoot?.metadata?.isBatchRoot) return resolve(batchRoot.id, false, visited);
+        return includeSelf && isResourceNode(node) ? [node] : [];
+    };
 }
 export function buildOrderedCanvasResourceReferences(nodes: CanvasNodeData[], active = true) {
-  return labelResourceNodes(nodes.filter(isResourceNode), active);
+    return labelResourceNodes(nodes.filter(isResourceNode), active);
 }
 export function imageGenerationReferenceConnections(sourceNodeId: string, targetNodeId: string, nodes: CanvasNodeData[], connections: CanvasConnection[], createId: () => string): CanvasConnection[] {
-  if (!sourceNodeId || sourceNodeId === targetNodeId) return [];
-  const existing = new Set(connections.filter(connection => connection.toNodeId === targetNodeId).map(connection => connection.fromNodeId));
-  return getMentionResourceNodes(sourceNodeId, nodes, connections).filter(node => node.id !== sourceNodeId && node.id !== targetNodeId && !existing.has(node.id)).map(node => ({
-    id: createId(),
-    fromNodeId: node.id,
-    toNodeId: targetNodeId
-  }));
+    if (!sourceNodeId || sourceNodeId === targetNodeId) return [];
+    const existing = new Set(connections.filter((connection) => connection.toNodeId === targetNodeId).map((connection) => connection.fromNodeId));
+    return getMentionResourceNodes(sourceNodeId, nodes, connections)
+        .filter((node) => node.id !== sourceNodeId && node.id !== targetNodeId && !existing.has(node.id))
+        .map((node) => ({
+            id: createId(),
+            fromNodeId: node.id,
+            toNodeId: targetNodeId,
+        }));
 }
 export function getMentionResourceNodes(nodeId: string, nodes: CanvasNodeData[], connections: CanvasConnection[]) {
-  // 没有入边时，资源节点可以把自身当作 @图片1 / @视频1，用于图生图、视频再编辑。
-  // 有入边时仍只暴露上游，避免自身把槽位序号挤掉。
-  return buildCanvasResourceInputResolver(nodes, connections)(nodeId, true);
+    // 没有入边时，资源节点可以把自身当作 @图片1 / @视频1，用于图生图、视频再编辑。
+    // 有入边时仍只暴露上游，避免自身把槽位序号挤掉。
+    return buildCanvasResourceInputResolver(nodes, connections)(nodeId, true);
 }
 export function getGenerationResourceNodes(nodeId: string, nodes: CanvasNodeData[], connections: CanvasConnection[]) {
-  return buildCanvasResourceInputResolver(nodes, connections)(nodeId);
+    // 未生成/生成中的参考只展示，不进生成输入。
+    return buildCanvasResourceInputResolver(nodes, connections)(nodeId).filter(hasResourceContent);
 }
 
 /** 收集节点自身及其上游链路中的视频节点，用于时间线片段导入定位真正的视频源。 */
 export function collectUpstreamVideoNodes(nodeId: string, nodes: CanvasNodeData[], connections: CanvasConnection[]): CanvasNodeData[] {
-  const queue = [nodeId];
-  const visited = new Set<string>();
-  const result: CanvasNodeData[] = [];
-  while (queue.length) {
-    const currentId = queue.shift()!;
-    if (visited.has(currentId)) continue;
-    visited.add(currentId);
-    const node = nodes.find(item => item.id === currentId);
-    if (node?.type === CanvasNodeType.Video && Boolean(node.metadata?.content || node.metadata?.storageKey)) result.push(node);
-    connections.filter(connection => connection.toNodeId === currentId).forEach(connection => queue.push(connection.fromNodeId));
-  }
-  return result;
+    const queue = [nodeId];
+    const visited = new Set<string>();
+    const result: CanvasNodeData[] = [];
+    while (queue.length) {
+        const currentId = queue.shift()!;
+        if (visited.has(currentId)) continue;
+        visited.add(currentId);
+        const node = nodes.find((item) => item.id === currentId);
+        if (node?.type === CanvasNodeType.Video && Boolean(node.metadata?.content || node.metadata?.storageKey)) result.push(node);
+        connections.filter((connection) => connection.toNodeId === currentId).forEach((connection) => queue.push(connection.fromNodeId));
+    }
+    return result;
 }
 
 /**
@@ -501,7 +534,10 @@ export function collectUpstreamVideoNodes(nodeId: string, nodes: CanvasNodeData[
  * 扩展节点经 CanvasNodeGraphContext 复用它，不要另写一份取上游的逻辑。
  */
 export function getContextResourceNodes(nodeId: string, nodes: CanvasNodeData[], connections: CanvasConnection[]) {
-  return connections.filter(connection => connection.toNodeId === nodeId).map(connection => nodes.find(node => node.id === connection.fromNodeId)).filter((node): node is CanvasNodeData => Boolean(node && isResourceNode(node)));
+    return connections
+        .filter((connection) => connection.toNodeId === nodeId)
+        .map((connection) => nodes.find((node) => node.id === connection.fromNodeId))
+        .filter((node): node is CanvasNodeData => Boolean(node && isResourceNode(node)));
 }
 
 /**
@@ -509,34 +545,28 @@ export function getContextResourceNodes(nodeId: string, nodes: CanvasNodeData[],
  * 输入边所在槽位，避免改变主链和其他节点的连线顺序。
  */
 export function reorderCanvasResourceConnections(targetNodeId: string, orderedNodeIds: string[], nodes: CanvasNodeData[], connections: CanvasConnection[]) {
-  const uniqueOrder = [...new Set(orderedNodeIds.filter(Boolean))];
-  if (uniqueOrder.length < 2) return connections;
-  const configNodeId = connections.find(connection => connection.fromNodeId === targetNodeId && nodes.find(node => node.id === connection.toNodeId)?.type === CanvasNodeType.Config)?.toNodeId;
-  const configInputs = configNodeId ? getContextResourceNodes(configNodeId, nodes, connections).filter(node => node.id !== targetNodeId) : [];
-  const receiverId = configInputs.length ? configNodeId! : targetNodeId;
-  const orderSet = new Set(uniqueOrder);
-  const slots = connections.map((connection, index) => ({
-    connection,
-    index
-  })).filter(({
-    connection
-  }) => connection.toNodeId === receiverId && orderSet.has(connection.fromNodeId));
-  if (slots.length !== uniqueOrder.length) return connections;
-  const connectionBySource = new Map(slots.map(({
-    connection
-  }) => [connection.fromNodeId, connection]));
-  if (uniqueOrder.some(nodeId => !connectionBySource.has(nodeId))) return connections;
-  const reordered = uniqueOrder.map(nodeId => connectionBySource.get(nodeId)!);
-  if (slots.every(({
-    connection
-  }, index) => connection === reordered[index])) return connections;
-  const next = [...connections];
-  slots.forEach(({
-    index
-  }, orderIndex) => {
-    next[index] = reordered[orderIndex];
-  });
-  return next;
+    const uniqueOrder = [...new Set(orderedNodeIds.filter(Boolean))];
+    if (uniqueOrder.length < 2) return connections;
+    const configNodeId = connections.find((connection) => connection.fromNodeId === targetNodeId && nodes.find((node) => node.id === connection.toNodeId)?.type === CanvasNodeType.Config)?.toNodeId;
+    const configInputs = configNodeId ? getContextResourceNodes(configNodeId, nodes, connections).filter((node) => node.id !== targetNodeId) : [];
+    const receiverId = configInputs.length ? configNodeId! : targetNodeId;
+    const orderSet = new Set(uniqueOrder);
+    const slots = connections
+        .map((connection, index) => ({
+            connection,
+            index,
+        }))
+        .filter(({ connection }) => connection.toNodeId === receiverId && orderSet.has(connection.fromNodeId));
+    if (slots.length !== uniqueOrder.length) return connections;
+    const connectionBySource = new Map(slots.map(({ connection }) => [connection.fromNodeId, connection]));
+    if (uniqueOrder.some((nodeId) => !connectionBySource.has(nodeId))) return connections;
+    const reordered = uniqueOrder.map((nodeId) => connectionBySource.get(nodeId)!);
+    if (slots.every(({ connection }, index) => connection === reordered[index])) return connections;
+    const next = [...connections];
+    slots.forEach(({ index }, orderIndex) => {
+        next[index] = reordered[orderIndex];
+    });
+    return next;
 }
 function labelResourceNodes(nodes: CanvasNodeData[], active: boolean) {
     const nextLabel = createCanvasReferenceLabeler();
@@ -544,6 +574,8 @@ function labelResourceNodes(nodes: CanvasNodeData[], active: boolean) {
         const kind = resourceKind(node);
         if (!kind) return [];
         const label = nextLabel(node.type === CanvasNodeType.Drawing ? "drawing" : kind);
+        const hasMediaContent = Boolean(node.metadata?.content || node.metadata?.storageKey || node.metadata?.previewContent || node.metadata?.drawingPreviewUrl);
+        const generationState = !hasMediaContent && kind !== "text" && kind !== "skill" && kind !== "character" ? (node.metadata?.status === "loading" ? "generating" : "ungenerated") : undefined;
         return [
             {
                 id: node.id,
@@ -580,37 +612,51 @@ function labelResourceNodes(nodes: CanvasNodeData[], active: boolean) {
                             ? skillResourceText(node)
                             : undefined,
                 active,
+                pendingGeneration: Boolean(generationState),
+                generationState,
                 sourceType: node.type,
             },
         ];
     });
 }
 function isResourceNode(node: CanvasNodeData) {
-  return Boolean(resourceKind(node));
+    return Boolean(resourceKind(node));
 }
 function resourceKind(node: CanvasNodeData): CanvasResourceKind | null {
     // 角色卡是跨类型覆盖：任何节点带上角色元数据都按角色处理，故先于按类型判定。
     if (node.metadata?.workflowKind === "character" && (node.metadata.characterAssetId || node.metadata.officialAssetId)) return "character";
+    // 媒体节点未生成/生成中也算参考：引用方参考架要显示「未生成/生成中」，
+    // 不能因尚无 content 被过滤掉；生成输入侧另行过滤无内容节点。
+    if (node.type === CanvasNodeType.Image) return "image";
+    if (node.type === CanvasNodeType.Video) return "video";
+    if (node.type === CanvasNodeType.Audio) return "audio";
     return getNodeResourceKind(node);
 }
+
+function hasResourceContent(node: CanvasNodeData) {
+    if (node.metadata?.workflowKind === "character") return true;
+    if (node.type === CanvasNodeType.Image || node.type === CanvasNodeType.Video || node.type === CanvasNodeType.Audio) return Boolean(node.metadata?.content || node.metadata?.storageKey || node.metadata?.previewContent);
+    return true;
+}
+
 function skillResourceText(node: CanvasNodeData) {
-  const skill = node.metadata?.skillSnapshot;
-  if (!skill) return node.metadata?.content || "";
-  return [skill.name, skill.description, skill.template, skill.outputContract].filter(Boolean).join("\n\n");
+    const skill = node.metadata?.skillSnapshot;
+    if (!skill) return node.metadata?.content || "";
+    return [skill.name, skill.description, skill.template, skill.outputContract].filter(Boolean).join("\n\n");
 }
 export function buildToolMentionReference(toolId: number, label: string, type: string, icon: string): CanvasResourceReference {
-  return {
-    id: `tool:${type}:${toolId}`,
-    nodeId: `tool:${type}:${toolId}`,
-    kind: "tool",
-    label,
-    title: label,
-    active: true,
-    toolId,
-    toolType: type,
-    toolIcon: icon,
-    mentionToken: canvasToolMentionToken(toolId, label, type, icon)
-  };
+    return {
+        id: `tool:${type}:${toolId}`,
+        nodeId: `tool:${type}:${toolId}`,
+        kind: "tool",
+        label,
+        title: label,
+        active: true,
+        toolId,
+        toolType: type,
+        toolIcon: icon,
+        mentionToken: canvasToolMentionToken(toolId, label, type, icon),
+    };
 }
 const ASSET_MENTION_PATTERN = /@\[asset:([^\]]+)\]/g;
 const ASSET_ID_MAX_BYTES = 80;
@@ -620,16 +666,15 @@ const ASSET_ID_MAX_BYTES = 80;
  * 打开画布和生成前据此按需拉取素材；超出服务端 ID 约束的令牌直接忽略，交给生成校验报错。
  */
 export function canvasPromptAssetMentionIds(text: string): string[] {
-  if (!text.includes("@[asset:")) return [];
-  const encoder = new TextEncoder();
-  const ids = [...text.matchAll(ASSET_MENTION_PATTERN)].map(match => match[1]).filter(id => id === id.trim() && encoder.encode(id).length <= ASSET_ID_MAX_BYTES);
-  return [...new Set(ids)];
+    if (!text.includes("@[asset:")) return [];
+    const encoder = new TextEncoder();
+    const ids = [...text.matchAll(ASSET_MENTION_PATTERN)].map((match) => match[1]).filter((id) => id === id.trim() && encoder.encode(id).length <= ASSET_ID_MAX_BYTES);
+    return [...new Set(ids)];
 }
 
 /** 只有角色卡能作为生成引用；场景、道具设定尚无图片或角色合同。旧记录缺分类时与服务端一致按角色处理。 */
 export function isCharacterEntityAsset(asset: Asset) {
-  return asset.kind === "entity" && (asset.category ?? "character") === "character";
+    return asset.kind === "entity" && (asset.category ?? "character") === "character";
 }
 
 /** 这些工具类型的标签在提示词中唯一，再次选择时直接覆盖旧标签而不是追加。 */
-

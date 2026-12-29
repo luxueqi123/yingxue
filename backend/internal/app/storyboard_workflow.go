@@ -332,6 +332,17 @@ func (s *Service) compileStoryboardImagePrompt(userID string, projectStyle strin
 	return compiled.Content, err
 }
 
+func shortTitle(value string, max int) string {
+	title := strings.TrimSpace(value)
+	if title == "" {
+		title = "影视分镜"
+	}
+	if len([]rune(title)) > max {
+		return string([]rune(title)[:max]) + "..."
+	}
+	return title
+}
+
 func (s *Service) compileStoryboardVideoPrompt(userID string, projectStyle string, styleGuide string, shot agentStoryboardShot) (string, error) {
 	compiled, err := s.compilePrompt(userID, promptOperationStoryboardVideo, storyboardVideoPromptValues(projectStyle, styleGuide, shot))
 	return compiled.Content, err

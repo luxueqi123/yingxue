@@ -33,6 +33,7 @@ export type FeatureAvailability = {
     ecommerceEnabled: boolean;
     ecommerceVideoEnabled: boolean;
     desktopLocalChannelsEnabled: boolean;
+    localBridgeEnabled: boolean;
     configured?: boolean;
     updatedBy?: string;
     updatedAt?: string;
@@ -56,6 +57,7 @@ export const defaultFeatureAvailability: FeatureAvailability = {
     ecommerceEnabled: false,
     ecommerceVideoEnabled: false,
     desktopLocalChannelsEnabled: false,
+    localBridgeEnabled: false,
 };
 
 type UserStore = {

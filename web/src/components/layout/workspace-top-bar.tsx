@@ -1,4 +1,4 @@
-import { Blocks, ChevronRight, CodeXml, Coins, Crown, Ellipsis, KeyRound, PanelLeftClose, PanelLeftOpen, UserPlus } from "lucide-react";
+import { Blocks, CodeXml, Coins, Crown, Ellipsis, KeyRound, PanelLeftClose, PanelLeftOpen, Palette } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -24,6 +24,7 @@ import { openSpaceDirectory } from "./team-space-directory";
 
 const TeamInvitationTrigger = lazy(() => import("./team-invitation-center").then((module) => ({ default: module.TeamInvitationTrigger })));
 const McpQuickConnectModal = lazy(() => import("./mcp-quick-connect-modal").then((module) => ({ default: module.McpQuickConnectModal })));
+const WorkspaceAppearanceDialog = lazy(() => import("./workspace-appearance-dialog"));
 
 export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen: boolean; onToggleSidebar: () => void }) {
     const brandName = useAppearanceStore((state) => state.appearance.brandName);
@@ -64,6 +65,7 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
         if (!creatorMcpEnabled) setMcpOpen(false);
     }, [creatorMcpEnabled]);
     const [utilitiesOpen, setUtilitiesOpen] = useState(false);
+    const [appearanceOpen, setAppearanceOpen] = useState(false);
     const utilityRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
         setUtilitiesOpen(false);
@@ -88,6 +90,21 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
     const utilities = (
         <div id="workspace-topbar-utilities" hidden={compact && !utilitiesOpen} className={compact ? "workspace-mobile-utilities" : "app-workspace-topbar-utilities"}>
             <LanguageMenu />
+            {user ? (
+                <button
+                    type="button"
+                    className="app-workspace-topbar-icon-button"
+                    aria-label={t("workspaceAppearance.title")}
+                    title={t("workspaceAppearance.title")}
+                    aria-haspopup="dialog"
+                    onClick={() => {
+                        setUtilitiesOpen(false);
+                        setAppearanceOpen(true);
+                    }}
+                >
+                    <Palette aria-hidden />
+                </button>
+            ) : null}
             {user ? <TopbarFeedbackButton /> : null}
             {user && teamsEnabled ? (
                 <Suspense fallback={null}>
@@ -101,6 +118,11 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
 
     return (
         <header className="app-workspace-topbar">
+            {user && appearanceOpen ? (
+                <Suspense fallback={null}>
+                    <WorkspaceAppearanceDialog key={user.id} userId={user.id} onClose={() => setAppearanceOpen(false)} />
+                </Suspense>
+            ) : null}
             <button type="button" className="app-workspace-mobile-menu app-workspace-topbar-icon-button" aria-expanded={sidebarOpen} aria-label={sidebarOpen ? t("shell.collapseSidebar") : t("shell.expandSidebar")} onClick={onToggleSidebar}>
                 {sidebarOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
             </button>

@@ -21,8 +21,8 @@ import { estimatePaymentCharge, type PaymentOption } from "@/lib/payment-options
 import { getMembership, getMembershipCardStatus } from "@/services/api/membership";
 import { listTopupProducts, type PaymentOrder, type TopupProduct } from "@/services/api/payments";
 import { listMyStorageGrants } from "@/services/api/storage-grants";
-import { getWallet, redeemCredits, type CreditLedgerEntry, type WalletHistoryType, type WalletSummary } from "@/services/api/wallet";
-import { cn } from "@/lib/utils";
+import { getWallet, resolveGeneralCreditSources, redeemCredits, type WalletHistoryType, type WalletSummary } from "@/services/api/wallet";
+
 import type { WorkspaceWalletOpenDetail } from "@/lib/workspace-wallet";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useUserStore } from "@/stores/use-user-store";
@@ -219,9 +219,14 @@ export function WorkspaceWalletModal({
 
     const title = t(creditsEnabled ? "account.wallet.shop.title" : "account.wallet.titleStorage");
     const account = balance.account ?? wallet?.account;
+    const generalSources = resolveGeneralCreditSources(account);
     const available = account ? account.availableMicrocredits + (account.imageAvailableMicrocredits || 0) + (account.videoAvailableMicrocredits || 0) : 0;
     const reserved = account ? account.reservedMicrocredits + (account.imageReservedMicrocredits || 0) + (account.videoReservedMicrocredits || 0) : 0;
     const hasRestrictedCredits = Boolean(account && ((account.imageAvailableMicrocredits || 0) > 0 || (account.videoAvailableMicrocredits || 0) > 0));
+    const hasRestrictedReserved = Boolean(account && ((account.imageReservedMicrocredits || 0) > 0 || (account.videoReservedMicrocredits || 0) > 0));
+    const walletInitialLoading = walletLoading && !account && !walletError;
+    const walletInitialError = Boolean(walletError) && !account;
+    const walletStale = Boolean(walletError) && Boolean(account);
     const totalPages = Math.max(1, Math.ceil((historyWallet?.total || 0) / 20));
 
     const topupPanel = (
@@ -276,18 +281,58 @@ export function WorkspaceWalletModal({
                             {creditsEnabled && !preview ? (
                                 <div className="workspace-wallet-balance">
                                     <span>{t("shell.account.availableCredits")}</span>
-                                    <strong>{account ? formatCredits(available, 6) : "--"}</strong>
-                                    <small>
-                                        {hasRestrictedCredits && account
-                                            ? [
-                                                  `通用 ${formatCredits(account.availableMicrocredits, 6)}`,
-                                                  (account.imageAvailableMicrocredits || 0) > 0 ? `仅图片 ${formatCredits(account.imageAvailableMicrocredits || 0, 6)}` : null,
-                                                  (account.videoAvailableMicrocredits || 0) > 0 ? `仅视频 ${formatCredits(account.videoAvailableMicrocredits || 0, 6)}` : null,
-                                              ]
-                                                  .filter(Boolean)
-                                                  .join(" · ")
-                                            : t("account.wallet.reserved", { amount: account ? formatCredits(reserved, 6) : "--" })}
-                                    </small>
+                                    <strong data-testid="wallet-balance-value">{account ? formatCredits(available, 6) : walletInitialLoading ? t("nav.sidebar.loading") : "--"}</strong>
+                                    {account ? (
+                                        <>
+                                            <small data-testid="wallet-balance-reserved">
+                                                {t("account.wallet.reserved", { amount: formatCredits(reserved, 6) })}
+                                                {hasRestrictedReserved
+                                                    ? `（${[
+                                                          `通用 ${formatCredits(account.reservedMicrocredits, 6)}`,
+                                                          (account.imageReservedMicrocredits || 0) > 0 ? `仅图片 ${formatCredits(account.imageReservedMicrocredits || 0, 6)}` : null,
+                                                          (account.videoReservedMicrocredits || 0) > 0 ? `仅视频 ${formatCredits(account.videoReservedMicrocredits || 0, 6)}` : null,
+                                                      ]
+                                                          .filter(Boolean)
+                                                          .join(" · ")}）`
+                                                    : null}
+                                            </small>
+                                            {hasRestrictedCredits ? (
+                                                <small data-testid="wallet-balance-pools">
+                                                    {[
+                                                        `通用 ${formatCredits(account.availableMicrocredits, 6)}`,
+                                                        (account.imageAvailableMicrocredits || 0) > 0 ? `仅图片 ${formatCredits(account.imageAvailableMicrocredits || 0, 6)}` : null,
+                                                        (account.videoAvailableMicrocredits || 0) > 0 ? `仅视频 ${formatCredits(account.videoAvailableMicrocredits || 0, 6)}` : null,
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .join(" · ")}
+                                                </small>
+                                            ) : null}
+                                            <small data-testid="wallet-credit-source-breakdown">
+                                                {generalSources.status === "ready"
+                                                    ? `通用来源拆分（已含于通用，勿重复计入总可用）：${[
+                                                          `赠送 ${formatCredits(generalSources.giftAvailableMicrocredits, 6)}${generalSources.giftReservedMicrocredits > 0 ? ` (冻结 ${formatCredits(generalSources.giftReservedMicrocredits, 6)})` : ""}`,
+                                                          `充值 ${formatCredits(generalSources.topupAvailableMicrocredits, 6)}${generalSources.topupReservedMicrocredits > 0 ? ` (冻结 ${formatCredits(generalSources.topupReservedMicrocredits, 6)})` : ""}`,
+                                                          `历史未拆分 ${formatCredits(generalSources.legacyAvailableMicrocredits, 6)}${generalSources.legacyReservedMicrocredits > 0 ? ` (冻结 ${formatCredits(generalSources.legacyReservedMicrocredits, 6)})` : ""}`,
+                                                      ].join(" · ")}${hasRestrictedReserved ? "；仅拆通用冻结，不含专用冻结" : ""}`
+                                                    : generalSources.reason === "mismatch"
+                                                      ? "通用来源分布暂不可用（余额与分桶不一致）"
+                                                      : "通用来源分布暂不可用"}
+                                            </small>
+                                            {walletStale ? (
+                                                <small data-testid="wallet-balance-stale" role="status">
+                                                    {t("account.wallet.loadFailed")}，当前展示为上次结果：{walletError}
+                                                </small>
+                                            ) : null}
+                                        </>
+                                    ) : walletInitialError ? (
+                                        <small data-testid="wallet-balance-error" role="alert">
+                                            {t("account.wallet.loadFailed")}：{walletError}
+                                        </small>
+                                    ) : walletInitialLoading ? (
+                                        <small data-testid="wallet-balance-loading">{t("account.layout.state.loading")}</small>
+                                    ) : (
+                                        <small>{t("account.wallet.reserved", { amount: "--" })}</small>
+                                    )}
                                 </div>
                             ) : null}
                             <button type="button" className="workspace-wallet-balance is-storage" aria-label={t("account.wallet.viewStorage")} aria-pressed={activeTab === "storage"} onClick={() => setTab("storage")}>

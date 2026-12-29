@@ -1,6 +1,6 @@
 import { useInterfaceTranslation } from "@/stores/use-interface-locale-store";
-import type { InterfaceTranslate, InterfaceMessageKey } from "@/lib/interface-locale";
-import { interfaceTranslator } from "@/lib/interface-locale";
+import { type InterfaceTranslate, type InterfaceMessageKey, interfaceTranslator } from "@/lib/interface-locale";
+
 import { currentLocale } from "@/i18n";
 // 分镜脚本节点的流水线状态条、生成批次详情与编辑器小控件。
 import { type CanvasStoryboardPipelineProgress, pipelineStatusLabel, type StoryboardPipelineStage } from "@/lib/canvas/canvas-storyboard-progress";
@@ -51,7 +51,20 @@ export function storyboardStepState(stage: StoryboardPipelineStage): "done" | "c
     if (stage.loading > 0 || stage.incomplete > 0) return "current";
     return "idle";
 }
-export function StoryboardMiniPipeline({ pipeline, theme, rows }: { pipeline: CanvasStoryboardPipelineProgress; theme: (typeof canvasThemes)[keyof typeof canvasThemes]; rows: StoryboardRow[] }) {
+
+export function StoryboardMiniPipeline({
+    pipeline,
+    theme,
+    rows,
+    surfaceColor = theme.node.fill,
+    dividerColor = theme.node.stroke,
+}: {
+    pipeline: CanvasStoryboardPipelineProgress;
+    theme: (typeof canvasThemes)[keyof typeof canvasThemes];
+    rows: StoryboardRow[];
+    surfaceColor?: string;
+    dividerColor?: string;
+}) {
     const { t } = useInterfaceTranslation();
     const steps: Array<{ key: string; label: string; state: "done" | "current" | "error" | "idle"; hint: string }> = [
         { key: "script", label: t("settingsMemoryCategoryStoryboard"), state: rows.length > 0 ? "done" : "idle", hint: rows.length > 0 ? t("canvasScriptDyn015", { count: rows.length }) : t("canvasScriptUi024") },
@@ -67,13 +80,13 @@ export function StoryboardMiniPipeline({ pipeline, theme, rows }: { pipeline: Ca
     return (
         <div
             className="flex h-9 shrink-0 items-center justify-center overflow-hidden border-b px-4"
-            style={{ borderColor: theme.node.stroke, background: theme.node.fill }}
+            style={{ borderColor: dividerColor, background: surfaceColor }}
             onMouseDown={(event) => event.stopPropagation()}
             onPointerDown={(event) => event.stopPropagation()}
         >
             {steps.map((step, index) => (
                 <Fragment key={step.key}>
-                    {index > 0 ? <span className="mx-2 h-px min-w-3.5 flex-1 max-w-20" style={{ background: theme.node.stroke }} /> : null}
+                    {index > 0 ? <span className="mx-2 h-px min-w-3.5 flex-1 max-w-20" style={{ background: dividerColor }} /> : null}
                     <span
                         className="flex items-center gap-2 whitespace-nowrap text-[var(--fs-tiny)]"
                         title={step.hint}
